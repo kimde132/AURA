@@ -1,0 +1,51 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-headline: "Manrope", sans-serif;
+  --font-body: "Inter", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Surface Colors - Editorial Aesthetic */
+  --color-surface-container-low: #F5F7F9;
+  --color-surface-container-lowest: #FFFFFF;
+  --color-surface-container-high: #F0F2F5;
+  --color-surface-container-highest: #E8EAED;
+  
+  /* Brand/Status Colors - Editorial Aesthetic Blue */
+  --color-primary: #2A5CFF;
+  --color-primary-container: #EEF2FF;
+  --color-on-primary: #ffffff;
+  --color-on-surface: #191C1E;
+  --color-on-surface-variant: #40484C;
+  --color-outline-variant: rgba(25, 28, 30, 0.15);
+  
+  --color-tertiary: #611e00;
+  --color-tertiary-fixed: #ffdbce;
+  --color-on-tertiary-fixed-variant: #802a00;
+  --color-error: #EF4444;
+  --color-error-container: #FEE2E2;
+  --color-on-error-container: #DC2626;
+
+  /* Custom Shadows */
+  --shadow-ambient: 0 10px 40px -10px rgba(25, 28, 30, 0.06);
+}
+
+@layer base {
+  body {
+    @apply bg-surface-container-low text-on-surface antialiased font-body;
+  }
+  
+  h1, h2, h3, h4, h5, h6, .font-headline {
+    @apply font-headline;
+  }
+}
+
+.glass-hud {
+  @apply bg-surface-container-highest/70 backdrop-blur-xl border border-outline-variant/15;
+}
+
+.btn-primary {
+  @apply bg-gradient-to-r from-primary to-primary-container text-on-primary rounded-md font-semibold transition-opacity hover:opacity-90;
+}
