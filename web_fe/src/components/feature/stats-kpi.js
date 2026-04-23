@@ -1,16 +1,18 @@
+import { t } from '../../core/i18n.js';
+
 export function statsKpiView() {
   return `
     <div class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <!-- Header Section -->
       <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <h2 class="text-3xl font-black font-headline tracking-tight text-on-surface">KPI 및 효율 분석 대시보드</h2>
-          <p class="text-on-surface-variant mt-1 text-sm">물류 운영 효율성 및 자동화 성과 정밀 분석 지표</p>
+          <h2 class="text-3xl font-black font-headline tracking-tight text-on-surface">${t('kpi.title')}</h2>
+          <p class="text-on-surface-variant mt-1 text-sm">${t('kpi.subtitle')}</p>
         </div>
         <div class="flex items-center bg-surface-container-lowest shadow-ambient border border-outline-variant/15 p-1 rounded-lg">
-          <button class="px-4 py-1.5 text-xs font-bold text-on-surface-variant hover:text-primary transition-colors">일</button>
-          <button class="px-4 py-1.5 text-xs font-bold text-on-surface-variant hover:text-primary transition-colors">주</button>
-          <button class="px-4 py-1.5 text-xs font-bold bg-primary text-on-primary rounded shadow-sm">월</button>
+          <button class="px-4 py-1.5 text-xs font-bold text-on-surface-variant hover:text-primary transition-colors">${t('kpi.day')}</button>
+          <button class="px-4 py-1.5 text-xs font-bold text-on-surface-variant hover:text-primary transition-colors">${t('kpi.week')}</button>
+          <button class="px-4 py-1.5 text-xs font-bold bg-primary text-on-primary rounded shadow-sm">${t('kpi.month')}</button>
         </div>
       </div>
 
@@ -21,12 +23,12 @@ export function statsKpiView() {
           <div class="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl opacity-50"></div>
           <div class="relative z-10">
             <div class="flex justify-between items-start">
-              <p class="text-on-surface-variant text-xs font-medium uppercase tracking-wider">재고 정확도</p>
+              <p class="text-on-surface-variant text-xs font-medium uppercase tracking-wider">${t('kpi.accuracy')}</p>
               <span class="material-symbols-outlined text-primary">verified</span>
             </div>
             <h3 class="text-3xl font-black text-on-surface mt-2">98.5%</h3>
             <div class="mt-4 flex items-center">
-              <span class="bg-green-600/10 text-green-600 text-[10px] font-bold px-2 py-1 rounded border border-green-600/20">목표 98% 달성</span>
+              <span class="bg-green-600/10 text-green-600 text-[10px] font-bold px-2 py-1 rounded border border-green-600/20">${t('kpi.targetAchieved')}</span>
             </div>
           </div>
         </div>
@@ -35,13 +37,13 @@ export function statsKpiView() {
         <div class="bg-surface-container-lowest shadow-ambient border border-outline-variant/15 p-6 rounded-xl relative overflow-hidden group">
           <div class="relative z-10">
             <div class="flex justify-between items-start">
-              <p class="text-on-surface-variant text-xs font-medium uppercase tracking-wider">FEFO 준수율</p>
+              <p class="text-on-surface-variant text-xs font-medium uppercase tracking-wider">${t('kpi.fefo')}</p>
               <span class="material-symbols-outlined text-primary">update</span>
             </div>
             <h3 class="text-3xl font-black text-on-surface mt-2">96.2%</h3>
             <div class="mt-4 flex items-center text-green-600">
               <span class="material-symbols-outlined text-sm font-bold">trending_up</span>
-              <span class="text-[11px] font-bold ml-1">전월 대비 2.4% 상향</span>
+              <span class="text-[11px] font-bold ml-1">${t('kpi.fefoUp')}</span>
             </div>
           </div>
         </div>
@@ -50,11 +52,11 @@ export function statsKpiView() {
         <div class="bg-surface-container-lowest shadow-ambient border border-outline-variant/15 p-6 rounded-xl relative overflow-hidden group">
           <div class="relative z-10">
             <div class="flex justify-between items-start">
-              <p class="text-on-surface-variant text-xs font-medium uppercase tracking-wider">연산 효율 지수</p>
+              <p class="text-on-surface-variant text-xs font-medium uppercase tracking-wider">${t('kpi.efficiency')}</p>
               <span class="material-symbols-outlined text-primary">query_stats</span>
             </div>
             <h3 class="text-3xl font-black text-on-surface mt-2">34%</h3>
-            <p class="text-[10px] text-on-surface-variant/70 mt-4">추론 리소스 절감률 (AI Optimization)</p>
+            <p class="text-[10px] text-on-surface-variant/70 mt-4">${t('kpi.efficiencyDesc')}</p>
           </div>
         </div>
 
@@ -62,11 +64,11 @@ export function statsKpiView() {
         <div class="bg-surface-container-lowest shadow-ambient border border-outline-variant/15 p-6 rounded-xl relative overflow-hidden group">
           <div class="relative z-10">
             <div class="flex justify-between items-start">
-              <p class="text-on-surface-variant text-xs font-medium uppercase tracking-wider">평균 처리 지연</p>
+              <p class="text-on-surface-variant text-xs font-medium uppercase tracking-wider">${t('kpi.latency')}</p>
               <span class="material-symbols-outlined text-primary">speed</span>
             </div>
             <h3 class="text-3xl font-black text-on-surface mt-2">150<span class="text-sm ml-1 font-normal text-on-surface-variant">ms</span></h3>
-            <p class="text-[10px] text-on-surface-variant/70 mt-4 italic">이벤트 감지 ~ DB 반영 실시간성</p>
+            <p class="text-[10px] text-on-surface-variant/70 mt-4 italic">${t('kpi.latencyDesc')}</p>
           </div>
         </div>
       </div>
@@ -75,17 +77,17 @@ export function statsKpiView() {
       <div class="bg-surface-container-lowest shadow-ambient border border-outline-variant/15 rounded-xl p-8">
         <div class="flex items-center justify-between mb-8">
           <div>
-            <h4 class="text-lg font-bold text-on-surface">핵심 지표 추이 분석</h4>
-            <p class="text-on-surface-variant text-xs mt-1">월간 재고 정확도 변화 및 목표 도달 지지선</p>
+            <h4 class="text-lg font-bold text-on-surface">${t('kpi.trendTitle')}</h4>
+            <p class="text-on-surface-variant text-xs mt-1">${t('kpi.trendDesc')}</p>
           </div>
           <div class="flex items-center space-x-4">
             <div class="flex items-center">
               <div class="w-3 h-1 bg-primary mr-2"></div>
-              <span class="text-[10px] text-on-surface-variant">현재 정확도</span>
+              <span class="text-[10px] text-on-surface-variant">${t('kpi.currentAcc')}</span>
             </div>
             <div class="flex items-center">
               <div class="w-3 h-0 border-t-2 border-dashed border-error mr-2"></div>
-              <span class="text-[10px] text-on-surface-variant">목표선 (98.0%)</span>
+              <span class="text-[10px] text-on-surface-variant">${t('kpi.targetAcc')}</span>
             </div>
           </div>
         </div>
@@ -128,7 +130,7 @@ export function statsKpiView() {
       <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
         <!-- Left: Stock Out Rate -->
         <div class="bg-surface-container-lowest shadow-ambient border border-outline-variant/15 rounded-xl p-6">
-          <h5 class="text-sm font-bold text-on-surface mb-6">자동화 도입 성과 분석: 재고 소진율 비교</h5>
+          <h5 class="text-sm font-bold text-on-surface mb-6">${t('kpi.roiTitle')}</h5>
           <div class="flex items-end space-x-12 h-40 pt-4 border-b border-outline-variant/15">
             <div class="flex-1 flex flex-col items-center justify-end group">
               <div class="flex space-x-1 w-full justify-center">
@@ -166,7 +168,7 @@ export function statsKpiView() {
 
         <!-- Right: Refill Omission Rate -->
         <div class="bg-surface-container-lowest shadow-ambient border border-outline-variant/15 rounded-xl p-6">
-          <h5 class="text-sm font-bold text-on-surface mb-6">재고 보충 누락률 비교 (Sharp Decrease)</h5>
+          <h5 class="text-sm font-bold text-on-surface mb-6">${t('kpi.omissionTitle')}</h5>
           <div class="flex items-center space-x-8">
             <div class="flex-1">
               <div class="space-y-4">
@@ -192,7 +194,7 @@ export function statsKpiView() {
               <div class="mt-8 p-4 bg-primary/5 rounded-lg border border-primary/10">
                 <p class="text-primary text-[11px] font-bold">Insight:</p>
                 <p class="text-on-surface-variant text-[10px] leading-relaxed mt-1">
-                  자동화 도입 이후 보충 누락률이 <span class="text-on-surface font-bold">90% 이상 감소</span>하였습니다. 실시간 모니터링 시스템이 소진 임박 상품을 미리 감지하여 작업자에게 우선 순위를 할당합니다.
+                  ${t('kpi.insight')}
                 </p>
               </div>
             </div>
@@ -212,10 +214,10 @@ export function statsKpiView() {
         <p class="text-[10px] text-on-surface-variant/70 tracking-wider">LAST DATA SYNC: 2023-11-24 14:30:22 (UTC+9)</p>
         <div class="flex space-x-2">
           <button class="bg-surface-container-lowest border border-outline-variant/20 hover:bg-surface-container-low text-on-surface-variant text-[10px] font-bold px-4 py-2 rounded transition-colors uppercase tracking-widest flex items-center shadow-sm">
-            <span class="material-symbols-outlined text-sm mr-2">download</span> 리포트 내보내기
+            <span class="material-symbols-outlined text-sm mr-2">download</span> ${t('kpi.export')}
           </button>
           <button class="bg-primary hover:bg-primary/90 text-on-primary text-[10px] font-bold px-4 py-2 rounded transition-colors uppercase tracking-widest flex items-center shadow-lg shadow-primary/20">
-            <span class="material-symbols-outlined text-sm mr-2">refresh</span> 지표 새로고침
+            <span class="material-symbols-outlined text-sm mr-2">refresh</span> ${t('kpi.refresh')}
           </button>
         </div>
       </div>

@@ -46,10 +46,10 @@ export class Router {
   }
 
   handleRoute() {
-    let hash = window.location.hash.replace('#', '') || 'dashboard';
+    let hash = window.location.hash.replace(/^#\/?/, '') || 'dashboard';
     
     // Check if hash has query params (e.g., area-detail?zone=A)
-    const [path, queryString] = hash.split('?');
+    let [path, queryString] = hash.split('?');
     const params = new URLSearchParams(queryString);
     
     let route = routes[path];

@@ -1,3 +1,5 @@
+import { t } from '../../core/i18n.js';
+
 export function statsComprehensiveView() {
   return `
     <div class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -5,35 +7,35 @@ export function statsComprehensiveView() {
       <!-- KPI Cards Grid -->
       <div class="grid grid-cols-1 md:grid-cols-5 gap-6">
         <div class="bg-surface-container-lowest p-6 rounded-xl border-l-4 border-primary transition-all hover:scale-[1.02] cursor-pointer">
-          <p class="text-xs font-semibold text-secondary mb-2">AI 정확도</p>
+          <p class="text-xs font-semibold text-secondary mb-2">${t('comp.aiAcc')}</p>
           <div class="flex items-end gap-2">
             <span class="text-2xl font-black headline text-primary">97.5%</span>
             <span class="text-xs text-green-600 font-bold mb-1">▲ 0.4%</span>
           </div>
         </div>
         <div class="bg-surface-container-lowest p-6 rounded-xl border-l-4 border-primary transition-all hover:scale-[1.02] cursor-pointer">
-          <p class="text-xs font-semibold text-secondary mb-2">재고 정확도</p>
+          <p class="text-xs font-semibold text-secondary mb-2">${t('comp.invAcc')}</p>
           <div class="flex items-end gap-2">
             <span class="text-2xl font-black headline text-primary">98.2%</span>
             <span class="text-xs text-green-600 font-bold mb-1">▲ 1.2%</span>
           </div>
         </div>
         <div class="bg-surface-container-lowest p-6 rounded-xl border-l-4 border-primary transition-all hover:scale-[1.02] cursor-pointer">
-          <p class="text-xs font-semibold text-secondary mb-2">FEFO 준수율</p>
+          <p class="text-xs font-semibold text-secondary mb-2">${t('comp.fefo')}</p>
           <div class="flex items-end gap-2">
             <span class="text-2xl font-black headline text-primary">95%</span>
             <span class="text-xs text-slate-400 font-bold mb-1">-</span>
           </div>
         </div>
         <div class="bg-surface-container-lowest p-6 rounded-xl border-l-4 border-primary transition-all hover:scale-[1.02] cursor-pointer">
-          <p class="text-xs font-semibold text-secondary mb-2">금일 재고 소진</p>
+          <p class="text-xs font-semibold text-secondary mb-2">${t('comp.soldOut')}</p>
           <div class="flex items-end gap-2">
-            <span class="text-2xl font-black headline text-primary">142건</span>
+            <span class="text-2xl font-black headline text-primary">142</span>
             <span class="text-xs text-primary font-bold mb-1">Live</span>
           </div>
         </div>
         <div class="bg-surface-container-lowest p-6 rounded-xl border-l-4 border-tertiary transition-all hover:scale-[1.02] cursor-pointer">
-          <p class="text-xs font-semibold text-secondary mb-2">시스템 지연</p>
+          <p class="text-xs font-semibold text-secondary mb-2">${t('comp.latency')}</p>
           <div class="flex items-end gap-2">
             <span class="text-2xl font-black headline text-tertiary">12ms</span>
             <span class="text-xs text-tertiary font-bold mb-1">Stable</span>
@@ -48,7 +50,7 @@ export function statsComprehensiveView() {
           <div class="flex justify-between items-center mb-8">
             <h3 class="text-lg font-bold headline flex items-center gap-2">
               <span class="w-1 h-6 bg-primary rounded-full"></span>
-              상세 통계 분석
+              ${t('comp.detailStats')}
             </h3>
             <div class="flex gap-2">
               <span class="px-3 py-1 bg-surface-container-low text-[10px] font-bold rounded uppercase">Daily</span>
@@ -77,7 +79,7 @@ export function statsComprehensiveView() {
         <div class="lg:col-span-4 bg-surface-container-lowest p-8 rounded-xl">
           <h3 class="text-lg font-bold headline mb-6 flex items-center gap-2">
             <span class="w-1 h-6 bg-primary rounded-full"></span>
-            통합 시스템 및 이벤트 알림
+            ${t('comp.alerts')}
           </h3>
           <div class="space-y-4">
             <div class="flex gap-4 p-4 rounded-lg bg-error-container/20 group hover:bg-error-container/40 transition-colors">
@@ -115,7 +117,7 @@ export function statsComprehensiveView() {
           <div class="flex justify-between items-center mb-6">
             <h3 class="text-lg font-bold headline flex items-center gap-2">
               <span class="w-1 h-6 bg-primary rounded-full"></span>
-              구역별 혼잡도 및 체류 분석
+              ${t('comp.heatmap')}
             </h3>
             <div class="flex items-center gap-4">
               <div class="flex items-center gap-1">
@@ -174,7 +176,7 @@ export function statsComprehensiveView() {
         <div class="lg:col-span-5 bg-surface-container-lowest p-8 rounded-xl h-[500px] flex flex-col">
           <h3 class="text-lg font-bold headline mb-6 flex items-center gap-2">
             <span class="w-1 h-6 bg-primary rounded-full"></span>
-            구역별 이상 징후 분석
+            ${t('comp.anomalies')}
           </h3>
           <div class="flex-1 overflow-auto">
             <table class="w-full text-left">
@@ -225,7 +227,7 @@ export function statsComprehensiveView() {
             </table>
           </div>
           <button class="mt-6 w-full py-4 bg-primary text-white font-bold rounded-lg flex items-center justify-center gap-2 hover:bg-primary-container transition-all active:scale-[0.98]">
-            전체 시스템 로그 보기
+            ${t('comp.viewLogs')}
             <span class="material-symbols-outlined text-sm">arrow_forward</span>
           </button>
         </div>

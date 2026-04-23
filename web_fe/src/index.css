@@ -13,7 +13,7 @@
   --color-surface-container-high: #F0F2F5;
   --color-surface-container-highest: #E8EAED;
   
-  /* Brand/Status Colors - Editorial Aesthetic Blue */
+  /* Brand/Status Colors */
   --color-primary: #2A5CFF;
   --color-primary-container: #EEF2FF;
   --color-on-primary: #ffffff;
@@ -33,6 +33,35 @@
 }
 
 @layer base {
+  .theme-dhl {
+    /* DHL Theme */
+    --color-primary: #D40511; /* DHL Red */
+    --color-primary-container: #FFCC00; /* DHL Yellow */
+    --color-on-primary: #ffffff;
+    /* Warmer neutral surfaces for DHL */
+    --color-surface-container-low: #FBFBFB;
+    --color-surface-container-high: #F4F4F4;
+    --color-surface-container-highest: #EAEAEA;
+  }
+
+  /* DHL Specific Global Overrides */
+  .theme-dhl header {
+    background-color: rgba(255, 204, 0, 0.95) !important; /* Post Yellow Header */
+    border-bottom: 3px solid #D40511; /* Red Accent Line */
+  }
+
+  .theme-dhl header .text-on-surface,
+  .theme-dhl header .text-on-surface-variant,
+  .theme-dhl header span.material-symbols-outlined,
+  .theme-dhl header svg {
+    color: #D40511 !important; /* Red text and icons in header */
+    font-weight: 700;
+  }
+
+  .theme-dhl header button:hover {
+    background-color: rgba(212, 5, 17, 0.1) !important; /* Red hover effect */
+  }
+
   body {
     @apply bg-surface-container-low text-on-surface antialiased font-body;
   }

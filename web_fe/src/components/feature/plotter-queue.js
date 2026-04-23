@@ -42,7 +42,7 @@ export function plotterQueueView() {
           <div class="flex-1">
             <div class="flex items-center gap-3 mb-2">
               <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-bold bg-primary/10 text-primary uppercase tracking-wider">
-                현재 진행중
+                ${t('plotter.currentTask')}
               </span>
               <span class="text-sm font-medium text-on-surface-variant">${currentTask.id}</span>
             </div>
@@ -54,15 +54,15 @@ export function plotterQueueView() {
           
           <div class="w-full md:w-1/2 bg-surface-container-low p-5 rounded-xl">
             <div class="flex justify-between text-sm mb-2">
-              <span class="font-medium text-on-surface">진척률 (Progress)</span>
+              <span class="font-medium text-on-surface">${t('plotter.progress')}</span>
               <span class="font-bold text-primary">${currentTask.progress}%</span>
             </div>
             <div class="w-full bg-surface-container-highest rounded-full h-2.5 mb-4 overflow-hidden">
               <div class="bg-primary h-2.5 rounded-full transition-all duration-1000" style="width: ${currentTask.progress}%"></div>
             </div>
             <div class="flex justify-between text-xs text-on-surface-variant">
-              <span>시작: ${currentTask.startTime}</span>
-              <span>예상 종료: ${currentTask.estEndTime}</span>
+              <span>${t('plotter.start')}: ${currentTask.startTime}</span>
+              <span>${t('plotter.end')}: ${currentTask.estEndTime}</span>
             </div>
           </div>
         </div>
@@ -71,20 +71,20 @@ export function plotterQueueView() {
       <!-- Queue List -->
       <div class="bg-surface-container-lowest rounded-2xl shadow-ambient overflow-hidden">
         <div class="p-6 border-b border-outline-variant/10 flex justify-between items-center">
-          <h3 class="text-lg font-bold font-headline text-on-surface">작업 대기열 (Queue)</h3>
+          <h3 class="text-lg font-bold font-headline text-on-surface">${t('plotter.queueList')}</h3>
           <button class="text-sm bg-primary text-on-primary px-4 py-2 rounded-lg font-medium hover:bg-primary/90 transition-colors">
-            + 새 작업 할당
+            ${t('plotter.newTask')}
           </button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm text-left">
             <thead class="text-xs text-on-surface-variant uppercase bg-surface-container-low/50">
               <tr>
-                <th scope="col" class="py-3 px-4 font-semibold">작업 ID</th>
-                <th scope="col" class="py-3 px-4 font-semibold">대상 구역 (Zone)</th>
-                <th scope="col" class="py-3 px-4 font-semibold">작업 유형</th>
-                <th scope="col" class="py-3 px-4 font-semibold">상태</th>
-                <th scope="col" class="py-3 px-4 font-semibold text-right">요청 시간</th>
+                <th scope="col" class="py-3 px-4 font-semibold">${t('plotter.taskId')}</th>
+                <th scope="col" class="py-3 px-4 font-semibold">${t('plotter.zone')}</th>
+                <th scope="col" class="py-3 px-4 font-semibold">${t('plotter.type')}</th>
+                <th scope="col" class="py-3 px-4 font-semibold">${t('plotter.status')}</th>
+                <th scope="col" class="py-3 px-4 font-semibold text-right">${t('plotter.reqTime')}</th>
               </tr>
             </thead>
             <tbody>

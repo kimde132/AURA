@@ -6,6 +6,7 @@ class Store {
     this.state = {
       isPlotterScanning: false, // 플로터 대기 상태 (Stale Data 방어)
       scanningZone: null,
+      theme: localStorage.getItem('app_theme') || 'default',
       isAuthenticated: localStorage.getItem('auth_token') === 'mock-token',
       user: localStorage.getItem('auth_token') ? { role: 'Admin', email: 'admin@system.com' } : null,
     };

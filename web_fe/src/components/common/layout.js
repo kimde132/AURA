@@ -100,10 +100,13 @@ function renderTopBar(routeInfo) {
         `}
       </div>
       <div class="flex items-center gap-4">
-         <button data-action="simulate-plotter" class="text-xs font-medium bg-primary/10 text-primary px-3 py-1.5 rounded-full hover:bg-primary/20 transition-colors">
-            ${t('topbar.plotterBtn')}
-         </button>
+
          <span class="text-sm text-on-surface-variant font-medium hidden md:inline-block">${t('topbar.location')}</span>
+         
+         <button data-action="toggle-theme" title="${t('topbar.theme')}" class="flex items-center justify-center w-8 h-8 rounded-full bg-surface-container-high hover:bg-surface-container-highest transition-colors text-on-surface-variant">
+            <span class="material-symbols-outlined text-[20px]">palette</span>
+         </button>
+
          <div class="relative">
             <button data-action="toggle-lang-menu" class="flex items-center gap-1 text-sm text-on-surface-variant hover:text-on-surface transition-colors">
               ${icons.globe} ${currentLang.toUpperCase()}

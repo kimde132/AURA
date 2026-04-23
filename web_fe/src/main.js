@@ -5,6 +5,16 @@ import { i18n } from './core/i18n.js';
 
 // Setup Event Delegation on the root container
 document.getElementById('root').addEventListener('click', (e) => {
+  // Theme Switcher
+  const toggleThemeBtn = e.target.closest('[data-action="toggle-theme"]');
+  if (toggleThemeBtn) {
+    e.preventDefault();
+    const newTheme = store.getState().theme === 'default' ? 'dhl' : 'default';
+    localStorage.setItem('app_theme', newTheme);
+    store.setState({ theme: newTheme });
+    return;
+  }
+
   // Global link clicks
   const link = e.target.closest('a[data-link]');
   if (link) {
@@ -99,6 +109,18 @@ document.getElementById('root').addEventListener('submit', (e) => {
 i18n.subscribe(() => {
   router.handleRoute();
 });
+
+// Theme Initialization
+const initTheme = () => {
+  const currentTheme = store.getState().theme;
+  if (currentTheme === 'dhl') {
+    document.body.classList.add('theme-dhl');
+  } else {
+    document.body.classList.remove('theme-dhl');
+  }
+};
+initTheme();
+store.subscribe(initTheme);
 
 // Initialize Router
 router.init();

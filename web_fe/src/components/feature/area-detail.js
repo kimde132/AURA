@@ -1,55 +1,154 @@
 import { t } from '../../core/i18n.js';
 
 export function areaDetailView(params) {
-  const zone = params.get('zone') || 'A';
-  
   return `
     <div class="space-y-6 animate-in fade-in slide-in-from-right-8 duration-500">
       
-      <div class="bg-surface-container-lowest rounded-2xl p-8 shadow-ambient flex justify-between items-center">
-        <div>
-          <h2 class="text-3xl font-bold font-headline text-on-surface mb-2">${zone} ${t('area.title')}</h2>
-          <p class="text-on-surface-variant">${t('area.desc')}</p>
+      <!-- Top Section: Camera Feeds -->
+      <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        
+        <!-- RGB Camera -->
+        <div class="bg-surface-container-lowest rounded-2xl shadow-ambient overflow-hidden flex flex-col border border-outline-variant/15">
+          <div class="p-4 border-b border-outline-variant/10 flex justify-between items-center bg-surface-container-lowest z-10 relative">
+            <h3 class="text-base font-bold text-on-surface flex items-center gap-2">
+              <span class="material-symbols-outlined text-primary text-xl">videocam</span>
+              ${t('area.detail.rgbCam')}
+            </h3>
+            <span class="w-3 h-3 rounded-full bg-error shadow-[0_0_8px_rgba(186,26,26,0.8)] animate-pulse border-2 border-surface-container-lowest"></span>
+          </div>
+          <div class="relative w-full aspect-[16/10] sm:aspect-video bg-slate-900 group">
+            <img src="/images/rgb_camera.png" alt="RGB Camera Feed" class="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity">
+            <div class="absolute inset-0 border-[3px] border-transparent group-hover:border-primary/20 transition-colors pointer-events-none"></div>
+            <!-- Overlay Label -->
+            <div class="absolute top-4 left-4">
+              <div class="backdrop-blur-md bg-white/80 dark:bg-black/60 border border-white/40 dark:border-white/10 px-3 py-1.5 rounded-lg shadow-lg flex items-center gap-2">
+                <span class="material-symbols-outlined text-error text-sm font-bold">person</span>
+                <span class="text-xs font-bold text-on-surface">${t('area.detail.rgbStatus')}</span>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="text-right">
-          <p class="text-sm text-on-surface-variant mb-1">${t('area.lastEvent')}</p>
-          <p class="font-headline font-bold text-2xl text-primary">${t('area.time2m')}</p>
+
+        <!-- Plotter OAK-D Camera -->
+        <div class="bg-surface-container-lowest rounded-2xl shadow-ambient overflow-hidden flex flex-col border border-outline-variant/15">
+          <div class="p-4 border-b border-outline-variant/10 flex justify-between items-center bg-surface-container-lowest z-10 relative">
+            <h3 class="text-base font-bold text-on-surface flex items-center gap-2">
+              <span class="material-symbols-outlined text-secondary text-xl">precision_manufacturing</span>
+              ${t('area.detail.plotterCam')}
+            </h3>
+            <span class="w-3 h-3 rounded-full bg-primary shadow-[0_0_8px_rgba(0,52,197,0.8)] animate-pulse border-2 border-surface-container-lowest"></span>
+          </div>
+          <div class="relative w-full aspect-[16/10] sm:aspect-video bg-slate-900 group">
+            <img src="/images/plotter_camera.png" alt="OAK-D Pro Camera Feed" class="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity">
+            <div class="absolute inset-0 border-[3px] border-transparent group-hover:border-secondary/20 transition-colors pointer-events-none"></div>
+            <!-- Overlay Label -->
+            <div class="absolute top-4 right-4">
+              <div class="backdrop-blur-md bg-white/80 dark:bg-black/60 border border-white/40 dark:border-white/10 px-3 py-1.5 rounded-lg shadow-lg flex items-center gap-2">
+                <span class="material-symbols-outlined text-primary text-sm font-bold animate-spin" style="animation-duration: 3s;">sync</span>
+                <span class="text-xs font-bold text-on-surface">${t('area.detail.plotterStatus')}</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div class="bg-surface-container-lowest rounded-2xl p-6 shadow-ambient min-h-[300px]">
-          <h3 class="text-lg font-bold font-headline text-on-surface mb-4">${t('area.section.title')}</h3>
-          <div class="grid grid-cols-3 gap-4">
-            ${[1,2,3,4,5,6].map(i => `
-              <div class="aspect-square bg-surface-container-low rounded-xl flex flex-col items-center justify-center p-4 border border-outline-variant/15 hover:border-primary/50 transition-colors cursor-pointer">
-                <span class="font-bold text-on-surface">Sec-${i}</span>
-                <span class="text-xs mt-2 ${i === 2 ? 'bg-error/10 text-error' : 'bg-primary/10 text-primary'} px-2 py-1 rounded-md font-medium">
-                  ${i === 2 ? t('area.section.short') : t('area.section.normal')}
-                </span>
-              </div>
-            `).join('')}
+      <!-- Bottom Section: Queue & Hardware -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Queue Table -->
+        <div class="lg:col-span-7 bg-surface-container-lowest rounded-2xl p-6 shadow-ambient border border-outline-variant/15">
+          <h3 class="text-lg font-bold font-headline text-on-surface mb-6">${t('area.detail.scanQueue')}</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+              <thead>
+                <tr class="bg-surface-container-low text-on-surface-variant font-bold border-y border-outline-variant/15">
+                  <th class="py-3 px-4 text-xs tracking-wider">${t('area.detail.colTime')}</th>
+                  <th class="py-3 px-4 text-xs tracking-wider">${t('area.detail.colSection')}</th>
+                  <th class="py-3 px-4 text-xs tracking-wider">${t('area.detail.colAction')}</th>
+                  <th class="py-3 px-4 text-xs tracking-wider">${t('area.detail.colStatus')}</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-outline-variant/10">
+                <tr class="hover:bg-surface-container-low/50 transition-colors">
+                  <td class="py-4 px-4 text-on-surface font-medium">14:20:15</td>
+                  <td class="py-4 px-4 text-on-surface-variant">A-102</td>
+                  <td class="py-4 px-4 text-on-surface-variant">${t('area.detail.estReplenish')}</td>
+                  <td class="py-4 px-4">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[11px] font-bold">
+                      <span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+                      ${t('area.detail.plotterScanning')}
+                    </span>
+                  </td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/50 transition-colors">
+                  <td class="py-4 px-4 text-on-surface font-medium">14:21:05</td>
+                  <td class="py-4 px-4 text-on-surface-variant">B-104</td>
+                  <td class="py-4 px-4 text-on-surface-variant">${t('area.detail.estPicking')}</td>
+                  <td class="py-4 px-4">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 text-[11px] font-bold">
+                      <span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
+                      ${t('area.detail.plotterWaiting')}
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
           </div>
         </div>
-        <div class="bg-surface-container-lowest rounded-2xl p-6 shadow-ambient">
-          <h3 class="text-lg font-bold font-headline text-on-surface mb-4">${t('area.logs.title')}</h3>
-          <ul class="space-y-4">
-            <li class="flex justify-between items-center">
+
+        <!-- Hardware Status -->
+        <div class="lg:col-span-5 bg-surface-container-lowest rounded-2xl p-6 shadow-ambient flex flex-col justify-between border border-outline-variant/15">
+          <div>
+            <h3 class="text-lg font-bold font-headline text-on-surface mb-8">${t('area.detail.hwStatus')}</h3>
+            
+            <div class="space-y-6">
+              <!-- Rpi Temp -->
               <div>
-                <p class="text-sm font-semibold text-on-surface">${t('area.logs.enter')}</p>
-                <p class="text-xs text-on-surface-variant mt-1">${t('area.logs.enterDesc')}</p>
+                <div class="flex justify-between text-sm font-bold text-on-surface mb-2">
+                  <span>${t('area.detail.rpiTemp')}</span>
+                  <span>52°C</span>
+                </div>
+                <div class="w-full bg-surface-container-high h-2.5 rounded-full overflow-hidden">
+                  <div class="bg-[#5c3a21] h-full w-[52%]"></div>
+                </div>
               </div>
-              <span class="text-xs text-on-surface-variant">10:42:15</span>
-            </li>
-            <li class="flex justify-between items-center">
+
+              <!-- Rpi CPU Usage -->
               <div>
-                <p class="text-sm font-semibold text-on-surface">${t('area.logs.stockChange')}</p>
-                <p class="text-xs text-on-surface-variant mt-1">SKU-1002 (45 -> 42)</p>
+                <div class="flex justify-between text-sm font-bold text-on-surface mb-2">
+                  <span>${t('area.detail.rpiCpu')}</span>
+                  <span>34%</span>
+                </div>
+                <div class="w-full bg-surface-container-high h-2.5 rounded-full overflow-hidden">
+                  <div class="bg-[#4ade80] h-full w-[34%]"></div>
+                </div>
               </div>
-              <span class="text-xs text-on-surface-variant">10:42:27</span>
-            </li>
-          </ul>
+
+              <!-- Server FPS -->
+              <div>
+                <div class="flex justify-between text-sm font-bold text-on-surface mb-2">
+                  <span>${t('area.detail.serverFps')}</span>
+                  <span>28 / 30 fps</span>
+                </div>
+                <div class="w-full bg-surface-container-high h-2.5 rounded-full overflow-hidden">
+                  <div class="bg-[#1e3a8a] h-full w-[93%]"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sensor Status Box -->
+          <div class="mt-8 bg-surface-container-low p-4 rounded-xl flex items-center gap-4">
+            <div class="w-10 h-10 rounded-lg bg-[#4ade80]/10 text-[#22c55e] flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined">settings_input_component</span>
+            </div>
+            <div>
+              <p class="text-sm font-bold text-on-surface">${t('area.detail.sensorName')}</p>
+              <p class="text-xs text-on-surface-variant">${t('area.detail.sensorStatus')}</p>
+            </div>
+          </div>
         </div>
+
       </div>
     </div>
   `;
