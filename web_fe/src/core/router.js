@@ -4,9 +4,8 @@ import { dashboardView } from '../components/feature/dashboard.js';
 import { inventoryView } from '../components/feature/inventory.js';
 import { expiryTrackingView } from '../components/feature/expiry-tracking.js';
 import { areaDetailView } from '../components/feature/area-detail.js';
-import { expiryListView } from '../components/feature/expiry-list.js';
 import { logsView } from '../components/feature/logs.js';
-import { plotterQueueView } from '../components/feature/plotter-queue.js';
+import { motionAnalysisView } from '../components/feature/motion-analysis.js';
 import { statsComprehensiveView } from '../components/feature/stats-comprehensive.js';
 import { statsKpiView } from '../components/feature/stats-kpi.js';
 import { statsAiView } from '../components/feature/stats-ai.js';
@@ -17,12 +16,11 @@ export const routes = {
   'dashboard': { titleKey: 'nav.dashboard', render: dashboardView, depth: 1 },
   'inventory': { titleKey: 'nav.inventory', render: inventoryView, depth: 1 },
   'expiry-tracking': { titleKey: 'nav.expiryTracking', render: expiryTrackingView, depth: 1 },
-  'plotter-queue': { titleKey: 'nav.plotterQueue', render: plotterQueueView, depth: 1 },
+  'motion-analysis': { titleKey: 'nav.motionAnalysis', render: motionAnalysisView, depth: 1 },
   'stats-comprehensive': { titleKey: 'nav.statsComprehensive', render: statsComprehensiveView, depth: 1, parent: 'stats' },
   'stats-kpi': { titleKey: 'nav.statsKpi', render: statsKpiView, depth: 1, parent: 'stats' },
   'stats-ai': { titleKey: 'nav.statsAi', render: statsAiView, depth: 1, parent: 'stats' },
   'area-detail': { titleKey: 'area.title', render: areaDetailView, depth: 2, parent: 'dashboard' },
-  'expiry-list': { titleKey: 'expiry.viewAll', render: expiryListView, depth: 2, parent: 'expiry-tracking' },
   'logs': { titleKey: 'nav.logs', render: logsView, depth: 1 },
 };
 

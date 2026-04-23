@@ -8,7 +8,7 @@ const icons = {
   logs: `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>`,
   back: `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>`,
   globe: `<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path></svg>`,
-  plotter: `<span class="material-symbols-outlined text-[20px]">precision_manufacturing</span>`,
+  motion: `<span class="material-symbols-outlined text-[20px]">accessibility_new</span>`,
   stats: `<span class="material-symbols-outlined text-[20px]">analytics</span>`
 };
 
@@ -17,7 +17,7 @@ function renderSidebar(currentPath) {
     { id: 'dashboard', icon: icons.dashboard, label: t('nav.dashboard') },
     { id: 'inventory', icon: icons.inventory, label: t('nav.inventory') },
     { id: 'expiry-tracking', icon: icons.expiry, label: t('nav.expiryTracking') },
-    { id: 'plotter-queue', icon: icons.plotter, label: t('nav.plotterQueue') },
+    { id: 'motion-analysis', icon: icons.motion, label: t('nav.motionAnalysis') },
     { id: 'stats', icon: icons.stats, label: t('nav.stats'), children: [
         { id: 'stats-comprehensive', label: t('nav.statsComprehensive') },
         { id: 'stats-kpi', label: t('nav.statsKpi') },
