@@ -4,6 +4,7 @@
 
 ## 1. 데이터베이스 모델 (ERD)
 
+
 ```mermaid
 erDiagram
     ZONE ||--o{ SECTION : contains
@@ -22,6 +23,11 @@ erDiagram
     ZONE ||--o{ TASK_QUEUE : "target"
     
     DAILY_STATS }o--|| ZONE : "summarizes"
+    
+    ZONE ||--o{ HARDWARE_METRIC : "monitored by"
+    ZONE ||--o{ WORKER_MOTION_LOG : "monitors"
+    ZONE ||--o{ ANOMALY_LOG : "reports"
+    SYSTEM_LOG }o--|| ZONE : "references"
 
     ZONE {
         string id PK
@@ -59,39 +65,21 @@ erDiagram
         string section_id FK
         string batch_no
         date expiry_date
-        string status "NORMAL | EXPIRING | EXPIRED | QUARANTINED"
-        boolean is_blocked
+        float confidence "AI OCR confidence"
+        string ocr_img_url "Verification image"
+        string status "NORMAL | EXPIRING | EXPIRED | PENDING"
     }
 
     EVENT {
         string id PK
         string zone_id FK
         string section_id FK
-        string worker_id FK "Optional: identified by RFID/AI"
+        string worker_id FK
         string type "PICKING | REFILL | CHECK"
         string before_img_url
         string after_img_url
         datetime timestamp
-        boolean is_processed "Used for pendingReview"
-    }
-
-    TASK_QUEUE {
-        string id PK
-        string zone_id FK
-        string type "PATROL | EVENT_TRIGGERED"
-        string status "PENDING | IN_PROGRESS | COMPLETED | FAILED"
-        datetime created_at
-        datetime started_at
-    }
-
-    DAILY_STATS {
-        date target_date PK
-        string zone_id FK
-        int total_pickings
-        int compliant_pickings
-        float avg_accuracy
-        int total_out_of_stock
-        int total_events
+        boolean is_processed
     }
 
     EVENT_DETAIL {
@@ -101,6 +89,61 @@ erDiagram
         int qty_before
         int qty_after
         float confidence
+    }
+
+    HARDWARE_METRIC {
+        string id PK
+        string zone_id FK
+        float cpu_temp
+        float cpu_usage
+        float fps
+        json sensor_status "List of connected sensors"
+        datetime timestamp
+    }
+
+    WORKER_MOTION_LOG {
+        string id PK
+        string zone_id FK
+        json pose_keypoints "Skeleton data"
+        string direction "Worker facing direction"
+        datetime timestamp
+    }
+
+    ANOMALY_LOG {
+        string id PK
+        string zone_id FK
+        string type "UNAUTHORIZED | FALLING | STRAYING"
+        string severity "WARN | CRITICAL"
+        string message
+        datetime timestamp
+    }
+
+    SYSTEM_LOG {
+        string id PK
+        string zone_id FK "Optional"
+        string category "STOCK | AI | HW | SYS"
+        string event_name
+        string message
+        string severity "INFO | WARN | ERROR"
+        datetime timestamp
+    }
+
+    DAILY_STATS {
+        date target_date PK
+        string zone_id FK
+        int total_events
+        float avg_accuracy
+        float fefo_compliance_rate
+        int under_stock_alerts
+        float avg_dwell_time_ms
+    }
+
+    TASK_QUEUE {
+        string id PK
+        string zone_id FK
+        string type "PATROL | EVENT_TRIGGERED"
+        string status "PENDING | IN_PROGRESS | COMPLETED | FAILED"
+        datetime created_at
     }
 ```
 

@@ -78,3 +78,32 @@
 .btn-primary {
   @apply bg-gradient-to-r from-primary to-primary-container text-on-primary rounded-md font-semibold transition-opacity hover:opacity-90;
 }
+
+/* Global Responsive & Text Utilities */
+@layer utilities {
+  .truncate-multiline {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .sidebar-active main {
+    @apply opacity-50 pointer-events-none md:opacity-100 md:pointer-events-auto;
+  }
+}
+
+/* Scrollbar Styling */
+::-webkit-scrollbar {
+  width: 6px;
+}
+::-webkit-scrollbar-track {
+  @apply bg-transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-outline-variant/10 rounded-full hover:bg-outline-variant/30 transition-colors;
+}

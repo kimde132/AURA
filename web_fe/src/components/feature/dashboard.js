@@ -10,62 +10,68 @@ export function dashboardView() {
   ];
 
   const renderKpiCards = () => kpis.map(kpi => `
-    <div class="bg-surface-container-lowest p-6 rounded-2xl shadow-ambient">
-      <p class="text-sm text-on-surface-variant mb-2">${kpi.label}</p>
-      <div class="flex items-end gap-3">
-        <h3 class="text-4xl font-extrabold font-headline text-on-surface">${kpi.value}</h3>
-        <span class="text-sm font-semibold ${kpi.trend.startsWith('+') ? 'text-green-600' : kpi.trend === t('dashboard.kpi.trend.caution') ? 'text-error' : 'text-on-surface-variant'} mb-1">${kpi.trend}</span>
+    <div class="bg-surface-container-lowest p-5 md:p-6 rounded-2xl shadow-ambient border border-outline-variant/5">
+      <p class="text-[10px] sm:text-xs md:text-sm text-on-surface-variant/60 font-black uppercase tracking-wider mb-2 truncate">${kpi.label}</p>
+      <div class="flex items-end justify-between gap-2">
+        <h3 class="text-3xl md:text-4xl font-black font-headline text-on-surface tracking-tight">${kpi.value}</h3>
+        <span class="text-[10px] md:text-xs font-black ${kpi.trend.startsWith('+') ? 'text-green-600' : kpi.trend === t('dashboard.kpi.trend.caution') ? 'text-error animate-pulse' : 'text-on-surface-variant/40'} mb-1 whitespace-nowrap">${kpi.trend}</span>
       </div>
     </div>
   `).join('');
 
   return `
-    <div class="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+    <div class="space-y-6 md:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      
+      <!-- Top KPI Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
         ${renderKpiCards()}
       </div>
 
+      <!-- Analysis Section -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="lg:col-span-2 bg-surface-container-lowest rounded-2xl p-6 shadow-ambient">
-          <div class="flex items-center justify-between mb-6">
-            <h2 class="text-lg font-bold font-headline text-on-surface">${t('dashboard.area.title')}</h2>
-            <button class="text-sm text-primary font-medium">${t('dashboard.area.viewAll')}</button>
+        <div class="lg:col-span-2 bg-surface-container-lowest rounded-3xl p-6 md:p-8 shadow-ambient border border-outline-variant/5">
+          <div class="flex items-center justify-between mb-8">
+            <div class="flex items-center gap-3">
+               <span class="w-1.5 h-6 bg-primary rounded-full"></span>
+               <h2 class="text-lg md:text-xl font-black font-headline text-on-surface uppercase tracking-tight">${t('dashboard.area.title')}</h2>
+            </div>
+            <button class="text-[11px] font-black text-primary uppercase tracking-widest hover:underline decoration-2 underline-offset-4">${t('dashboard.area.viewAll')}</button>
           </div>
-          <div class="grid grid-cols-2 gap-4">
-            <a href="#area-detail?zone=A" data-link class="block bg-surface-container-low p-5 rounded-xl hover:bg-surface-container-high transition-colors cursor-pointer group">
-              <div class="flex justify-between items-center mb-4">
-                <h3 class="font-bold text-on-surface">A Zone</h3>
-                <span class="text-xs bg-primary/10 text-primary px-2 py-1 rounded-md">${t('dashboard.area.active')}</span>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <a href="#area-detail?zone=A" data-link class="block bg-surface-container-low/50 p-6 rounded-2xl hover:bg-surface-container-high transition-all border border-transparent hover:border-primary/20 group">
+              <div class="flex justify-between items-center mb-6">
+                <h3 class="font-black text-on-surface-variant/60 text-xs uppercase tracking-widest">A Zone</h3>
+                <span class="text-[9px] font-black bg-primary text-on-primary px-2.5 py-1 rounded-full uppercase tracking-widest shadow-sm shadow-primary/20">${t('dashboard.area.active')}</span>
               </div>
-              <p class="text-3xl font-headline font-bold text-on-surface group-hover:text-primary transition-colors">342<span class="text-sm font-body font-normal text-on-surface-variant">${t('dashboard.kpi.unit.times')}</span></p>
+              <p class="text-4xl font-headline font-black text-on-surface group-hover:text-primary transition-colors tracking-tighter">342<span class="text-xs font-body font-bold text-on-surface-variant/40 ml-1 uppercase">${t('dashboard.kpi.unit.times')}</span></p>
             </a>
-            <a href="#area-detail?zone=B" data-link class="block bg-surface-container-low p-5 rounded-xl hover:bg-surface-container-high transition-colors cursor-pointer group">
-              <div class="flex justify-between items-center mb-4">
-                <h3 class="font-bold text-on-surface">B Zone</h3>
-                <span class="text-xs bg-surface-container-highest text-on-surface-variant px-2 py-1 rounded-md">${t('dashboard.area.normal')}</span>
+            <a href="#area-detail?zone=B" data-link class="block bg-surface-container-low/50 p-6 rounded-2xl hover:bg-surface-container-high transition-all border border-transparent hover:border-outline-variant/20 group">
+              <div class="flex justify-between items-center mb-6">
+                <h3 class="font-black text-on-surface-variant/60 text-xs uppercase tracking-widest">B Zone</h3>
+                <span class="text-[9px] font-black bg-surface-container-highest text-on-surface-variant/60 px-2.5 py-1 rounded-full uppercase tracking-widest">${t('dashboard.area.normal')}</span>
               </div>
-              <p class="text-3xl font-headline font-bold text-on-surface group-hover:text-primary transition-colors">128<span class="text-sm font-body font-normal text-on-surface-variant">${t('dashboard.kpi.unit.times')}</span></p>
+              <p class="text-4xl font-headline font-black text-on-surface group-hover:text-primary transition-colors tracking-tighter">128<span class="text-xs font-body font-bold text-on-surface-variant/40 ml-1 uppercase">${t('dashboard.kpi.unit.times')}</span></p>
             </a>
           </div>
         </div>
 
-        <div class="bg-surface-container-lowest rounded-2xl p-6 shadow-ambient">
-           <h2 class="text-lg font-bold font-headline text-on-surface mb-6">${t('dashboard.alerts.title')}</h2>
-           <div class="space-y-4">
-              <div class="flex gap-4 items-start">
-                <div class="w-2 h-2 rounded-full bg-error mt-2"></div>
-                <div>
-                  <p class="text-sm font-semibold text-on-surface">${t('dashboard.alerts.stockWarning')}</p>
-                  <p class="text-xs text-on-surface-variant mt-1">${t('dashboard.alerts.stockDesc')}</p>
-                  <p class="text-xs text-on-surface-variant/70 mt-1">${t('dashboard.alerts.time10m')}</p>
+        <div class="bg-surface-container-lowest rounded-3xl p-6 md:p-8 shadow-ambient border border-outline-variant/5">
+           <h2 class="text-lg font-black font-headline text-on-surface uppercase tracking-tight mb-8">${t('dashboard.alerts.title')}</h2>
+           <div class="space-y-6">
+              <div class="flex gap-5 items-start group">
+                <div class="w-1.5 h-1.5 rounded-full bg-error mt-2 shadow-[0_0_10px_rgba(239,68,68,0.5)]"></div>
+                <div class="flex-1">
+                  <p class="text-sm font-black text-on-surface leading-none">${t('dashboard.alerts.stockWarning')}</p>
+                  <p class="text-[11px] text-on-surface-variant/60 mt-2 font-medium leading-relaxed truncate-multiline">${t('dashboard.alerts.stockDesc')}</p>
+                  <p class="text-[10px] font-black text-error/50 mt-2 uppercase tracking-tighter">${t('dashboard.alerts.time10m')}</p>
                 </div>
               </div>
-              <div class="flex gap-4 items-start">
-                <div class="w-2 h-2 rounded-full bg-primary mt-2"></div>
-                <div>
-                  <p class="text-sm font-semibold text-on-surface">${t('dashboard.alerts.plotterDone')}</p>
-                  <p class="text-xs text-on-surface-variant mt-1">${t('dashboard.alerts.plotterDesc')}</p>
-                  <p class="text-xs text-on-surface-variant/70 mt-1">${t('dashboard.alerts.time1h')}</p>
+              <div class="flex gap-5 items-start group">
+                <div class="w-1.5 h-1.5 rounded-full bg-primary mt-2 shadow-[0_0_10px_rgba(42,92,255,0.5)]"></div>
+                <div class="flex-1">
+                  <p class="text-sm font-black text-on-surface leading-none">${t('dashboard.alerts.plotterDone')}</p>
+                  <p class="text-[11px] text-on-surface-variant/60 mt-2 font-medium leading-relaxed truncate-multiline">${t('dashboard.alerts.plotterDesc')}</p>
+                  <p class="text-[10px] font-black text-primary/50 mt-2 uppercase tracking-tighter">${t('dashboard.alerts.time1h')}</p>
                 </div>
               </div>
            </div>
@@ -73,63 +79,68 @@ export function dashboardView() {
       </div>
 
       <!-- Snapshot Comparison Section -->
-      <div class="bg-surface-container-lowest rounded-2xl p-6 shadow-ambient border border-outline-variant/10">
-         <h2 class="text-lg font-bold font-headline text-on-surface mb-6">${t('dashboard.event.title')}</h2>
-         <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            <div class="grid grid-cols-2 gap-4">
+      <div class="bg-surface-container-lowest rounded-3xl p-6 md:p-8 shadow-ambient border border-outline-variant/5">
+         <div class="flex items-center gap-3 mb-8">
+            <span class="w-1.5 h-6 bg-tertiary-fixed text-on-tertiary-fixed-variant rounded-full flex items-center justify-center font-black text-[10px]">!</span>
+            <h2 class="text-lg md:text-xl font-black font-headline text-on-surface uppercase tracking-tight">${t('dashboard.event.title')}</h2>
+         </div>
+         <div class="grid grid-cols-1 xl:grid-cols-2 gap-10">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <!-- Before -->
-              <div class="space-y-2">
+              <div class="space-y-3">
                 <div class="flex justify-between items-center">
-                  <p class="text-[10px] font-black text-on-surface-variant uppercase tracking-widest">${t('dashboard.event.before')}</p>
-                  <span class="text-[9px] font-bold text-on-surface-variant/60">14:20:12</span>
+                  <p class="text-[10px] font-black text-on-surface-variant/40 uppercase tracking-widest">${t('dashboard.event.before')}</p>
+                  <span class="text-[9px] font-bold text-on-surface-variant/40 font-mono tracking-tighter">14:20:12</span>
                 </div>
-                <div class="relative rounded-xl overflow-hidden aspect-video bg-slate-900 border border-outline-variant/15 shadow-sm">
-                  <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuDtMZassIruwSIl4hWwBmjYEOSwe1xMAC_XRikFg9OzgTZstQWMkKoYWh20Tw7j2MOjq4rZYJNg8iLbRGQ14bAx7IszNdKDc7sj2lJoBZoctJv86ndI7AojpG3THEGflq3iahUyi493z84mr7PFWnlmkmfgyclz0lBtfKmHvNkoiXPLHMfiuWFK9QrOraNv5aJ5XqtHhJa7aOKxg3zzNOQGqP8zJQF-GdXegy0EUiUVGsStosmOXjLjMGfYUAVhLENOfnYnfwhwInw" class="w-full h-full object-cover opacity-80">
+                <div class="relative rounded-2xl overflow-hidden aspect-video bg-slate-900 border border-outline-variant/10 shadow-inner group">
+                  <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuDtMZassIruwSIl4hWwBmjYEOSwe1xMAC_XRikFg9OzgTZstQWMkKoYWh20Tw7j2MOjq4rZYJNg8iLbRGQ14bAx7IszNdKDc7sj2lJoBZoctJv86ndI7AojpG3THEGflq3iahUyi493z84mr7PFWnlmkmfgyclz0lBtfKmHvNkoiXPLHMfiuWFK9QrOraNv5aJ5XqtHhJa7aOKxg3zzNOQGqP8zJQF-GdXegy0EUiUVGsStosmOXjLjMGfYUAVhLENOfnYnfwhwInw" class="w-full h-full object-cover opacity-70 group-hover:scale-110 transition-transform duration-1000">
                 </div>
               </div>
               <!-- After -->
-              <div class="space-y-2">
+              <div class="space-y-3">
                 <div class="flex justify-between items-center">
-                  <p class="text-[10px] font-black text-on-surface-variant uppercase tracking-widest">${t('dashboard.event.after')}</p>
-                  <span class="text-[9px] font-bold text-on-surface-variant/60">14:21:45</span>
+                  <p class="text-[10px] font-black text-on-surface-variant/40 uppercase tracking-widest">${t('dashboard.event.after')}</p>
+                  <span class="text-[9px] font-bold text-on-surface-variant/40 font-mono tracking-tighter">14:21:45</span>
                 </div>
-                <div class="relative rounded-xl overflow-hidden aspect-video bg-slate-900 border border-outline-variant/15 shadow-sm">
-                  <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuCe_1-m2fig1SazbfaDr-WUGmCa_JntCWGqeVYpQfgLTuHHmZyn3AFGuIIaorKtTd-fKQd3xN1fk2ln0WmaNpV7JetALibCRV3jRRADxazpGxnzEmglHo3PLk_bhLD_K4ahpsVBDAq2IkOCSTwlo1HgfF7gRQ5sCl477o5PSOewt5KTK8v8s2Yi-3IrdHKadhfFJQ3-N7RgJYPYpOAn9BMQcaPe2ScZAAdgPVCstvd4ZJo7bbiK0xL2_A17X2X4zctZC0ETHsarzTM" class="w-full h-full object-cover opacity-80">
-                  <div class="absolute inset-0 flex items-center justify-center">
-                     <div class="bg-error/90 text-on-error px-3 py-1 rounded-full text-[10px] font-black shadow-lg animate-pulse ring-4 ring-error/20">-2 Units</div>
+                <div class="relative rounded-2xl overflow-hidden aspect-video bg-slate-900 border border-outline-variant/10 shadow-inner group">
+                  <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuCe_1-m2fig1SazbfaDr-WUGmCa_JntCWGqeVYpQfgLTuHHmZyn3AFGuIIaorKtTd-fKQd3xN1fk2ln0WmaNpV7JetALibCRV3jRRADxazpGxnzEmglHo3PLk_bhLD_K4ahpsVBDAq2IkOCSTwlo1HgfF7gRQ5sCl477o5PSOewt5KTK8v8s2Yi-3IrdHKadhfFJQ3-N7RgJYPYpOAn9BMQcaPe2ScZAAdgPVCstvd4ZJo7bbiK0xL2_A17X2X4zctZC0ETHsarzTM" class="w-full h-full object-cover opacity-70 group-hover:scale-110 transition-transform duration-1000">
+                  <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                     <div class="bg-error/90 text-on-error px-4 py-1.5 rounded-full text-[10px] font-black shadow-2xl shadow-error/40 animate-bounce ring-4 ring-error/20">-2 Units</div>
                   </div>
                 </div>
               </div>
             </div>
 
             <div class="flex flex-col justify-center">
-               <div class="bg-surface-container-low rounded-2xl p-5 border border-outline-variant/10">
-                  <div class="flex justify-between items-center mb-4 pb-4 border-b border-outline-variant/10">
-                     <div class="flex items-center gap-2">
-                        <span class="material-symbols-outlined text-primary text-sm">location_on</span>
-                        <span class="text-xs font-black text-on-surface uppercase tracking-widest">A Zone / Sec-3</span>
+               <div class="bg-surface-container-low/50 rounded-3xl p-6 md:p-8 border border-outline-variant/10 relative overflow-hidden group">
+                  <div class="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 transition-transform duration-700 group-hover:scale-150"></div>
+                  
+                  <div class="flex flex-wrap justify-between items-center gap-4 mb-8 pb-6 border-b border-outline-variant/10 relative z-10">
+                     <div class="flex items-center gap-3">
+                        <span class="material-symbols-outlined text-primary text-xl">location_on</span>
+                        <span class="text-[11px] font-black text-on-surface uppercase tracking-widest">A Zone / Section-3</span>
                      </div>
-                     <span class="px-2 py-0.5 bg-primary/10 text-primary text-[10px] font-black rounded uppercase">${t('area.detail.estPicking')}</span>
+                     <span class="px-3 py-1 bg-primary/10 text-primary text-[9px] font-black rounded-full uppercase tracking-widest border border-primary/10 shadow-sm">${t('area.detail.estPicking')}</span>
                   </div>
                   
-                  <div class="space-y-4">
-                     <div class="flex items-center justify-between">
-                        <div>
-                           <p class="text-xs font-bold text-on-surface">Tylenol 500mg</p>
-                           <p class="text-[10px] text-on-surface-variant font-mono">SKU-1002</p>
+                  <div class="space-y-6 relative z-10">
+                     <div class="flex items-center justify-between gap-4">
+                        <div class="min-w-0">
+                           <p class="text-sm md:text-base font-black text-on-surface truncate pr-2">Tylenol 500mg Extra Strength</p>
+                           <p class="text-[10px] text-on-surface-variant/40 font-black mt-1 uppercase tracking-tighter font-mono">SKU ID: 100204-TR</p>
                         </div>
-                        <div class="text-right">
-                           <div class="flex items-center gap-2 justify-end">
-                              <span class="text-xs text-on-surface-variant line-through">12</span>
-                              <span class="material-symbols-outlined text-xs text-on-surface-variant">arrow_forward</span>
-                              <span class="text-sm font-black text-error">10</span>
+                        <div class="text-right flex-shrink-0">
+                           <div class="flex items-center gap-2 justify-end mb-1">
+                              <span class="text-xs font-bold text-on-surface-variant/40 line-through">12</span>
+                              <span class="material-symbols-outlined text-xs text-on-surface-variant/20">trending_flat</span>
+                              <span class="text-lg font-black text-error headline tracking-tighter">10</span>
                            </div>
-                           <p class="text-[10px] font-black text-error/80 mt-0.5">-2 ${t('dashboard.kpi.unit.count')}</p>
+                           <p class="text-[10px] font-black text-error/60 uppercase tracking-widest">-2 ${t('dashboard.kpi.unit.count')}</p>
                         </div>
                      </div>
                   </div>
 
-                  <button class="w-full mt-6 py-2.5 rounded-lg bg-surface-container-highest text-on-surface text-[10px] font-black uppercase tracking-widest hover:bg-surface-container-high transition-colors">
+                  <button class="w-full mt-10 py-3.5 rounded-2xl bg-surface-container-highest/50 text-on-surface-variant text-[10px] font-black uppercase tracking-widest hover:bg-primary hover:text-on-primary hover:shadow-lg hover:shadow-primary/20 transition-all border border-outline-variant/10 hover:border-transparent">
                      ${t('ai.viewAllLogs')}
                   </button>
                </div>

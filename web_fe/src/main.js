@@ -1,5 +1,6 @@
 import './index.css';
 import { router } from './core/router.js';
+import { initLayoutEvents } from './components/common/layout.js';
 import { store } from './store/index.js';
 import { i18n } from './core/i18n.js';
 
@@ -121,6 +122,9 @@ const initTheme = () => {
 };
 initTheme();
 store.subscribe(initTheme);
+
+// Initialize Layout Events
+initLayoutEvents();
 
 // Initialize Router
 router.init();
