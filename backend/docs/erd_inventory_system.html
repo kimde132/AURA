@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>재고 자율 운영 시스템 — ERD</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; background: #f5f4f0; color: #2c2c2a; overflow: hidden; }
+
+header {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+  background: #fff; border-bottom: 1px solid #e0dfd8;
+  padding: 10px 20px; display: flex; align-items: center; gap: 12px; height: 48px;
+}
+header h1 { font-size: 14px; font-weight: 600; color: #2c2c2a; white-space: nowrap; }
+header .sub { font-size: 12px; color: #999; }
+
+.controls { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.btn {
+  border: 1px solid #d3d1c7; background: #fff; border-radius: 6px;
+  padding: 4px 12px; font-size: 13px; cursor: pointer; color: #444;
+  font-family: inherit;
+}
+.btn:hover { background: #f1efe8; }
+#zoom-label { font-size: 13px; color: #555; min-width: 46px; text-align: center; }
+
+#canvas-wrap {
+  position: fixed; top: 48px; left: 0; right: 0; bottom: 0;
+  overflow: hidden; cursor: grab;
+}
+#canvas-wrap.grabbing { cursor: grabbing; }
+
+#mover {
+  position: absolute; top: 0; left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+#erd-box { padding: 40px; }
+
+.legend {
+  position: fixed; bottom: 16px; left: 16px; z-index: 200;
+  background: rgba(255,255,255,0.95); border: 1px solid #e0dfd8;
+  border-radius: 10px; padding: 10px 14px;
+  display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #555;
+}
+.legend b { font-size: 12px; color: #333; margin-bottom: 2px; }
+.li { display: flex; align-items: center; gap: 7px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+#loading {
+  position: fixed; top: 48px; left: 0; right: 0; bottom: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 14px; color: #888; background: #f5f4f0; z-index: 300;
+}
+
+.hint {
+  position: fixed; bottom: 16px; right: 16px; z-index: 200;
+  font-size: 11px; color: #aaa; text-align: right; line-height: 1.8;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AI 비전 기반 재고 자율 운영 시스템 — ERD 초안</h1>
+  <span class="sub">17 tables</span>
+  <div class="controls">
+    <button class="btn" id="btn-out">－</button>
+    <span id="zoom-label">100%</span>
+    <button class="btn" id="btn-in">＋</button>
+    <button class="btn" id="btn-reset">1:1</button>
+    <button class="btn" id="btn-fit">화면 맞춤</button>
+  </div>
+</header>
+
+<div id="loading">ERD 렌더링 중…</div>
+
+<div id="canvas-wrap">
+  <div id="mover">
+    <div id="erd-box"></div>
+  </div>
+</div>
+
+<div class="legend">
+  <b>도메인</b>
+  <div class="li"><span class="dot" style="background:#7F77DD"></span>마스터 / 공간</div>
+  <div class="li"><span class="dot" style="background:#1D9E75"></span>재고 · 유통기한</div>
+  <div class="li"><span class="dot" style="background:#D85A30"></span>이벤트 · AI</div>
+  <div class="li"><span class="dot" style="background:#378ADD"></span>알림 · 발주</div>
+  <div class="li"><span class="dot" style="background:#888780"></span>계정 · 권한</div>
+</div>
+
+<div class="hint">
+  휠: 줌 &nbsp;|&nbsp; 드래그: 이동 &nbsp;|&nbsp; 키보드: +/- 줌, 0 맞춤, 방향키 이동
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+var DIAGRAM = [
+  'erDiagram',
+  '  ZONE {',
+  '    string zone_id PK',
+  '    string zone_name',
+  '    string physical_coords',
+  '    string description',
+  '  }',
+  '  CAMERA {',
+  '    string camera_id PK',
+  '    string camera_type',
+  '    string location',
+  '    string status',
+  '  }',
+  '  CAMERA_ROI_MAPPING {',
+  '    string mapping_id PK',
+  '    string camera_id FK',
+  '    string zone_id FK',
+  '    string roi_coords',
+  '  }',
+  '  SKU {',
+  '    string sku_id PK',
+  '    string sku_name',
+  '    int safety_stock',
+  '    int current_qty',
+  '    bool is_isolated',
+  '    string expiry_risk_level',
+  '    timestamp updated_at',
+  '  }',
+  '  SECTION {',
+  '    string section_id PK',
+  '    string zone_id FK',
+  '    string shelf_name',
+  '    string position_info',
+  '  }',
+  '  SKU_SECTION {',
+  '    string id PK',
+  '    string sku_id FK',
+  '    string section_id FK',
+  '    int quantity',
+  '    timestamp updated_at',
+  '  }',
+  '  EXPIRY_RECORD {',
+  '    string expiry_id PK',
+  '    string sku_id FK',
+  '    string section_id FK',
+  '    date expiry_date',
+  '    float ocr_confidence',
+  '    string review_status',
+  '    timestamp recognized_at',
+  '  }',
+  '  ACCESS_EVENT {',
+  '    string event_id PK',
+  '    string zone_id FK',
+  '    string camera_id FK',
+  '    string person_track_id',
+  '    timestamp entered_at',
+  '    timestamp exited_at',
+  '    string event_status',
+  '  }',
+  '  INVENTORY_SNAPSHOT {',
+  '    string snapshot_id PK',
+  '    string event_id FK',
+  '    string section_id FK',
+  '    string timing',
+  '    int quantity',
+  '    timestamp taken_at',
+  '    string s3_image_url',
+  '  }',
+  '  PICKING_EVENT {',
+  '    string pick_id PK',
+  '    string event_id FK',
+  '    string sku_id FK',
+  '    string section_id FK',
+  '    string action_type',
+  '    int qty_before',
+  '    int qty_after',
+  '    int delta',
+  '    bool fefo_compliant',
+  '    timestamp occurred_at',
+  '  }',
+  '  FEFO_VIOLATION {',
+  '    string violation_id PK',
+  '    string pick_id FK',
+  '    string sku_id FK',
+  '    string zone_id FK',
+  '    string older_expiry_id FK',
+  '    string newer_expiry_id FK',
+  '    timestamp detected_at',
+  '  }',
+  '  ALERT {',
+  '    string alert_id PK',
+  '    string alert_type',
+  '    string ref_id',
+  '    string ref_type',
+  '    string status',
+  '    timestamp created_at',
+  '  }',
+  '  AI_INFERENCE_LOG {',
+  '    string log_id PK',
+  '    string camera_id FK',
+  '    string event_id FK',
+  '    string model_type',
+  '    float confidence_score',
+  '    float fps',
+  '    float latency_ms',
+  '    timestamp logged_at',
+  '  }',
+  '  DEVICE_TELEMETRY {',
+  '    string telemetry_id PK',
+  '    string device_id',
+  '    string device_type',
+  '    float cpu_temp',
+  '    float gpu_temp',
+  '    float memory_usage',
+  '    string status',
+  '    timestamp recorded_at',
+  '  }',
+  '  PURCHASE_ORDER {',
+  '    string order_id PK',
+  '    string sku_id FK',
+  '    string requested_by FK',
+  '    int order_qty',
+  '    string status',
+  '    timestamp created_at',
+  '    timestamp approved_at',
+  '  }',
+  '  USER {',
+  '    string user_id PK',
+  '    string username',
+  '    string display_name',
+  '    string email',
+  '    string password_hash',
+  '    string role',
+  '    bool is_active',
+  '    bool force_pw_change',
+  '    timestamp created_at',
+  '  }',
+  '  USER_ZONE_PERMISSION {',
+  '    string perm_id PK',
+  '    string user_id FK',
+  '    string zone_id FK',
+  '    timestamp granted_at',
+  '    string granted_by FK',
+  '  }',
+  '  ZONE ||--o{ CAMERA_ROI_MAPPING : covers',
+  '  CAMERA ||--o{ CAMERA_ROI_MAPPING : maps',
+  '  ZONE ||--o{ SECTION : contains',
+  '  ZONE ||--o{ ACCESS_EVENT : triggers',
+  '  SECTION ||--o{ SKU_SECTION : holds',
+  '  SKU ||--o{ SKU_SECTION : placed_in',
+  '  SKU ||--o{ EXPIRY_RECORD : has',
+  '  SKU ||--o{ PICKING_EVENT : involved_in',
+  '  SECTION ||--o{ EXPIRY_RECORD : stored_in',
+  '  SECTION ||--o{ INVENTORY_SNAPSHOT : captured',
+  '  SECTION ||--o{ PICKING_EVENT : occurred_at',
+  '  ACCESS_EVENT ||--o{ INVENTORY_SNAPSHOT : generates',
+  '  ACCESS_EVENT ||--o{ PICKING_EVENT : results_in',
+  '  ACCESS_EVENT ||--o{ AI_INFERENCE_LOG : logged_by',
+  '  PICKING_EVENT ||--o| FEFO_VIOLATION : may_cause',
+  '  CAMERA ||--o{ AI_INFERENCE_LOG : produces',
+  '  SKU ||--o{ PURCHASE_ORDER : ordered',
+  '  USER ||--o{ PURCHASE_ORDER : requests',
+  '  USER ||--o{ USER_ZONE_PERMISSION : granted',
+  '  ZONE ||--o{ USER_ZONE_PERMISSION : restricted_to'
+].join('\n');
+
+// ── zoom / pan state ───────────────────────
+var scale = 1, tx = 0, ty = 0;
+var wrap   = document.getElementById('canvas-wrap');
+var mover  = document.getElementById('mover');
+var zlabel = document.getElementById('zoom-label');
+
+function applyT() {
+  mover.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')';
+  zlabel.textContent = Math.round(scale * 100) + '%';
+}
+
+function fitDiagram() {
+  var svgEl = mover.querySelector('svg');
+  if (!svgEl) return;
+  var wW = wrap.clientWidth, wH = wrap.clientHeight;
+  var dW = svgEl.scrollWidth + 80, dH = svgEl.scrollHeight + 80;
+  scale = Math.min(wW / dW, wH / dH);
+  tx = (wW - dW * scale) / 2;
+  ty = Math.max((wH - dH * scale) / 2, 20);
+  applyT();
+}
+
+// ── render ─────────────────────────────────
+mermaid.initialize({
+  startOnLoad: false,
+  theme: 'default',
+  er: { useMaxWidth: false, diagramPadding: 30, minEntityWidth: 160, entityPadding: 14 }
+});
+
+mermaid.render('the-erd', DIAGRAM).then(function(result) {
+  document.getElementById('erd-box').innerHTML = result.svg;
+  document.getElementById('loading').style.display = 'none';
+
+  // round entity corners
+  document.querySelectorAll('#erd-box svg .node').forEach(function(node) {
+    var fp = node.querySelector('path[d]');
+    if (!fp) return;
+    var nums = fp.getAttribute('d').match(/-?[\d.]+/g);
+    if (!nums || nums.length < 8) return;
+    nums = nums.map(Number);
+    var xs = [nums[0],nums[2],nums[4],nums[6]];
+    var ys = [nums[1],nums[3],nums[5],nums[7]];
+    var x=Math.min.apply(null,xs), y=Math.min.apply(null,ys);
+    var w=Math.max.apply(null,xs)-x, h=Math.max.apply(null,ys)-y;
+    var rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+    rect.setAttribute('x',x); rect.setAttribute('y',y);
+    rect.setAttribute('width',w); rect.setAttribute('height',h);
+    rect.setAttribute('rx','8');
+    ['fill','stroke','stroke-width','class','style'].forEach(function(a) {
+      if (fp.hasAttribute(a)) rect.setAttribute(a, fp.getAttribute(a));
+    });
+    fp.replaceWith(rect);
+  });
+
+  fitDiagram();
+  bindControls();
+
+}).catch(function(e) {
+  document.getElementById('loading').textContent = '렌더링 오류: ' + e.message;
+  console.error(e);
+});
+
+// ── bind controls (after render) ──────────
+function bindControls() {
+  document.getElementById('btn-in').onclick = function() {
+    scale = Math.min(scale * 1.25, 5); applyT();
+  };
+  document.getElementById('btn-out').onclick = function() {
+    scale = Math.max(scale / 1.25, 0.08); applyT();
+  };
+  document.getElementById('btn-reset').onclick = function() {
+    scale = 1; tx = 40; ty = 40; applyT();
+  };
+  document.getElementById('btn-fit').onclick = fitDiagram;
+
+  // wheel zoom toward cursor
+  wrap.addEventListener('wheel', function(e) {
+    e.preventDefault();
+    var r = wrap.getBoundingClientRect();
+    var mx = e.clientX - r.left, my = e.clientY - r.top;
+    var factor = e.deltaY < 0 ? 1.1 : 0.9;
+    var ns = Math.min(Math.max(scale * factor, 0.08), 5);
+    tx = mx - (mx - tx) * (ns / scale);
+    ty = my - (my - ty) * (ns / scale);
+    scale = ns;
+    applyT();
+  }, { passive: false });
+
+  // drag pan
+  var dragging = false, sx, sy, stx, sty;
+  wrap.addEventListener('mousedown', function(e) {
+    if (e.button !== 0) return;
+    dragging = true; sx = e.clientX; sy = e.clientY; stx = tx; sty = ty;
+    wrap.classList.add('grabbing');
+  });
+  window.addEventListener('mousemove', function(e) {
+    if (!dragging) return;
+    tx = stx + (e.clientX - sx);
+    ty = sty + (e.clientY - sy);
+    applyT();
+  });
+  window.addEventListener('mouseup', function() {
+    dragging = false; wrap.classList.remove('grabbing');
+  });
+
+  // touch
+  var lastDist = null;
+  wrap.addEventListener('touchstart', function(e) {
+    if (e.touches.length === 1) {
+      dragging = true; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+      stx = tx; sty = ty;
+    }
+  }, { passive: true });
+  wrap.addEventListener('touchmove', function(e) {
+    if (e.touches.length === 1 && dragging) {
+      tx = stx + (e.touches[0].clientX - sx);
+      ty = sty + (e.touches[0].clientY - sy);
+      applyT();
+    } else if (e.touches.length === 2) {
+      var dx = e.touches[0].clientX - e.touches[1].clientX;
+      var dy = e.touches[0].clientY - e.touches[1].clientY;
+      var dist = Math.sqrt(dx*dx + dy*dy);
+      if (lastDist) { scale = Math.min(Math.max(scale*(dist/lastDist),0.08),5); applyT(); }
+      lastDist = dist;
+    }
+  }, { passive: true });
+  wrap.addEventListener('touchend', function() { dragging = false; lastDist = null; });
+
+  // keyboard
+  window.addEventListener('keydown', function(e) {
+    var tag = document.activeElement.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (e.key === '+' || e.key === '=') { scale = Math.min(scale*1.2,5); applyT(); }
+    if (e.key === '-')                  { scale = Math.max(scale/1.2,0.08); applyT(); }
+    if (e.key === '0')                  { fitDiagram(); }
+    if (e.key === 'ArrowLeft')  { tx += 60; applyT(); }
+    if (e.key === 'ArrowRight') { tx -= 60; applyT(); }
+    if (e.key === 'ArrowUp')    { ty += 60; applyT(); }
+    if (e.key === 'ArrowDown')  { ty -= 60; applyT(); }
+  });
+}
+</script>
+</body>
+</html>
