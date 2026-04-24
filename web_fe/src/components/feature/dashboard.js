@@ -35,7 +35,7 @@ export function dashboardView() {
                <span class="w-1.5 h-6 bg-primary rounded-full"></span>
                <h2 class="text-lg md:text-xl font-black font-headline text-on-surface uppercase tracking-tight">${t('dashboard.area.title')}</h2>
             </div>
-            <button class="text-[11px] font-black text-primary uppercase tracking-widest hover:underline decoration-2 underline-offset-4">${t('dashboard.area.viewAll')}</button>
+            <!-- View All Button Removed -->
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <a href="#area-detail?zone=A" data-link class="block bg-surface-container-low/50 p-6 rounded-2xl hover:bg-surface-container-high transition-all border border-transparent hover:border-primary/20 group">
@@ -140,13 +140,77 @@ export function dashboardView() {
                      </div>
                   </div>
 
-                  <button class="w-full mt-10 py-3.5 rounded-2xl bg-surface-container-highest/50 text-on-surface-variant text-[10px] font-black uppercase tracking-widest hover:bg-primary hover:text-on-primary hover:shadow-lg hover:shadow-primary/20 transition-all border border-outline-variant/10 hover:border-transparent">
+                  <button data-action="open-log-modal" class="w-full mt-10 py-3.5 rounded-2xl bg-surface-container-highest/50 text-on-surface-variant text-[10px] font-black uppercase tracking-widest hover:bg-primary hover:text-on-primary hover:shadow-lg hover:shadow-primary/20 transition-all border border-outline-variant/10 hover:border-transparent">
                      ${t('ai.viewAllLogs')}
                   </button>
                </div>
             </div>
          </div>
       </div>
+
+      <!-- Log Modal -->
+      <div id="log-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-on-surface/40 backdrop-blur-sm opacity-0 pointer-events-none transition-all duration-300">
+         <div class="bg-surface-container-lowest w-full max-w-2xl rounded-3xl shadow-2xl border border-outline-variant/10 overflow-hidden scale-95 transition-transform duration-300">
+            <div class="px-8 py-6 border-b border-outline-variant/10 flex justify-between items-center bg-surface-container-low/30">
+               <div class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-primary">history</span>
+                  <h3 class="text-lg font-black font-headline text-on-surface uppercase tracking-tight">${t('ai.viewAllLogs')}</h3>
+               </div>
+               <button data-action="close-log-modal" class="w-8 h-8 rounded-full hover:bg-surface-container-high transition-colors flex items-center justify-center text-on-surface-variant">
+                  <span class="material-symbols-outlined">close</span>
+               </button>
+            </div>
+            <div class="p-8 max-h-[60vh] overflow-y-auto no-scrollbar space-y-4">
+               <!-- Mock Log Items -->
+               ${[1, 2, 3, 4, 5].map(i => `
+                  <div class="flex gap-4 p-4 rounded-2xl bg-surface-container-low/50 border border-outline-variant/5">
+                     <div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary flex-shrink-0">
+                        <span class="material-symbols-outlined text-lg">inventory_2</span>
+                     </div>
+                     <div class="flex-1 min-w-0">
+                        <div class="flex justify-between items-start mb-1">
+                           <p class="text-sm font-black text-on-surface truncate">Tylenol 500mg Picking Detected</p>
+                           <span class="text-[9px] font-bold text-on-surface-variant/40 font-mono">14:2${i}:12</span>
+                        </div>
+                        <p class="text-[11px] text-on-surface-variant/60 font-medium">Quantity changed from 12 to 10 in Section-3 (Zone A)</p>
+                     </div>
+                  </div>
+               `).join('')}
+            </div>
+            <div class="p-6 bg-surface-container-low/30 border-t border-outline-variant/10 flex justify-end">
+               <a href="#motion-analysis-logs" data-link data-action="close-log-modal" class="text-[10px] font-black text-primary uppercase tracking-widest hover:underline decoration-2 underline-offset-4">
+                  Go to Motion Analysis Logs →
+               </a>
+            </div>
+         </div>
+      </div>
     </div>
   `;
 }
+
+dashboardView.init = () => {
+    const root = document.getElementById('root');
+    const modal = document.getElementById('log-modal');
+    const modalContent = modal?.querySelector('div');
+
+    const openModal = () => {
+        modal.classList.remove('opacity-0', 'pointer-events-none');
+        modalContent.classList.remove('scale-95');
+        modalContent.classList.add('scale-100');
+    };
+
+    const closeModal = () => {
+        modal.classList.add('opacity-0', 'pointer-events-none');
+        modalContent.classList.remove('scale-100');
+        modalContent.classList.add('scale-95');
+    };
+
+    root.addEventListener('click', (e) => {
+        if (e.target.closest('[data-action="open-log-modal"]')) {
+            openModal();
+        }
+        if (e.target.closest('[data-action="close-log-modal"]') || (modal && e.target === modal)) {
+            closeModal();
+        }
+    });
+};

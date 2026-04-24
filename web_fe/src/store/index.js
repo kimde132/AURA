@@ -9,6 +9,10 @@ class Store {
       theme: localStorage.getItem('app_theme') || 'default',
       isAuthenticated: localStorage.getItem('auth_token') === 'mock-token',
       user: localStorage.getItem('auth_token') ? { role: 'Admin', email: 'admin@system.com' } : null,
+      notifications: [
+        { id: 1, type: 'inventory', message: 'Stock Low: Tylenol 500mg', time: '5m ago', read: false },
+        { id: 2, type: 'ai', message: 'Unauthorized access detected in Zone C', time: '12m ago', read: false }
+      ],
     };
     this.listeners = [];
   }

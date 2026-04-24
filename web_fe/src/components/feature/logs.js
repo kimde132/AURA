@@ -12,7 +12,7 @@ export function logsView() {
   ];
 
   const getIcon = (cat) => {
-    switch(cat) {
+    switch (cat) {
       case 'ai': return 'psychology';
       case 'hw': return 'settings_input_component';
       case 'sys': return 'dns';
@@ -85,10 +85,10 @@ export function logsView() {
             </thead>
             <tbody class="text-sm divide-y divide-outline-variant/5 font-medium">
               ${logs.map(log => {
-                const isError = log.level === 'error';
-                const isWarn = log.level === 'warn';
-                
-                return `
+    const isError = log.level === 'error';
+    const isWarn = log.level === 'warn';
+
+    return `
                   <tr class="group hover:bg-surface-container-low/50 transition-all ${isError ? 'bg-error/5' : ''}">
                     <td class="px-8 py-5 font-mono text-[11px] text-on-surface-variant/60">${log.time}</td>
                     <td class="px-8 py-5">
@@ -101,18 +101,18 @@ export function logsView() {
                     </td>
                     <td class="px-8 py-5">
                       <div class="text-on-surface font-bold leading-relaxed">${log.msg}</div>
-                      <div class="text-[10px] font-medium text-on-surface-variant/40 mt-1 uppercase tracking-tighter">Event ID: LOG-${Math.floor(Math.random()*10000)}</div>
+                      <div class="text-[10px] font-medium text-on-surface-variant/40 mt-1 uppercase tracking-tighter">Event ID: LOG-${Math.floor(Math.random() * 10000)}</div>
                     </td>
                     <td class="px-8 py-5 text-right">
-                      ${isError 
-                        ? `<span class="text-[9px] bg-error text-on-error px-2.5 py-1 rounded font-black uppercase tracking-widest shadow-sm shadow-error/20">Error</span>` 
-                        : isWarn
-                        ? `<span class="text-[9px] bg-amber-500 text-white px-2.5 py-1 rounded font-black uppercase tracking-widest">Warn</span>`
-                        : `<span class="text-[9px] bg-primary/10 text-primary px-2.5 py-1 rounded font-black uppercase tracking-widest">Info</span>`}
+                      ${isError
+        ? `<span class="text-[9px] bg-error text-on-error px-2.5 py-1 rounded font-black uppercase tracking-widest shadow-sm shadow-error/20">Error</span>`
+        : isWarn
+          ? `<span class="text-[9px] bg-amber-500 text-white px-2.5 py-1 rounded font-black uppercase tracking-widest">Warn</span>`
+          : `<span class="text-[9px] bg-primary/10 text-primary px-2.5 py-1 rounded font-black uppercase tracking-widest">Info</span>`}
                     </td>
                   </tr>
                 `;
-              }).join('')}
+  }).join('')}
             </tbody>
           </table>
         </div>

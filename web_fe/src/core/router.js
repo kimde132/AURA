@@ -9,6 +9,7 @@ import { motionAnalysisView } from '../components/feature/motion-analysis.js';
 import { statsComprehensiveView } from '../components/feature/stats-comprehensive.js';
 import { statsKpiView } from '../components/feature/stats-kpi.js';
 import { statsAiView } from '../components/feature/stats-ai.js';
+import { motionAnalysisLogsView } from '../components/feature/motion-analysis-logs.js';
 import { loginView } from '../components/feature/login.js';
 
 export const routes = {
@@ -17,6 +18,7 @@ export const routes = {
   'inventory': { titleKey: 'nav.inventory', render: inventoryView, depth: 1 },
   'expiry-tracking': { titleKey: 'nav.expiryTracking', render: expiryTrackingView, depth: 1 },
   'motion-analysis': { titleKey: 'nav.motionAnalysis', render: motionAnalysisView, depth: 1 },
+  'motion-analysis-logs': { titleKey: 'nav.motionAnalysis', render: motionAnalysisLogsView, depth: 2, parent: 'motion-analysis' },
   'stats-comprehensive': { titleKey: 'nav.statsComprehensive', render: statsComprehensiveView, depth: 1, parent: 'stats' },
   'stats-kpi': { titleKey: 'nav.statsKpi', render: statsKpiView, depth: 1, parent: 'stats' },
   'stats-ai': { titleKey: 'nav.statsAi', render: statsAiView, depth: 1, parent: 'stats' },
