@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>재고 자율 운영 시스템 — MySQL ERD</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; background: #f5f4f0; overflow: hidden; }
+
+header {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+  background: #fff; border-bottom: 1px solid #e0dfd8;
+  padding: 0 20px; display: flex; align-items: center; gap: 12px; height: 48px;
+}
+header h1 { font-size: 14px; font-weight: 600; color: #2c2c2a; white-space: nowrap; }
+.badge {
+  font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 5px;
+  background: #e6f1fb; color: #0c447c; border: 1px solid #85b7eb; white-space: nowrap;
+}
+.controls { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.btn {
+  border: 1px solid #d3d1c7; background: #fff; border-radius: 6px;
+  padding: 4px 12px; font-size: 13px; cursor: pointer; color: #444; font-family: inherit;
+}
+.btn:hover { background: #f1efe8; }
+#zoom-label { font-size: 13px; color: #555; min-width: 46px; text-align: center; }
+
+#canvas-wrap {
+  position: fixed; top: 48px; left: 0; right: 0; bottom: 0;
+  overflow: hidden; cursor: grab;
+}
+#canvas-wrap.grabbing { cursor: grabbing; }
+#mover { position: absolute; top: 0; left: 0; transform-origin: 0 0; will-change: transform; padding: 40px; }
+
+.legend {
+  position: fixed; bottom: 16px; left: 16px; z-index: 200;
+  background: rgba(255,255,255,0.95); border: 1px solid #e0dfd8; border-radius: 10px;
+  padding: 10px 14px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #555;
+}
+.legend b { font-size: 12px; color: #333; margin-bottom: 2px; }
+.li { display: flex; align-items: center; gap: 7px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+
+.hierarchy {
+  position: fixed; bottom: 16px; right: 16px; z-index: 200;
+  background: rgba(255,255,255,0.95); border: 1px solid #e0dfd8; border-radius: 10px;
+  padding: 10px 14px; font-size: 12px; color: #555; line-height: 2;
+}
+.hierarchy b { font-size: 12px; color: #333; display: block; margin-bottom: 4px; }
+
+#loading {
+  position: fixed; top: 48px; left: 0; right: 0; bottom: 0; z-index: 300;
+  background: #f5f4f0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px; font-size: 14px; color: #888;
+}
+.bar { width: 180px; height: 3px; background: #e0dfd8; border-radius: 2px; overflow: hidden; }
+.bar-fill { height: 100%; background: #378ADD; border-radius: 2px; animation: prog 1.2s ease-in-out infinite; }
+@keyframes prog { 0%{width:10%} 60%{width:80%} 100%{width:95%} }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AI 비전 기반 재고 자율 운영 시스템 — MySQL ERD v3</h1>
+  <span class="badge">12 tables</span>
+  <div class="controls">
+    <button class="btn" id="btn-out">－</button>
+    <span id="zoom-label">100%</span>
+    <button class="btn" id="btn-in">＋</button>
+    <button class="btn" id="btn-reset">1:1</button>
+    <button class="btn" id="btn-fit">화면 맞춤</button>
+  </div>
+</header>
+
+<div id="loading">
+  <span>ERD 렌더링 중…</span>
+  <div class="bar"><div class="bar-fill"></div></div>
+</div>
+
+<div id="canvas-wrap">
+  <div id="mover">
+    <div id="erd-box"></div>
+  </div>
+</div>
+
+<div class="legend">
+  <b>도메인</b>
+  <div class="li"><span class="dot" style="background:#7F77DD"></span>공간 마스터</div>
+  <div class="li"><span class="dot" style="background:#1D9E75"></span>재고</div>
+  <div class="li"><span class="dot" style="background:#378ADD"></span>발주</div>
+  <div class="li"><span class="dot" style="background:#888780"></span>계정 · 권한</div>
+</div>
+
+<div class="hierarchy">
+  <b>공간 계층 구조</b>
+  ZONE<br>
+  &nbsp;└─ SECTION<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ RACK<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ ROI<br>
+  &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ ROI_CELL (row × col)
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+var SRC = [
+'erDiagram',
+
+'  ZONE {',
+'    string zone_id PK',
+'    string zone_name',
+'    string physical_coords',
+'    string description',
+'  }',
+
+'  CAMERA {',
+'    string camera_id PK',
+'    string camera_type',
+'    string location',
+'    string status',
+'  }',
+
+'  CAMERA_ROI_MAPPING {',
+'    string mapping_id PK',
+'    string camera_id FK',
+'    string zone_id FK',
+'    string roi_coords',
+'  }',
+
+'  SECTION {',
+'    string section_id PK',
+'    string zone_id FK',
+'    string section_name',
+'    string description',
+'  }',
+
+'  RACK {',
+'    string rack_id PK',
+'    string section_id FK',
+'    string rack_name',
+'    int total_rows',
+'    int total_cols',
+'    string description',
+'  }',
+
+'  ROI {',
+'    string roi_id PK',
+'    string rack_id FK',
+'    string roi_name',
+'    string roi_coords',
+'    string roi_type',
+'  }',
+
+'  ROI_CELL {',
+'    string cell_id PK',
+'    string roi_id FK',
+'    int row',
+'    int col',
+'    string assigned_sku_id FK',
+'    string cell_name',
+'  }',
+
+'  SKU {',
+'    string sku_id PK',
+'    string sku_name',
+'    int safety_stock',
+'    int current_qty',
+'    bool is_isolated',
+'    string expiry_risk_level',
+'    timestamp updated_at',
+'  }',
+
+'  SKU_SECTION {',
+'    string id PK',
+'    string sku_id FK',
+'    string section_id FK',
+'    int quantity',
+'    timestamp updated_at',
+'  }',
+
+'  PURCHASE_ORDER {',
+'    string order_id PK',
+'    string sku_id FK',
+'    string requested_by FK',
+'    int order_qty',
+'    string status',
+'    timestamp created_at',
+'    timestamp approved_at',
+'  }',
+
+'  USER {',
+'    string user_id PK',
+'    string username',
+'    string display_name',
+'    string email',
+'    string password_hash',
+'    string role',
+'    bool is_active',
+'    bool force_pw_change',
+'    timestamp created_at',
+'  }',
+
+'  USER_ZONE_PERMISSION {',
+'    string perm_id PK',
+'    string user_id FK',
+'    string zone_id FK',
+'    timestamp granted_at',
+'    string granted_by FK',
+'  }',
+
+'  ZONE ||--o{ CAMERA_ROI_MAPPING : covers',
+'  CAMERA ||--o{ CAMERA_ROI_MAPPING : maps',
+'  ZONE ||--o{ SECTION : contains',
+'  SECTION ||--o{ RACK : has',
+'  RACK ||--o{ ROI : has',
+'  ROI ||--o{ ROI_CELL : divided_into',
+'  SKU ||--o| ROI_CELL : assigned_to',
+'  SECTION ||--o{ SKU_SECTION : holds',
+'  SKU ||--o{ SKU_SECTION : placed_in',
+'  SKU ||--o{ PURCHASE_ORDER : ordered',
+'  USER ||--o{ PURCHASE_ORDER : requests',
+'  USER ||--o{ USER_ZONE_PERMISSION : granted',
+'  ZONE ||--o{ USER_ZONE_PERMISSION : restricted_to'
+].join('\n');
+
+var scale=1, tx=0, ty=0;
+var wrap=document.getElementById('canvas-wrap');
+var mover=document.getElementById('mover');
+var zlabel=document.getElementById('zoom-label');
+
+function applyT(){
+  mover.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')';
+  zlabel.textContent=Math.round(scale*100)+'%';
+}
+function fitDiagram(){
+  var svg=mover.querySelector('svg');
+  if(!svg)return;
+  var wW=wrap.clientWidth, wH=wrap.clientHeight;
+  var dW=svg.scrollWidth+80, dH=svg.scrollHeight+80;
+  scale=Math.min(wW/dW, wH/dH);
+  tx=(wW-dW*scale)/2;
+  ty=Math.max((wH-dH*scale)/2, 20);
+  applyT();
+}
+
+mermaid.initialize({
+  startOnLoad:false, theme:'default',
+  er:{ useMaxWidth:false, diagramPadding:30, minEntityWidth:160, entityPadding:14 }
+});
+
+mermaid.render('the-erd', SRC).then(function(res){
+  document.getElementById('erd-box').innerHTML = res.svg;
+  document.querySelectorAll('#erd-box svg .node').forEach(function(node){
+    var fp=node.querySelector('path[d]');
+    if(!fp)return;
+    var nums=(fp.getAttribute('d')||'').match(/-?[\d.]+/g);
+    if(!nums||nums.length<8)return;
+    nums=nums.map(Number);
+    var xs=[nums[0],nums[2],nums[4],nums[6]], ys=[nums[1],nums[3],nums[5],nums[7]];
+    var x=Math.min.apply(null,xs), y=Math.min.apply(null,ys);
+    var w=Math.max.apply(null,xs)-x, h=Math.max.apply(null,ys)-y;
+    var r=document.createElementNS('http://www.w3.org/2000/svg','rect');
+    r.setAttribute('x',x); r.setAttribute('y',y);
+    r.setAttribute('width',w); r.setAttribute('height',h); r.setAttribute('rx','8');
+    ['fill','stroke','stroke-width','class','style'].forEach(function(a){
+      if(fp.hasAttribute(a))r.setAttribute(a,fp.getAttribute(a));
+    });
+    fp.replaceWith(r);
+  });
+  document.getElementById('loading').style.display='none';
+  fitDiagram();
+  bindControls();
+}).catch(function(e){
+  document.getElementById('loading').textContent='렌더링 오류: '+e.message;
+  console.error(e);
+});
+
+function bindControls(){
+  document.getElementById('btn-in').onclick=function(){scale=Math.min(scale*1.25,5);applyT();};
+  document.getElementById('btn-out').onclick=function(){scale=Math.max(scale/1.25,0.08);applyT();};
+  document.getElementById('btn-reset').onclick=function(){scale=1;tx=40;ty=40;applyT();};
+  document.getElementById('btn-fit').onclick=fitDiagram;
+
+  wrap.addEventListener('wheel',function(e){
+    e.preventDefault();
+    var r=wrap.getBoundingClientRect();
+    var mx=e.clientX-r.left, my=e.clientY-r.top;
+    var f=e.deltaY<0?1.1:0.9;
+    var ns=Math.min(Math.max(scale*f,0.08),5);
+    tx=mx-(mx-tx)*(ns/scale); ty=my-(my-ty)*(ns/scale);
+    scale=ns; applyT();
+  },{passive:false});
+
+  var drag=false,sx,sy,stx,sty;
+  wrap.addEventListener('mousedown',function(e){
+    if(e.button!==0)return;
+    drag=true;sx=e.clientX;sy=e.clientY;stx=tx;sty=ty;
+    wrap.classList.add('grabbing');
+  });
+  window.addEventListener('mousemove',function(e){
+    if(!drag)return; tx=stx+(e.clientX-sx); ty=sty+(e.clientY-sy); applyT();
+  });
+  window.addEventListener('mouseup',function(){drag=false;wrap.classList.remove('grabbing');});
+
+  var ld=null;
+  wrap.addEventListener('touchstart',function(e){
+    if(e.touches.length===1){drag=true;sx=e.touches[0].clientX;sy=e.touches[0].clientY;stx=tx;sty=ty;}
+  },{passive:true});
+  wrap.addEventListener('touchmove',function(e){
+    if(e.touches.length===1&&drag){tx=stx+(e.touches[0].clientX-sx);ty=sty+(e.touches[0].clientY-sy);applyT();}
+    else if(e.touches.length===2){
+      var dx=e.touches[0].clientX-e.touches[1].clientX,dy=e.touches[0].clientY-e.touches[1].clientY;
+      var d=Math.sqrt(dx*dx+dy*dy);
+      if(ld){scale=Math.min(Math.max(scale*(d/ld),0.08),5);applyT();}
+      ld=d;
+    }
+  },{passive:true});
+  wrap.addEventListener('touchend',function(){drag=false;ld=null;});
+
+  window.addEventListener('keydown',function(e){
+    var t=document.activeElement.tagName;
+    if(t==='INPUT'||t==='TEXTAREA')return;
+    if(e.key==='+'||e.key==='='){scale=Math.min(scale*1.2,5);applyT();}
+    if(e.key==='-'){scale=Math.max(scale/1.2,0.08);applyT();}
+    if(e.key==='0'){fitDiagram();}
+    if(e.key==='ArrowLeft'){tx+=60;applyT();}
+    if(e.key==='ArrowRight'){tx-=60;applyT();}
+    if(e.key==='ArrowUp'){ty+=60;applyT();}
+    if(e.key==='ArrowDown'){ty-=60;applyT();}
+  });
+}
+</script>
+</body>
+</html>
