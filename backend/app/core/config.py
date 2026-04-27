@@ -1,10 +1,12 @@
 """애플리케이션 환경 설정 모듈.
 
-`.env` 파일의 값을 `pydantic-settings.BaseSettings`로 로드하여
-타입이 검증된 단일 `settings` 객체로 제공한다.
-인프라/유스케이스 레이어는 이 객체를 통해서만 환경값을 참조한다.
+`.env` 파일의 *컴포넌트 변수* (USER/PWD/HOST/PORT/DB)를 읽어
+DB 연결 URL을 동적으로 조립한다. 비밀번호는 SSOT 원칙에 따라
+한 곳에만 적고, FastAPI 앱과 docker-compose의 DB 컨테이너가
+동일한 변수를 공유한다.
 """
 from functools import lru_cache
+from urllib.parse import quote_plus
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -14,18 +16,31 @@ class Settings(BaseSettings):
     APP_NAME: str = "smart-inventory-backend"
     DEBUG: bool = True
 
-    # DB
-    MONGODB_URL: str = "mongodb://localhost:27017"
-    MYSQL_URL: str = "mysql+aiomysql://user:password@localhost:3306/inventory"
-    REDIS_URL: str = "redis://localhost:6379"
+    # MongoDB - docker-compose가 사용하는 MONGO_INITDB_* 변수와 공유
+    MONGO_INITDB_ROOT_USERNAME: str = "admin"
+    MONGO_INITDB_ROOT_PASSWORD: str = "changeme"
+    MONGODB_HOST: str = "localhost"          # docker 배포 시 "mongodb"로 오버라이드
+    MONGODB_PORT: int = 27017
+    MONGODB_DATABASE: str = "inventory"
+
+    # MySQL - docker-compose의 MYSQL_* 변수와 공유
+    MYSQL_USER: str = "root"
+    MYSQL_ROOT_PASSWORD: str = "changeme"
+    MYSQL_HOST: str = "localhost"            # docker 배포 시 "mysql"로 오버라이드
+    MYSQL_PORT: int = 3306
+    MYSQL_DATABASE: str = "inventory"
+
+    # Redis
+    REDIS_HOST: str = "localhost"            # docker 배포 시 "redis"로 오버라이드
+    REDIS_PORT: int = 6379
 
     # JWT
-    SECRET_KEY: str = "change-me"
-    ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    JWT_SECRET: str = "change-me"
+    JWT_ALGORITHM: str = "HS256"
+    JWT_EXPIRE: int = 3600                   # 단위: 초
 
     # MQTT
-    MQTT_BROKER_HOST: str = "localhost"
+    MQTT_BROKER_HOST: str = "localhost"      # docker 배포 시 "mosquitto"로 오버라이드
     MQTT_BROKER_PORT: int = 1883
 
     # AWS
@@ -40,6 +55,27 @@ class Settings(BaseSettings):
         case_sensitive=True,
         extra="ignore",
     )
+
+    # ---- 조립된 연결 URL (인프라 레이어가 사용) ----
+
+    @property
+    def MONGODB_URL(self) -> str:
+        user = quote_plus(self.MONGO_INITDB_ROOT_USERNAME)
+        pwd = quote_plus(self.MONGO_INITDB_ROOT_PASSWORD)
+        return f"mongodb://{user}:{pwd}@{self.MONGODB_HOST}:{self.MONGODB_PORT}"
+
+    @property
+    def MYSQL_URL(self) -> str:
+        user = quote_plus(self.MYSQL_USER)
+        pwd = quote_plus(self.MYSQL_ROOT_PASSWORD)
+        return (
+            f"mysql+aiomysql://{user}:{pwd}"
+            f"@{self.MYSQL_HOST}:{self.MYSQL_PORT}/{self.MYSQL_DATABASE}"
+        )
+
+    @property
+    def REDIS_URL(self) -> str:
+        return f"redis://{self.REDIS_HOST}:{self.REDIS_PORT}"
 
 
 @lru_cache(maxsize=1)
