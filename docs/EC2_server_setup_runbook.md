@@ -5,6 +5,8 @@
 > OS: Ubuntu 22.04  
 > 작성일: 2026-04-27  
 
+> ⚠️ **[2026-04-28 갱신]** `docker-compose.yml` / `Jenkinsfile` / `backend/Dockerfile` 이 리포 루트로 이전되었습니다. 5·8·12 번 섹션의 인라인 정의는 **초기 셋업 시점의 기록**이며, 현재 운영 정의는 리포 파일을 따릅니다. 마이그레이션 절차 및 현재 canonical 위치는 → [13. 컴포즈/CI 정의 리포 이전](#13-컴포즈ci-정의-리포-이전-2026-04-28) 참조.
+
 ---
 
 ## 목차
@@ -21,6 +23,7 @@
 10. [SSL 인증서 발급](#10-ssl-인증서-발급)
 11. [환경변수 관리](#11-환경변수-관리)
 12. [CI/CD 파이프라인 (Jenkins + GitLab)](#12-cicd-파이프라인-jenkins--gitlab)
+13. [컴포즈/CI 정의 리포 이전 (2026-04-28)](#13-컴포즈ci-정의-리포-이전-2026-04-28)
 
 ---
 
@@ -632,6 +635,7 @@ MQTT_BROKER_PORT=1883
 | 2026-04-27 | SSL 인증서 발급 완료 (HTTPS 적용) | - |
 | 2026-04-27 | CI/CD 파이프라인 구성 시작 (브랜치 전략 확정) | - |
 | 2026-04-27 | CI/CD 파이프라인 완료 (Jenkins + GitLab Webhook 연동) | - |
+| 2026-04-28 | docker-compose / Jenkinsfile / Dockerfile 리포 루트로 이전, backend 자동 배포 정상화 | - |
 
 ---
 
@@ -776,3 +780,98 @@ frontend/ 변경 → nginx 재시작
         ↓
 EC2 자동 배포 완료
 ```
+
+---
+
+## 13. 컴포즈/CI 정의 리포 이전 (2026-04-28)
+
+> ✅ 완료 (2026-04-28)
+
+### 배경
+
+초기 셋업(섹션 5·8·12)에서는 `docker-compose.yml`, `backend/Dockerfile`, Jenkinsfile 사본이 EC2 호스트(`/home/ubuntu/app/`)에 직접 작성됐다. 다음 문제가 있었다.
+
+1. **Backend 자동 배포가 동작 불가** — compose 의 `build: ./backend` 가 `/home/ubuntu/app/backend/` 를 가리키는데 그 디렉터리에 소스를 넣어주는 단계가 Jenkinsfile 에 없었음.
+2. **Jenkins 가 컨테이너 안에서 돌면서 호스트 경로 접근 불가** — 원래 Jenkinsfile 의 `cd /home/ubuntu/app` 이 항상 실패.
+3. **버전 관리 부재** — compose/Dockerfile/Jenkinsfile 변경 이력이 git 에 없음.
+
+### 변경 요약
+
+| 항목 | 이전 위치 | 현재 위치 |
+|---|---|---|
+| `docker-compose.yml` | `/home/ubuntu/app/docker-compose.yml` | 리포 루트 `/docker-compose.yml` |
+| `Jenkinsfile` | (이미 리포 루트) | 리포 루트 (workspace 기준 경로로 수정) |
+| Backend `Dockerfile` | `/home/ubuntu/app/backend/Dockerfile` (단일 라인 임시본) | 리포 `backend/Dockerfile` (운영용, healthcheck 포함) |
+| `.dockerignore` | 없음 | 리포 `backend/.dockerignore` |
+| `.env` (비밀값) | `/home/ubuntu/app/.env` | **변경 없음** (호스트에만 존재) |
+| `nginx/`, `mosquitto/` 설정 | `/home/ubuntu/app/nginx/`, `/home/ubuntu/app/mosquitto/` | **변경 없음** (호스트에만 존재) |
+| Named volume (`mongodb_data` 등) | `app_*` | **변경 없음** (compose 의 `name: app` 으로 고정) |
+
+### Compose project name 보존
+
+리포 루트로 옮기면 compose 가 디렉터리 이름을 project name 으로 쓰므로 named volume 이름이 바뀌어 기존 DB 와 끊긴다. 이를 방지하기 위해 컴포즈 파일 상단에 다음을 명시했다.
+
+```yaml
+name: app
+```
+
+### Bind mount 설계
+
+이 컴포즈는 EC2 1 대 전용이며, 다음 호스트 경로를 절대경로로 마운트한다.
+
+| 호스트 경로 | 컨테이너 경로 | 용도 |
+|---|---|---|
+| `/home/ubuntu/app/.env` | `(env_file)` | 비밀값 |
+| `/home/ubuntu/app/nginx` | `/etc/nginx/conf.d` | nginx conf |
+| `/home/ubuntu/app/frontend` | `/usr/share/nginx/html` | 프론트 정적 자원 |
+| `/home/ubuntu/app/mosquitto` | `/mosquitto/config` | MQTT 설정 |
+| `/etc/letsencrypt` | `/etc/letsencrypt:ro` | SSL 인증서 |
+| `/home/ubuntu/app` | `/home/ubuntu/app` (jenkins) | (a) Deploy Frontend 의 cp 대상, (b) compose CLI 가 backend env_file 을 읽기 위함 |
+| `/var/run/docker.sock` | `/var/run/docker.sock` (jenkins) | 호스트 docker daemon 사용 |
+
+### Cutover 절차
+
+1. **EC2 에 리포 클론** — Jenkins 와 별도로 호스트에 한 벌 둔다 (재기동/디버깅용).
+
+   ```bash
+   ssh -i "K14S302T.pem" ubuntu@k14s302.p.ssafy.io
+   cd ~
+   git clone https://lab.ssafy.com/s14-final/S14P31S302 repo
+   cd repo
+   git checkout master
+   ```
+
+2. **새 컴포즈로 up** — `name: app` 이 명시돼 있어 기존 named volume 을 그대로 이어받는다.
+
+   ```bash
+   docker compose -f ~/repo/docker-compose.yml up -d
+   docker compose -f ~/repo/docker-compose.yml ps
+   ```
+
+   변경된 서비스(jenkins: bind mount 추가, nginx: 동일 효과지만 절대경로로 명시 등)만 recreate 되고 나머지는 그대로 둔다.
+
+3. **검증**
+
+   ```bash
+   docker logs backend       # FastAPI 부팅 로그
+   curl http://localhost:8000/   # backend 헬스체크 (host network 가 아니면 nginx 경유)
+   curl https://k14s302.p.ssafy.io/api/   # nginx → backend 경로
+   ```
+
+4. **이전 정의 정리** — 검증 완료 후 호스트의 구버전을 비활성화한다.
+
+   ```bash
+   mv ~/app/docker-compose.yml      ~/app/docker-compose.yml.bak.20260428
+   mv ~/app/backend/Dockerfile      ~/app/backend/Dockerfile.bak.20260428
+   mv ~/app/backend/main.py         ~/app/backend/main.py.bak.20260428
+   ```
+
+   > ⚠️ `~/app/.env`, `~/app/nginx/`, `~/app/mosquitto/`, `~/app/frontend/` 는 **계속 사용**한다. 지우면 안 됨.
+
+### 운영 명령 변경
+
+| 작업 | 이전 | 현재 |
+|---|---|---|
+| 전체 재기동 | `cd ~/app && docker compose up -d` | `cd ~/repo && git pull && docker compose up -d` |
+| 백엔드만 빌드 | (불가) | Jenkins 자동 / 수동시 `docker compose -f ~/repo/docker-compose.yml up -d --build backend` |
+| Jenkins 자체 재기동 | `cd ~/app && docker compose up -d --force-recreate jenkins` | `cd ~/repo && git pull && docker compose up -d --force-recreate jenkins` |
