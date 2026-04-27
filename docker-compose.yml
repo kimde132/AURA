@@ -1,0 +1,121 @@
+# EC2 단일 호스트 배포용 컴포즈.
+#
+# 설계 원칙
+#   - 빌드 컨텍스트(소스 코드)는 리포 기준 상대경로로.
+#   - 정적 자원·설정·비밀값(.env, nginx conf, mosquitto conf, SSL 인증서)은
+#     EC2 호스트의 /home/ubuntu/app/ 또는 /etc/letsencrypt 에서 절대경로로 마운트.
+#   - 즉 이 파일은 본 EC2 한 대 전용. 다른 환경에서 재사용 시 절대경로를 환경변수화 해야 함.
+#
+# project name 고정
+#   Compose 는 기본적으로 컴포즈 파일이 있는 디렉터리 이름을 project name 으로 쓴다.
+#   기존 setup 은 /home/ubuntu/app 에서 실행돼 named volume 이 app_mongodb_data 식으로 만들어졌다.
+#   리포 루트로 옮기면 디렉터리 이름이 바뀌어 새 volume 이 만들어지므로 기존 DB 가 끊긴다.
+#   `name: app` 으로 고정해서 기존 volume 을 그대로 이어간다.
+name: app
+
+services:
+
+  nginx:
+    image: nginx:alpine
+    container_name: nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # nginx conf (default.conf) — 호스트에서 관리
+      - /home/ubuntu/app/nginx:/etc/nginx/conf.d
+      # 프론트 정적 자원 — Jenkins 의 Deploy Frontend 단계가 떨궈둠
+      - /home/ubuntu/app/frontend:/usr/share/nginx/html
+      # Let's Encrypt 인증서 (read-only)
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - backend
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  backend:
+    # 빌드 컨텍스트: Jenkins workspace 기준 ./backend (리포 내 backend 디렉터리).
+    build: ./backend
+    container_name: backend
+    env_file:
+      - /home/ubuntu/app/.env
+    depends_on:
+      - mongodb
+      - mysql
+      - redis
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:6
+    container_name: mongodb
+    env_file:
+      - /home/ubuntu/app/.env
+    volumes:
+      - mongodb_data:/data/db
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  mysql:
+    image: mysql:8
+    container_name: mysql
+    env_file:
+      - /home/ubuntu/app/.env
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    volumes:
+      - redis_data:/data
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:latest
+    container_name: mosquitto
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - /home/ubuntu/app/mosquitto:/mosquitto/config
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  jenkins:
+    image: jenkins/jenkins:lts
+    container_name: jenkins
+    ports:
+      - "8080:8080"
+    volumes:
+      - jenkins_data:/var/jenkins_home
+      # 호스트 docker daemon 사용
+      - /var/run/docker.sock:/var/run/docker.sock
+      # 호스트의 ~/app 전체를 같은 경로로 마운트.
+      # 필요 사유:
+      #   1) Deploy Frontend 단계의 cp -r 대상 = /home/ubuntu/app/frontend
+      #   2) compose CLI 가 backend 의 env_file(/home/ubuntu/app/.env) 을 직접 읽음
+      #      (env_file 은 daemon 이 아니라 CLI 가 처리하므로 jenkins 컨테이너에 반드시 보여야 함)
+      - /home/ubuntu/app:/home/ubuntu/app
+    networks:
+      - app-network
+    restart: unless-stopped
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+  mysql_data:
+  redis_data:
+  jenkins_data:
