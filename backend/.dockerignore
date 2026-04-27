@@ -1,0 +1,52 @@
+# 빌드 컨텍스트(backend/) 에서 제외할 파일·디렉터리.
+# 핵심 목적: 비밀값(.env), 가상환경, 캐시, IDE 메타데이터가 이미지로 들어가지 않게 차단.
+
+# Python 캐시
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# 가상환경
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# 테스트 / 타입체크 캐시
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.coverage
+.coverage.*
+htmlcov/
+
+# 비밀값 — env_file 로만 주입한다
+.env
+.env.*
+!.env.example
+
+# Git / IDE / OS
+.git/
+.gitignore
+.gitattributes
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# 빌드 산출물
+dist/
+build/
+*.egg-info/
+
+# 로컬 로그 / 임시 파일
+*.log
+logs/
+tmp/
+
+# Docker 자기 참조 (이미지에 다시 들어갈 필요 없음)
+Dockerfile
+.dockerignore

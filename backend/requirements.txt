@@ -1,0 +1,35 @@
+# Web Framework
+fastapi>=0.115
+uvicorn[standard]>=0.30
+
+# Settings / Validation
+pydantic>=2.9
+pydantic-settings>=2.6
+python-dotenv>=1.0
+
+# DB - MongoDB
+motor>=3.6
+
+# DB - MySQL (SQLAlchemy async + 드라이버)
+sqlalchemy[asyncio]>=2.0
+aiomysql>=0.2
+
+# DB - Redis
+# aioredis는 2022년 redis-py 4.2+로 통합되어 deprecated.
+# 코드는 `from redis.asyncio import Redis`를 사용한다.
+redis[hiredis]>=5.0
+
+# Auth
+python-jose[cryptography]>=3.3
+passlib[bcrypt]>=1.7
+
+# MQTT
+paho-mqtt>=2.0
+
+# AWS
+boto3>=1.35
+
+# Dev / Test
+pytest>=8.0
+pytest-asyncio>=0.24
+httpx>=0.27
