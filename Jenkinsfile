@@ -53,5 +53,3 @@ pipeline {
         }
     }
 }
-
-// test trigger

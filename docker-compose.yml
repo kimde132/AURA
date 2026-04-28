@@ -98,13 +98,7 @@ services:
       - "8080:8080"
     volumes:
       - jenkins_data:/var/jenkins_home
-      # 호스트 docker daemon 사용
       - /var/run/docker.sock:/var/run/docker.sock
-      # 호스트의 ~/app 전체를 같은 경로로 마운트.
-      # 필요 사유:
-      #   1) Deploy Frontend 단계의 cp -r 대상 = /home/ubuntu/app/frontend
-      #   2) compose CLI 가 backend 의 env_file(/home/ubuntu/app/.env) 을 직접 읽음
-      #      (env_file 은 daemon 이 아니라 CLI 가 처리하므로 jenkins 컨테이너에 반드시 보여야 함)
       - /home/ubuntu/app:/home/ubuntu/app
     networks:
       - app-network
