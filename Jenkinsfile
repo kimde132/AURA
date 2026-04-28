@@ -55,9 +55,7 @@ pipeline {
                 message: """✅ 배포 성공
 - 브랜치: ${env.GIT_BRANCH}
 - 커밋: ${env.GIT_COMMIT?.take(7)}
-- 빌드: [#${env.BUILD_NUMBER}](${env.BUILD_URL})""",
-                endpoint: "${MM_WEBHOOK}",
-                channel: 'S302-CI/CD'
+- 빌드: [#${env.BUILD_NUMBER}](${env.BUILD_URL})"""
             )
         }
         failure {
@@ -67,9 +65,7 @@ pipeline {
 - 브랜치: ${env.GIT_BRANCH}
 - 커밋: ${env.GIT_COMMIT?.take(7)}
 - 빌드: [#${env.BUILD_NUMBER}](${env.BUILD_URL})
-- 로그 확인 필요""",
-                endpoint: "${MM_WEBHOOK}",
-                channel: 'S302-CI/CD'
+- 로그 확인 필요"""
             )
         }
     }
