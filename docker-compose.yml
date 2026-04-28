@@ -2,9 +2,9 @@
 #
 # 설계 원칙
 #   - 빌드 컨텍스트(소스 코드)는 리포 기준 상대경로로.
-#   - 정적 자원·설정·비밀값(.env, nginx conf, mosquitto conf, SSL 인증서)은
-#     EC2 호스트의 /home/ubuntu/app/ 또는 /etc/letsencrypt 에서 절대경로로 마운트.
-#   - 즉 이 파일은 본 EC2 한 대 전용. 다른 환경에서 재사용 시 절대경로를 환경변수화 해야 함.
+#   - nginx/mosquitto 설정 파일은 리포 기준 상대경로(./infra/)로 관리.
+#   - 비밀값(.env)과 프론트 정적 자원은 EC2 호스트 /home/ubuntu/app/ 에서 관리.
+#   - SSL 인증서는 /etc/letsencrypt 에서 절대경로로 마운트.
 #
 # project name 고정
 #   Compose 는 기본적으로 컴포즈 파일이 있는 디렉터리 이름을 project name 으로 쓴다.
@@ -22,8 +22,8 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      # nginx conf (default.conf) — 호스트에서 관리
-      - /home/ubuntu/app/nginx:/etc/nginx/conf.d
+      # nginx conf (default.conf) — 리포에서 관리
+      - ./infra/nginx:/etc/nginx/conf.d
       # 프론트 정적 자원 — Jenkins 의 Deploy Frontend 단계가 떨궈둠
       - /home/ubuntu/app/frontend:/usr/share/nginx/html
       # Let's Encrypt 인증서 (read-only)
@@ -86,7 +86,7 @@ services:
       - "1883:1883"
       - "9001:9001"
     volumes:
-      - /home/ubuntu/app/mosquitto:/mosquitto/config
+      - ./infra/mosquitto:/mosquitto/config
     networks:
       - app-network
     restart: unless-stopped

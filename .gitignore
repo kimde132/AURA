@@ -282,3 +282,4 @@ tmp/
 
 ### Claude Code ###
 .claude/
+backend/venv/
