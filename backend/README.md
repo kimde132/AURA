@@ -47,4 +47,4 @@ uvicorn app.main:app --reload
 | AWS | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_S3_BUCKET_NAME`, `AWS_REGION` | |
 
 > 비밀번호 등은 EC2 `.env`로 오버라이드되어 같은 변수명을 docker-compose의 DB 컨테이너와 공유한다. SSOT(단일 진실 원천) 원칙.
-> test
+> test2
