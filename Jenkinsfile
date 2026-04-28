@@ -1,6 +1,10 @@
 pipeline {
     agent any
 
+    environment {
+        MM_WEBHOOK = credentials('mattermost-webhook')
+    }
+
     stages {
         stage('Checkout') {
             steps {
@@ -46,10 +50,27 @@ pipeline {
 
     post {
         success {
-            echo '✅ 배포 성공!'
+            mattermostSend(
+                color: 'good',
+                message: """✅ 배포 성공
+- 브랜치: ${env.GIT_BRANCH}
+- 커밋: ${env.GIT_COMMIT?.take(7)}
+- 빌드: [#${env.BUILD_NUMBER}](${env.BUILD_URL})""",
+                endpoint: "${MM_WEBHOOK}",
+                channel: 'S302-CI/CD'
+            )
         }
         failure {
-            echo '❌ 배포 실패!'
+            mattermostSend(
+                color: 'danger',
+                message: """❌ 배포 실패
+- 브랜치: ${env.GIT_BRANCH}
+- 커밋: ${env.GIT_COMMIT?.take(7)}
+- 빌드: [#${env.BUILD_NUMBER}](${env.BUILD_URL})
+- 로그 확인 필요""",
+                endpoint: "${MM_WEBHOOK}",
+                channel: 'S302-CI/CD'
+            )
         }
     }
 }

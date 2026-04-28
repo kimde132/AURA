@@ -13,7 +13,8 @@
 ```
 모든 인프라 설정은 GitLab 레포에서 관리한다.
 EC2는 git clone + docker compose up 만으로 전체 환경이 재현되어야 한다.
-비밀값(.env)만 EC2 호스트에 직접 관리한다.
+비밀값(.env)과 프론트 정적 자원(~/app/frontend/)만 EC2 호스트에서 관리한다.
+Jenkins가 모든 배포를 자동으로 처리한다. EC2에 직접 접속할 일이 거의 없다.
 ```
 
 ### 레포 구조
@@ -390,10 +391,7 @@ pipeline {
                 changeset "backend/**"
             }
             steps {
-                sh '''
-                    docker compose -f /var/jenkins_home/workspace/S14P31S302/docker-compose.yml \
-                      up -d --build backend
-                '''
+                sh 'docker compose -f ${WORKSPACE}/docker-compose.yml up -d --build backend'
             }
         }
 
@@ -402,10 +400,28 @@ pipeline {
                 changeset "frontend/**"
             }
             steps {
+                // ⚠️ 현재는 Vite 빌드 산출물(dist/)이 아닌 소스를 그대로 떨군다.
+                //    프론트가 빌드 단계 도입하면 cp 대상 경로를 dist/ 로 바꿔야 함.
                 sh '''
                     cp -r ${WORKSPACE}/frontend/* /home/ubuntu/app/frontend/
-                    docker compose -f /var/jenkins_home/workspace/S14P31S302/docker-compose.yml \
-                      restart nginx
+                    docker compose -f ${WORKSPACE}/docker-compose.yml restart nginx
+                '''
+            }
+        }
+
+        stage('Reload Infra') {
+            when {
+                anyOf {
+                    changeset "infra/**"
+                    changeset "docker-compose.yml"
+                }
+            }
+            steps {
+                // infra 설정 변경 시 nginx/mosquitto 재시작
+                // ⚠️ --force-recreate 로 약 30초 다운타임 발생
+                sh '''
+                    docker compose -f ${WORKSPACE}/docker-compose.yml \
+                      up -d --force-recreate nginx mosquitto
                 '''
             }
         }
@@ -421,6 +437,16 @@ pipeline {
     }
 }
 ```
+
+### 배포 트리거 요약
+
+| 변경 경로 | 트리거 스테이지 | 동작 |
+|-----------|----------------|------|
+| `backend/**` | Deploy Backend | Docker 재빌드 + 재시작 |
+| `frontend/**` | Deploy Frontend | 파일 복사 + nginx 재시작 |
+| `infra/**` | Reload Infra | nginx + mosquitto 재시작 |
+| `docker-compose.yml` | Reload Infra | nginx + mosquitto 재시작 |
+| 그 외 (ai, embedded, docs 등) | 없음 | 배포 안됨 |
 
 ### 배포 대상
 
@@ -522,3 +548,5 @@ docker compose restart nginx
 |------|------|
 | 2026-04-27 | 초기 EC2 직접 설정 방식으로 인프라 구성 완료 |
 | 2026-04-28 | GitOps 방식으로 런북 재작성 (설정 파일 전체 레포 이전) |
+| 2026-04-28 | Jenkinsfile Reload Infra 스테이지 추가 (infra/docker-compose.yml 변경 시 자동 재시작) |
+| 2026-04-28 | ~/repo/ 삭제 완료 — Jenkins가 모든 배포 자동 처리 |
