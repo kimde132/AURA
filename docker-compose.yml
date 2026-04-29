@@ -22,8 +22,7 @@ services:
       - "80:80"
       - "443:443"
     volumes:
-      # nginx conf (default.conf) — 리포에서 관리
-      - ./infra/nginx:/etc/nginx/conf.d
+      - /home/ubuntu/app/nginx:/etc/nginx/conf.d
       # 프론트 정적 자원 — Jenkins 의 Deploy Frontend 단계가 떨궈둠
       - /home/ubuntu/app/frontend:/usr/share/nginx/html
       # Let's Encrypt 인증서 (read-only)
@@ -86,7 +85,7 @@ services:
       - "1883:1883"
       - "9001:9001"
     volumes:
-      - ./infra/mosquitto:/mosquitto/config
+      - /home/ubuntu/app/mosquitto:/mosquitto/config
     networks:
       - app-network
     restart: unless-stopped
