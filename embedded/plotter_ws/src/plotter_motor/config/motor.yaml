@@ -1,0 +1,21 @@
+/**:
+  ros__parameters:
+    dry_run: true
+    can_interface: can0
+    shelf:
+      width: 800.0      # mm — adjust to your shelf
+      height: 600.0     # mm
+    axis_x:
+      can_id: 1
+      mm_per_rev: 40.0      # GT2 belt + 20T pulley = 2 * 20
+      steps_per_rev: 3200   # 200 steps * 16 microsteps
+      default_speed: 500
+      default_accel: 2
+      invert_direction: false
+    axis_y:
+      can_id: 2
+      mm_per_rev: 40.0
+      steps_per_rev: 3200
+      default_speed: 500
+      default_accel: 2
+      invert_direction: false

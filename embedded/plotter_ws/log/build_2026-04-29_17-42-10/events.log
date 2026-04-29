@@ -1,0 +1,396 @@
+[0.000000] (-) TimerEvent: {}
+[0.001077] (-) JobUnselected: {'identifier': 'plotter_camera'}
+[0.001238] (-) JobUnselected: {'identifier': 'plotter_mqtt'}
+[0.001548] (plotter_motor) JobQueued: {'identifier': 'plotter_motor', 'dependencies': OrderedDict()}
+[0.002610] (plotter_motor) JobStarted: {'identifier': 'plotter_motor'}
+[0.022867] (plotter_motor) JobProgress: {'identifier': 'plotter_motor', 'progress': 'cmake'}
+[0.024639] (plotter_motor) Command: {'cmd': ['/usr/bin/cmake', '/home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor', '-DCMAKE_INSTALL_PREFIX=/home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor'], 'cwd': '/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor', 'env': OrderedDict([('LESSOPEN', '| /usr/bin/lesspipe %s'), ('VSCODE_CWD', '/home/s302'), ('VSCODE_ESM_ENTRYPOINT', 'vs/workbench/api/node/extensionHostProcess'), ('AI_AGENT', 'claude-code/2.1.123/agent'), ('USER', 's302'), ('SSH_CLIENT', '192.168.100.114 53414 22'), ('CLAUDE_CODE_ENTRYPOINT', 'claude-vscode'), ('LC_TIME', 'ko_KR.UTF-8'), ('VSCODE_NLS_CONFIG', '{"userLocale":"en","osLocale":"en","resolvedLanguage":"en","defaultMessagesFile":"/home/s302/.vscode-server/cli/servers/Stable-07ff9d6178ede9a1bd12ad3399074d726ebe6e43/server/out/nls.messages.json","locale":"en","availableLanguages":{}}'), ('GIT_EDITOR', 'true'), ('VSCODE_HANDLES_UNCAUGHT_ERRORS', 'true'), ('XDG_SESSION_TYPE', 'tty'), ('CLAUDE_AGENT_SDK_VERSION', '0.2.123'), ('SHLVL', '1'), ('LD_LIBRARY_PATH', '/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib'), ('BROWSER', '/home/s302/.vscode-server/cli/servers/Stable-07ff9d6178ede9a1bd12ad3399074d726ebe6e43/server/bin/helpers/browser.sh'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/s302'), ('OLDPWD', '/home/s302'), ('VSCODE_RECONNECTION_GRACE_TIME', '10800000'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-86103820-caf9-4a98-8948-09df8ffd0cc6.sock'), ('ROS_PYTHON_VERSION', '3'), ('LC_MONETARY', 'ko_KR.UTF-8'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('VSCODE_L10N_BUNDLE_LOCATION', ''), ('COLCON_PREFIX_PATH', '/home/s302/S14P31S302/embedded/plotter_ws/install'), ('ROS_DISTRO', 'humble'), ('LOGNAME', 's302'), ('VSCODE_HANDLES_SIGPIPE', 'true'), ('IGN_GAZEBO_MODEL_PATH', '/opt/ros/humble/share'), ('_', '/usr/bin/colcon'), ('ROS_VERSION', '2'), ('XDG_SESSION_CLASS', 'user'), ('XDG_SESSION_ID', '3'), ('OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE', 'delta'), ('VSCODE_CLI_REQUIRE_TOKEN', '1095fbb2-f9fc-4109-ab01-0b9330ac8d2f'), ('GAZEBO_MODEL_PATH', '/opt/ros/humble/share'), ('ROS_LOCALHOST_ONLY', '0'), ('MCP_CONNECTION_NONBLOCKING', 'true'), ('PATH', '/home/s302/.vscode-server/cli/servers/Stable-07ff9d6178ede9a1bd12ad3399074d726ebe6e43/server/bin/remote-cli:/opt/ros/humble/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin'), ('VSCODE_AGENT_FOLDER', '/home/s302/.vscode-server'), ('COREPACK_ENABLE_AUTO_PIN', '0'), ('LC_ADDRESS', 'ko_KR.UTF-8'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('NoDefaultCurrentDirectoryInExePath', '1'), ('LANG', 'en_US.UTF-8'), ('LC_TELEPHONE', 'ko_KR.UTF-8'), ('LS_COLORS', ''), ('ROS_DOMAIN_ID', '31'), ('AMENT_PREFIX_PATH', '/home/s302/S14P31S302/embedded/plotter_ws/install/plotter_mqtt:/opt/ros/humble'), ('SHELL', '/bin/bash'), ('LC_NAME', 'ko_KR.UTF-8'), ('ELECTRON_RUN_AS_NODE', '1'), ('CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING', 'true'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('IGN_GAZEBO_RESOURCE_PATH', '/opt/ros/humble/share'), ('CLAUDECODE', '1'), ('LC_MEASUREMENT', 'ko_KR.UTF-8'), ('GAZEBO_RESOURCE_PATH', '/opt/ros/humble/share'), ('LC_IDENTIFICATION', 'ko_KR.UTF-8'), ('PWD', '/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor'), ('LC_ALL', 'en_US.UTF-8'), ('SSH_CONNECTION', '192.168.100.114 53414 192.168.100.252 22'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('CLAUDE_CODE_EXECPATH', '/home/s302/.vscode-server/extensions/anthropic.claude-code-2.1.123-linux-arm64/resources/native-binary/claude'), ('PYTHONPATH', '/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages'), ('LC_NUMERIC', 'ko_KR.UTF-8'), ('LC_PAPER', 'ko_KR.UTF-8'), ('COLCON', '1'), ('CMAKE_PREFIX_PATH', '/home/s302/S14P31S302/embedded/plotter_ws/install/plotter_mqtt:/opt/ros/humble')]), 'shell': False}
+[0.099533] (-) TimerEvent: {}
+[0.153556] (plotter_motor) StdoutLine: {'line': b'-- The C compiler identification is GNU 11.4.0\n'}
+[0.199796] (-) TimerEvent: {}
+[0.286232] (plotter_motor) StdoutLine: {'line': b'-- The CXX compiler identification is GNU 11.4.0\n'}
+[0.299913] (-) TimerEvent: {}
+[0.311879] (plotter_motor) StdoutLine: {'line': b'-- Detecting C compiler ABI info\n'}
+[0.400220] (-) TimerEvent: {}
+[0.484917] (plotter_motor) StdoutLine: {'line': b'-- Detecting C compiler ABI info - done\n'}
+[0.500365] (-) TimerEvent: {}
+[0.510450] (plotter_motor) StdoutLine: {'line': b'-- Check for working C compiler: /usr/bin/cc - skipped\n'}
+[0.511404] (plotter_motor) StdoutLine: {'line': b'-- Detecting C compile features\n'}
+[0.513007] (plotter_motor) StdoutLine: {'line': b'-- Detecting C compile features - done\n'}
+[0.525055] (plotter_motor) StdoutLine: {'line': b'-- Detecting CXX compiler ABI info\n'}
+[0.600666] (-) TimerEvent: {}
+[0.701328] (-) TimerEvent: {}
+[0.726944] (plotter_motor) StdoutLine: {'line': b'-- Detecting CXX compiler ABI info - done\n'}
+[0.754604] (plotter_motor) StdoutLine: {'line': b'-- Check for working CXX compiler: /usr/bin/c++ - skipped\n'}
+[0.756232] (plotter_motor) StdoutLine: {'line': b'-- Detecting CXX compile features\n'}
+[0.757443] (plotter_motor) StdoutLine: {'line': b'-- Detecting CXX compile features - done\n'}
+[0.767132] (plotter_motor) StdoutLine: {'line': b'-- Found ament_cmake: 1.3.14 (/opt/ros/humble/share/ament_cmake/cmake)\n'}
+[0.801384] (-) TimerEvent: {}
+[0.901760] (-) TimerEvent: {}
+[1.002343] (-) TimerEvent: {}
+[1.102894] (-) TimerEvent: {}
+[1.146643] (plotter_motor) StdoutLine: {'line': b'-- Found Python3: /usr/bin/python3 (found version "3.10.12") found components: Interpreter \n'}
+[1.203072] (-) TimerEvent: {}
+[1.303537] (-) TimerEvent: {}
+[1.403785] (plotter_motor) StdoutLine: {'line': b'-- Found rclcpp: 16.0.19 (/opt/ros/humble/share/rclcpp/cmake)\n'}
+[1.405359] (-) TimerEvent: {}
+[1.505650] (-) TimerEvent: {}
+[1.544872] (plotter_motor) StdoutLine: {'line': b'-- Found rosidl_generator_c: 3.1.8 (/opt/ros/humble/share/rosidl_generator_c/cmake)\n'}
+[1.557806] (plotter_motor) StdoutLine: {'line': b'-- Found rosidl_adapter: 3.1.8 (/opt/ros/humble/share/rosidl_adapter/cmake)\n'}
+[1.583248] (plotter_motor) StdoutLine: {'line': b'-- Found rosidl_generator_cpp: 3.1.8 (/opt/ros/humble/share/rosidl_generator_cpp/cmake)\n'}
+[1.605769] (-) TimerEvent: {}
+[1.617677] (plotter_motor) StdoutLine: {'line': b'-- Using all available rosidl_typesupport_c: rosidl_typesupport_fastrtps_c;rosidl_typesupport_introspection_c\n'}
+[1.657516] (plotter_motor) StdoutLine: {'line': b'-- Using all available rosidl_typesupport_cpp: rosidl_typesupport_fastrtps_cpp;rosidl_typesupport_introspection_cpp\n'}
+[1.705880] (-) TimerEvent: {}
+[1.770769] (plotter_motor) StdoutLine: {'line': b'-- Found rmw_implementation_cmake: 6.1.2 (/opt/ros/humble/share/rmw_implementation_cmake/cmake)\n'}
+[1.777686] (plotter_motor) StdoutLine: {'line': b'-- Found rmw_fastrtps_cpp: 6.2.10 (/opt/ros/humble/share/rmw_fastrtps_cpp/cmake)\n'}
+[1.805995] (-) TimerEvent: {}
+[1.906246] (-) TimerEvent: {}
+[1.977822] (plotter_motor) StdoutLine: {'line': b'-- Found OpenSSL: /usr/lib/aarch64-linux-gnu/libcrypto.so (found version "3.0.2")  \n'}
+[2.006387] (-) TimerEvent: {}
+[2.053130] (plotter_motor) StdoutLine: {'line': b'-- Found FastRTPS: /opt/ros/humble/include  \n'}
+[2.106522] (-) TimerEvent: {}
+[2.138893] (plotter_motor) StdoutLine: {'line': b"-- Using RMW implementation 'rmw_fastrtps_cpp' as default\n"}
+[2.165971] (plotter_motor) StdoutLine: {'line': b'-- Looking for pthread.h\n'}
+[2.206654] (-) TimerEvent: {}
+[2.306937] (-) TimerEvent: {}
+[2.363594] (plotter_motor) StdoutLine: {'line': b'-- Looking for pthread.h - found\n'}
+[2.365867] (plotter_motor) StdoutLine: {'line': b'-- Performing Test CMAKE_HAVE_LIBC_PTHREAD\n'}
+[2.407487] (-) TimerEvent: {}
+[2.508032] (-) TimerEvent: {}
+[2.563416] (plotter_motor) StdoutLine: {'line': b'-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success\n'}
+[2.568808] (plotter_motor) StdoutLine: {'line': b'-- Found Threads: TRUE  \n'}
+[2.608136] (-) TimerEvent: {}
+[2.708405] (-) TimerEvent: {}
+[2.749354] (plotter_motor) StdoutLine: {'line': b'-- Found std_srvs: 4.9.1 (/opt/ros/humble/share/std_srvs/cmake)\n'}
+[2.780757] (plotter_motor) StdoutLine: {'line': b'-- Found geometry_msgs: 4.9.1 (/opt/ros/humble/share/geometry_msgs/cmake)\n'}
+[2.808519] (-) TimerEvent: {}
+[2.908740] (-) TimerEvent: {}
+[2.980684] (plotter_motor) StdoutLine: {'line': b'-- Configuring done\n'}
+[3.007193] (plotter_motor) StdoutLine: {'line': b'-- Generating done\n'}
+[3.008840] (-) TimerEvent: {}
+[3.016326] (plotter_motor) StdoutLine: {'line': b'-- Build files have been written to: /home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor\n'}
+[3.049848] (plotter_motor) CommandEnded: {'returncode': 0}
+[3.052328] (plotter_motor) JobProgress: {'identifier': 'plotter_motor', 'progress': 'build'}
+[3.055086] (plotter_motor) Command: {'cmd': ['/usr/bin/cmake', '--build', '/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor', '--', '-j6', '-l6'], 'cwd': '/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor', 'env': OrderedDict([('LESSOPEN', '| /usr/bin/lesspipe %s'), ('VSCODE_CWD', '/home/s302'), ('VSCODE_ESM_ENTRYPOINT', 'vs/workbench/api/node/extensionHostProcess'), ('AI_AGENT', 'claude-code/2.1.123/agent'), ('USER', 's302'), ('SSH_CLIENT', '192.168.100.114 53414 22'), ('CLAUDE_CODE_ENTRYPOINT', 'claude-vscode'), ('LC_TIME', 'ko_KR.UTF-8'), ('VSCODE_NLS_CONFIG', '{"userLocale":"en","osLocale":"en","resolvedLanguage":"en","defaultMessagesFile":"/home/s302/.vscode-server/cli/servers/Stable-07ff9d6178ede9a1bd12ad3399074d726ebe6e43/server/out/nls.messages.json","locale":"en","availableLanguages":{}}'), ('GIT_EDITOR', 'true'), ('VSCODE_HANDLES_UNCAUGHT_ERRORS', 'true'), ('XDG_SESSION_TYPE', 'tty'), ('CLAUDE_AGENT_SDK_VERSION', '0.2.123'), ('SHLVL', '1'), ('LD_LIBRARY_PATH', '/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib'), ('BROWSER', '/home/s302/.vscode-server/cli/servers/Stable-07ff9d6178ede9a1bd12ad3399074d726ebe6e43/server/bin/helpers/browser.sh'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/s302'), ('OLDPWD', '/home/s302'), ('VSCODE_RECONNECTION_GRACE_TIME', '10800000'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-86103820-caf9-4a98-8948-09df8ffd0cc6.sock'), ('ROS_PYTHON_VERSION', '3'), ('LC_MONETARY', 'ko_KR.UTF-8'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('VSCODE_L10N_BUNDLE_LOCATION', ''), ('COLCON_PREFIX_PATH', '/home/s302/S14P31S302/embedded/plotter_ws/install'), ('ROS_DISTRO', 'humble'), ('LOGNAME', 's302'), ('VSCODE_HANDLES_SIGPIPE', 'true'), ('IGN_GAZEBO_MODEL_PATH', '/opt/ros/humble/share'), ('_', '/usr/bin/colcon'), ('ROS_VERSION', '2'), ('XDG_SESSION_CLASS', 'user'), ('XDG_SESSION_ID', '3'), ('OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE', 'delta'), ('VSCODE_CLI_REQUIRE_TOKEN', '1095fbb2-f9fc-4109-ab01-0b9330ac8d2f'), ('GAZEBO_MODEL_PATH', '/opt/ros/humble/share'), ('ROS_LOCALHOST_ONLY', '0'), ('MCP_CONNECTION_NONBLOCKING', 'true'), ('PATH', '/home/s302/.vscode-server/cli/servers/Stable-07ff9d6178ede9a1bd12ad3399074d726ebe6e43/server/bin/remote-cli:/opt/ros/humble/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin'), ('VSCODE_AGENT_FOLDER', '/home/s302/.vscode-server'), ('COREPACK_ENABLE_AUTO_PIN', '0'), ('LC_ADDRESS', 'ko_KR.UTF-8'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('NoDefaultCurrentDirectoryInExePath', '1'), ('LANG', 'en_US.UTF-8'), ('LC_TELEPHONE', 'ko_KR.UTF-8'), ('LS_COLORS', ''), ('ROS_DOMAIN_ID', '31'), ('AMENT_PREFIX_PATH', '/home/s302/S14P31S302/embedded/plotter_ws/install/plotter_mqtt:/opt/ros/humble'), ('SHELL', '/bin/bash'), ('LC_NAME', 'ko_KR.UTF-8'), ('ELECTRON_RUN_AS_NODE', '1'), ('CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING', 'true'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('IGN_GAZEBO_RESOURCE_PATH', '/opt/ros/humble/share'), ('CLAUDECODE', '1'), ('LC_MEASUREMENT', 'ko_KR.UTF-8'), ('GAZEBO_RESOURCE_PATH', '/opt/ros/humble/share'), ('LC_IDENTIFICATION', 'ko_KR.UTF-8'), ('PWD', '/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor'), ('LC_ALL', 'en_US.UTF-8'), ('SSH_CONNECTION', '192.168.100.114 53414 192.168.100.252 22'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('CLAUDE_CODE_EXECPATH', '/home/s302/.vscode-server/extensions/anthropic.claude-code-2.1.123-linux-arm64/resources/native-binary/claude'), ('PYTHONPATH', '/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages'), ('LC_NUMERIC', 'ko_KR.UTF-8'), ('LC_PAPER', 'ko_KR.UTF-8'), ('COLCON', '1'), ('CMAKE_PREFIX_PATH', '/home/s302/S14P31S302/embedded/plotter_ws/install/plotter_mqtt:/opt/ros/humble')]), 'shell': False}
+[3.108988] (-) TimerEvent: {}
+[3.181514] (plotter_motor) StdoutLine: {'line': b'[ 80%] Building CXX object CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.o\n'}
+[3.182734] (plotter_motor) StdoutLine: {'line': b'[ 80%] Building CXX object CMakeFiles/plotter_motor_node.dir/src/plotter_motor_node.cpp.o\n'}
+[3.183684] (plotter_motor) StdoutLine: {'line': b'[ 80%] Building CXX object CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.o\n'}
+[3.183894] (plotter_motor) StdoutLine: {'line': b'[ 80%] Building CXX object CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.o\n'}
+[3.209364] (-) TimerEvent: {}
+[3.310036] (-) TimerEvent: {}
+[3.410709] (-) TimerEvent: {}
+[3.511417] (-) TimerEvent: {}
+[3.612157] (-) TimerEvent: {}
+[3.712827] (-) TimerEvent: {}
+[3.813804] (-) TimerEvent: {}
+[3.914571] (-) TimerEvent: {}
+[4.015709] (-) TimerEvent: {}
+[4.116471] (-) TimerEvent: {}
+[4.217200] (-) TimerEvent: {}
+[4.318086] (-) TimerEvent: {}
+[4.418825] (-) TimerEvent: {}
+[4.519582] (-) TimerEvent: {}
+[4.620326] (-) TimerEvent: {}
+[4.735062] (-) TimerEvent: {}
+[4.836459] (-) TimerEvent: {}
+[4.937877] (-) TimerEvent: {}
+[5.039297] (-) TimerEvent: {}
+[5.140702] (-) TimerEvent: {}
+[5.242132] (-) TimerEvent: {}
+[5.342867] (-) TimerEvent: {}
+[5.443625] (-) TimerEvent: {}
+[5.544368] (-) TimerEvent: {}
+[5.645116] (-) TimerEvent: {}
+[5.745842] (-) TimerEvent: {}
+[5.846612] (-) TimerEvent: {}
+[5.947432] (-) TimerEvent: {}
+[6.048201] (-) TimerEvent: {}
+[6.148997] (-) TimerEvent: {}
+[6.249751] (-) TimerEvent: {}
+[6.350922] (-) TimerEvent: {}
+[6.451687] (-) TimerEvent: {}
+[6.552519] (-) TimerEvent: {}
+[6.653285] (-) TimerEvent: {}
+[6.754067] (-) TimerEvent: {}
+[6.854787] (-) TimerEvent: {}
+[6.955543] (-) TimerEvent: {}
+[7.056282] (-) TimerEvent: {}
+[7.157053] (-) TimerEvent: {}
+[7.257835] (-) TimerEvent: {}
+[7.358663] (-) TimerEvent: {}
+[7.459419] (-) TimerEvent: {}
+[7.560199] (-) TimerEvent: {}
+[7.660971] (-) TimerEvent: {}
+[7.761744] (-) TimerEvent: {}
+[7.862609] (-) TimerEvent: {}
+[7.963382] (-) TimerEvent: {}
+[8.064144] (-) TimerEvent: {}
+[8.164925] (-) TimerEvent: {}
+[8.265706] (-) TimerEvent: {}
+[8.366622] (-) TimerEvent: {}
+[8.467383] (-) TimerEvent: {}
+[8.568207] (-) TimerEvent: {}
+[8.668927] (-) TimerEvent: {}
+[8.769652] (-) TimerEvent: {}
+[8.870417] (-) TimerEvent: {}
+[8.971154] (-) TimerEvent: {}
+[9.071900] (-) TimerEvent: {}
+[9.173053] (-) TimerEvent: {}
+[9.274242] (-) TimerEvent: {}
+[9.374983] (-) TimerEvent: {}
+[9.475736] (-) TimerEvent: {}
+[9.576488] (-) TimerEvent: {}
+[9.677222] (-) TimerEvent: {}
+[9.778010] (-) TimerEvent: {}
+[9.878761] (-) TimerEvent: {}
+[9.979528] (-) TimerEvent: {}
+[10.080338] (-) TimerEvent: {}
+[10.181112] (-) TimerEvent: {}
+[10.281887] (-) TimerEvent: {}
+[10.382685] (-) TimerEvent: {}
+[10.483430] (-) TimerEvent: {}
+[10.584214] (-) TimerEvent: {}
+[10.684994] (-) TimerEvent: {}
+[10.785765] (-) TimerEvent: {}
+[10.886579] (-) TimerEvent: {}
+[10.987345] (-) TimerEvent: {}
+[11.088106] (-) TimerEvent: {}
+[11.188878] (-) TimerEvent: {}
+[11.290370] (-) TimerEvent: {}
+[11.391776] (-) TimerEvent: {}
+[11.492523] (-) TimerEvent: {}
+[11.593335] (-) TimerEvent: {}
+[11.694169] (-) TimerEvent: {}
+[11.794867] (-) TimerEvent: {}
+[11.896505] (-) TimerEvent: {}
+[11.997549] (-) TimerEvent: {}
+[12.098369] (-) TimerEvent: {}
+[12.199111] (-) TimerEvent: {}
+[12.299804] (-) TimerEvent: {}
+[12.400501] (-) TimerEvent: {}
+[12.501186] (-) TimerEvent: {}
+[12.601900] (-) TimerEvent: {}
+[12.702628] (-) TimerEvent: {}
+[12.803306] (-) TimerEvent: {}
+[12.903996] (-) TimerEvent: {}
+[13.004710] (-) TimerEvent: {}
+[13.105400] (-) TimerEvent: {}
+[13.206439] (-) TimerEvent: {}
+[13.307483] (-) TimerEvent: {}
+[13.408200] (-) TimerEvent: {}
+[13.508915] (-) TimerEvent: {}
+[13.609643] (-) TimerEvent: {}
+[13.710382] (-) TimerEvent: {}
+[13.811121] (-) TimerEvent: {}
+[13.911847] (-) TimerEvent: {}
+[14.012577] (-) TimerEvent: {}
+[14.113305] (-) TimerEvent: {}
+[14.214096] (-) TimerEvent: {}
+[14.314797] (-) TimerEvent: {}
+[14.415510] (-) TimerEvent: {}
+[14.516209] (-) TimerEvent: {}
+[14.617121] (-) TimerEvent: {}
+[14.718228] (-) TimerEvent: {}
+[14.819285] (-) TimerEvent: {}
+[14.920335] (-) TimerEvent: {}
+[15.021946] (-) TimerEvent: {}
+[15.122678] (-) TimerEvent: {}
+[15.223400] (-) TimerEvent: {}
+[15.324475] (-) TimerEvent: {}
+[15.425218] (-) TimerEvent: {}
+[15.526274] (-) TimerEvent: {}
+[15.627016] (-) TimerEvent: {}
+[15.728019] (-) TimerEvent: {}
+[15.828751] (-) TimerEvent: {}
+[15.929793] (-) TimerEvent: {}
+[16.030587] (-) TimerEvent: {}
+[16.131339] (-) TimerEvent: {}
+[16.232420] (-) TimerEvent: {}
+[16.333509] (-) TimerEvent: {}
+[16.434274] (-) TimerEvent: {}
+[16.534975] (-) TimerEvent: {}
+[16.635694] (-) TimerEvent: {}
+[16.736735] (-) TimerEvent: {}
+[16.837835] (-) TimerEvent: {}
+[16.938954] (-) TimerEvent: {}
+[17.039714] (-) TimerEvent: {}
+[17.140465] (-) TimerEvent: {}
+[17.241219] (-) TimerEvent: {}
+[17.341997] (-) TimerEvent: {}
+[17.442724] (-) TimerEvent: {}
+[17.543478] (-) TimerEvent: {}
+[17.644207] (-) TimerEvent: {}
+[17.744882] (-) TimerEvent: {}
+[17.845588] (-) TimerEvent: {}
+[17.946332] (-) TimerEvent: {}
+[18.047062] (-) TimerEvent: {}
+[18.147802] (-) TimerEvent: {}
+[18.248522] (-) TimerEvent: {}
+[18.349241] (-) TimerEvent: {}
+[18.449996] (-) TimerEvent: {}
+[18.550692] (-) TimerEvent: {}
+[18.651396] (-) TimerEvent: {}
+[18.752063] (-) TimerEvent: {}
+[18.852777] (-) TimerEvent: {}
+[18.953512] (-) TimerEvent: {}
+[19.054229] (-) TimerEvent: {}
+[19.154959] (-) TimerEvent: {}
+[19.255674] (-) TimerEvent: {}
+[19.356381] (-) TimerEvent: {}
+[19.457096] (-) TimerEvent: {}
+[19.557772] (-) TimerEvent: {}
+[19.658503] (-) TimerEvent: {}
+[19.759156] (-) TimerEvent: {}
+[19.860180] (-) TimerEvent: {}
+[19.961232] (-) TimerEvent: {}
+[20.061999] (-) TimerEvent: {}
+[20.162733] (-) TimerEvent: {}
+[20.263455] (-) TimerEvent: {}
+[20.364552] (-) TimerEvent: {}
+[20.465312] (-) TimerEvent: {}
+[20.566409] (-) TimerEvent: {}
+[20.667150] (-) TimerEvent: {}
+[20.768181] (-) TimerEvent: {}
+[20.868919] (-) TimerEvent: {}
+[20.970065] (-) TimerEvent: {}
+[21.070800] (-) TimerEvent: {}
+[21.171484] (-) TimerEvent: {}
+[21.272150] (-) TimerEvent: {}
+[21.372844] (-) TimerEvent: {}
+[21.473544] (-) TimerEvent: {}
+[21.574239] (-) TimerEvent: {}
+[21.674920] (-) TimerEvent: {}
+[21.775555] (-) TimerEvent: {}
+[21.876489] (-) TimerEvent: {}
+[21.977123] (-) TimerEvent: {}
+[22.077798] (-) TimerEvent: {}
+[22.178481] (-) TimerEvent: {}
+[22.279158] (-) TimerEvent: {}
+[22.379844] (-) TimerEvent: {}
+[22.480554] (-) TimerEvent: {}
+[22.581237] (-) TimerEvent: {}
+[22.681900] (-) TimerEvent: {}
+[22.782586] (-) TimerEvent: {}
+[22.883538] (-) TimerEvent: {}
+[22.984184] (-) TimerEvent: {}
+[23.084841] (-) TimerEvent: {}
+[23.185476] (-) TimerEvent: {}
+[23.286150] (-) TimerEvent: {}
+[23.386820] (-) TimerEvent: {}
+[23.487477] (-) TimerEvent: {}
+[23.588108] (-) TimerEvent: {}
+[23.688774] (-) TimerEvent: {}
+[23.789448] (-) TimerEvent: {}
+[23.890363] (-) TimerEvent: {}
+[23.991311] (-) TimerEvent: {}
+[24.091967] (-) TimerEvent: {}
+[24.192610] (-) TimerEvent: {}
+[24.293264] (-) TimerEvent: {}
+[24.393981] (-) TimerEvent: {}
+[24.494662] (-) TimerEvent: {}
+[24.595349] (-) TimerEvent: {}
+[24.696074] (-) TimerEvent: {}
+[24.796800] (-) TimerEvent: {}
+[24.897495] (-) TimerEvent: {}
+[24.998236] (-) TimerEvent: {}
+[25.098938] (-) TimerEvent: {}
+[25.199651] (-) TimerEvent: {}
+[25.300336] (-) TimerEvent: {}
+[25.401048] (-) TimerEvent: {}
+[25.501753] (-) TimerEvent: {}
+[25.602485] (-) TimerEvent: {}
+[25.703192] (-) TimerEvent: {}
+[25.803913] (-) TimerEvent: {}
+[25.904566] (-) TimerEvent: {}
+[26.005203] (-) TimerEvent: {}
+[26.105888] (-) TimerEvent: {}
+[26.206624] (-) TimerEvent: {}
+[26.307334] (-) TimerEvent: {}
+[26.408019] (-) TimerEvent: {}
+[26.508723] (-) TimerEvent: {}
+[26.609388] (-) TimerEvent: {}
+[26.710407] (-) TimerEvent: {}
+[26.811073] (-) TimerEvent: {}
+[26.911682] (-) TimerEvent: {}
+[27.012323] (-) TimerEvent: {}
+[27.112996] (-) TimerEvent: {}
+[27.213676] (-) TimerEvent: {}
+[27.314361] (-) TimerEvent: {}
+[27.415042] (-) TimerEvent: {}
+[27.515762] (-) TimerEvent: {}
+[27.616466] (-) TimerEvent: {}
+[27.717162] (-) TimerEvent: {}
+[27.817845] (-) TimerEvent: {}
+[27.918541] (-) TimerEvent: {}
+[28.019229] (-) TimerEvent: {}
+[28.119933] (-) TimerEvent: {}
+[28.220639] (-) TimerEvent: {}
+[28.321361] (-) TimerEvent: {}
+[28.422088] (-) TimerEvent: {}
+[28.522798] (-) TimerEvent: {}
+[28.623498] (-) TimerEvent: {}
+[28.724139] (-) TimerEvent: {}
+[28.824820] (-) TimerEvent: {}
+[28.925478] (-) TimerEvent: {}
+[29.026148] (-) TimerEvent: {}
+[29.126807] (-) TimerEvent: {}
+[29.227464] (-) TimerEvent: {}
+[29.328116] (-) TimerEvent: {}
+[29.428774] (-) TimerEvent: {}
+[29.529488] (-) TimerEvent: {}
+[29.630209] (-) TimerEvent: {}
+[29.731234] (-) TimerEvent: {}
+[29.831991] (-) TimerEvent: {}
+[29.932704] (-) TimerEvent: {}
+[30.033327] (-) TimerEvent: {}
+[30.134064] (-) TimerEvent: {}
+[30.235142] (-) TimerEvent: {}
+[30.335889] (-) TimerEvent: {}
+[30.436589] (-) TimerEvent: {}
+[30.450627] (plotter_motor) StdoutLine: {'line': b'[100%] Linking CXX executable plotter_motor_node\n'}
+[30.536864] (-) TimerEvent: {}
+[30.637590] (-) TimerEvent: {}
+[30.738332] (-) TimerEvent: {}
+[30.839099] (-) TimerEvent: {}
+[30.939843] (-) TimerEvent: {}
+[31.040534] (-) TimerEvent: {}
+[31.141219] (-) TimerEvent: {}
+[31.241984] (-) TimerEvent: {}
+[31.342680] (-) TimerEvent: {}
+[31.443359] (-) TimerEvent: {}
+[31.544064] (-) TimerEvent: {}
+[31.644754] (-) TimerEvent: {}
+[31.745372] (-) TimerEvent: {}
+[31.808527] (plotter_motor) StdoutLine: {'line': b'[100%] Built target plotter_motor_node\n'}
+[31.837721] (plotter_motor) CommandEnded: {'returncode': 0}
+[31.840484] (plotter_motor) JobProgress: {'identifier': 'plotter_motor', 'progress': 'install'}
+[31.845437] (-) TimerEvent: {}
+[31.868557] (plotter_motor) Command: {'cmd': ['/usr/bin/cmake', '--install', '/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor'], 'cwd': '/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor', 'env': OrderedDict([('LESSOPEN', '| /usr/bin/lesspipe %s'), ('VSCODE_CWD', '/home/s302'), ('VSCODE_ESM_ENTRYPOINT', 'vs/workbench/api/node/extensionHostProcess'), ('AI_AGENT', 'claude-code/2.1.123/agent'), ('USER', 's302'), ('SSH_CLIENT', '192.168.100.114 53414 22'), ('CLAUDE_CODE_ENTRYPOINT', 'claude-vscode'), ('LC_TIME', 'ko_KR.UTF-8'), ('VSCODE_NLS_CONFIG', '{"userLocale":"en","osLocale":"en","resolvedLanguage":"en","defaultMessagesFile":"/home/s302/.vscode-server/cli/servers/Stable-07ff9d6178ede9a1bd12ad3399074d726ebe6e43/server/out/nls.messages.json","locale":"en","availableLanguages":{}}'), ('GIT_EDITOR', 'true'), ('VSCODE_HANDLES_UNCAUGHT_ERRORS', 'true'), ('XDG_SESSION_TYPE', 'tty'), ('CLAUDE_AGENT_SDK_VERSION', '0.2.123'), ('SHLVL', '1'), ('LD_LIBRARY_PATH', '/opt/ros/humble/opt/rviz_ogre_vendor/lib:/opt/ros/humble/lib/aarch64-linux-gnu:/opt/ros/humble/lib'), ('BROWSER', '/home/s302/.vscode-server/cli/servers/Stable-07ff9d6178ede9a1bd12ad3399074d726ebe6e43/server/bin/helpers/browser.sh'), ('MOTD_SHOWN', 'pam'), ('HOME', '/home/s302'), ('OLDPWD', '/home/s302'), ('VSCODE_RECONNECTION_GRACE_TIME', '10800000'), ('VSCODE_IPC_HOOK_CLI', '/run/user/1000/vscode-ipc-86103820-caf9-4a98-8948-09df8ffd0cc6.sock'), ('ROS_PYTHON_VERSION', '3'), ('LC_MONETARY', 'ko_KR.UTF-8'), ('DBUS_SESSION_BUS_ADDRESS', 'unix:path=/run/user/1000/bus'), ('VSCODE_L10N_BUNDLE_LOCATION', ''), ('COLCON_PREFIX_PATH', '/home/s302/S14P31S302/embedded/plotter_ws/install'), ('ROS_DISTRO', 'humble'), ('LOGNAME', 's302'), ('VSCODE_HANDLES_SIGPIPE', 'true'), ('IGN_GAZEBO_MODEL_PATH', '/opt/ros/humble/share'), ('_', '/usr/bin/colcon'), ('ROS_VERSION', '2'), ('XDG_SESSION_CLASS', 'user'), ('XDG_SESSION_ID', '3'), ('OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE', 'delta'), ('VSCODE_CLI_REQUIRE_TOKEN', '1095fbb2-f9fc-4109-ab01-0b9330ac8d2f'), ('GAZEBO_MODEL_PATH', '/opt/ros/humble/share'), ('ROS_LOCALHOST_ONLY', '0'), ('MCP_CONNECTION_NONBLOCKING', 'true'), ('PATH', '/home/s302/.vscode-server/cli/servers/Stable-07ff9d6178ede9a1bd12ad3399074d726ebe6e43/server/bin/remote-cli:/opt/ros/humble/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin'), ('VSCODE_AGENT_FOLDER', '/home/s302/.vscode-server'), ('COREPACK_ENABLE_AUTO_PIN', '0'), ('LC_ADDRESS', 'ko_KR.UTF-8'), ('XDG_RUNTIME_DIR', '/run/user/1000'), ('NoDefaultCurrentDirectoryInExePath', '1'), ('LANG', 'en_US.UTF-8'), ('LC_TELEPHONE', 'ko_KR.UTF-8'), ('LS_COLORS', ''), ('ROS_DOMAIN_ID', '31'), ('AMENT_PREFIX_PATH', '/home/s302/S14P31S302/embedded/plotter_ws/install/plotter_mqtt:/opt/ros/humble'), ('SHELL', '/bin/bash'), ('LC_NAME', 'ko_KR.UTF-8'), ('ELECTRON_RUN_AS_NODE', '1'), ('CLAUDE_CODE_ENABLE_SDK_FILE_CHECKPOINTING', 'true'), ('LESSCLOSE', '/usr/bin/lesspipe %s %s'), ('IGN_GAZEBO_RESOURCE_PATH', '/opt/ros/humble/share'), ('CLAUDECODE', '1'), ('LC_MEASUREMENT', 'ko_KR.UTF-8'), ('GAZEBO_RESOURCE_PATH', '/opt/ros/humble/share'), ('LC_IDENTIFICATION', 'ko_KR.UTF-8'), ('PWD', '/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor'), ('LC_ALL', 'en_US.UTF-8'), ('SSH_CONNECTION', '192.168.100.114 53414 192.168.100.252 22'), ('XDG_DATA_DIRS', '/usr/share/gnome:/usr/local/share:/usr/share:/var/lib/snapd/desktop'), ('CLAUDE_CODE_EXECPATH', '/home/s302/.vscode-server/extensions/anthropic.claude-code-2.1.123-linux-arm64/resources/native-binary/claude'), ('PYTHONPATH', '/opt/ros/humble/lib/python3.10/site-packages:/opt/ros/humble/local/lib/python3.10/dist-packages'), ('LC_NUMERIC', 'ko_KR.UTF-8'), ('LC_PAPER', 'ko_KR.UTF-8'), ('COLCON', '1'), ('CMAKE_PREFIX_PATH', '/home/s302/S14P31S302/embedded/plotter_ws/install/plotter_mqtt:/opt/ros/humble')]), 'shell': False}
+[31.894931] (plotter_motor) StdoutLine: {'line': b'-- Install configuration: ""\n'}
+[31.895634] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/lib/plotter_motor/plotter_motor_node\n'}
+[31.907385] (plotter_motor) StdoutLine: {'line': b'-- Set runtime path of "/home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/lib/plotter_motor/plotter_motor_node" to ""\n'}
+[31.908150] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/config\n'}
+[31.908354] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/config/motor.yaml\n'}
+[31.908645] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/launch\n'}
+[31.908803] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/launch/plotter_motor.launch.py\n'}
+[31.909053] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/ament_index/resource_index/package_run_dependencies/plotter_motor\n'}
+[31.909208] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/ament_index/resource_index/parent_prefix_path/plotter_motor\n'}
+[31.909473] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/environment/ament_prefix_path.sh\n'}
+[31.909763] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/environment/ament_prefix_path.dsv\n'}
+[31.910093] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/environment/path.sh\n'}
+[31.910390] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/environment/path.dsv\n'}
+[31.910694] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/local_setup.bash\n'}
+[31.910995] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/local_setup.sh\n'}
+[31.911282] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/local_setup.zsh\n'}
+[31.911562] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/local_setup.dsv\n'}
+[31.911867] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/package.dsv\n'}
+[31.912262] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/ament_index/resource_index/packages/plotter_motor\n'}
+[31.912644] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/cmake/plotter_motorConfig.cmake\n'}
+[31.912892] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/cmake/plotter_motorConfig-version.cmake\n'}
+[31.913177] (plotter_motor) StdoutLine: {'line': b'-- Installing: /home/s302/S14P31S302/embedded/plotter_ws/install/plotter_motor/share/plotter_motor/package.xml\n'}
+[31.918402] (plotter_motor) CommandEnded: {'returncode': 0}
+[31.945643] (-) TimerEvent: {}
+[31.990010] (plotter_motor) JobEnded: {'identifier': 'plotter_motor', 'rc': 0}
+[31.991859] (-) EventReactorShutdown: {}
