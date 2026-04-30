@@ -53,7 +53,12 @@ python -V
 
 :: 3. 필수 패키지 설치 (프로젝트 루트 디렉토리 기준)
 pip install --upgrade pip
+pip install yolox --no-deps
 pip install -r ai/requirements.txt
+
+:: gpu 사용을 위한 torch 재설치
+pip uninstall -y torch torchvision
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
 ```
 
 > [!TIP]

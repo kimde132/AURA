@@ -62,8 +62,12 @@ class PoseEstimator:
         )
 
     def _create_landmarker(self) -> vision.PoseLandmarker:
+        # [FIX] 한글 경로(특화) 문제로 인한 MediaPipe 로딩 오류 해결을 위해 메모리 버퍼 사용
+        with open(self.model_path, "rb") as f:
+            model_data = f.read()
+
         options = vision.PoseLandmarkerOptions(
-            base_options=BaseOptions(model_asset_path=str(self.model_path)),
+            base_options=BaseOptions(model_asset_buffer=model_data),
             running_mode=vision.RunningMode.VIDEO,
             num_poses=1,
             min_pose_detection_confidence=0.5,

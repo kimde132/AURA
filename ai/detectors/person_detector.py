@@ -71,7 +71,7 @@ class PersonDetector:
         exp = get_exp(exp_name=YOLOX_MODEL_NAME)
         model = exp.get_model()
 
-        checkpoint = torch.load(self.checkpoint_path, map_location=self.device)
+        checkpoint = torch.load(self.checkpoint_path, map_location=self.device, weights_only=True)
         state_dict = checkpoint.get("model", checkpoint)
         model.load_state_dict(state_dict)
         model.to(self.device)

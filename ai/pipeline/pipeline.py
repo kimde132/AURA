@@ -13,7 +13,12 @@ from logic.motion_trigger import MotionTrigger
 from logic.roi_checker import ROIChecker
 from logic.section_manager import SectionManager
 from models.schemas import Detection
+from tools.vlm import setup_model
 from utils.logger import log
+from utils.video_recorder import VideoRecorder
+from utils.vlm_task import run_vlm_analysis
+import os
+import threading
 
 
 class AIPipeline:
@@ -34,6 +39,16 @@ class AIPipeline:
         self.exit_candidate_reason: str | None = None
         self.session_approach_confirmed = False
         self.approach_section: str | None = None
+
+        # VLM 및 녹화 관련 설정
+        log("[*] VLM 분석 모델(Cosmos)을 로드하고 있습니다. 잠시만 기다려 주세요...")
+        self.vlm_model, self.vlm_processor = setup_model()
+        
+        self.base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.recordings_dir = os.path.join(self.base_dir, "recordings")
+        self.results_dir = os.path.join(self.base_dir, "results")
+        self.recorder: VideoRecorder | None = None
+        self.recorder_fps = 5
 
     @staticmethod
     def _duration_to_fps(duration: float) -> float:
@@ -270,6 +285,22 @@ class AIPipeline:
                 event_info = self._confirm_exit(exit_reason, exit_duration)
                 event = "EXIT"
                 dwell_time = 0.0
+
+                # [VLM 통합] 이탈 시 녹화 종료 및 분석 트리거
+                if self.recorder:
+                    if event_info["approach_confirmed"]:
+                        video_path = self.recorder.save()
+                        log(f" >> [VLM] 분석 시작: ID=session_primary, Video={video_path}")
+                        run_vlm_analysis(
+                            self.vlm_model, 
+                            self.vlm_processor, 
+                            video_path, 
+                            "primary", 
+                            self.results_dir
+                        )
+                    else:
+                        self.recorder.cleanup()
+                    self.recorder = None
         else:
             self._reset_exit_candidate()
             self.roi_state, self.entered_at, dwell_time, event = self.approach_judge.update_state(
@@ -278,6 +309,10 @@ class AIPipeline:
                 entered_at=self.entered_at,
                 now=now,
             )
+            
+            if event == "ENTER":
+                # [VLM 통합] 세션 시작 시 녹화기 초기화
+                self.recorder = VideoRecorder("primary", self.recordings_dir, fps=self.recorder_fps)
 
             if event in {"ENTER", "APPROACH_CONFIRMED"}:
                 event_info = {"event_type": event}
@@ -366,6 +401,10 @@ class AIPipeline:
                         "접근 확정(APPROACH_CONFIRMED): "
                         f"이유=손 뻗기 모션 section={motion_trigger_result['target_section_id']}"
                     )
+
+        # [VLM 통합] 활성 상태인 경우 프레임 기록
+        if self.recorder and self.roi_state in {"inside", "approach_confirmed"}:
+            self.recorder.add_frame(frame)
 
         self.roi_checker.draw_roi(frame)
         self.section_manager.draw_sections(frame)
