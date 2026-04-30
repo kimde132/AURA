@@ -1,11 +1,21 @@
-# logic/exit_judge.py
-
-from config.thresholds import EXIT_DWELL_SECONDS
+from config.thresholds import EXIT_DWELL_SECONDS, EXIT_OVERLAP_THRESHOLD
 
 
+# Manual test scenarios:
+# - Person enters ROI -> ENTER
+# - Person stays inside ROI for 2 seconds -> APPROACH_CONFIRMED
+# - Person leaves ROI and overlap stays at 0 for 2 seconds -> EXIT
+# - Person disappears from the frame for 2 seconds -> EXIT
+# - After EXIT, entering ROI again should trigger ENTER again
 class ExitJudge:
-    def is_exited(self, roi_overlap: float, outside_time: float) -> bool:
-        """
-        ROI와 겹침이 0이고 일정 시간 이상 유지되면 이탈로 판단.
-        """
-        return roi_overlap == 0.0 and outside_time >= EXIT_DWELL_SECONDS
+    def is_exit_candidate(self, roi_overlap: float, detection_missing: bool) -> tuple[bool, str | None]:
+        if detection_missing:
+            return True, "person_disappeared"
+
+        if roi_overlap <= EXIT_OVERLAP_THRESHOLD:
+            return True, "roi_overlap_zero"
+
+        return False, None
+
+    def is_exited(self, exit_duration: float) -> bool:
+        return exit_duration >= EXIT_DWELL_SECONDS

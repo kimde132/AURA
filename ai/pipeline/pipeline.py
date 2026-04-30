@@ -1,128 +1,399 @@
-# pipeline/pipeline.py
+import time
 
-from datetime import date
+import cv2
 
+from config.settings import LOG_SECTION_SCORE
+from config.thresholds import FRAME_SECTION_SCORE_THRESHOLD
 from detectors.person_detector import PersonDetector
-from detectors.tracker import Tracker
 from detectors.pose_estimator import PoseEstimator
-from logic.roi_checker import ROIChecker
 from logic.approach_judge import ApproachJudge
 from logic.candidate_estimator import CandidateEstimator
-from logic.scope_selector import ScopeSelector
-from logic.fefo_checker import FEFORuleChecker
-from api.external_api import ExternalInventoryAPI
-from models.schemas import EventResult, PersonContext
+from logic.exit_judge import ExitJudge
+from logic.motion_trigger import MotionTrigger
+from logic.roi_checker import ROIChecker
+from logic.section_manager import SectionManager
+from models.schemas import Detection
 from utils.logger import log
 
 
 class AIPipeline:
     def __init__(self) -> None:
         self.person_detector = PersonDetector()
-        self.tracker = Tracker()
         self.pose_estimator = PoseEstimator()
         self.roi_checker = ROIChecker()
+        self.section_manager = SectionManager()
         self.approach_judge = ApproachJudge()
+        self.exit_judge = ExitJudge()
         self.candidate_estimator = CandidateEstimator()
-        self.scope_selector = ScopeSelector()
-        self.fefo_checker = FEFORuleChecker()
-        self.external_api = ExternalInventoryAPI()
+        self.motion_trigger = MotionTrigger()
 
-    def run(self, frame) -> list[EventResult]:
-        """
-        하나의 frame을 입력받아
-        전체 AI 파이프라인을 순서대로 실행한다.
-        """
-        results: list[EventResult] = []
+        # 이번 단계는 사람 1명 기준 상태만 관리합니다.
+        self.roi_state = "outside"
+        self.entered_at: float | None = None
+        self.exit_candidate_started_at: float | None = None
+        self.exit_candidate_reason: str | None = None
+        self.session_approach_confirmed = False
+        self.approach_section: str | None = None
 
-        log("1. 사람 탐지 시작")
+    @staticmethod
+    def _duration_to_fps(duration: float) -> float:
+        if duration <= 0:
+            return 0.0
+        return 1.0 / duration
+
+    def _select_primary_detection(self, detections: list[Detection]) -> Detection | None:
+        if not detections:
+            return None
+
+        # 여러 사람이 보이면 화면에서 가장 크게 잡힌 사람 1명을 기준으로 사용합니다.
+        return max(detections, key=lambda detection: detection.bbox.width * detection.bbox.height)
+
+    def _reset_exit_candidate(self) -> None:
+        self.exit_candidate_started_at = None
+        self.exit_candidate_reason = None
+
+    def _current_dwell_time(self, now: float) -> float:
+        if self.entered_at is None:
+            return 0.0
+        return max(0.0, now - self.entered_at)
+
+    def _update_exit_candidate(self, reason: str, now: float) -> float:
+        if self.exit_candidate_started_at is None or self.exit_candidate_reason != reason:
+            self.exit_candidate_started_at = now
+            self.exit_candidate_reason = reason
+
+        return max(0.0, now - self.exit_candidate_started_at)
+
+    def _confirm_exit(self, reason: str, exit_duration: float) -> dict:
+        previous_state = self.roi_state
+        self.roi_state = "outside"
+        self.entered_at = None
+        self._reset_exit_candidate()
+
+        return {
+            "event_type": "EXIT",
+            "previous_state": previous_state,
+            "exit_reason": reason,
+            "exit_duration": exit_duration,
+            "approach_confirmed": self.session_approach_confirmed,
+            "approach_section": self.approach_section,
+        }
+
+    def _reset_session_context(self) -> None:
+        self.session_approach_confirmed = False
+        self.approach_section = None
+
+    @staticmethod
+    def _format_candidate_ids(candidate_sections: list[dict]) -> str:
+        return "[" + ", ".join(candidate["section_id"] for candidate in candidate_sections) + "]"
+
+    @staticmethod
+    def _event_label(event: str) -> str:
+        labels = {
+            "ENTER": "진입(ENTER)",
+            "APPROACH_CONFIRMED": "접근 확정(APPROACH_CONFIRMED)",
+            "EXIT": "이탈(EXIT)",
+        }
+        return labels.get(event, event)
+
+    @staticmethod
+    def _exit_reason_label(reason: str) -> str:
+        labels = {
+            "roi_overlap_zero": "ROI 겹침 없음",
+            "person_disappeared": "사람 감지 안 됨",
+        }
+        return labels.get(reason, reason)
+
+    def _draw_state_panel(self, frame, dwell_time: float, overlap_ratio: float) -> None:
+        return
+        cv2.putText(
+            frame,
+            f"ROI State: {self.roi_state.upper()}",
+            (20, 30),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (255, 255, 255),
+            2,
+        )
+        cv2.putText(
+            frame,
+            f"Dwell Time: {dwell_time:.2f}s",
+            (20, 60),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (255, 255, 255),
+            2,
+        )
+        cv2.putText(
+            frame,
+            f"Overlap Ratio: {overlap_ratio:.2f}",
+            (20, 90),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.8,
+            (255, 255, 255),
+            2,
+        )
+
+    def _draw_fps_panel(
+        self,
+        frame,
+        yolo_duration: float,
+        pose_duration: float,
+        total_duration: float,
+        pose_detected: bool,
+    ) -> None:
+        _, width, _ = frame.shape
+        panel_x = max(20, width - 310)
+        lines = [
+            f"YOLO FPS: {self._duration_to_fps(yolo_duration):.1f}",
+            f"MediaPipe FPS: {self._duration_to_fps(pose_duration):.1f}",
+            f"Total FPS: {self._duration_to_fps(total_duration):.1f}",
+            f"Pose: {'DETECTED' if pose_detected else 'NONE'}",
+        ]
+
+        for index, text in enumerate(lines):
+            y = 30 + (index * 28)
+            cv2.putText(
+                frame,
+                text,
+                (panel_x, y),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.7,
+                (0, 0, 0),
+                4,
+            )
+            cv2.putText(
+                frame,
+                text,
+                (panel_x, y),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.7,
+                (255, 255, 255),
+                2,
+            )
+
+    def _draw_detection(
+        self,
+        frame,
+        detection: Detection | None,
+        dwell_time: float,
+        overlap_ratio: float,
+    ) -> None:
+        if detection is None:
+            self._draw_state_panel(frame, dwell_time, overlap_ratio)
+            return
+
+        bbox = detection.bbox
+        top_left = (bbox.x, bbox.y)
+        bottom_right = (bbox.x + bbox.width, bbox.y + bbox.height)
+
+        if self.roi_state == "approach_confirmed":
+            color = (255, 0, 0)
+        elif self.roi_state == "inside":
+            color = (0, 255, 0)
+        else:
+            color = (0, 0, 255)
+
+        cv2.rectangle(frame, top_left, bottom_right, color, 2)
+        cv2.putText(
+            frame,
+            f"{detection.class_name} {detection.confidence:.2f}",
+            (bbox.x, max(20, bbox.y - 70)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            color,
+            2,
+        )
+        cv2.putText(
+            frame,
+            f"ROI State: {self.roi_state.upper()}",
+            (bbox.x, max(20, bbox.y - 50)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            color,
+            2,
+        )
+        cv2.putText(
+            frame,
+            f"Dwell: {dwell_time:.2f}s",
+            (bbox.x, max(20, bbox.y - 30)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            color,
+            2,
+        )
+        cv2.putText(
+            frame,
+            f"Overlap Ratio: {overlap_ratio:.2f}",
+            (bbox.x, max(20, bbox.y - 10)),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.6,
+            color,
+            2,
+        )
+
+        self._draw_state_panel(frame, dwell_time, overlap_ratio)
+
+    def process_frame(self, frame):
+        total_start = time.perf_counter()
+
+        yolo_start = time.perf_counter()
         detections = self.person_detector.detect(frame)
+        yolo_duration = time.perf_counter() - yolo_start
+        primary_detection = self._select_primary_detection(detections)
 
-        log(f"   탐지 결과 수: {len(detections)}")
+        pose_start = time.perf_counter()
+        pose_result = self.pose_estimator.estimate(frame)
+        pose_duration = time.perf_counter() - pose_start
 
-        log("2. 사람 추적 시작")
-        tracks = self.tracker.update(detections)
+        now = time.time()
+        overlap_ratio = 0.0
+        is_inside = False
+        if primary_detection is not None:
+            overlap_ratio = self.roi_checker.calculate_overlap_ratio(primary_detection.bbox)
+            is_inside = self.roi_checker.is_inside(primary_detection.bbox)
 
-        for track in tracks:
-            log(f"3. person_id={track.person_id} 처리 시작")
+        event_info: dict | None = None
+        event: str | None = None
+        dwell_time = self._current_dwell_time(now)
+        is_active_state = self.roi_state in {"inside", "approach_confirmed"}
 
-            roi_overlap = self.roi_checker.calculate_overlap(track)
-            pose_result = self.pose_estimator.estimate(frame, track)
+        is_exit_candidate, exit_reason = self.exit_judge.is_exit_candidate(
+            roi_overlap=overlap_ratio,
+            detection_missing=primary_detection is None,
+        )
 
-            person_context = PersonContext(
-                person_id=track.person_id,
-                bbox=track.bbox,
-                roi_overlap=roi_overlap,
-                dwell_time=2.3,  # 현재는 테스트용 고정값
-                motion_detected=pose_result["motion_detected"],
-                state="approach_waiting",
+        if is_active_state and is_exit_candidate and exit_reason is not None:
+            exit_duration = self._update_exit_candidate(exit_reason, now)
+
+            if self.exit_judge.is_exited(exit_duration):
+                event_info = self._confirm_exit(exit_reason, exit_duration)
+                event = "EXIT"
+                dwell_time = 0.0
+        else:
+            self._reset_exit_candidate()
+            self.roi_state, self.entered_at, dwell_time, event = self.approach_judge.update_state(
+                current_state=self.roi_state,
+                is_inside=is_inside,
+                entered_at=self.entered_at,
+                now=now,
             )
 
+            if event in {"ENTER", "APPROACH_CONFIRMED"}:
+                event_info = {"event_type": event}
+
+        if event == "EXIT" and event_info is not None:
             log(
-                f"   ROI overlap={person_context.roi_overlap}, "
-                f"dwell_time={person_context.dwell_time}, "
-                f"motion={person_context.motion_detected}"
+                "이탈(EXIT): ROI 상태가 outside로 변경되었습니다. "
+                f"이유={self._exit_reason_label(event_info['exit_reason'])}"
             )
+        elif event is not None:
+            log(f"{self._event_label(event)}: ROI 상태가 {self.roi_state}로 변경되었습니다.")
 
-            approached = self.approach_judge.is_approached(
-                roi_overlap=person_context.roi_overlap,
-                dwell_time=person_context.dwell_time,
-                motion_detected=person_context.motion_detected,
+        if event == "ENTER":
+            self.candidate_estimator.start_session(now)
+            self.motion_trigger.reset()
+            self._reset_session_context()
+            log("세션 시작: section 후보 누적을 시작합니다.")
+
+        if event == "APPROACH_CONFIRMED":
+            self.session_approach_confirmed = True
+
+        section_update: dict | None = None
+        motion_trigger_result = {
+            "triggered": False,
+            "trigger_type": None,
+            "confidence": 0.0,
+            "target_section_id": None,
+            "used_hand": None,
+            "reason": [],
+        }
+
+        if event == "EXIT" and event_info is not None:
+            candidate_sections = self.candidate_estimator.finish_session()
+            self.motion_trigger.reset()
+            confirmed_candidate_sections = (
+                candidate_sections if event_info["approach_confirmed"] else []
             )
+            event_info["candidate_sections"] = confirmed_candidate_sections
+            log(f"세션 종료: 후보 sections={self._format_candidate_ids(confirmed_candidate_sections)}")
+            self._reset_session_context()
+        elif (
+            self.candidate_estimator.session_active
+            and self.roi_state in {"inside", "approach_confirmed"}
+        ):
+            sections = self.section_manager.get_sections()
+            motion_trigger_result = self.motion_trigger.update(
+                pose_result=pose_result,
+                sections=sections,
+                now=now,
+            )
+            section_update = self.candidate_estimator.update_session(
+                pose_result=pose_result,
+                sections=sections,
+                now=now,
+            )
+            top_section = section_update.get("top_section")
+            if (
+                LOG_SECTION_SCORE
+                and top_section is not None
+                and top_section["score"] >= FRAME_SECTION_SCORE_THRESHOLD
+            ):
+                log(
+                    "섹션 점수: "
+                    f"top={top_section['section_id']} score={top_section['score']:.2f}"
+                )
 
-            if not approached:
-                log(f"   {track.person_id}: 접근 확정 실패")
-                results.append(
-                    EventResult(
-                        event_type="no_event",
-                        person_id=track.person_id,
-                        message="접근 확정 조건 불충족",
+            if motion_trigger_result["triggered"]:
+                log(
+                    "손 뻗기 감지: "
+                    f"section={motion_trigger_result['target_section_id']} "
+                    f"hand={motion_trigger_result['used_hand']} "
+                    f"confidence={motion_trigger_result['confidence']:.2f}"
+                )
+
+                if self.roi_state == "inside":
+                    self.roi_state = "approach_confirmed"
+                    self.session_approach_confirmed = True
+                    self.approach_section = motion_trigger_result["target_section_id"]
+                    event_info = {
+                        "event_type": "APPROACH_CONFIRMED",
+                        "reason": "reach_motion",
+                        "section_id": motion_trigger_result["target_section_id"],
+                        "confidence": motion_trigger_result["confidence"],
+                    }
+                    log(
+                        "접근 확정(APPROACH_CONFIRMED): "
+                        f"이유=손 뻗기 모션 section={motion_trigger_result['target_section_id']}"
                     )
-                )
-                continue
 
-            log(f"   {track.person_id}: 접근 확정 성공")
-            person_context.state = "approach_confirmed"
+        self.roi_checker.draw_roi(frame)
+        self.section_manager.draw_sections(frame)
+        self._draw_detection(frame, primary_detection, dwell_time, overlap_ratio)
 
-            candidate_cells = self.candidate_estimator.estimate(pose_result)
-            person_context.candidate_cells = candidate_cells
+        total_duration = time.perf_counter() - total_start
+        self._draw_fps_panel(
+            frame=frame,
+            yolo_duration=yolo_duration,
+            pose_duration=pose_duration,
+            total_duration=total_duration,
+            pose_detected=bool(pose_result.get("pose_detected")),
+        )
 
-            analysis_scope = self.scope_selector.select(candidate_cells)
-            person_context.analysis_scope = analysis_scope
-            person_context.state = "analysis_scope_selected"
+        return {
+            "frame": frame,
+            "detection": primary_detection,
+            "pose": pose_result,
+            "roi_state": self.roi_state,
+            "dwell_time": dwell_time,
+            "overlap_ratio": overlap_ratio,
+            "event": event_info,
+            "section_update": section_update,
+            "motion_trigger": motion_trigger_result,
+            "yolo_fps": self._duration_to_fps(yolo_duration),
+            "mediapipe_fps": self._duration_to_fps(pose_duration),
+            "total_fps": self._duration_to_fps(total_duration),
+        }
 
-            log(
-                f"   candidate_cells={[c.cell_id for c in candidate_cells]}, "
-                f"analysis_scope={analysis_scope}"
-            )
-
-            api_response = self.external_api.analyze_inventory(
-                analysis_scope=analysis_scope,
-                candidate_cells=[cell.cell_id for cell in candidate_cells],
-            )
-
-            event_type = api_response["event_type"]
-            message = f"API 결과 기반 이벤트 생성: {event_type}"
-
-            if event_type == "replenishment":
-                expiration_info = api_response["expiration_info"]
-
-                existing_front = date.fromisoformat(expiration_info["existing_front"])
-                new_front = date.fromisoformat(expiration_info["new_front"])
-
-                fefo_status = self.fefo_checker.check_replenishment_fefo(
-                    existing_front_expiration=existing_front,
-                    new_front_expiration=new_front,
-                )
-
-                message += f", FEFO={fefo_status}"
-
-            results.append(
-                EventResult(
-                    event_type=event_type,
-                    person_id=track.person_id,
-                    analysis_scope=analysis_scope,
-                    message=message,
-                )
-            )
-
-        return results
+    def close(self) -> None:
+        self.pose_estimator.close()

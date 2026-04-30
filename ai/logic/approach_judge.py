@@ -1,19 +1,36 @@
-# logic/approach_judge.py
-
-from config.thresholds import APPROACH_DWELL_SECONDS, ROI_OVERLAP_THRESHOLD
+from config.thresholds import APPROACH_DWELL_SECONDS
 
 
 class ApproachJudge:
-    def is_approached(self, roi_overlap: float, dwell_time: float, motion_detected: bool) -> bool:
-        """
-        접근 확정 조건:
-        1) 모션 감지 시 즉시 접근 확정
-        2) 모션이 없더라도 ROI 안에서 일정 시간 이상 체류하면 접근 확정
-        """
-        if roi_overlap < ROI_OVERLAP_THRESHOLD:
-            return False
+    def update_state(
+        self,
+        current_state: str,
+        is_inside: bool,
+        entered_at: float | None,
+        now: float,
+    ) -> tuple[str, float | None, float, str | None]:
+        dwell_time = 0.0
+        event: str | None = None
 
-        if motion_detected:
-            return True
+        if not is_inside:
+            if current_state == "outside":
+                return "outside", None, dwell_time, event
 
-        return dwell_time >= APPROACH_DWELL_SECONDS
+            return current_state, None, dwell_time, event
+
+        if current_state == "outside":
+            entered_at = now
+            current_state = "inside"
+            event = "ENTER"
+
+        if entered_at is None:
+            entered_at = now
+
+        if entered_at is not None:
+            dwell_time = max(0.0, now - entered_at)
+
+        if current_state == "inside" and dwell_time >= APPROACH_DWELL_SECONDS:
+            current_state = "approach_confirmed"
+            event = "APPROACH_CONFIRMED"
+
+        return current_state, entered_at, dwell_time, event
