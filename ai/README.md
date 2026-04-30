@@ -80,9 +80,7 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
 
 ### 시스템 실행
 ```cmd
-:: 인코딩 문제 방지를 위해 UTF-8 설정 후 실행 (Windows)
-set PYTHONUTF8=1
-python ai/src/detector.py
+python ai/detector.py
 ```
 
 ### 구역 설정 (Settings Flow)
