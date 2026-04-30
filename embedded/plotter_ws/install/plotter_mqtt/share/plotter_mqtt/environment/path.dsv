@@ -1,1 +1,1 @@
-prepend-non-duplicate-if-exists;PATH;bin
+/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_mqtt/ament_cmake_environment_hooks/path.dsv

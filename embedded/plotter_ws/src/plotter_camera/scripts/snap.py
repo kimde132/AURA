@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 import argparse
-import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import cv2
@@ -13,18 +13,10 @@ from sensor_msgs.msg import CompressedImage, Image
 DEFAULT_SNAPSHOT_DIR = Path(
     '/home/s302/S14P31S302/embedded/plotter_ws/src/plotter_camera/snapshot'
 )
-FILENAME_RE = re.compile(
-    r'^image_(\d+)(?:_depth)?\.(jpg|jpeg|png)$', re.IGNORECASE)
 
 
-def next_index(snapshot_dir: Path) -> int:
-    snapshot_dir.mkdir(parents=True, exist_ok=True)
-    max_idx = 0
-    for entry in snapshot_dir.iterdir():
-        m = FILENAME_RE.match(entry.name)
-        if m:
-            max_idx = max(max_idx, int(m.group(1)))
-    return max_idx + 1
+def make_timestamp() -> str:
+    return datetime.now().strftime('%Y%m%d%H%M%S')
 
 
 class Snap(Node):
@@ -94,14 +86,16 @@ def main():
     parser.add_argument('--rgb-topic', default='/oak/rgb/image_raw/compressed')
     parser.add_argument('--depth-topic', default='/oak/stereo/image_raw')
     parser.add_argument('--dir', default=str(DEFAULT_SNAPSHOT_DIR),
-                        help='snapshot directory for auto-numbered filenames')
+                        help='snapshot directory')
     args = parser.parse_args()
 
     snapshot_dir = Path(args.dir)
-    idx = next_index(snapshot_dir)
-    rgb_path = snapshot_dir / f'image_{idx:03d}.jpg'
-    depth_path = snapshot_dir / f'image_{idx:03d}_depth.png'
-    depth_vis_path = snapshot_dir / f'image_{idx:03d}_depth_vis.png'
+    snapshot_dir.mkdir(parents=True, exist_ok=True)
+
+    ts = make_timestamp()
+    rgb_path = snapshot_dir / f'{ts}.jpeg'
+    depth_path = snapshot_dir / f'{ts}_depth.png'
+    depth_vis_path = snapshot_dir / f'{ts}_depth_vis.png'
 
     rclpy.init()
     node = Snap(args.rgb_topic, args.depth_topic,

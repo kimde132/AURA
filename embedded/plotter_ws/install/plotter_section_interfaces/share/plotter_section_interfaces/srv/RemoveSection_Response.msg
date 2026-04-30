@@ -1,0 +1,1 @@
+/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_section_interfaces/rosidl_cmake/srv/RemoveSection_Response.msg

@@ -1,0 +1,8 @@
+source;share/plotter_section/hook/cmake_prefix_path.ps1
+source;share/plotter_section/hook/cmake_prefix_path.dsv
+source;share/plotter_section/hook/cmake_prefix_path.sh
+source;share/plotter_section/local_setup.bash
+source;share/plotter_section/local_setup.dsv
+source;share/plotter_section/local_setup.ps1
+source;share/plotter_section/local_setup.sh
+source;share/plotter_section/local_setup.zsh
