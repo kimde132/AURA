@@ -16,19 +16,22 @@
 | 구현 | 화면과 주요 기능 구현 |
 | API 연동 | 실제 API와 연결됨 |
 
-## 3. 페이지별 구현 현황
+## 3. 페이지별 구현 현황 (v2 페이지 번호 기준)
 
-| 페이지 | 관련 설계 문서 | 관련 코드 파일 | 설계 반영 | UI 구현 | Mock 데이터 | API 연동 | 남은 작업 |
-|---|---|---|---|---|---|---|---|
-| Dashboard | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
-| Inventory | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
-| Validity Tracking / FEFO | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
-| Zone Detail | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
-| Alerts | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
-| Operational Stats | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
-| AI / System Performance | role_based_ia, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
-| System Logs | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
-| Account / Permission | role_based_ia, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
+| v2 번호 | 페이지 | 관련 설계 문서 | 관련 코드 파일 | 설계 반영 | UI 구현 | Mock 데이터 | API 연동 | 남은 작업 |
+|---|---|---|---|---|---|---|---|---|
+| 00 | Auth (Login / Password Reset Request) | page_feature_outline, page_layout_outline, data_specification | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
+| 01 | Dashboard | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
+| 02 | Inventory - SKU (List / Detail / Refill Modal) | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
+| 03 | Inventory - Zone (Overview / Detail / Section Detail) | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
+| 04 | Validity Tracking | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
+| 05 | Alert List | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
+| 06 | Alert Settings | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
+| 07 | Operational Stats | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
+| 08 | AI Monitoring Console (단일 페이지 / 5 패널) | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
+| 09 | Account Profile | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
+| 10 | User Management (List / Invite / Detail / Permission Assignment) | role_based_ia, page_layout_outline, data_specification | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
+| 11 | Company Management (List / Scope Management / Operator Assignment) | role_based_ia, page_layout_outline, data_specification | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
 
 ## 4. 추후 점검 방식
 

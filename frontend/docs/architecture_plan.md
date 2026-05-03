@@ -1,6 +1,6 @@
 ﻿# Frontend 아키텍처 계획서 (계층 분리 + Mock-First)
 
-> **버전 표기에 대해**: 본 문서는 현시점 진행 중인 두 번째 아키텍처 반복(내부적으로 "v2"라 부르는) 기준으로 작성되었습니다. 다만 폴더/파일 경로에는 버전 prefix를 사용하지 않고 그대로 `src/`, `docs/`를 사용합니다. 이전 vanilla+Tailwind 프로토타입은 `src-v1/`로 동결되어 있고, 그 스냅샷은 `docs/V1/implementation_snapshot.md`에 남아 있습니다.
+> **버전 표기에 대해**: 본 문서는 현시점 진행 중인 두 번째 아키텍처 반복(내부적으로 "v2"라 부르는) 기준으로 작성되었습니다. 다만 폴더/파일 경로에는 버전 prefix를 사용하지 않고 그대로 `src/`, `docs/`를 사용합니다. 이전 프로토타입은 `src-v1/`로 동결되어 있고, 그 스냅샷은 `docs/V1/implementation_snapshot.md`에 남아 있습니다.
 >
 > **문서 목적**: 백엔드 API가 준비되기 전에 UI를 먼저 만들 수 있도록, **Mock 데이터로 동작하다가 API 한 줄 교체로 실서비스에 연결**되는 4계층 구조를 설계한다.
 >
@@ -16,25 +16,52 @@
 |---|---|---|
 | 프론트엔드 언어 | **Vanilla JS (ESM)** | 명세서 §2 기술 스택 + 페이먼트 인앱 명세서 정합성 |
 | CSS 프레임워크 | **Bootstrap 5** | 페이먼트 인앱 명세서 정합성 |
-| 차트 라이브러리 | **ECharts (단일 채택)** | 명세서 정합성. 단순 차트도 ECharts simple chart 옵션으로 커버 |
+| 차트 라이브러리 (MVP) | **Chart.js 단일 채택** | 멘토 권장 + MVP 차트 요구사항 100% 커버 + 번들 70KB. 자세한 근거는 [chart_strategy.md](chart_strategy.md) §4 |
+| 차트 라이브러리 (Post-MVP) | 미선정 (D3.js vs ECharts) | Heatmap, Zoomable Icicle 같은 비표준 시각화가 실제 필요해질 때 한 페이지에 한해 추가 |
 | 빌드 도구 | Vite 6 | 기존 V1 인프라 유지 |
 | HTTP | 순수 `fetch` 래퍼 (`core/http.js`) | 외부 의존 없음, 0kb 추가 |
 | 실시간 통신 | Socket.io 클라이언트 | 명세서: MongoDB Change Stream → Socket.io Push |
 | 상태관리 | 자체 Pub/Sub 팩토리 (`core/createStore.js`) | V1의 검증된 패턴 발전형. Vanilla JS 정합성 |
 | 라우팅 | 자체 해시 라우터 (V1 이식) | Vanilla JS 정합성 |
-| i18n | 자체 사전 (V1 이식, ko/en) | 외부 의존 없음 |
+| i18n | 자체 사전 (V1 이식). **MVP는 영어만** 채움, 한국어는 추후 회의 결정 (모듈 자체는 유지) | 외부 의존 없음 + 보일러플레이트 비용 < 후행 마이그레이션 비용 |
+| 테마 | **DHL 단일 테마**. Bootstrap 변수 오버라이드 안 함. default 등 변형은 Post-MVP 검토 | 일정 우선 |
 
-### 1.1 ECharts 단일 채택의 근거 (Chart.js 미채택 사유)
+### 1.1 차트 라이브러리 결정 근거 (Chart.js 채택, ECharts 미채택)
 
-지난 회의에서 멘토님이 Chart.js를 추천하신 점은 인지하고 있으나, 다음 이유로 **ECharts 단일 채택**으로 결정 제안:
+| 비교 항목 | Chart.js | ECharts |
+|---|---|---|
+| 번들 크기 | ~70KB | ~500KB+ (custom build로 ~150KB) |
+| MVP 차트 요구사항 (KPI bar, line trend, top N, FPS 시계열) | ✅ 충분 | ✅ 충분 (오버킬) |
+| Heatmap / Sunburst 등 비표준 차트 | ❌ 미지원 | ✅ |
+| 멘토 권장 | ✅ "Chart.js만 써도 충분, 바닐라 JS와 궁합 좋음" | – |
+| 학습 곡선 | 낮음 (1시간) | 중간~높음 |
 
-- 명세서 §2 기술 스택이 ECharts로 명시 (정합성)
-- 멘토님 발언 "반드시 이걸 써라가 아니라 편하다는 조언" — 강제 사항 아님
-- 두 라이브러리 혼용 시 부작용: 번들 ~570KB / API 2종 학습 / 테마 일관성 깨짐
-- 우리 차트 요구사항 분석 결과 (KPI 라인/바, Top N 리스트, 입출고 area, FPS 시계열, Zone heatmap 후보) 모두 ECharts로 충분히 커버
-- 향후 AI Monitoring Console의 실시간 고빈도 업데이트에는 ECharts가 Chart.js보다 유리
+MVP 차트 요구사항을 [chart_strategy.md §2](chart_strategy.md)에서 11 와이어프레임 기준 매핑한 결과, **모든 MVP 차트가 Chart.js 표준 9종으로 커버**된다. Heatmap이나 Zoomable Icicle 같은 비표준 시각화는 모두 Post-MVP 후보 영역.
 
-> 만약 학습 비용이 크다고 판단되면, **첫 도메인(Inventory)에서는 차트를 도입하지 않고**, Dashboard 단계에서 ECharts를 점진 도입하는 방식으로 위험을 분산할 수 있다.
+**명세서(ECharts 명시) deviation 사유**: 명세서 표기는 가이드성 (멘토님도 강제 아님 명시). MVP 일정(이번 주 마감) + 실제 차트 요구사항 분석 결과 Chart.js로 충분하다는 객관적 판단. Post-MVP 단계에서 비표준 시각화가 실제 필요해지면 그 한 페이지에 한해 D3 또는 ECharts 추가 가능.
+
+### 1.2 신호등 + Blinking 패턴 (멘토 핵심 아이디어 반영)
+
+멘토님이 회의에서 추천한 **"계층 구조에서 숨은 위험을 노출하는 UX"** (상위 메뉴는 정상색이지만 하위에 critical이 있으면 빨간 점이 깜빡)는 D3.js 도입 없이 다음 패턴으로 구현한다:
+
+- **데이터 계산**: `scopeStatusStore` (derived store) — `alertsStore` + `zoneStore` + `inventoryStore` 데이터를 합쳐 계층(고객사 > 지점 > 창고 > Zone > Section)별 상태(`status`, `hasNestedAlert`, `alertCount`)를 자동 계산
+- **시각화**: Bootstrap badge + CSS `@keyframes blink` 애니메이션 (10줄 미만의 CSS, `prefers-reduced-motion` 대응 포함)
+- **위치**: 사이드바의 ScopeSelector / 워크하우스 메뉴 옆
+
+**이 패턴의 가치**: 멘토님이 칭찬할 "숨은 위험 찾기" UX를 D3.js 없이 구현하면서, **데이터 계산 로직은 정식 store 계층(`scopeStatusStore`)에 들어가므로**, Post-MVP에서 D3.js 트리 시각화로 업그레이드할 때 **store 코드를 그대로 재사용**할 수 있다. 즉 MVP에 데이터 인프라를 깔아두고 Post-MVP에 시각적 강화만 추가하는 구조.
+
+상세 데이터 모델 / CSS / 사이드바 통합 코드 / 멘토 발표 멘트는 [chart_strategy.md §6~§9](chart_strategy.md) 참조.
+
+### 1.3 명명 일관성 (validity 통일)
+
+`expiry`와 `validity`가 혼재했었으나 **모든 계층에서 `validity`로 통일**한다 (와이어프레임 파일명 `07_validity_tracking.png` 기준). Phase 0 진입 시 일괄 적용:
+- `components/validity/` (이미 적용됨)
+- `mocks/validityMock.js`
+- `api/validityApi.js`
+- `store/validityStore.js`
+- `constants/alertTypes.js` 의 `validity` (이미 적용됨)
+
+단, **함수명에서 동작을 표현하는 영단어**(`fetchExpiringList`, `confirmOcr` 등)는 의미가 더 명확한 표현이므로 그대로 유지한다. 폴더/파일/타입 명명만 `validity`로 정리.
 
 ---
 
@@ -164,7 +191,7 @@ frontend/src/
 │   ├── inventoryMock.js
 │   ├── dashboardMock.js
 │   ├── zoneMock.js
-│   ├── expiryMock.js
+│   ├── validityMock.js
 │   ├── alertsMock.js
 │   ├── alertSettingsMock.js
 │   ├── operationalStatsMock.js
@@ -176,7 +203,7 @@ frontend/src/
 │   ├── inventoryApi.js
 │   ├── dashboardApi.js
 │   ├── zoneApi.js
-│   ├── expiryApi.js
+│   ├── validityApi.js
 │   ├── alertsApi.js
 │   ├── alertSettingsApi.js
 │   ├── operationalStatsApi.js
@@ -188,13 +215,14 @@ frontend/src/
 │   ├── inventoryStore.js
 │   ├── dashboardStore.js
 │   ├── zoneStore.js
-│   ├── expiryStore.js
+│   ├── validityStore.js
 │   ├── alertsStore.js
 │   ├── alertSettingsStore.js
 │   ├── operationalStatsStore.js
 │   ├── aiMonitoringStore.js
 │   ├── accountStore.js
-│   └── notificationStore.js      # 실시간 알림 (Socket.io 구독, 다른 store에 fan-out)
+│   ├── notificationStore.js      # 실시간 알림 (Socket.io 구독, 다른 store에 fan-out)
+│   └── scopeStatusStore.js       # ★신규★ alerts/zone/inventory를 합쳐 계층별 상태 derive (Blinking 뱃지용)
 ├── components/
 │   ├── common/
 │   │   ├── Layout.js
@@ -206,7 +234,7 @@ frontend/src/
 │   │   ├── EmptyState.js
 │   │   ├── LoadingSpinner.js
 │   │   ├── Modal.js              # Bootstrap Modal 래퍼
-│   │   └── ChartCanvas.js        # ECharts 인스턴스 lifecycle 래퍼
+│   │   └── ChartCanvas.js        # Chart.js 인스턴스 lifecycle 래퍼
 │   ├── auth/
 │   │   ├── LoginPage.js
 │   │   └── PasswordResetPage.js
@@ -341,30 +369,33 @@ export const socket = {
 };
 ```
 
-### 5.4 `components/common/ChartCanvas.js` — ECharts lifecycle 래퍼
+### 5.4 `components/common/ChartCanvas.js` — Chart.js lifecycle 래퍼
 
 ```js
-// ECharts 인스턴스의 init/setOption/dispose를 컴포넌트 lifecycle에 묶는다.
-// 페이지 이탈 시 dispose하지 않으면 메모리 누수가 발생한다.
-import * as echarts from 'echarts';
+// Chart.js 인스턴스의 생성/업데이트/destroy를 컴포넌트 lifecycle에 묶는다.
+// 페이지 이탈 시 destroy() 하지 않으면 메모리 누수가 발생한다.
+import { Chart, registerables } from 'chart.js';
+Chart.register(...registerables);
 
-export function mountChart(containerId, option) {
-  const el = document.getElementById(containerId);
-  if (!el) return null;
-  const instance = echarts.init(el);
-  instance.setOption(option);
-  // 반응형 (창 크기 변경 시 차트 재정렬)
-  const resize = () => instance.resize();
-  window.addEventListener('resize', resize);
+export function mountChart(canvasId, config) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return null;
+  const instance = new Chart(canvas, config);
   return {
-    update: (newOption) => instance.setOption(newOption),
-    dispose: () => {
-      window.removeEventListener('resize', resize);
-      instance.dispose();
+    update: (newData) => {
+      instance.data = newData;
+      instance.update();
     },
+    setOptions: (newConfig) => {
+      Object.assign(instance.config, newConfig);
+      instance.update();
+    },
+    destroy: () => instance.destroy(),
   };
 }
 ```
+
+> Chart.js는 ECharts와 달리 자체적으로 ResizeObserver를 부착하므로 `window.resize` 핸들러를 따로 달 필요가 없다.
 
 ---
 
@@ -629,7 +660,7 @@ inventoryListView.destroy = () => {
 - [x] **실 API 전환은 `api/*.js`의 주석 토글 1회**로 완료
 - [x] **Mock도 비동기** — Promise + delay로 실제 네트워크 지연 시뮬레이션
 - [x] **로딩/에러 상태 표준화** — 모든 store가 `isLoading`, `error` 필드 보유
-- [x] **메모리 누수 방지** — 페이지 이탈 시 unsubscribe + ECharts dispose
+- [x] **메모리 누수 방지** — 페이지 이탈 시 unsubscribe + Chart.js `destroy()`
 
 ---
 
@@ -637,12 +668,12 @@ inventoryListView.destroy = () => {
 
 | Phase | 범위 | 산출물 | 예상 소요 |
 |---|---|---|---|
-| **0. 의존성 정리** | package.json에서 Tailwind/clsx/tailwind-merge/google-genai/express 제거. `bootstrap`, `@popperjs/core`, `echarts`, `socket.io-client` 추가 | 깨끗한 package.json | 10분 |
+| **0. 의존성 정리** | package.json에서 사용하지 않는 의존성을 정리. `bootstrap`, `@popperjs/core`, `chart.js`, `socket.io-client` 추가 | 깨끗한 package.json | 10분 |
 | **1. 인프라 셸** | `core/http.js`, `core/createStore.js`, `core/socket.js`, `core/router.js`(V1 이식), `core/i18n.js`(V1 이식) | dev 서버 기동 가능한 빈 셸 | 1시간 |
 | **2. 공통 레이아웃** | `components/common/Layout.js`, `Sidebar.js`, `TopBar.js`, `appStore.js` (Bootstrap으로 재작성) | 사이드바·탑바·테마·언어 토글 동작 | 2~3시간 |
 | **3. Inventory 1도메인 완주** | mock → api → store → page 4파일 + 라우팅 연결 (본 §6 코드 그대로) | 첫 화면 mock 데이터로 동작 | 1~2시간 |
-| **4. 도메인 확장** | 같은 패턴으로 dashboard, zone, expiry, alerts ... 순차 추가 | 도메인당 4파일씩 추가 | 도메인당 2~4시간 |
-| **5. 차트 도입** | `components/common/ChartCanvas.js` + Dashboard/OperationalStats/AiMonitoring에 ECharts 적용 | 시각화 검증 | 3~4시간 |
+| **4. 도메인 확장** | 같은 패턴으로 dashboard, zone, validity, alerts ... 순차 추가 | 도메인당 4파일씩 추가 | 도메인당 2~4시간 |
+| **5. 차트 도입 + Blinking 뱃지** | `components/common/ChartCanvas.js` (Chart.js 래퍼) + `store/scopeStatusStore.js` 활성화 + Sidebar Blinking 뱃지 통합 + Dashboard/OperationalStats/AiMonitoring 차트 적용 | 시각화 + 신호등 검증 | 4~5시간 |
 | **6. 실시간 연동 준비** | `core/socket.js` Socket.io 활성화, notificationStore에서 alerts/qty/scan push 구독 | 실시간 업데이트 검증 | 2시간 |
 | **7. 실 API 전환** | 도메인별로 `api/*.js`의 [REAL]/[MOCK] 블록 토글 | 실서버 연동 완료 | 도메인당 5분 |
 
@@ -654,15 +685,18 @@ inventoryListView.destroy = () => {
 |---|---|---|---|
 | 1 | 프론트엔드 언어 | ✅ 확정 | Vanilla JS |
 | 2 | CSS 프레임워크 | ✅ 확정 | Bootstrap 5 |
-| 3 | 차트 라이브러리 | ✅ 확정 (제안) | ECharts 단일 |
-| 4 | HTTP | ✅ 확정 (제안) | 순수 fetch 래퍼 |
+| 3 | 차트 라이브러리 (MVP) | ✅ 확정 | **Chart.js 단일** |
+| 4 | HTTP | ✅ 확정 | 순수 fetch 래퍼 |
 | 5 | 실시간 통신 | ✅ 확정 | Socket.io 클라이언트 |
-| 6 | 도메인 분할 기준 | ✅ 확정 (제안) | 11 페이지 + 데이터 도메인 hybrid |
-| 7 | **2D Zone Layout 구현 방식** | ❓ 미확정 | 순수 SVG vs Konva.js |
-| 8 | **테마 시스템 (default/dhl 두 테마)** | ❓ 미확정 | V1처럼 두 테마 유지? Bootstrap 변수 오버라이드 방식 |
-| 9 | **i18n 파일 구조** | ❓ 미확정 | V1처럼 단일 파일 사전 vs `core/i18n/{ko,en}.js`로 분리 |
-| 10 | **Mock 지연시간** | ❓ 미확정 | 200ms 일괄 vs 도메인별 다르게 |
-| 11 | **로드맵 우선순위** | ❓ 미확정 | Phase 0~3 순서대로 진행해도 되는가 |
+| 6 | 도메인 분할 기준 | ✅ 확정 | 11 페이지 + 데이터 도메인 hybrid |
+| 7 | Blinking 뱃지 패턴 | ✅ 확정 | CSS + `scopeStatusStore` derived state |
+| 8 | i18n 진행 방식 | ✅ 확정 | 모듈 유지, 영어만 채움 (한국어 deferred) |
+| 9 | 테마 시스템 | ✅ 확정 (보류 결정) | DHL 단일. 변형은 Post-MVP 검토 |
+| 10 | 명명 일관성 (expiry/validity) | ✅ 확정 | 모든 계층 `validity`로 통일 |
+| 11 | **2D Zone Layout 구현 방식** | ❓ 미확정 | 순수 SVG vs Konva.js — Phase 4 zone 도메인 진입 시 결정 |
+| 12 | **Mock 지연시간** | 🟡 임시 | 200ms 일괄 (제안값). UX 위화감 시 조정 |
+| 13 | **Post-MVP 시각화 라이브러리** | ❓ 미확정 | D3.js vs ECharts. 비표준 시각화 실수요 확인 후 결정 |
+| 14 | **로드맵 우선순위** | 🟡 제안 | Phase 0~3 순서대로 (사용자 확인 필요) |
 
 ---
 
@@ -682,4 +716,4 @@ inventoryListView.destroy = () => {
 |---|---|---|
 | 2026-05-02 | 초안 작성 (계층 분리 / Mock-First 패턴 / Inventory 보일러플레이트) | Claude (assistant) |
 | 2026-05-03 | 기술 스택 확정 (Vanilla JS / Bootstrap / ECharts 단일), 도메인 분할을 11 와이어프레임 페이지 기준으로 재정렬, AI Monitoring Console 통합(`aiPerformance` + `systemLogs` → `aiMonitoring`), `ChartCanvas` 추가, v2 prefix 제거 | Claude (assistant) |
-
+| 2026-05-03 (오후) | **차트 라이브러리 ECharts → Chart.js 변경** (멘토 권장 + 번들 7배 절감 + MVP 차트 요구사항 100% 커버. 자세한 근거는 [chart_strategy.md](chart_strategy.md)), **Blinking 뱃지 패턴 + `scopeStatusStore` 추가** (멘토 핵심 아이디어를 D3.js 없이 구현, Post-MVP 업그레이드 시 store 재사용), **i18n 결정** (모듈 유지 + 영어만 채움, 한국어 deferred), **테마 결정** (DHL 단일, 변형 deferred), **expiry → validity 명명 통일** (모든 계층), `ChartCanvas`를 Chart.js 버전으로 교체, §9 결정 표 정리 | Claude (assistant) |

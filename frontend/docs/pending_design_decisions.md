@@ -13,114 +13,54 @@
 - `page_layout_outline.md`: 페이지별 1차 레이아웃과 UI 블록
 - `metric_definitions.md`: Capacity, Target Qty, 상태 기준, 알림 기준
 - `page_data_requirements.md`: 페이지별 데이터 그룹과 Mock/API 기준
-- `wireframe_data_specification.md`: wireframe 기준 화면별 데이터 의미
-- `data_specification.md`: 현재 wireframe 기준 백엔드 전달용 데이터 명세
+- `wireframe_data_specification.md`: v2 페이지 번호 체계 기준 화면별 UI 블록과 drill-down 의미
+- `data_specification.md`: v2 페이지 번호 체계 기준 백엔드 전달용 데이터 그룹/API 후보 명세
 - `page_data_requirements_checklist.md`: 요구사항 F-ID 반영 위치 추적
 
 ## 2. 남은 해결 항목
 
 ### 2.1 추가 필요 페이지
 
-현재 wireframe에는 재고 업무 중심 화면만 있으며, 서비스 진입과 계정 관리 화면이 빠져 있습니다.
+기존 V1 wireframe에는 재고 업무 중심 화면만 있으며, 서비스 진입과 계정 관리 화면이 빠져 있습니다. v2 기준에서는 Auth, Account Profile, User Management, Company Management를 페이지 카탈로그에 추가합니다.
 
-- [ ] 로그인 페이지 설계
-- [x] MVP 비밀번호 찾기는 관리자 재설정 요청 팝업으로 처리
-- [x] MVP에서는 초대 수락 후 별도 비밀번호 설정 페이지를 사용하지 않음
-- [ ] 내 정보 / 계정 설정 페이지 설계
-- [ ] 계정 초대 페이지 설계
-- [ ] 사용자 권한 부여 페이지 설계
-- [ ] 좌측 하단 사용자 영역 클릭 시 이동할 개인정보 설정 페이지 설계
-- [ ] 개인정보 설정 페이지에 들어갈 항목 정의
-  - 이름
-  - 이메일
-  - 역할
-  - 접근 Scope
-  - 언어/테마 설정
-  - 비밀번호 변경 여부
+> v2 페이지 카탈로그(00–11)와 번호 체계 해석은 `README.md` 및 `wireframe_data_specification.md`를 단일 기준으로 봅니다. 이 문서에서는 카탈로그 자체를 다시 적지 않고, 미확정 항목과 결정 사항만 추적합니다.
 
-결정 필요:
+문서 카탈로그 등재 / 데이터 명세 반영 (현재 문서 기준):
 
-- 공개 회원가입은 두지 않습니다. B2B 시스템이므로 Super Admin 또는 재고 운영 관리자가 계정을 초대/생성하고, 사용자는 발급된 계정을 기반으로 로그인합니다.
-- 로그인 ID는 이메일을 권장합니다. 초대, 비밀번호 재설정, 사용자 식별이 모두 이메일 중심으로 연결되기 때문입니다.
-- 로그인 화면은 기존 `src-v1` 로그인 화면 구조를 재사용하되, 로고와 서비스명은 현재 버전의 `AURA` 기준으로 교체합니다.
-- 최초 로그인은 운영자가 임시 비밀번호를 전달하는 방식으로 시작합니다. 사용자는 로그인 후 `09_account_profile`에서 비밀번호를 변경할 수 있습니다.
-- MVP의 비밀번호 찾기는 이메일 재설정 링크 발송이 아니라 `관리자에게 재설정 요청` 방식으로 둡니다.
-  - 로그인 화면의 `비밀번호 찾기` 또는 `관리자에게 재설정 요청` 버튼을 누르면 이메일 입력 팝업이 열립니다.
-  - 사용자는 이메일만 입력하고 재설정 요청을 보냅니다.
-  - 실제 임시 비밀번호 발급 또는 비밀번호 초기화는 관리자 처리로 둡니다.
-  - Post-MVP에서 이메일 기반 비밀번호 재설정 링크 발송으로 확장합니다.
-- 내 정보 / 계정 설정 페이지에는 이름, 이메일, 역할, 접근 Scope, 비밀번호 변경 버튼을 기본으로 둡니다.
-- 계정 초대/권한 부여는 Super Admin과 재고 운영 관리자가 모두 사용할 수 있음
-- 재고 운영 관리자는 본인에게 할당된 Scope 이하에 대해서만 현장 재고 관리자를 초대하거나 권한을 부여할 수 있음
-- Super Admin은 현장 재고 관리자와 재고 운영 관리자 모두에게 자유롭게 권한을 부여할 수 있음
-- Super Admin에게 재고 운영 관리자가 보는 운영 화면까지 동일하게 열어줄지는 후순위 기능으로 둠
-  - 권장 방향: 기본은 User Management / Company Management 중심
-  - 추후 필요 시 `View as Operator` 방식으로 특정 고객사/창고 Scope를 선택해 운영 화면을 미리보기
-- 개인정보 설정 페이지를 공통 페이지로 둘지, 역할별로 일부 정보만 다르게 보여줄지
+- [x] 00 Auth (Login / Password Reset Request / First Login Setup) 페이지 카탈로그 등재
+- [x] 09 Account Profile 페이지 카탈로그 등재
+- [x] 10 User Management (List / Invite / Detail / Permission Assignment) 페이지 카탈로그 등재
+- [x] 11 Company Management (List / Scope Management / Operator Assignment) 페이지 카탈로그 등재
+- [x] 카탈로그가 `page_feature_outline.md`, `page_layout_outline.md`, `page_data_requirements.md`, `wireframe_data_specification.md`, `data_specification.md`, `role_based_ia.md`, `README.md` 모두에 동일 골격으로 반영됨
 
-v2 기준 페이지 번호 체계:
+실제 와이어프레임 (Stitch / Figma) 생성:
 
-```text
-00_auth
-├─ 00-1_login
-├─ 00-2_password_reset
-└─ 00-3_first_login_setup (Post-MVP 후보 / MVP 제외)
+- [ ] 00-1 Login 와이어프레임
+- [ ] 00-2 Password Reset Request Modal 와이어프레임
+- [ ] 09 Account Profile 와이어프레임 (좌측 하단 사용자 영역 진입)
+- [ ] 10-1 User List, 10-2 Invite User, 10-3 User Detail, 10-4 Permission Assignment 와이어프레임
+- [ ] 11-1 Company List, 11-2 Scope Management, 11-3 Operator Assignment 와이어프레임
 
-01_dashboard
-├─ 01-1_dashboard_field_manager
-└─ 01-2_dashboard_ops_manager
+확정된 결정 (재확인용):
 
-02_inventory_sku
-├─ 02-1_sku_list
-├─ 02-2_sku_detail
-└─ 02-3_refill_request_modal
+- [x] 공개 회원가입 없음. Super Admin 또는 재고 운영 관리자가 초대/생성
+- [x] 로그인 ID는 이메일 기준
+- [x] 로그인 화면은 기존 `src-v1` 구조를 재사용하되 로고/서비스명은 `AURA`
+- [x] MVP 최초 로그인: 운영자가 임시 비밀번호 전달 → 09 Account Profile에서 변경
+- [x] MVP 비밀번호 찾기: 관리자에게 재설정 요청 팝업
+- [x] MVP에서 초대 수락 후 별도 비밀번호 설정 페이지(`00-3 First Login Setup`)는 사용하지 않음 (Post-MVP)
+- [x] Post-MVP: 이메일 기반 비밀번호 재설정 링크
+- [x] 내 정보 / Account Profile 항목: 이름, 이메일, 역할, 접근 Scope, 비밀번호 변경, (Post-MVP) language/theme
+- [x] 계정 초대/권한 부여: Super Admin + 재고 운영 관리자
+- [x] 재고 운영 관리자: 본인 Scope 이하만 권한 부여 가능
+- [x] Super Admin: 현장/운영 관리자 모두 권한 부여 가능
+- [x] Super Admin의 운영 화면 직접 사용은 후순위, `View as Operator` 형태 검토
 
-03_zone
-├─ 03-1_zone_overview_all_zones
-├─ 03-2_zone_detail_selected_zone
-└─ 03-3_section_detail
+미결정 항목:
 
-04_validity_tracking
-
-05_alert_list
-
-06_alert_settings
-
-07_operational_stats
-
-08_ai_monitoring_console
-
-09_account_profile
-
-10_user_management
-├─ 10-1_user_list
-├─ 10-2_invite_user
-├─ 10-3_user_detail
-└─ 10-4_permission_assignment
-
-11_company_management
-├─ 11-1_company_list
-├─ 11-2_company_scope_management
-└─ 11-3_operator_assignment
-```
-
-번호 체계 해석:
-
-- v2 번호 체계는 모든 권한의 화면을 합친 전체 페이지 카탈로그입니다.
-- 실제 사용자가 열람할 수 있는 페이지는 `role_based_ia.md`의 역할과 Scope 기준에 따라 달라집니다.
-- 따라서 문서에는 00-11번 화면을 모두 나열하되, 현장 재고 관리자, 재고 운영 관리자, Super Admin, AI/시스템 모니터링 담당자가 실제로 보는 메뉴와 페이지 구성은 서로 다릅니다.
-- V1 문서는 화면을 일괄 나열하는 성격이 강했지만, 현재 docs 기준은 IA와 권한 구조를 함께 적용하여 사용자별 접근 가능 화면을 분리해서 봅니다.
-
-번호 기준:
-
-- 완전히 다른 업무 목적 또는 다른 URL/route는 새 번호를 부여합니다.
-- 같은 페이지에서 필터, Scope, 선택 상태만 바뀌는 경우는 `04-1`, `04-2`처럼 하위 번호를 사용합니다.
-- 모달, 우측 패널, 선택 상세는 독립 라우트가 아니라면 하위 번호로 둡니다.
-- Alert Settings는 Alert List와 목적이 다르므로 별도 페이지로 봅니다.
-- 왼쪽 메뉴바에서 클릭해 진입하는 화면은 주요 페이지 번호로 둡니다.
-- 좌측 하단 사용자 정보 클릭으로 진입하는 화면은 `09_account_profile`로 분리합니다.
-- 재고 운영 관리자 메뉴에는 `User Management`가 추가됩니다.
-- Super Admin 메뉴는 `User Management`와 `Company Management` 두 개를 기본으로 둡니다.
+- [ ] Account Profile을 모든 역할이 동일하게 쓸지, 역할별로 일부 정보 표시 차이를 둘지
+- [ ] Dashboard 01-1 Field Manager / 01-2 Ops Manager를 별도 화면으로 분기할지, 같은 화면 + Scope만 차이로 처리할지 (현재 카탈로그상 분기되어 있음, 실 와이어프레임 시 결정)
+- [ ] 슈퍼 어드민의 `View as Operator` 도입 시점과 진입점 (Post-MVP 후보)
 
 ### 2.2 Heading / 현재 위치 표시 방식
 
@@ -144,12 +84,13 @@ v2 기준 페이지 번호 체계:
 
 현재 메뉴명은 wireframe 생성 과정에서 `Inventory`, `Zone`, `Expiry Tracking`, `Validity`, `Operational Stats` 등이 섞여 있습니다.
 
-- [ ] 최종 메뉴명 목록 확정
-- [ ] 좌측 메뉴명과 상단 화면 제목의 관계 확정
+- [x] 최종 메뉴명 목록 확정 — `Dashboard / Inventory(SKU List, Zone Detail) / Validity Tracking / Operational Stats / Alerts(Alert List, Alert Settings) / AI Monitoring Console / Account Profile / User Management / Company Management` (bk_agent_working.md §4)
+- [x] 좌측 메뉴명과 상단 화면 제목의 관계 확정 — 메뉴명은 사이드바 active로, 본문 첫 영역에 굵은 페이지 제목 표시
 - [x] `Inventory > SKU List`, `Inventory > Zone Detail` 구조로 확정
 - [x] `Expiry Tracking` 대신 `Validity Tracking`으로 최종 명칭 확정
-- [ ] `Operational Stats`의 한국어/영어 표기 확정
+- [ ] `Operational Stats`의 한국어/영어 표기 확정 (현재 영어 유지 후보)
 - [x] 메뉴명은 `Alerts`로 통일하고, 하위 화면은 `Alert List`, `Alert Settings`로 구분
+- [x] V1의 `AI / System Performance` + `System Logs` + `Hardware Telemetry` + `Motion / Detection Monitoring` + `Failure Review`는 v2의 단일 페이지 `AI Monitoring Console`(5 패널 통합)로 합침
 
 권장 방향:
 
@@ -203,16 +144,10 @@ SKU 상세 페이지에서 유통기한은 단일 값으로 볼 수 없습니다
 SKU List 하단 pagination의 기준이 명확하지 않습니다.
 
 - [x] 한 페이지당 기본 row 수는 10개로 시작
-  - 예: 10개, 20개, 50개
-- [ ] 사용자가 page size를 20개/50개로 변경할 수 있는지 결정
-- [ ] 현재 페이지, 전체 페이지 수, 전체 SKU 수 표시 방식 확정
-- [ ] `Showing 1 to 10 of 128 results`의 기준 데이터 확정
-- [ ] backend API 요청 파라미터 확정
-  - `page`
-  - `pageSize`
-  - `totalCount`
-  - `sort`
-  - `filters`
+- [x] `Showing {start} to {end} of {totalCount} results` 표시 방식 (page_layout_outline.md §1)
+- [x] backend API 요청 파라미터 후보 정의 (`page`, `pageSize`, `totalCount`, `sortKey`, `searchQuery`, `statusFilter`) — data_specification.md §6
+- [ ] 사용자가 page size를 20/50으로 변경할 수 있는지 결정 (현재 10 고정 가정)
+- [ ] 정렬 기본값 / 정렬 옵션 (SKU ID 순, 상태값 순, 수량 순, 최신 업데이트 순 후보)
 
 권장 방향:
 
@@ -396,7 +331,7 @@ Inventory List의 선택박스는 `Request Refill` 버튼 활성화 용도로 �
 
 ### 2.12 Zone Layout 데이터 소스
 
-현재 wireframe은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 보여줍니다. 실제 좌표 데이터가 API로 제공될지, 프론트 Mock/config로 관리할지 결정해야 합니다.
+v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 보여줍니다. 실제 좌표 데이터가 API로 제공될지, 프론트 Mock/config로 관리할지 결정해야 합니다.
 
 - [ ] Zone별 Section 개수와 배치 순서
 - [ ] `x`, `y`, `width`, `height`를 API로 받을지
@@ -439,46 +374,76 @@ Inventory List의 선택박스는 `Request Refill` 버튼 활성화 용도로 �
 - [ ] 추후 발주 API 연동 시 필요한 요청 필드
 - [ ] 선택박스 기반 다중 요청과 단일 SKU 요청을 모두 지원할지
 
-### 2.16 v1.1 문서 동기화 잔여 점검
+### 2.16 v2 문서 동기화 잔여 점검
 
-v1.1 중간 체크포인트 전, 현재 문서들이 서로 같은 기준을 보고 있는지 확인하기 위한 문서 동기화 항목입니다.
+v2 기준 문서들이 서로 같은 골격을 보고 있는지 확인하기 위한 문서 동기화 항목입니다.
 
-- [ ] 화면 표시 용어에서 `baseline`이 남아 있는지 최종 점검
-  - 내부 계산 필드로 `baselineQty`를 쓰는 것은 허용
-  - 화면/와이어프레임/백엔드 전달 설명에서는 `Target Qty`, `Below target`, `Capacity`, `Refill needed` 중심으로 정리
-- [ ] 구버전 메뉴명 정리
-  - `Motion Analysis`는 독립 메뉴가 아니라 행동 이벤트 / 이상 행동 감지로 정리
-  - 운영자 화면에서는 Alerts / Operational Stats로 흡수
-  - AI 담당자 화면에서는 AI Monitoring Console의 탐지 품질 확인 항목으로 분리
-- [ ] 요구사항 체크리스트의 구버전 명칭 매핑 검토
-  - `Comprehensive Stats`, `KPI Stats`, `AI Performance`, `Area Detail` 같은 기존 명칭이 현재 문서명과 어떻게 매핑되는지 유지 점검
-  - 현재 기준: Operational Stats, AI Monitoring Console, Zone Detail
-- [ ] `page_data_requirements.md`와 `wireframe_data_specification.md`의 필드명 정렬
-  - 화면 표시용: `targetQty`
-  - 내부 계산용: `baselineQty`
-  - API/Mock 필드명은 백엔드 합의 후 최종 고정
-- [ ] `wireframe_data_specification.md`의 확정 필요 항목 정리
-  - 이미 `metric_definitions.md`, `page_layout_outline.md`, `page_data_requirements.md`로 이동한 기준은 중복 설명을 줄이기
-  - 아직 결정되지 않은 항목은 이 pending 문서로 이동
-- [ ] wireframe overview 문서 산출물 최신화 여부 결정
-  - `.docx` / `.pdf`는 현재 화면 공유용 산출물
-  - 문서 기준이 더 수정되면 v1.1 공유 전에 재생성 필요 여부 확인
-- [ ] `implementation_status.md` 갱신 기준 분리
-  - 현재는 구현 상태 초안 문서
-  - 실제 프론트/백엔드 구현이 시작되면 docs 설계 반영 여부와 별도로 갱신
+- [x] 화면 표시 용어에서 `baseline` 검수 — 화면 노출 위치는 모두 `Target Qty`, `Below target`, `Capacity`, `Refill needed`로 정리. 내부 계산은 `baselineQty` 유지 (`metric_definitions.md`)
+- [x] 구버전 메뉴명 정리 — `Motion Analysis`, `AI / System Performance`, `System Logs`, `Hardware Telemetry`, `Motion / Detection Monitoring`, `Failure Review`는 v2에서 모두 `08 AI Monitoring Console`(5 패널)로 흡수. 운영자 행동 이벤트는 Alerts / Section Detail로 분리
+- [x] 요구사항 체크리스트의 구버전 명칭 매핑 검토 — `page_data_requirements_checklist.md` §6에 `Comprehensive Stats → Operational Stats`, `KPI Stats → Operational Stats / AI Monitoring Console`, `Area Detail → Zone Detail` 매핑 정리됨
+- [x] `wireframe_data_specification.md`의 "확정 필요 항목"은 이번 v2 리팩터에서 §18 화면 표시 가이드로 압축, 미확정 항목은 본 pending 문서로 이동
+- [x] `implementation_status.md`를 v2 페이지 번호 기준(00–11)으로 갱신
+- [x] `role_based_ia.md`의 메뉴 트리 / IA를 v2 카탈로그(00–11)와 동기화 (Account Profile 추가, AI Monitoring Console 단일 페이지)
+- [ ] `page_data_requirements.md`와 `wireframe_data_specification.md`의 필드명 정렬 — 1차 정렬 완료. 백엔드 합의 후 최종 고정 필요
+- [ ] wireframe overview 산출물 (`AURA_wireframe_flow.pdf`, `aura_wireframe_overview_updated.docx`) v2 기준 재생성 필요 여부 결정
+- [ ] `pending_design_decisions.md` §2.x 자체에서 추가로 [x]된 항목을 §3 반영 표에 다시 한 번 정리
+
+### 2.17 문서 상호보완성 점검 결과 (2026-05-03 audit)
+
+5개 v2 root 문서(`page_feature_outline.md`, `page_layout_outline.md`, `page_data_requirements.md`, `wireframe_data_specification.md`, `data_specification.md`)와 보조 문서(`role_based_ia.md`, `metric_definitions.md`, `README.md`, `pending_design_decisions.md`, `page_data_requirements_checklist.md`, `implementation_status.md`)를 상호 점검한 결과입니다.
+
+해결된 불일치:
+
+- [x] `role_based_ia.md`가 V1식 메뉴 트리(`AI / System Performance` + `System Logs` 분리, Account Profile 부재)를 유지하던 문제 → v2 카탈로그(00–11) 기준 메뉴 트리로 갱신, 4 role 모두 Account Profile을 좌측 하단 진입점으로 명시
+- [x] `implementation_status.md`의 페이지 목록이 V1식 명칭(`AI / System Performance`, `System Logs`, `Account / Permission`)이던 문제 → v2 페이지 번호(00–11) 기준으로 12개 행 재구성
+- [x] `pending_design_decisions.md` §2.1에 v2 페이지 번호 체계 코드 블록이 README와 중복 게재되던 문제 → README / wireframe_data_specification 단일 기준으로 references만 유지
+- [x] §3 반영 표에 누락되어 있던 `page_feature_outline.md`, `data_specification.md` 위치를 모든 행에 추가, Auth/Account/User Mgmt/Company Mgmt 등 신규 카탈로그 등재 행 추가
+
+문서 역할 재확인 (README §문서 역할 표 기준):
+
+- [x] `role_based_ia.md` ↔ canonical 권한/메뉴 트리 (다른 문서는 이 문서를 참조해야 하며 자체 정의 금지)
+- [x] `metric_definitions.md` ↔ canonical Capacity / Target Qty / 상태 / 알림 기준 (다른 문서는 reference만)
+- [x] `page_feature_outline.md` ↔ 페이지 역할 / 기능 / drill-down (UI 블록 / 데이터 필드 깊이 X)
+- [x] `page_layout_outline.md` ↔ 화면 영역 / UI 블록 (F-ID 추적 X, API 필드 표 X)
+- [x] `page_data_requirements.md` ↔ 내부 설계용 데이터 그룹 / 필드 카탈로그 (UI 설명 X)
+- [x] `wireframe_data_specification.md` ↔ Stitch/Figma 작업 기준 화면 목적 + UI 블록 + 화면 이동 파라미터 (백엔드 명세 X)
+- [x] `data_specification.md` ↔ 백엔드 전달용 API 후보 + JSON 예시 (UI 설명 X)
+- [x] `page_data_requirements_checklist.md` ↔ 요구사항명세서 F-ID 흡수 위치 추적 (새 화면 설계 X)
+- [x] `implementation_status.md` ↔ 코드 구현 진척도 (설계 반영 여부와 별도)
+- [x] `pending_design_decisions.md` ↔ 미확정 항목 추적 (catalog 자체 게재 X, 결정만)
+
+남은 점검 / 후속 작업:
+
+- [ ] `metric_definitions.md` §3 "화면 표시 용어 추천" 표에 6가지 후보가 나열되어 있음. 실제 화면에 사용할 단일 표현은 `Below target` 권장으로 굳어졌으므로, 후보 표를 정리하고 `Below target` 단일 권장으로 단순화할지 결정
+- [ ] v2 페이지 카탈로그가 `README.md`, `wireframe_data_specification.md`, `pending_design_decisions.md`에 부분적으로 동시에 정의되어 있음. canonical을 README로 두고 다른 문서는 reference만으로 단순화할지 결정
+- [ ] `metric_definitions.md`의 상태값(`normal/watch/warning/critical/out_of_stock`)과 `data_specification.md`의 상태값(`normal/below_target/low_stock/empty`)이 미세하게 다름. 어느 쪽을 단일 기준으로 둘지 결정 (현재는 metric_definitions가 canonical이므로 data_specification 정렬 필요)
+- [ ] `page_data_requirements.md` §1 공통 데이터의 상태값과 `data_specification.md` §2 공통 상태값이 완전히 동일한지 정렬 점검
+- [ ] Stock status (`normal / below_target / low_stock / empty`)는 화면 노출용이고 `metric_definitions.md` Stock status (`normal / watch / warning / critical / out_of_stock`)는 내부 판정값. 어느 쪽이 실제 표시되는지 / 어느 쪽이 내부값인지 매핑 표 단일화 필요
 
 ## 3. 현재 반영 완료된 항목
 
 | 항목 | 반영된 기준 | 반영 위치 |
 |---|---|---|
-| 사용자별 접근 구조 | 현장 재고 관리자, 재고 운영 관리자, AI/시스템 모니터링 담당자를 분리 | `role_based_ia.md`, `page_layout_outline.md`, `wireframe_data_specification.md` |
-| wireframe 화면 01-11 | `screens_wireframe` 기준으로 주요 화면 흐름 반영 | `page_layout_outline.md`, `wireframe_data_specification.md`, `data_specification.md` |
-| Dashboard | Today 기준, 어제/이전 기간 대비 비교, Inbound/Outbound/Validity/Capacity/Stock Watchlist 반영 | `page_layout_outline.md`, `wireframe_data_specification.md`, `metric_definitions.md` |
-| Inventory SKU List / SKU Detail | SKU 리스트, row 클릭 후 SKU 상세 페이지 이동, trend chart, 최근 이벤트 반영 | `page_layout_outline.md`, `wireframe_data_specification.md`, `page_data_requirements.md` |
-| Zone 접근 구조 | All Zones overview, selected Zone detail, selected Section detail로 분리 | `page_layout_outline.md`, `wireframe_data_specification.md` |
-| Section 최소 단위 | Shelf/Bin 표현 제거, Section을 최소 단위로 반영 | `page_layout_outline.md`, `page_data_requirements.md`, `wireframe_data_specification.md` |
-| Section Detail 표시 기준 | 내부 위치 좌표가 아닌 수량 시각화 화면으로 정리 | `page_layout_outline.md`, `wireframe_data_specification.md` |
-| Alerts | Alert type/status/priority, Alert List, Alert Settings 화면 반영 | `page_layout_outline.md`, `wireframe_data_specification.md`, `page_data_requirements.md` |
-| Operational Stats | 재고 운영 관리자 전용 요청/후보/통계 화면으로 반영 | `page_layout_outline.md`, `wireframe_data_specification.md` |
-| AI Monitoring Console | 재고 화면과 분리된 별도 모니터링 콘솔로 반영 | `page_layout_outline.md`, `wireframe_data_specification.md`, `page_data_requirements.md` |
-| Capacity 개념 | 물리적 최대 적재량이 아니라 Target Qty 대비 현재 재고 상태로 정의 | `metric_definitions.md` |
+| 사용자별 접근 구조 (4-role) | 현장 재고 관리자, 재고 운영 관리자, AI/시스템 모니터링 담당자, 슈퍼 어드민으로 분리 | `role_based_ia.md`, `page_feature_outline.md`, `page_layout_outline.md`, `wireframe_data_specification.md` |
+| v2 페이지 카탈로그 (00–11) | `00_auth`부터 `11_company_management`까지 전체 권한 화면 목록 반영 | `README.md`, `role_based_ia.md`, `page_feature_outline.md`, `page_layout_outline.md`, `page_data_requirements.md`, `wireframe_data_specification.md`, `data_specification.md`, `implementation_status.md` |
+| 00 Auth 페이지 카탈로그 등재 | Login / Password Reset Request / First Login Setup 정의, 관리자 재설정 요청 흐름 | `page_feature_outline.md` §4, `page_layout_outline.md` §4, `wireframe_data_specification.md` §5, `data_specification.md` §4 |
+| 01 Dashboard | Today / 1W / 1M / Custom 기간, 어제 마감 / 직전 동일 기간 비교, Inbound / Outbound / Validity / Capacity / Stock Watchlist 카드 반영 | `page_feature_outline.md` §5, `page_layout_outline.md` §5, `wireframe_data_specification.md` §6, `metric_definitions.md` |
+| 02 Inventory SKU (List / Detail / Refill Modal) | SKU 리스트, row 클릭 후 SKU 상세, trend chart, Validity Summary, 최근 이벤트, 보충 요청 모달 | `page_feature_outline.md` §6, `page_layout_outline.md` §6, `page_data_requirements.md` §4, `wireframe_data_specification.md` §7, `data_specification.md` §6 |
+| 03 Zone 접근 구조 (Overview / Zone Detail / Section Detail) | All Zones overview, selected Zone detail (2D Layout), selected Section detail 3단계 분리 | `page_feature_outline.md` §7, `page_layout_outline.md` §7, `wireframe_data_specification.md` §8, `data_specification.md` §7 |
+| Section 최소 단위 | Shelf / Bin / shelfCode 제거, Section이 최소 공간 단위 | `page_layout_outline.md`, `page_data_requirements.md`, `wireframe_data_specification.md`, `data_specification.md` |
+| Section Detail 표시 기준 | 내부 위치 좌표가 아닌 `Quantity visualization only` 수량 시각화 | `page_layout_outline.md`, `wireframe_data_specification.md`, `page_data_requirements.md`, `data_specification.md` |
+| 04 Validity Tracking | `SKU + Lot/Batch + expiryDate` 기준 row, FEFO Signal, 분석 서버 응답 (scan_id 등), OCR 후보 보류 처리 | `page_feature_outline.md` §8, `page_layout_outline.md` §8, `wireframe_data_specification.md` §9, `data_specification.md` §8 |
+| 05 Alert List / 06 Alert Settings | Alert type 4종 (`stock_shortage`, `validity_risk`, `device_issue`, `abnormal_access`), status / priority 정의, Stock Thresholds + Alert Rules 두 영역 구조 | `page_feature_outline.md` §9–10, `page_layout_outline.md` §9–10, `wireframe_data_specification.md` §10–11, `data_specification.md` §9–10 |
+| 07 Operational Stats | 재고 운영 관리자 전용 KPI / Trend / Shortage Top 3 / Field Requests / Decision Candidates / Report 화면 | `page_feature_outline.md` §11, `page_layout_outline.md` §11, `wireframe_data_specification.md` §12, `data_specification.md` §11 |
+| 08 AI Monitoring Console (단일 페이지 5 패널) | V1의 AI/System Performance + Hardware Telemetry + Motion/Detection Monitoring + System Logs + Failure Review를 단일 페이지에 통합 | `page_feature_outline.md` §12, `page_layout_outline.md` §12, `wireframe_data_specification.md` §13, `data_specification.md` §12, `role_based_ia.md` §3 |
+| 09 Account Profile 페이지 카탈로그 등재 | name / email / role / accessScope (읽기 전용) + 비밀번호 변경 + (Post-MVP) language/theme | `page_feature_outline.md` §13, `page_layout_outline.md` §13, `wireframe_data_specification.md` §14, `data_specification.md` §13 |
+| 10 User Management 페이지 카탈로그 등재 | User List / Invite / User Detail / Permission Assignment 4 sub-page, 본인 Scope 이하 권한 부여 규칙 | `page_feature_outline.md` §14, `page_layout_outline.md` §14, `wireframe_data_specification.md` §15, `data_specification.md` §14, `role_based_ia.md` §3.권한부여규칙 |
+| 11 Company Management 페이지 카탈로그 등재 | Company List / Scope Management (Region/Warehouse/Zone/Section) / Operator Assignment 3 sub-page (슈퍼 어드민 전용) | `page_feature_outline.md` §15, `page_layout_outline.md` §15, `wireframe_data_specification.md` §16, `data_specification.md` §15 |
+| Capacity 개념 | 물리적 최대 적재량이 아니라 Target Qty 대비 현재 재고 상태로 정의. UI에는 `Target Qty / Below target / Capacity / Refill needed` 사용, 내부에는 `baselineQty` | `metric_definitions.md` §1–7 |
+| SKU + Lot/Batch + expiryDate 데이터 모델 | SKU 단일 만료일 표시 금지, Lot/Batch 단위 row, FEFO 정렬 기준, SKU Detail Validity Summary 요약 표시 | `page_feature_outline.md` §8, `page_data_requirements.md` §6, `data_specification.md` §8 |
+| 메뉴 표기명 / 명칭 통일 | `Inventory > SKU List`, `Inventory > Zone Detail`, `Validity Tracking`(not Expiry), `Alerts > Alert List / Alert Settings`, `AI Monitoring Console` 단일 | `role_based_ia.md`, 모든 v2 root docs |
+| 인증 / 비밀번호 재설정 MVP 흐름 | 공개 회원가입 없음, 이메일 ID, 관리자 재설정 요청 (이메일 링크는 Post-MVP), 임시 비밀번호 → 09 Account Profile 변경 | `page_feature_outline.md` §4, `page_layout_outline.md` §4, `bk_agent_working.md` §5 |
+| 권한 부여 규칙 (Super Admin / Ops / Field) | Super Admin 전체, Ops 본인 Scope 이하, Field 권한 없음. 현장 재고 관리자는 창고 2개 이상 배정 금지 | `role_based_ia.md` §2.권한부여규칙, `page_feature_outline.md` §14 |
+| List 페이지 공통 패턴 | 기본 pageSize 10, `Showing 1 to 10 of {totalCount} results` 표기, 본문 첫 영역에 굵은 페이지 제목 | `page_layout_outline.md` §1, `data_specification.md` |
+| 화면 ↔ 데이터 분리 (재고 / AI 모니터링) | 운영 화면 데이터(skuId, currentQty, targetQty 등)와 장비 원시 상태 데이터(cameraId, fps, plotter 좌표 등)를 별도 영역으로 정리 | `metric_definitions.md` §8, `page_data_requirements.md` §15, `wireframe_data_specification.md` §18 |
+| V1 / v2 문서 분리 | V1 폴더 5개 보존본(11장 와이어프레임 기준)과 v2 root 문서를 명확히 분리, 모든 V1 파일은 `*_v1.md`로 통일 | `bk_agent_working.md` §13, `frontend/docs/V1/` |

@@ -1,1268 +1,618 @@
-﻿# AURA 와이어프레임 기반 화면/데이터 설명서
+# AURA v2 Wireframe / Page Specification
+
+이 문서는 AURA v2 페이지 번호 체계(00–11)를 기준으로 각 화면의 목적, 주요 UI 블록, 필요한 데이터, drill-down 흐름을 설명합니다. 11장 와이어프레임 이미지 기준 V1 보존본은 `frontend/docs/V1/wireframe_data_specification_v1.md`에서 확인합니다.
 
 ## 1. 문서 목적
 
-이 문서는 `frontend/docs/screens_wireframe`에 있는 현재 와이어프레임 이미지를 기준으로, 각 화면이 어떤 목적을 가지고 있고 어떤 화면 요소와 데이터가 필요한지 설명합니다.
+- Stitch / Figma로 v2 화면을 다시 생성하기 위한 페이지별 설계 기준입니다.
+- API 필드 / 응답 형식의 상세 명세는 `data_specification.md`에서 관리합니다.
+- 권한별 메뉴와 Scope는 `role_based_ia.md`를 우선합니다.
+- 아직 확정되지 않은 기준은 `pending_design_decisions.md`에 남깁니다.
+- Capacity / Target Qty / 상태 판정 공식은 `metric_definitions.md`를 단일 기준으로 봅니다.
 
-백엔드 담당자가 화면을 보고 “이 페이지에 어떤 데이터가 필요하고, 어떤 단위로 조회되어야 하는지” 이해할 수 있도록 정리한 전달용 문서입니다. API 엔드포인트나 JSON 응답 형식 확정 문서가 아니라, 화면별 데이터 요구사항과 기능 맥락을 설명하는 문서입니다.
+## 2. 공통 화면 프레임
 
-## 2. 사용자별 화면 범위
+```text
+공통 프레임
+├─ Left Sidebar
+│  ├─ AURA 로고 / 서비스명
+│  ├─ 역할별 메뉴
+│  └─ 좌측 하단 사용자 정보 (Account Profile 진입)
+├─ Top Bar (노란 헤더)
+│  ├─ Scope breadcrumb (예: DHL > Singapore > Warehouse 1 > Zone A)
+│  ├─ Last full scan / Updated 시각
+│  └─ 언어 / 테마 / 알림 / 사용자 메뉴
+└─ Content
+   ├─ 굵은 검정 페이지명 (예: SKU List, Zone Status Overview, Alert List)
+   ├─ 필터 / Scope 선택 / 액션 버튼
+   └─ 페이지별 본문
+```
 
-현재 와이어프레임은 사용자 역할에 따라 접근 화면이 다릅니다.
+상단 Scope breadcrumb는 고객사 > 지역 > 창고 > Zone의 데이터 접근 범위를 의미합니다. 우측 상단 상태 문구는 `Last full scan 08:00 · Updated 14:23`처럼 마지막 정기 스캔 / 화면 데이터 갱신 시각을 표시합니다.
+
+## 3. 권한별 메뉴 프레임
 
 ### 현장 재고 관리자
 
-현장 재고 관리자는 본인에게 배정된 창고와 Zone 범위 안에서 재고 현황을 확인하고, 필요한 경우 보충/확인 요청을 생성합니다.
+```text
+Dashboard
+Inventory ├─ SKU List / └─ Zone Detail
+Validity Tracking
+Alerts ├─ Alert List / └─ Alert Settings
+Account Profile
+```
 
-사용 화면:
-
-- Dashboard
-- SKU Inventory List
-- SKU Detail
-- Zone Overview / Zone Detail
-- Section Detail
-- Validity Tracking
-- Alert List
-- Alert Settings
+담당 창고 1개 안의 전체 또는 일부 Zone만 조회.
 
 ### 재고 운영 관리자
 
-재고 운영 관리자는 현장 재고 관리자가 보는 화면을 더 넓은 Scope로 조회할 수 있습니다. 또한 운영 판단을 위한 Operational Stats 화면을 추가로 사용합니다.
+```text
+Dashboard
+Inventory ├─ SKU List / └─ Zone Detail
+Validity Tracking
+Operational Stats
+Alerts ├─ Alert List / └─ Alert Settings
+User Management
+Account Profile
+```
 
-사용 화면:
+할당 고객사 안에서 여러 창고/Zone 선택 가능. User Management는 본인 Scope 이하만.
 
-- 현장 재고 관리자 화면 전체
-- Operational Stats
+### 슈퍼 어드민
+
+```text
+User Management
+Company Management
+Account Profile
+```
+
+운영 화면 직접 사용은 후순위. 필요 시 `View as Operator`로 별도 검토.
 
 ### AI / 시스템 모니터링 담당자
 
-AI / 시스템 모니터링 담당자는 재고 관리 화면과 분리된 별도 콘솔을 사용합니다. 이 사용자는 재고 수량 자체보다 카메라, 분석 서버, 장비 상태, 스캔 진행률, 오류 로그를 확인합니다.
-
-사용 화면:
-
-- AI Monitoring Console
-
-## 3. 공통 화면 기준
-
-### 상단 Scope Header
-
-대부분의 재고 업무 화면은 상단에 현재 조회 범위를 표시합니다.
-
-표시 예시:
-
 ```text
-DHL > Singapore > Warehouse 1 > Zone A
+AI Monitoring Console
+Account Profile
 ```
 
-필요한 데이터:
+재고 업무 화면과 분리된 독립 콘솔.
 
-- 고객사명
-- 지역명
-- 창고명
-- Zone명
-- 선택 가능한 Zone 목록
-- 현재 사용자의 접근 가능 Scope
+## 4. v2 페이지 카탈로그
 
-기능:
+| 번호 | 페이지 | 주 사용자 | 상태 |
+|---|---|---|---|
+| 00-1 | Login | 공통 | v2 설계 필요 |
+| 00-2 | Password Reset Request | 공통 | v2 설계 필요 |
+| 00-3 | First Login Setup | 공통 | Post-MVP 후보 |
+| 01-1 | Dashboard - Field Manager | 현장 재고 관리자 | 재설계 필요 |
+| 01-2 | Dashboard - Ops Manager | 재고 운영 관리자 | 재설계 필요 |
+| 02-1 | SKU List | 현장 / 운영 | 재설계 필요 |
+| 02-2 | SKU Detail | 현장 / 운영 | 재설계 필요 |
+| 02-3 | Refill Request Modal | 현장 / 운영 | 재설계 필요 |
+| 03-1 | Zone Overview - All Zones | 운영 중심 | 재설계 필요 |
+| 03-2 | Zone Detail - Selected Zone | 현장 / 운영 | 재설계 필요 |
+| 03-3 | Section Detail | 현장 / 운영 | 재설계 필요 |
+| 04 | Validity Tracking | 현장 / 운영 | 재설계 필요 |
+| 05 | Alert List | 현장 / 운영 | 재설계 필요 |
+| 06 | Alert Settings | 현장 / 운영 | 재설계 필요 |
+| 07 | Operational Stats | 운영 | 재설계 필요 |
+| 08 | AI Monitoring Console | 모니터링 담당자 | 재설계 필요 |
+| 09 | Account Profile | 공통 | 신규 설계 필요 |
+| 10 | User Management | 운영 / Super Admin | 신규 설계 필요 |
+| 11 | Company Management | Super Admin | 신규 설계 필요 |
 
-- 사용자가 현재 어떤 범위의 데이터를 보고 있는지 명확히 보여줍니다.
-- 현장 재고 관리자는 본인에게 배정된 창고/Zone 범위만 볼 수 있습니다.
-- 재고 운영 관리자는 여러 창고 또는 전체 Zone 범위를 선택할 수 있습니다.
+## 5. 00 Auth
 
-### 데이터 갱신 정보
-
-상단 우측에는 전체 스캔 기준 시각과 화면 데이터 갱신 시각을 표시합니다.
-
-표시 예시:
-
-```text
-Last full scan 08:00 · Updated 14:23
-```
-
-필요한 데이터:
-
-- 마지막 전체 스캔 시각
-- 현재 화면 데이터 갱신 시각
-- 데이터 기준 시각
-
-기능:
-
-- 대시보드와 재고 수량이 실시간 숫자처럼 계속 바뀌는 것이 아니라, 정기 스캔과 이후 갱신 기준을 가진 데이터라는 점을 보여줍니다.
-- 사용자는 현재 보는 수치가 언제 기준인지 알 수 있습니다.
-
-### 좌측 메뉴
-
-현장 재고 관리자 기준 메뉴:
+### 00-1 Login
 
 ```text
-Dashboard
-Inventory
-  - SKU
-  - Zone
-Validity Tracking
-Alerts
-  - Alert List
-  - Alert Settings
+Login
+├─ AURA 로고 / 서비스명
+├─ login id (email) input
+├─ password input
+├─ 로그인 버튼
+└─ 관리자에게 재설정 요청 버튼
 ```
 
-재고 운영 관리자 기준 메뉴:
+회원가입 버튼은 두지 않습니다. 계정은 슈퍼 어드민 또는 재고 운영 관리자가 초대/생성합니다.
+
+필요 데이터: `loginId 또는 email`, `password`, 로그인 응답으로 `accessToken`, `refreshToken`, `user`, `accessScope`, `permissions`.
+
+### 00-2 Password Reset Request Modal
+
+```text
+Password Reset Request Modal
+├─ email input
+├─ 관리자에게 재설정 요청 버튼
+└─ 안내 문구
+```
+
+MVP에서는 이메일 재설정 링크가 아니라 관리자 재설정 요청 팝업입니다. 필요 데이터: `email`, `requestedAt`. 응답: `requestId`, `status`, `message`. 임시 비밀번호 발급은 관리자가 처리하고 사용자는 09 Account Profile에서 비밀번호를 변경합니다.
+
+### 00-3 First Login Setup
+
+MVP에서는 사용하지 않습니다. Post-MVP 후보로 둡니다.
+
+## 6. 01 Dashboard
+
+Dashboard는 각 업무 페이지로 진입하는 요약 허브입니다.
 
 ```text
 Dashboard
-Inventory
-  - SKU
-  - Zone
-Validity Tracking
-Operational Stats
-Alerts
-  - Alert List
-  - Alert Settings
+├─ 기간 선택: Today / 1 Week / 1 Month / Custom
+├─ Last full scan / Updated 시각
+├─ Inbound 카드 (caseCount, unitQty, deltaRate)
+├─ Outbound 카드 (caseCount, unitQty, deltaRate)
+├─ Validity 카드 (riskItemCount, withinDays, deltaCount)
+├─ Capacity 카드 (belowTargetSkuCount, totalShortageQty, targetCoverage)
+├─ Inbound / Outbound Top 5
+├─ Validity Top List
+└─ Stock Watchlist
 ```
 
-기능:
+### 데이터 표시 / 비교 기준
 
-- Inventory 하위의 SKU와 Zone은 탭이 아니라 별도 메뉴입니다.
-- SKU는 상품 기준 재고 목록입니다.
-- Zone은 공간/Section 기준 재고 현황입니다.
+| 선택 기간 | 현재 기준 | 비교 기준 |
+|---|---|---|
+| Today | 오늘 최신 배치/스캔 상태 | 어제 마감 상태 |
+| 1 Week | 최근 7일 | 그 이전 7일 또는 같은 요일 4주 평균 |
+| 1 Month | 최근 1개월 | 그 이전 1개월 |
+| Custom | 선택 기간 | 직전 동일 길이 기간 |
 
-## 4. Dashboard
+Dashboard는 실시간 카운터가 아니라 정기 스캔 + 이벤트 갱신 기준 상태 화면입니다.
 
-대상 이미지:
+### 카드별 데이터 / 의미
 
-- `01_dashboard.png`
+#### Inbound / Outbound 카드
 
-### 화면 목적
-
-Dashboard는 사용자가 가장 먼저 보는 요약 허브입니다. 현재 Scope의 재고 흐름, 유통기한 위험, 기준 재고 미달 품목을 빠르게 확인하고 상세 업무 화면으로 이동할 수 있어야 합니다.
-
-### 주요 화면 요소
-
-#### 기간 선택
-
-화면 상단에는 Today, 1 Week, 1 Month, Custom 기간 선택이 있습니다.
-
-필요한 데이터:
-
-- 현재 선택 기간
-- 비교 기간
-- 기간별 입고/출고/위험 수치
-
-기능:
-
-- Today는 오늘 최신 상태를 보여줍니다.
-- Today의 비교 기준은 어제 마감 상태입니다.
-- 1 Week, 1 Month, Custom은 선택 기간과 직전 동일 길이 기간을 비교합니다.
-
-#### Inbound 카드
-
-선택 기간의 입고 건수와 입고 수량을 보여줍니다.
-
-필요한 데이터:
-
-- 입고 건수
-- 입고 수량
-- 이전 기간 대비 증감률
-
-기능:
-
-- 상세 클릭 시 SKU Inventory List로 이동하여 입고 관련 SKU를 확인할 수 있습니다.
-
-#### Outbound 카드
-
-선택 기간의 출고 건수와 출고 수량을 보여줍니다.
-
-필요한 데이터:
-
-- 출고 건수
-- 출고 수량
-- 이전 기간 대비 증감률
-
-기능:
-
-- 상세 클릭 시 SKU Inventory List로 이동하여 출고 관련 SKU를 확인할 수 있습니다.
+- 필요 필드: `caseCount`, `unitQty`, `deltaRate`, `topSkuList`.
+- 클릭 → SKU List에서 해당 movement 기준 SKU 확인.
 
 #### Validity 카드
 
-유통기한 또는 사용 가능 기간이 임박한 품목 수를 보여줍니다.
-
-필요한 데이터:
-
-- 임박 품목 수
-- 기준 일수
-- 이전 기준 대비 증가/감소 수
-
-기능:
-
-- 클릭 시 Validity Tracking 화면으로 이동합니다.
+- 필요 필드: `riskItemCount`, `baseDays`, `deltaCount`, `topValidityItems`.
+- 클릭 → 04 Validity Tracking.
 
 #### Capacity 카드
 
-현재 와이어프레임에는 Capacity로 표시되어 있으나, 실제 데이터 기준으로는 물리적 공간 사용률보다 기준 재고 미달 상태에 가깝습니다.
+물리적 공간 사용률이 아니라 Target Qty 대비 현재 재고 충족 상태로 해석합니다.
 
-필요한 데이터:
-
-- 기준 재고 미달 SKU 수
-- 기준 대비 부족 수량
-- 보충 검토가 필요한 SKU 수
-
-기능:
-
-- 현재는 물리적 `capacity utilization`이 아니라 `Target Qty 대비 현재 재고 상태`를 보여주는 지표로 보는 것이 적절합니다.
-- 화면 명칭은 `Capacity`를 유지하고, 내부 기준은 Target Qty 대비 재고 상태로 해석합니다.
-
-#### Inbound / Outbound Top 5
-
-입고 또는 출고 수량이 큰 SKU 목록을 보여줍니다.
-
-필요한 데이터:
-
-- SKU명
-- 입고/출고 수량
-- 순위
-
-기능:
-
-- 특정 SKU 클릭 시 SKU Detail로 이동할 수 있습니다.
-
-#### Validity Top List
-
-유통기한 임박 품목을 D-day 기준으로 보여줍니다.
-
-필요한 데이터:
-
-- SKU명
-- Zone / Section 위치
-- D-day
-
-기능:
-
-- View more 클릭 시 Validity Tracking 화면으로 이동합니다.
+- 필요 필드: `belowTargetSkuCount`, `totalShortageQty`, `targetCoverage`.
+- 클릭 → SKU List (Capacity 상태 필터) 또는 Stock Watchlist.
 
 #### Stock Watchlist
 
-현장 관리자가 확인해야 할 재고 관련 품목을 보여줍니다.
-
-필요한 데이터:
-
-- SKU명
-- 기준 대비 부족 수량
-- 기준 재고 미달 사유
-- 최근 갱신 시각
-
-기능:
-
-- 유통기한 위험은 Validity Top List에서 다루므로 Stock Watchlist에서는 제외하는 방향입니다.
-- 기준 재고 미달, 반복 부족, 보충 검토가 필요한 SKU 중심으로 표시합니다.
-
-## 5. SKU Inventory List
-
-대상 이미지:
-
-- `02_inventory_sku_list.png`
-
-### 화면 목적
-
-SKU 기준으로 현재 재고 목록을 확인하는 화면입니다. 현장 재고 관리자는 담당 창고/Zone 안의 SKU를 보고, 재고 운영 관리자는 더 넓은 Scope의 SKU를 조회할 수 있습니다.
-
-### 주요 화면 요소
-
-#### 검색 / 필터 / 정렬 영역
-
-필요한 데이터:
-
-- 검색어
-- 상태 필터
-- 정렬 기준
-- 현재 페이지
-
-기능:
-
-- SKU명 또는 SKU ID로 검색합니다.
-- 상태별로 필터링합니다.
-- SKU ID 기준 정렬을 기본으로 둡니다.
-
-#### SKU 목록 테이블
-
-표시 컬럼:
-
-- 선택 체크박스
-- SKU ID
-- Product Name
-- Qty
-- Location
-- Status
-
-필요한 데이터:
-
-- SKU ID
-- 상품명
-- 현재 수량
-- 위치 요약
-- 재고 상태
-
-기능:
-
-- SKU row를 클릭하면 SKU Detail 화면으로 이동합니다.
-- 체크박스 선택 후 Request Refill 액션을 사용할 수 있습니다.
-
-#### Request Refill 버튼
-
-필요한 데이터:
-
-- 선택된 SKU 목록
-- 요청자 정보
-- 요청 사유
-
-기능:
-
-- 현장 재고 관리자가 운영 관리자에게 보충 또는 발주 검토 요청을 보내기 위한 진입점입니다.
-- 실제 발주 API 호출과는 분리합니다.
-
-## 6. SKU Detail
-
-대상 이미지:
-
-- `03_inventory_sku_detail.png`
-
-### 화면 목적
-
-SKU 목록에서 선택한 특정 SKU의 현재 상태와 변화 추이를 자세히 확인합니다.
-
-### 주요 화면 요소
-
-#### 상단 SKU 정보
-
-필요한 데이터:
-
-- SKU ID
-- 상품명
-- 현재 위치
-- 재고 상태
-
-기능:
-
-- 사용자가 어떤 SKU를 보고 있는지 명확히 보여줍니다.
-
-#### 요약 카드
-
-표시 항목:
-
-- Current Qty
-- Capacity
-- Location
-- Last Updated
-
-필요한 데이터:
-
-- 현재 수량
-- 기준 재고량
-- 기준 대비 부족 수량
-- Zone / Section 위치
-- 마지막 갱신 시각
-
-기능:
-
-- 해당 SKU가 기준 재고보다 얼마나 부족한지 확인합니다.
-
-#### Stock Trend
-
-필요한 데이터:
-
-- 날짜별 재고 수량
-- 기간 선택값
-
-기능:
-
-- SKU의 수량 변화 흐름을 그래프로 확인합니다.
-
-#### SKU Information
-
-필요한 데이터:
-
-- 카테고리
-- 공급사
-- 단위
-- 배치 번호
-- 유통기한
-
-기능:
-
-- 재고 수량 외의 상품 상세 정보를 제공합니다.
-
-#### Recent Stock Events
-
-필요한 데이터:
-
-- 이벤트 발생 시각
-- 이벤트 유형
-- 수량 변화
-- 결과 수량
-
-기능:
-
-- 해당 SKU의 입고, 출고, 피킹, 수량 변경 이력을 확인합니다.
-
-## 7. Zone Overview - All Zones
-
-대상 이미지:
-
-- `04_zone_overview_all_zones.png`
-
-### 화면 목적
-
-상단 Scope에서 `All Zones`를 선택했을 때 여러 Zone의 상태를 비교하는 화면입니다. 실제 창고 평면도라기보다 Zone별 재고 위험 상태를 한눈에 보는 요약 화면입니다.
-
-### 주요 화면 요소
-
-#### Zone Overview
-
-필요한 데이터:
-
-- Zone ID
-- Zone명
-- Section 수
-- Zone 상태
-- 기준 재고 미달 SKU 수
-- Low stock Section 수
-
-기능:
-
-- 각 Zone의 상태를 카드 형태로 비교합니다.
-- Zone 카드를 클릭하면 해당 Zone Detail 화면으로 이동합니다.
-
-#### Cross-Zone Stock Watchlist
-
-필요한 데이터:
-
-- Zone명
-- Section명
-- SKU명
-- 이슈 유형
-- 현재 수량
-- 상태
-
-기능:
-
-- 여러 Zone에 걸친 재고 부족 또는 확인 필요 항목을 한 목록에서 확인합니다.
-
-## 8. Zone Detail - Selected Zone
-
-대상 이미지:
-
-- `05_zone_detail_zone_a.png`
-
-### 화면 목적
-
-특정 Zone 안의 Section별 재고 상태를 확인하는 화면입니다. Section이 현재 최소 공간 단위입니다.
-
-### 주요 화면 요소
-
-#### Zone Layout
-
-필요한 데이터:
-
-- Zone ID
-- Zone명
-- Section ID
-- Section명
-- Section 화면 좌표
-- Section 상태
-- Section 대표 SKU
-- Section 현재 수량
-- Section 기준 재고량
-
-기능:
-
-- Section을 카드 형태로 배치하여 Zone 안의 상태를 보여줍니다.
-- 상태는 Normal, Below Target, Low Stock 등으로 구분합니다.
-- Section 카드를 클릭하면 Section Detail 화면으로 이동합니다.
-
-#### Selected Section 패널
-
-필요한 데이터:
-
-- 선택된 Section명
-- 현재 수량
-- 기준 재고량
-- Section SKU 목록
-
-기능:
-
-- 사용자가 클릭한 Section의 기본 정보를 우측에서 빠르게 확인합니다.
-- 상세 정보는 Section Detail에서 확인합니다.
-
-#### Recent Section Events
-
-필요한 데이터:
-
-- 이벤트 시각
-- 이벤트 유형
-- SKU명
-- 수량 변화
-- Snapshot URL
-
-기능:
-
-- 해당 Zone 또는 선택 Section에서 최근 발생한 재고 이벤트를 확인합니다.
-- View snapshot 클릭 시 이벤트 근거 이미지를 확인합니다.
-
-## 9. Section Detail
-
-대상 이미지:
-
-- `06_section_detail_sec1.png`
-
-### 화면 목적
-
-선택한 Section의 상세 재고 상태를 확인합니다. Section 내부의 실제 상품 좌표는 제공되지 않으므로, 내부 시각화는 실제 위치가 아니라 수량 표현용으로만 사용합니다.
-
-### 주요 화면 요소
-
-#### 상단 Section 정보
-
-필요한 데이터:
-
-- Section명
-- Zone명
-- 대표 SKU명
-- Section 상태
-
-기능:
-
-- 현재 상세 조회 중인 Section을 명확히 표시합니다.
-
-#### 요약 카드
-
-표시 항목:
-
-- Current Qty
-- Capacity
-- Main SKU
-- Last Updated
-
-필요한 데이터:
-
-- 현재 수량
-- 기준 재고량
-- 기준 대비 부족 수량
-- 대표 SKU
-- 마지막 갱신 시각
-
-#### Section Stock Overview
-
-필요한 데이터:
-
-- Section 현재 수량
-- 기준 재고량
-- 상태
-
-기능:
-
-- 현재 화면에서 보이는 시각화는 실제 내부 칸 위치가 아니라 수량 시각화입니다.
-- 문구로 `Quantity visualization only`를 표시하는 방향입니다.
-
-#### Section Information
-
-필요한 데이터:
-
-- 창고명
-- Zone명
-- Section명
-- 대표 SKU
-- 상태
-- 마지막 전체 스캔 시각
-- 마지막 갱신 시각
-
-#### Section SKU List
-
-필요한 데이터:
-
-- SKU ID
-- 상품명
-- 현재 수량
-- 상태
-
-기능:
-
-- Section에 포함된 SKU 목록을 확인합니다.
-
-#### Related Alerts
-
-필요한 데이터:
-
-- Alert ID
-- Alert 유형
-- 설명
-- 상태
-- 우선순위
-
-기능:
-
-- Section과 연결된 조치 필요 알림을 확인합니다.
-
-## 10. Validity Tracking
-
-대상 이미지:
-
-- `07_validity_tracking.png`
-
-### 화면 목적
-
-유통기한 또는 사용 가능 기간이 임박한 재고 묶음을 확인하는 화면입니다. 같은 SKU라도 Lot/Batch가 다르면 유통기한이 다를 수 있으므로, 이 화면의 목록은 장기적으로 `SKU + Lot/Batch + expiryDate` 단위로 해석합니다.
-
-### 주요 화면 요소
-
-#### 필터 영역
-
-필요한 데이터:
-
-- 검색어
-- Zone 필터
-- 상태 필터
-- D-day 기준
-
-기능:
-
-- 특정 SKU 또는 특정 Zone의 유통기한 위험 항목을 찾습니다.
-
-#### Validity 목록
-
-필요한 데이터:
-
-- SKU ID
-- Lot ID 또는 Batch ID
-- 상품명
-- 유통기한
-- D-day
-- 현재 수량
-- 위치
-- 상태
-
-기능:
-
-- 유통기한이 임박한 Lot/Batch를 D-day 기준으로 확인합니다.
-- 같은 SKU가 서로 다른 Lot/Batch와 유통기한을 가지면 목록에 여러 row로 표시될 수 있습니다.
-- SKU Detail에서 단일 유통기한을 보여주기보다, 가장 임박한 유통기한 또는 Lot/Batch별 상세 목록으로 drill-down하는 기준 화면입니다.
-
-#### OCR / 분석 결과 후보
-
-현재 장비/분석 서버 기준으로 확정된 값은 이미지 업로드 후 스캔 진행 상태와 다음 이동 지시값입니다.
-
-필요한 데이터 후보:
-
-- 원본 이미지
-- 스캔 ID
-- 분석 단계
-- 다음 이동 방향
-- 판독 성공 개수
-- 판독 실패 개수
-
-주의:
-
-- SKU ID, 유통기한 텍스트, 수량 판독값이 분석 서버에서 직접 내려오는지는 아직 확정되지 않았습니다.
-- 해당 값이 확정되기 전까지는 화면에서 OCR 상세 기능을 강하게 전제하지 않습니다.
-
-## 11. Alert List
-
-대상 이미지:
-
-- `08_alert_list.png`
-
-### 화면 목적
-
-사용자가 확인하거나 조치해야 하는 Alert를 모아 보는 화면입니다.
-
-### 주요 화면 요소
-
-#### Alert Summary
-
-필요한 데이터:
-
-- Pending 수
-- In Process 수
-- Completed 수
-- Critical 수
-
-기능:
-
-- 현재 처리 상태를 빠르게 파악합니다.
-
-#### 검색 / 필터 영역
-
-필요한 데이터:
-
-- 검색어
-- Alert 유형
-- 처리 상태
-- 우선순위
-- 정렬 기준
-
-기능:
-
-- 조치가 필요한 Alert를 필터링합니다.
-
-#### Alert 목록
-
-표시 컬럼:
-
-- Type
-- Description
-- Location
-- Status
-- Priority
-- Created At
-
-필요한 데이터:
-
-- Alert 유형
-- 설명
-- 발생 위치
-- 처리 상태
-- 우선순위
-- 생성 시각
-
-Alert 유형:
-
-- 재고 부족
-- 유통기한 위험
-- 장비 이상
-- 비정상 접근 / 이상 행동
-
-기능:
-
-- Alert row 클릭 시 상세 정보 또는 관련 화면으로 이동합니다.
-- 관련 SKU, Section, Snapshot을 연결할 수 있어야 합니다.
-
-## 12. Alert Settings
-
-대상 이미지:
-
-- `09_alert_settings.png`
-
-### 화면 목적
-
-SKU별 기준 재고와 주요 Alert Rule을 설정하는 화면입니다.
-
-### 주요 화면 요소
-
-#### Stock Thresholds
-
-필요한 데이터:
-
-- SKU ID
-- 상품명
-- 현재 수량
-- 기준 재고량
-- Alert 발생 조건
-
-기능:
-
-- SKU마다 부족 기준이 다르기 때문에 SKU별 Target Qty를 설정합니다.
-- Target Qty는 화면에 표시되는 목표/기준 재고입니다. 내부 계산 필드로 `baselineQty`를 유지할 수 있습니다.
-- 이 값은 물리적 최대 적재량이나 공간 Capacity가 아닙니다.
-
-#### Alert Rules
-
-표시 항목:
-
-- Validity Risk
-- Device Issue
-- Abnormal Access
-
-필요한 데이터:
-
-- Rule 활성화 여부
-- Rule별 기준값
-- 마지막 수정 시각
-
-기능:
-
-- Alert 유형별로 알림을 켜거나 끌 수 있습니다.
-- Device Issue는 heartbeat, stream, collection delay 기준을 가질 수 있습니다.
-- Abnormal Access는 비정상 접근 감지 규칙과 조치 필요 여부를 가질 수 있습니다.
-
-## 13. Operational Stats
-
-대상 이미지:
-
-- `10_operational_stats.png`
-
-### 화면 목적
-
-재고 운영 관리자가 여러 Scope의 재고 흐름과 현장 요청을 보고 운영 판단을 내리는 화면입니다.
-
-### 주요 화면 요소
-
-#### Scope / Period 선택
-
-필요한 데이터:
-
-- 선택 Scope
-- 선택 기간
-- 비교 기준
-
-기능:
-
-- 전체 Zone 또는 특정 창고/Zone 기준으로 운영 지표를 조회합니다.
-
-#### 상단 KPI 카드
-
-표시 항목:
-
-- Inbound Top
-- Outbound Top
-- Shortage Candidates
-- Field Requests
-
-필요한 데이터:
-
-- 입고 상위 품목
-- 출고 상위 품목
-- 부족 후보 SKU 수
-- 현장 요청 수
-- 긴급 요청 수
-
-기능:
-
-- 운영자가 어느 품목이나 요청을 먼저 봐야 하는지 판단합니다.
-
-#### Inbound / Outbound Trend
-
-필요한 데이터:
-
-- 기간별 입고 수량
-- 기간별 출고 수량
-
-기능:
-
-- 입출고 흐름을 비교합니다.
-
-#### Shortage Top 3
-
-필요한 데이터:
-
-- SKU명
-- 부족 수량
-- 심각도
-
-기능:
-
-- 가장 먼저 검토해야 할 부족 품목을 보여줍니다.
-
-#### Field Requests
-
-필요한 데이터:
-
-- 요청 ID
-- 요청 제목
-- 요청자
-- 상태
-- 우선순위
-
-기능:
-
-- 현장 재고 관리자가 보낸 요청을 운영 관리자가 검토합니다.
-
-#### Operational Decision Candidates
-
-필요한 데이터:
-
-- SKU명
-- 판단 신호
-- 판단 근거
-- 추천 액션
-- 처리 상태
-
-기능:
-
-- 반복 부족, 빠른 소진, 기준 미달 등의 rule-based 신호를 기반으로 운영 판단 후보를 제공합니다.
-- 예측 기반 자동 발주는 1차 구현 범위가 아닙니다.
-- 발주 API 호출은 추후 연동 후보입니다.
-
-## 14. AI Monitoring Console
-
-대상 이미지:
-
-- `11_ai_monitoring_console.png`
-
-### 화면 목적
-
-AI / 시스템 모니터링 담당자가 카메라, 분석 서버, 장비 상태, 로그를 확인하는 독립 콘솔입니다. 재고 관리자 화면과 분리됩니다.
-
-### 주요 화면 요소
-
-#### Camera / Device Status
-
-필요한 데이터:
-
-- Camera ID
-- 카메라명
-- 연결 상태
-- 스트림 상태
-- 마지막 heartbeat
-- 담당 Zone / Section
-
-기능:
-
-- OAK-D 카메라 또는 관련 장비가 정상 연결되어 있는지 확인합니다.
-
-#### Scan Progress
-
-필요한 데이터:
-
-- 스캔 ID
-- 현재 모드
-- 스캔 상태
-- target slot 또는 target section
-- 판독 성공 개수
-- 판독 실패 개수
-
-기능:
-
-- 현재 스캔 작업이 진행 중인지, 실패했는지, 재시도 중인지 확인합니다.
-
-#### Plotter Position
-
-필요한 데이터:
-
-- 현재 X/Y/Z 위치
-- 현재 Section
-- 기준 위치 타입
-- 다음 이동 방향
-- 다음 이동 거리
-- 이동 이유
-
-기능:
-
-- 플로터 장비가 어느 위치에 있고 다음에 어디로 이동해야 하는지 확인합니다.
-
-#### Performance
-
-필요한 데이터:
-
-- FPS
-- Latency
-- 측정 시각
-
-기능:
-
-- 분석 처리 성능을 모니터링합니다.
-
-#### System Logs
-
-필요한 데이터:
-
-- 로그 ID
-- 발생 시각
-- 로그 유형
-- 메시지
-- 심각도
-- 관련 장비 ID
-
-기능:
-
-- 시스템 오류, 장비 연결 문제, 분석 실패 원인을 확인합니다.
-
-#### Motion / Detection Event 후보
-
-필요한 데이터:
-
-- 이벤트 ID
-- 이벤트 유형
-- 발생 시각
-- 카메라 ID
-- Zone / Section
-- 감지 행동
-- 신뢰도
-- Snapshot
-- 조치 필요 여부
-
-기능:
-
-- picking, placing, abnormal 행동을 감지합니다.
-- 일반 picking/placing은 Zone Detail의 이벤트 이력으로 조회합니다.
-- abnormal 또는 조치가 필요한 이벤트는 Alert로 승격될 수 있습니다.
-
-## 15. 현재 확정 필요 항목
-
-### Capacity 명칭과 의미
-
-현재 화면의 Capacity는 물리적 공간 사용률로 보기 어렵습니다. 현재 가지고 있는 값은 SKU별 Target Qty이므로, 실제 의미는 Target Qty 대비 현재 재고 충족 여부에 가깝습니다.
-
-정리 방향:
-
-- `targetQty`는 화면 표시용 목표/기준 재고
-- 내부 계산 필드로 `baselineQty`를 유지할 경우 `currentQty < baselineQty`이면 기준 미달
-- 실제 공간 Capacity를 계산하려면 최대 적재량 또는 SKU 부피 데이터가 별도로 필요
-
-권장:
-
-- 화면 명칭은 `Capacity`를 유지하고, 내부 기준은 Target Qty 대비 재고 상태로 해석합니다.
+- 필요 필드: `skuId`, `displayName`, `location`, `currentQty`, `targetQty`, `shortageQty`, `reasonCode`, `updatedAt`.
+- Validity 위험은 Validity Top List에서 다루므로 여기서는 제외.
+- Target Qty 미달, 부족 수량 큰 SKU, 반복 부족 SKU, 보충 검토 SKU 중심.
+
+### Drill-down
+
+| 클릭 영역 | 이동 화면 | 필요한 파라미터 |
+|---|---|---|
+| Inbound / Outbound Top | 02-1 SKU List | `scope`, `period`, `movementType` |
+| Validity Top List | 04 Validity Tracking | `scope`, `period`, `baseDays` |
+| Stock Watchlist row | 02-2 SKU Detail | `skuId`, `scope` |
+| Zone 카드 | 03-2 Zone Detail | `warehouseId`, `zoneId` |
+
+### 권한별 차이
+
+| 사용자 | Scope 기본값 |
+|---|---|
+| 현장 재고 관리자 | 담당 창고 / 접근 Zone 고정 (01-1) |
+| 재고 운영 관리자 | 할당 고객사 안에서 창고/Zone 선택 가능 (01-2) |
+
+## 7. 02 Inventory SKU
+
+### 02-1 SKU List
+
+```text
+SKU List
+├─ 검색 / status 필터 / sort
+├─ 선택 checkbox
+├─ Request Refill 버튼
+├─ table
+│  ├─ SKU ID
+│  ├─ Product Name
+│  ├─ Qty
+│  ├─ Location (예: A Zone / Sec-1)
+│  └─ Status
+└─ Pagination (기본 pageSize 10)
+```
+
+필요 데이터: `searchQuery`, `statusFilter`, `sortKey`, `page`, `pageSize`. row: `skuId`, `displayName`, `currentQty`, `locationLabel`, `status`. 선택: `selectedSkuIds[]`.
+
+| 클릭 영역 | 이동 화면 | 필요한 파라미터 |
+|---|---|---|
+| SKU row | SKU Detail | `skuId` |
+| Request Refill | Refill Request Modal | `selectedSkuIds[]` |
+
+### 02-2 SKU Detail
+
+```text
+SKU Detail
+├─ Back to SKU List
+├─ SKU 헤더 (SKU ID / Product Name / Location / Status)
+├─ Request Refill 버튼
+├─ 요약 카드 (Current Qty / Target 상태 / Location / Last Updated)
+├─ Stock Trend chart
+├─ SKU Information (category, supplier, uom)
+├─ Validity Summary (nearestExpiryDate, d30Qty, d7Qty, Lot/Batch별)
+└─ Recent Stock Events
+```
+
+필요 데이터:
+
+- 기본: `skuId`, `displayName`, `category`, `supplier`, `uom`.
+- 현재 상태: `currentQty`, `targetQty`, `shortageQty`, `status`, `lastUpdatedAt`.
+- 위치: `warehouseId`, `zoneId`, `zoneName`, `sectionId`, `sectionName`, `locationLabel`.
+- 추이: `period`, `qtySeries`.
+- Validity 요약: `nearestExpiryDate`, `expiryRiskCount`, `d30Qty`, `d7Qty`, `validityItems[]`.
+- 이벤트: `eventId`, `eventType`, `occurredAt`, `qtyDelta`, `resultQty`, `snapshotUrl`.
+
+SKU 단일 만료일을 확정값처럼 보여주지 않습니다. 유통기한은 Lot/Batch 단위로 04 Validity Tracking에서 관리합니다.
+
+### 02-3 Refill Request Modal
+
+```text
+Refill Request Modal
+├─ 선택 SKU 목록
+├─ 요청 수량
+├─ 요청 사유
+└─ 요청 제출
+```
+
+필요 데이터: `requestId`, `skuIds[]`, `requestedQty`, `reason`, `requestedBy`, `requestedAt`, `status`. MVP에서는 요청 큐잉만 처리하며 외부 발주 API 연동은 후순위입니다.
+
+## 8. 03 Inventory Zone / Section
+
+### 03-1 Zone Overview - All Zones
+
+```text
+Zone Overview
+├─ Scope: All Zones
+├─ Zone 카드 그리드
+├─ Zone Risk Summary
+└─ Cross-Zone Stock Watchlist
+```
+
+여러 Zone을 비교하는 운영 관리자 통합 보기. Zone 카드 클릭 → Zone Detail.
+
+| 데이터 그룹 | 필드 |
+|---|---|
+| Zone 카드 | `zoneId`, `zoneName`, `sectionCount`, `status`, `belowTargetSkuCount`, `lowStockSectionCount` |
+| Cross-Zone Watchlist | `zoneId`, `sectionId`, `skuId`, `displayName`, `issueType`, `currentQty`, `shortageQty`, `status` |
+
+### 03-2 Zone Detail - Selected Zone
+
+```text
+Zone Detail
+├─ Zone Layout (Section 카드 기반 2D)
+│  ├─ Section ID / Name
+│  ├─ x, y, width, height
+│  ├─ 상태 색상 (normal / below_target / low_stock)
+│  └─ 대표 SKU / 수량 요약
+├─ Selected Section 패널
+│  ├─ Section 이름 / 현재 수량 / 기준 / SKU 목록
+└─ Recent Section Events
+   └─ View snapshot → Snapshot 상세
+```
+
+| 데이터 그룹 | 필드 |
+|---|---|
+| Zone 기본 | `zoneId`, `zoneName`, `warehouseId`, `status`, `lastUpdatedAt` |
+| Section Layout | `sectionId`, `sectionName`, `x`, `y`, `width`, `height`, `status` |
+| Section 요약 | `mainSkuId`, `mainSkuName`, `currentQty`, `targetQty`, `skuCount` |
+| 최근 이벤트 | `eventId`, `eventType`, `occurredAt`, `skuId`, `qtyDelta`, `snapshotUrl` |
+
+Section이 현재 최소 공간 단위. Shelf / Bin은 사용하지 않습니다. Section 내부 하위 좌표는 1차 기준에서 제외합니다.
+
+### 03-3 Section Detail
+
+```text
+Section Detail
+├─ Section 정보 (Zone, Section, 대표 SKU, 상태)
+├─ 요약 카드 (Current Qty / Target / Main SKU / Last Updated)
+├─ Quantity visualization only (수량 시각화 — 실제 위치 아님)
+├─ Section SKU List (skuId, productName, currentQty, status)
+├─ Related Alerts (alertId, type, description, priority, status)
+└─ Recent Section Events / Snapshot
+```
+
+내부 칸 표현은 항상 `Quantity visualization only` 문구를 동반합니다.
+
+| 데이터 그룹 | 필드 |
+|---|---|
+| Section 기본 | `sectionId`, `sectionName`, `zoneId`, `zoneName`, `warehouseId`, `status`, `lastUpdatedAt` |
+| 수량 상태 | `currentQty`, `targetQty`, `shortageQty`, `mainSkuId`, `mainSkuName` |
+| Section SKU | `skuId`, `displayName`, `currentQty`, `status` |
+| Section 이벤트 | `eventId`, `eventType`, `skuId`, `qtyDelta`, `beforeQty`, `afterQty`, `occurredAt`, `snapshotUrl` |
+| Related Alerts | `alertId`, `alertType`, `description`, `priority`, `status` |
+
+이벤트 유형: `inbound`, `outbound`, `count_change`, `picking`, `placing`, `abnormal`. 단순 이벤트는 Section Detail의 이력으로, 조치 필요 이벤트는 Alerts로 승격됩니다.
+
+## 9. 04 Validity Tracking
+
+```text
+Validity Tracking
+├─ 검색 / Zone 필터 / D-day 기준 / status 필터
+├─ table
+│  ├─ SKU ID
+│  ├─ Product Name
+│  ├─ Lot / Batch
+│  ├─ Expiry Date
+│  ├─ D-day
+│  ├─ Qty
+│  ├─ Location
+│  └─ Status
+└─ row click → Lot / Batch 상세
+   ├─ 원본 이미지 후보 / crop 이미지 후보
+   ├─ OCR 결과 후보
+   ├─ scan_id / mode / read_success_count / read_fail_count
+   ├─ next_action / next_action_mm / target_slot_id
+   └─ 수동 보정
+```
+
+같은 SKU라도 Lot/Batch가 다르면 row가 분리됩니다. 유통기한은 `SKU + Lot/Batch + expiryDate` 단위.
+
+### 분석 서버 응답 예시
+
+```json
+{
+  "scan_id": 101,
+  "mode": "overview",
+  "next_action": "MOVE_LEFT",
+  "next_action_mm": 80,
+  "reason": "retry_target_is_on_left_side",
+  "target_slot_id": 2,
+  "read_success_count": 7,
+  "read_fail_count": 1
+}
+```
+
+이 응답은 OCR 텍스트 전체가 아니라 분석 진행 상태와 다음 장비 제어 지시값입니다. SKU ID, 유통기한 텍스트, 수량 판독값이 별도 필드로 내려오는지는 추가 확인이 필요합니다.
+
+| 데이터 그룹 | 필드 |
+|---|---|
+| Validity Row | `validityItemId`, `skuId`, `lotId`, `batchId`, `displayName`, `expiryDate`, `dDay`, `qty`, `zoneId`, `sectionId`, `status` |
+| Batch / Lot | `skuId`, `lotId`, `batchId`, `receivedAt`, `expiryDate`, `currentQty` |
+| FEFO 위반 | `expectedLotId`, `expectedExpiryDate`, `pickedLotId`, `pickedExpiryDate`, `violationType`, `violationAt` |
+| OCR 후보 (보류) | `imageId`, `detectedText`, `detectedSku`, `detectedQty`, `confidence`, `cropImageUrl`, `requiresReview` |
+
+## 10. 05 Alert List
+
+```text
+Alert List
+├─ Summary chips (Pending / In Process / Completed / Critical)
+├─ 검색 / type / status / priority 필터 / sort
+├─ table
+│  ├─ Type
+│  ├─ Description
+│  ├─ Location
+│  ├─ Status
+│  ├─ Priority
+│  └─ Created At
+└─ Alert row click → Alert 상세
+   ├─ 발생 위치 (Zone / Section)
+   ├─ 관련 SKU
+   ├─ before / after 수량
+   ├─ detectedAction
+   ├─ snapshot
+   └─ 처리 상태 액션
+```
+
+### Alert 분류
+
+| Type | 설명 |
+|---|---|
+| `stock_shortage` | 기준 재고 미달 |
+| `validity_risk` | 유통기한 임박 |
+| `device_issue` | 장비 이상 |
+| `abnormal_access` | 비정상 접근 / 이상 행동 |
+
+| Status | 표시 | Priority |
+|---|---|---|
+| `pending` | 미확인 | low / medium / high / critical |
+| `in_process` | 처리중 | |
+| `completed` | 해결완료 | |
+| `cancelled` | 취소됨 | |
+
+### Alert row 예시
+
+```json
+{
+  "alertId": "alert-001",
+  "alertType": "stock_shortage",
+  "description": "Aspirin 500mg is 32 units below target",
+  "locationLabel": "A Zone / Sec-1",
+  "status": "pending",
+  "priority": "high",
+  "createdAt": "10:42 AM",
+  "skuId": "SKU-001",
+  "zoneId": "zone-a",
+  "sectionId": "sec-1"
+}
+```
+
+OCR 확인 필요는 분석 서버 응답이 확정된 뒤 별도 Alert 유형으로 승격할 수 있는 후보입니다.
+
+## 11. 06 Alert Settings
+
+```text
+Alert Settings
+├─ Scope 표시
+├─ Stock Thresholds (SKU별 Target Qty)
+│  ├─ SKU ID / Product Name
+│  ├─ Current Qty
+│  ├─ Target Qty
+│  └─ Alert When
+├─ Alert Rules
+│  ├─ Validity Risk (warningDays / criticalDays)
+│  ├─ Device Issue (heartbeatTimeoutSec / streamTimeoutSec / collectionDelayMin)
+│  └─ Abnormal Access (detectionRule / actionRequired)
+├─ 설정 변경 정보 (updatedBy / updatedAt)
+└─ Save / Reset
+```
+
+부족 재고의 1차 기준은 SKU별 기준입니다. Section 점유율은 Zone Detail에서 보조적으로 보여주는 값일 뿐 부족 Alert의 기본 판정 기준이 아닙니다.
+
+`Target Qty`는 화면 표시용. 내부 계산에서 `baselineQty`를 유지하더라도 UI에는 baseline 단어를 노출하지 않습니다.
+
+## 12. 07 Operational Stats
+
+재고 운영 관리자 전용 화면.
+
+```text
+Operational Stats
+├─ Scope / Period
+├─ KPI 카드
+│  ├─ Inbound Top
+│  ├─ Outbound Top
+│  ├─ Shortage Candidates (skuCount, totalShortageQty)
+│  └─ Field Requests (pendingCount, urgentCount)
+├─ Inbound / Outbound Trend chart
+├─ Shortage Top 3 / Validity Risk Top 3
+├─ Field Requests 목록
+├─ Operational Decision Candidates
+├─ 액션 버튼: Request List / Refill Candidates / 발주 신청 / Generate Report
+└─ 발주 품목 (sub-page, MVP placeholder)
+```
+
+| 데이터 그룹 | 필드 |
+|---|---|
+| Trend | `date`, `inboundUnits`, `outboundUnits`, `periodBuckets` |
+| Shortage Top 3 | `skuId`, `displayName`, `shortageQty`, `repeatedCount`, `severity`, `rank` |
+| Field Request | `requestId`, `title`, `requestedBy`, `skuId`, `status`, `priority`, `createdAt` |
+| Decision Candidate | `skuId`, `signal`, `evidence`, `suggestedAction`, `status`, `ruleId`, `reasonCode` |
+| Report | `reportId`, `scope`, `period`, `generatedAt`, `summary`, `downloadUrl`, `status` |
+
+1차 구현은 시계열 예측이 아니라 rule-based 수치를 보여주고 운영자가 판단하는 구조입니다. 외부 발주 API 호출은 MVP에서 placeholder.
+
+## 13. 08 AI Monitoring Console
+
+V1의 `AI / System Performance` + `System Logs`를 단일 페이지의 5개 패널로 통합.
+
+```text
+AI Monitoring Console
+├─ Camera / Device Status
+│  ├─ cameraId, cameraName, zoneId, sectionId
+│  ├─ streamStatus, lastHeartbeat
+│  └─ FPS, latencyMs
+├─ Scan Progress
+│  ├─ scanId, mode, scanStatus
+│  ├─ targetSlotId
+│  └─ readSuccessCount, readFailCount
+├─ Plotter Position
+│  ├─ xMm, yMm, zMm
+│  ├─ currentSectionId
+│  └─ nextAction, nextActionMm, reason
+├─ Performance & Telemetry
+│  ├─ FPS / Latency
+│  ├─ deviceId, cpuUsage, cpuTemp, memoryUsage
+│  └─ mqttStatus, mqttTimeout
+├─ Detection / Motion Events
+│  ├─ eventId, eventType, occurredAt
+│  ├─ cameraId, zoneId, sectionId
+│  ├─ detectedAction, confidence, snapshotUrl
+│  └─ actionRequired
+└─ System Logs
+   ├─ logId, timestamp, category, eventName, message, severity
+   └─ row click → 상세 (deviceId, cameraId, modelVersion, requestId, stackTrace)
+```
+
+### Motion Event 후보
+
+```json
+{
+  "event_id": "evt-001",
+  "event_type": "motion",
+  "occurred_at": "2026-05-01T14:20:00",
+  "camera_id": "oakd-a-01",
+  "zone_id": "zone-a",
+  "section_id": "sec-1",
+  "detected_action": "picking",
+  "confidence": 0.87,
+  "snapshot_url": "/images/events/evt-001.jpg",
+  "action_required": false
+}
+```
+
+`action_required: true`이면 Alert 후보로 승격합니다. picking / placing은 일반 이벤트로 Section Detail에 남기고 abnormal은 Alerts로 보냅니다.
+
+## 14. 09 Account Profile
+
+```text
+Account Profile
+├─ 기본 정보
+│  ├─ name
+│  ├─ email
+│  ├─ role
+│  └─ access scope (읽기 전용)
+├─ 계정 보안
+│  └─ 비밀번호 변경 button (currentPassword, newPassword)
+└─ 개인 설정 후보 (language, theme — Post-MVP)
+```
+
+좌측 하단 사용자 영역 클릭으로 진입. 역할과 접근 Scope는 사용자가 직접 수정하지 않습니다.
+
+## 15. 10 User Management
+
+```text
+10-1 User List (table: name, email, role, status, accessScopeLabel, lastLoginAt)
+10-2 Invite User Modal (email, roleCode, scope, invitedBy, expiresAt)
+10-3 User Detail (사용자 정보 + 권한 변경 이력)
+10-4 Permission Assignment (targetUserId, roleCode, companyId, regionId, warehouseIds, zoneIds)
+```
+
+운영 관리자는 본인 Scope 이하의 현장 관리자만 초대/권한 부여 가능. 슈퍼 어드민은 전체 Scope. 현장 재고 관리자는 창고 2개 이상을 배정받지 않습니다.
+
+## 16. 11 Company Management
+
+슈퍼 어드민 전용.
+
+```text
+11-1 Company List (companyId, companyName, status)
+11-2 Company Scope Management (Region / Warehouse / Zone / Section 트리, Section 좌표 등록)
+11-3 Operator Assignment (운영 관리자 ↔ Company / Warehouse / Zone)
+```
+
+## 17. 다음 v2 Wireframe 생성 순서
+
+1. 공통 사이드바 / Top Bar 프레임 확정
+2. 00 Auth (Login + Password Reset Request Modal)
+3. 01 Dashboard (Field Manager / Ops Manager 분기 검토)
+4. 02 SKU List / SKU Detail / Refill Request Modal
+5. 03 Zone Overview / Zone Detail / Section Detail
+6. 04 Validity Tracking
+7. 05 Alert List
+8. 06 Alert Settings
+9. 07 Operational Stats
+10. 08 AI Monitoring Console (5 패널 통합)
+11. 09 Account Profile
+12. 10 User Management
+13. 11 Company Management
+
+## 18. 화면 표시 가이드 / 보완 기준
+
+### Capacity / Target Qty
+
+> Capacity / Target Qty / 상태 판정 공식은 `metric_definitions.md`를 단일 기준으로 봅니다.
+
+화면 명칭은 `Capacity`를 유지하되 내부 기준은 Target Qty 대비 재고 상태로 해석합니다.
+
+### Section 내부 시각화
+
+Section 내부 칸은 실제 위치가 아니라 수량 시각화입니다. 화면에는 항상 `Quantity visualization only`로 표기합니다.
 
 ### OCR 결과
 
-현재 확정된 분석 서버 응답은 스캔 진행 상태와 다음 이동 지시값 중심입니다.
+분석 서버 응답에서 SKU ID / 유통기한 텍스트 / 수량 판독값이 직접 내려오는지는 확정 전까지 보류 데이터로 둡니다. confidence / crop image도 확정된 뒤 반영합니다.
 
-확정된 값:
+### Motion Event
 
-- scan ID
-- mode
-- next action
-- next action distance
-- reason
-- target slot
-- read success count
-- read fail count
+모션 인식 팀에서 `action_required` 필드가 확정되면 Alerts와 Section 이벤트 이력에 연결합니다. abnormal은 Alerts, picking / placing은 Section Detail의 이벤트 이력에 남깁니다.
 
-추가 확인 필요:
+### 재고 화면 ↔ AI Monitoring 데이터 분리
 
-- SKU ID 판독 결과
-- 유통기한 텍스트
-- 수량 판독값
-- confidence
-- crop image
-
-### Section 내부 위치
-
-현재 최소 공간 단위는 Section입니다. Section 내부의 실제 좌표나 내부 칸 단위 위치는 확정되지 않았습니다.
-
-정리 방향:
-
-- Section 내부 시각화는 실제 위치가 아니라 수량 시각화로만 사용
-- 실제 위치처럼 표현하지 않음
-
-### Motion Event 반환값
-
-모션 인식 팀과 협의가 필요한 값:
-
-- event ID
-- 발생 시각
-- camera ID
-- zone ID
-- section ID
-- detected action
-- confidence
-- snapshot URL
-- action required 여부
-
-이 값들이 있으면 Zone Detail 이벤트 이력과 Alert List에 연결할 수 있습니다.
-
-## 16. 최신 보완 기준
-
-### 16.1 Capacity / Target Qty 기준
-
-> Capacity, Target Qty, 상태 판정 공식은 `metric_definitions.md`를 단일 기준으로 봅니다. 이 문서에서는 와이어프레임 화면에서 해당 값이 어떤 의미로 보이는지만 설명합니다.
-
-현재 와이어프레임에서는 `Capacity` 카드가 남아 있더라도, 백엔드 전달 기준으로는 `Capacity / Target Qty 대비 재고 상태`로 설명합니다.
-
-### 16.2 Zone Overview와 Zone Detail 구분
-
-Zone 관련 화면은 3단계로 분리합니다.
-
-```text
-Zone Overview - All Zones
-└─ Zone Detail - Selected Zone
-   └─ Section Detail - Selected Section
-```
-
-#### Zone Overview - All Zones
-
-`All Zones`가 선택된 상태에서 여러 Zone을 비교하는 통합 화면입니다. 실제 창고 평면도를 정밀하게 그리는 화면이 아니라, Zone별 재고 상태와 위험도를 빠르게 비교하는 화면입니다.
-
-주요 요소:
-
-- Zone 카드 목록
-- Zone별 Section 수
-- Zone별 기준 미달 SKU 수
-- Zone별 Low Stock / Attention 상태
-- Cross-Zone Stock Watchlist
-
-클릭 흐름:
-
-- Zone 카드를 클릭하면 해당 Zone Detail로 이동합니다.
-- Watchlist row를 클릭하면 관련 Section Detail 또는 SKU Detail로 이동할 수 있습니다.
-
-#### Zone Detail - Selected Zone
-
-특정 Zone을 선택했을 때 Section 단위로 재고 상태를 확인하는 화면입니다. Section이 현재 최소 공간 단위입니다.
-
-주요 요소:
-
-- Zone A Layout
-- Section 카드
-- Section 상태: Normal / Below Target / Low Stock
-- 선택 Section 요약 패널
-- Recent Section Events
-
-클릭 흐름:
-
-- Section 카드를 클릭하면 Section Detail로 이동합니다.
-- 이벤트 row의 `View snapshot`을 클릭하면 해당 시점의 근거 이미지를 확인합니다.
-
-#### Section Detail - Selected Section
-
-Zone Detail에서 Section을 클릭한 결과로 진입하는 drill-down 화면이면서, 문서상으로는 독립 페이지 레이아웃으로 분리합니다. Section 단위에서 수량, 대표 SKU, 관련 Alert, 최근 이벤트를 자세히 확인하는 화면입니다.
-
-주요 요소:
-
-- Section 요약 카드
-- Section Stock Overview
-- Section SKU List
-- Related Alerts
-- Recent Section Events / Snapshot
-
-### 16.3 Section 내부 시각화 기준
-
-현재 최소 단위는 Section입니다. Section 내부의 하위 위치 좌표는 확정되어 있지 않습니다.
-
-따라서 Section Detail에서 보이는 내부 칸은 실제 위치가 아니라 수량 시각화입니다.
-
-화면 문구:
-
-```text
-Quantity visualization only
-```
-
-의미:
-
-- Section 안의 칸은 실제 위치, 선반, 하위 구획을 의미하지 않습니다.
-- 현재 수량을 사용자가 직관적으로 보기 위해 나누어 보여주는 도식입니다.
-- 실제 위치 기반 배치를 구현하려면 Section 내부 좌표, SKU별 크기, 적재 규칙이 추가로 필요합니다.
-
-### 16.4 Alert Settings 최신 화면 기준
-
-Alert Settings는 두 영역으로 구성합니다.
-
-#### Stock Thresholds
-
-SKU별 최소 기준 재고량을 설정하는 영역입니다.
-
-필요 요소:
-
-- SKU ID
-- Product Name
-- Current Qty
-- Target Qty
-- Alert When
-
-기능:
-
-- SKU별 Target Qty를 수정합니다.
-- 내부 계산 기준상 `currentQty < baselineQty`이면 Below Target 상태로 판단합니다.
-- critical 기준은 추후 `criticalQty` 또는 `criticalRate`로 확장할 수 있습니다.
-
-#### Alert Rules
-
-알림 유형별로 켜고 끌 수 있는 간단한 설정 영역입니다.
-
-포함 Rule:
-
-- Validity Risk
-- Device Issue
-- Abnormal Access
-
-기능:
-
-- 각 Alert 유형의 활성화 여부를 토글합니다.
-- Validity Risk는 D-30, D-7 같은 기준일을 가질 수 있습니다.
-- Device Issue는 heartbeat timeout, stream timeout, collection delay 기준을 가질 수 있습니다.
-- Abnormal Access는 비정상 접근 감지 시 action required 여부를 설정합니다.
-
-### 16.5 Operational Stats 최신 화면 기준
-
-Operational Stats는 재고 운영 관리자 전용 화면입니다. 현장 관리자가 처리하는 개별 재고 확인 화면이 아니라, 여러 Zone 또는 창고 범위에서 운영 판단을 내리는 화면입니다.
-
-주요 요소:
-
-- Scope / Period 선택
-- Inbound Top
-- Outbound Top
-- Shortage Candidates
-- Field Requests
-- Inbound / Outbound Trend
-- Shortage Top 3
-- Field Requests 목록
-- Operational Decision Candidates
-- Generate Report
-
-기능 방향:
-
-- 반복 부족 SKU를 찾습니다.
-- 빠른 소진 SKU를 찾습니다.
-- 현장 재고 관리자의 요청을 검토합니다.
-- 발주 API는 MVP에서 직접 호출하지 않고, 버튼 또는 후보 액션으로만 둡니다.
-- 보고서 생성은 운영 판단 자료를 만드는 기능으로 둡니다.
-
-### 16.6 AI Monitoring Console 최신 화면 기준
-
-AI Monitoring Console은 재고 관리자 화면과 분리된 독립 콘솔입니다. 이 화면은 재고 수량을 관리하는 목적이 아니라 장비, 카메라, 분석 서버, 스캔 상태를 확인하는 목적입니다.
-
-필수 데이터:
-
-- cameraId
-- streamStatus
-- lastHeartbeatAt
-- fps
-- latencyMs
-- scanId
-- scanMode
-- scanStatus
-- readSuccessCount
-- readFailCount
-- xMm / yMm / zMm
-- currentSectionId
-- nextAction
-- nextActionMm
-- reason
-- errorLog
-
-개선 필요:
-
-- 재고 관리자용 Alert와 시스템 로그를 직접 연결하지 않습니다.
-- 모니터링 담당자는 원시 시스템 로그와 장비 상태를 봅니다.
-- 재고 관리자는 조치가 필요한 Alert만 봅니다.
-- OCR 결과는 현재 확정 응답에 SKU ID, 유통기한 텍스트, 수량 판독값이 없으므로 보류 항목으로 유지합니다.
-
-### 16.7 OAK-D / Plotter 필수 데이터 명세 분리 의미
-
-`OAK-D/Plotter 필수 데이터 명세 분리`는 재고 화면에서 필요한 데이터와 장비 모니터링 콘솔에서 필요한 원시 장비 데이터를 분리한다는 뜻입니다.
-
-재고 화면에서 필요한 값:
-
-- SKU 수량
-- Zone / Section
-- Alert 상태
-- Snapshot URL
-- 이벤트 유형
-- 처리 상태
-
-AI Monitoring Console에서 필요한 값:
-
-- 카메라 연결 상태
-- 스트림 상태
-- heartbeat
-- FPS / latency
-- Plotter 현재 좌표
-- 다음 이동 방향
-- 스캔 성공/실패 개수
-- 시스템 에러 로그
-
-이 분리를 해두면 백엔드에 요청할 때 “운영 화면 API”와 “장비/모니터링 API”의 책임을 나누기 쉽습니다.
-
-### 16.8 현재 보완 필요 항목
-
-| 항목 | 현재 상태 | 보완 방향 |
-|---|---|---|
-| Capacity | Target Qty 대비 재고 상태로 재정의됨 | `metric_definitions.md` 기준 유지 |
-| Critical 기준 | 아직 기준 미정 | SKU별 `criticalQty` 또는 Target Qty 대비 비율로 정의 필요 |
-| Zone Overview | 통합 보기로 정의됨 | 여러 Zone 카드와 Cross-Zone Watchlist 중심 유지 |
-| Zone Detail | 특정 Zone의 Section 보기 | Section 클릭 시 Section Detail로 이동하는 drill-down 명확화 |
-| Section Detail | 독립 화면으로 분리 필요 | 수량 시각화, SKU 목록, 관련 Alert, 이벤트/Snapshot 중심으로 정리 |
-| Section 내부 위치 | 실제 좌표 없음 | `Quantity visualization only`로 명확히 표시 |
-| Alert Settings | 최신 화면 구조 반영 필요 | Stock Thresholds + Alert Rules 구조 유지 |
-| Operational Stats | 최신 화면 반영 필요 | 운영 관리자 전용 분석/요청/판단 화면으로 정리 |
-| AI Monitoring | 최신 화면 반영 필요 | 장비 원시 상태와 시스템 로그 중심으로 정리 |
-| OCR 결과 | SKU/수량/유통기한 판독값 미확정 | 분석 서버 응답 확정 전까지 보류 |
-
-
-
+- 재고 화면 데이터: `skuId`, `currentQty`, `targetQty`, `zoneId`, `sectionId`, `alertStatus`, `snapshotUrl`.
+- AI Monitoring 데이터: `cameraId`, `streamStatus`, `lastHeartbeatAt`, `fps`, `latencyMs`, plotter 좌표, 스캔 카운트, 시스템 에러 로그.

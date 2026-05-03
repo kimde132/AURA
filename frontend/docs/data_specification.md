@@ -1,94 +1,73 @@
-﻿# AURA 화면별 데이터 명세
+# AURA v2 Data Specification
 
-## 1. 문서 목적
+이 문서는 v2 페이지 번호 체계(00–11)를 기준으로 프론트엔드가 백엔드에 요청해야 하는 데이터 그룹과 API 후보를 정리한 백엔드 전달용 명세입니다. 11장 와이어프레임 이미지 기준 V1 보존본은 `frontend/docs/V1/data_specification_v1_wireframe.md`에서 확인합니다.
 
-이 문서는 `frontend/docs/screens_wireframe`에 있는 현재 와이어프레임 화면을 기준으로, 프론트엔드가 백엔드에서 받아야 하는 데이터와 화면 간 이동에 필요한 식별자를 정리합니다.
+## 1. 데이터 명세 원칙
 
-기존 `V1/data_specification.md`가 초기 요구사항 전체를 넓게 정리한 문서라면, 이 문서는 현재 생성된 화면을 구현하기 위한 전달용 명세입니다.
+- 이 문서는 화면 위치나 UI 레이아웃을 설명하지 않습니다. 화면별 데이터 그룹, 주요 필드, 조회/수정 API 후보, 화면 간 이동에 필요한 식별자를 정리합니다.
+- 화면별 구체적인 UI 요소와 drill-down 흐름은 `wireframe_data_specification.md`에서 관리합니다.
+- 권한별 접근 범위는 `role_based_ia.md`를 기준으로 합니다.
+- 공통 기준 수치와 용어는 `metric_definitions.md`를 단일 기준으로 합니다.
+- `baselineQty`는 내부 계산 필드로 유지할 수 있지만, UI / 백엔드 전달에서는 가능하면 `targetQty`, `targetCoverage`, `shortageQty`, `belowTarget` 계열 표현을 우선합니다.
 
-## 2. 기준 화면 목록
+## 2. 공통 Scope / 권한 데이터
 
-| 번호 | 이미지 파일 | 화면 | 주요 사용자 |
-|---:|---|---|---|
-| 01 | `01_dashboard.png` | Dashboard | 현장 재고 관리자 / 재고 운영 관리자 |
-| 02 | `02_inventory_sku_list.png` | SKU Inventory List | 현장 재고 관리자 / 재고 운영 관리자 |
-| 03 | `03_inventory_sku_detail.png` | SKU Detail | 현장 재고 관리자 / 재고 운영 관리자 |
-| 04 | `04_zone_overview_all_zones.png` | Zone Overview - All Zones | 현장 재고 관리자 / 재고 운영 관리자 |
-| 05 | `05_zone_detail_zone_a.png` | Zone Detail - Selected Zone | 현장 재고 관리자 / 재고 운영 관리자 |
-| 06 | `06_section_detail_sec1.png` | Section Detail | 현장 재고 관리자 / 재고 운영 관리자 |
-| 07 | `07_validity_tracking.png` | Validity Tracking | 현장 재고 관리자 / 재고 운영 관리자 |
-| 08 | `08_alert_list.png` | Alert List | 현장 재고 관리자 / 재고 운영 관리자 |
-| 09 | `09_alert_settings.png` | Alert Settings | 현장 재고 관리자 / 재고 운영 관리자 |
-| 10 | `10_operational_stats.png` | Operational Stats | 재고 운영 관리자 |
-| 11 | `11_ai_monitoring_console.png` | AI Monitoring Console | AI / 시스템 모니터링 담당자 |
-
-## 3. 공통 데이터 기준
-
-### 3.1 Scope
-
-모든 재고 업무 화면은 현재 사용자가 접근 가능한 범위 안에서 데이터를 조회합니다.
-
-| 필드 | 타입 | 설명 |
+| 데이터 그룹 | 주요 필드 | 설명 |
 |---|---|---|
-| `customerId` | string | 고객사 ID. 예: DHL |
-| `customerName` | string | 고객사명 |
-| `regionId` | string | 지역 ID |
-| `regionName` | string | 지역명. 예: Singapore |
-| `warehouseId` | string | 창고 ID |
-| `warehouseName` | string | 창고명. 예: Warehouse 1 |
-| `zoneId` | string \| null | 선택된 Zone ID. 전체 조회일 경우 null 가능 |
-| `zoneName` | string \| null | 선택된 Zone 이름. 예: Zone A |
-| `sectionId` | string \| null | 선택된 Section ID |
-| `sectionName` | string \| null | 선택된 Section 이름. 예: Sec-1 |
+| User | `userId`, `displayName`, `email`, `roleCode`, `roleName` | 로그인 사용자 |
+| Access Scope | `companyId`, `regionId`, `warehouseIds`, `zoneIds`, `sectionIds` | 사용자가 접근 가능한 범위 |
+| Current Scope | `selectedCompanyId`, `selectedRegionId`, `selectedWarehouseId`, `selectedZoneId` | 화면에서 선택된 범위 |
+| Permission | `canInviteUser`, `canAssignPermission`, `canManageCompany`, `canRequestRefill`, `canHandleAlert` | 액션 권한 |
+| Header Status | `lastFullScanAt`, `updatedAt`, `dataAsOf` | 마지막 정기 스캔 / 화면 갱신 / 데이터 기준 시각 |
+| 상태값 | 재고: `normal`, `below_target`, `low_stock`, `empty` / Alert: `pending`, `in_process`, `completed`, `cancelled` / 우선순위: `low`, `medium`, `high`, `critical` / 행동: `picking`, `placing`, `abnormal` / 장비: `online`, `offline`, `degraded`, `error` | 공통 상태 |
 
-### 3.2 User
+## 3. v2 페이지별 API 요약
 
-| 필드 | 타입 | 설명 |
+| v2 페이지 | 데이터 목적 | 주요 API 후보 |
 |---|---|---|
-| `userId` | string | 사용자 ID |
-| `displayName` | string | 화면 표시 이름 |
-| `role` | string | `field_inventory_manager`, `inventory_operations_manager`, `ai_monitoring_operator` |
-| `assignedWarehouseIds` | string[] | 접근 가능한 창고 |
-| `assignedZoneIds` | string[] | 접근 가능한 Zone |
+| 00_auth | 로그인, 관리자 비밀번호 재설정 요청 | `POST /auth/login`, `POST /auth/password-reset-requests` |
+| 01_dashboard | 운영 상태 요약, drill-down 진입 | `GET /dashboard/summary` |
+| 02_inventory_sku | SKU 목록 / 상세 / 보충 요청 | `GET /inventory/skus`, `GET /inventory/skus/{skuId}`, `POST /refill-requests` |
+| 03_zone | Zone / Section 공간 상태 | `GET /inventory/zones`, `GET /inventory/zones/{zoneId}`, `GET /inventory/sections/{sectionId}` |
+| 04_validity_tracking | Lot/Batch 기반 유통기한 / FEFO | `GET /validity/items`, `GET /validity/items/{validityItemId}` |
+| 05_alert_list | 조치 필요 알림 조회 / 처리 | `GET /alerts`, `PATCH /alerts/{alertId}` |
+| 06_alert_settings | 재고 / 유통기한 / 장비 / 이상 행동 기준 | `GET /alert-settings`, `PUT /alert-settings` |
+| 07_operational_stats | 운영 판단 후보 / 요청 / 통계 | `GET /operational-stats`, `GET /refill-requests`, `POST /reports` |
+| 08_ai_monitoring_console | 카메라 / 장비 / 분석 서버 / 로그 | `GET /monitoring/devices`, `GET /monitoring/scan-progress`, `GET /monitoring/system-logs` |
+| 09_account_profile | 내 정보 / 비밀번호 변경 | `GET /account/me`, `PATCH /account/me`, `POST /account/password` |
+| 10_user_management | 사용자 초대 / 권한 부여 | `GET /users`, `POST /users/invitations`, `PATCH /users/{userId}/permissions` |
+| 11_company_management | 고객사 / 창고 / Zone 구조 관리 | `GET /companies`, `POST /companies`, `PATCH /companies/{companyId}/scopes`, `POST /companies/{companyId}/operators` |
 
-### 3.3 Header Status
+## 4. 00 Auth
 
-| 필드 | 타입 | 설명 |
-|---|---|---|
-| `lastFullScanAt` | string | 마지막 전체 스캔 시각. 예: `08:00` |
-| `updatedAt` | string | 화면 데이터 갱신 시각. 예: `14:23` |
-| `dataAsOf` | string | 데이터 기준 시각 |
-
-### 3.4 상태값
-
-| 구분 | 값 |
-|---|---|
-| 재고 상태 | `normal`, `below_target`, `low_stock`, `empty` |
-| Alert 상태 | `pending`, `in_process`, `completed`, `cancelled` |
-| Alert 우선순위 | `low`, `medium`, `high`, `critical` |
-| 행동 이벤트 | `picking`, `placing`, `abnormal` |
-| 장비 상태 | `online`, `offline`, `degraded`, `error` |
-
-## 4. Dashboard
-
-대시보드는 현재 선택된 Scope의 운영 상태를 요약하고, 각 상세 화면으로 이동하는 허브 역할을 합니다.
-
-### 4.1 필요 데이터
+### 00-1 Login
 
 | 데이터 그룹 | 필드 | 설명 |
 |---|---|---|
-| 조회 조건 | `scope`, `period`, `comparisonRange` | 현재 선택된 범위와 비교 기준 |
-| Inbound 카드 | `inbound.caseCount`, `inbound.unitQty`, `inbound.deltaRate` | 입고 건수/수량/이전 기간 대비 증감 |
-| Outbound 카드 | `outbound.caseCount`, `outbound.unitQty`, `outbound.deltaRate` | 출고 건수/수량/이전 기간 대비 증감 |
-| Validity 카드 | `validity.riskSkuCount`, `validity.baseDays`, `validity.deltaCount` | 유통기한 또는 사용 가능 기간 위험 품목 수 |
-| Capacity 카드 | `capacity.belowTargetSkuCount`, `capacity.totalShortageQty`, `capacity.capacityCoverage` | Target Qty 대비 부족한 SKU 수, 총 부족 수량, 현재 재고 충족률 |
-| Inbound/Outbound Top | `topInboundSkuList`, `topOutboundSkuList` | 입고/출고 상위 SKU 목록 |
-| Validity Top List | `validityTopList` | 임박 품목 목록 |
-| Stock Watchlist | `stockWatchlist` | 기준 재고 미달 또는 보충 검토가 필요한 SKU 목록 |
+| Login Request | `email`, `password` | 회원가입 없이 초대/생성된 계정으로 로그인 |
+| Login Response | `accessToken`, `refreshToken`, `user`, `accessScope`, `permissions` | 사용자 + 접근 범위 |
 
-> 현재 와이어프레임의 `Capacity`는 물리적 최대 적재량 대비 사용률이 아니라, Target Qty 대비 현재 재고가 충분한지를 보여주는 운영 지표입니다. 내부 계산 필드는 `baselineQty`를 사용할 수 있지만, 화면과 백엔드 전달 문서에서는 `Target Qty`, `below target`, `shortageQty`, `capacityCoverage` 기준으로 설명합니다.
+### 00-2 Password Reset Request
 
-### 4.2 예시 응답
+MVP에서는 이메일 재설정 링크가 아니라 관리자 재설정 요청을 남깁니다.
+
+| 데이터 그룹 | 필드 | 설명 |
+|---|---|---|
+| Reset Request | `email`, `requestedAt` | 사용자 입력 |
+| Reset Status | `requestId`, `status`, `message` | 요청 접수 상태 (실제 임시 비밀번호 발급은 관리자) |
+
+## 5. 01 Dashboard
+
+| 데이터 그룹 | 주요 필드 | 설명 |
+|---|---|---|
+| Scan Summary | `lastFullScanAt`, `updatedAt`, `periodType`, `comparePeriodType` | 오늘 상태 / 이전 비교 기준 |
+| Inbound Summary | `inboundCaseCount`, `inboundUnitCount`, `inboundDeltaRate`, `inboundTopItems[]` | 선택 기간 입고 |
+| Outbound Summary | `outboundCaseCount`, `outboundUnitCount`, `outboundDeltaRate`, `outboundTopItems[]` | 선택 기간 출고 |
+| Validity Summary | `riskItemCount`, `withinDays`, `increasedCount`, `topValidityItems[]` | 임박/위험 |
+| Capacity Summary | `targetCoverage`, `belowTargetSkuCount`, `totalShortageQty`, `watchlist[]` | 기준 대비 재고 충족 |
+| Alert Summary | `actionableAlertCount`, `criticalAlertCount`, `recentAlerts[]` | 조치 필요 알림 |
+
+### 예시 응답
 
 ```json
 {
@@ -102,75 +81,45 @@
   "updatedAt": "14:23",
   "period": "today",
   "comparisonRange": "yesterday_close",
-  "inbound": {
-    "caseCount": 247,
-    "unitQty": 1832,
-    "deltaRate": 12
-  },
-  "outbound": {
-    "caseCount": 183,
-    "unitQty": 904,
-    "deltaRate": -3
-  },
-  "validity": {
-    "riskSkuCount": 12,
-    "baseDays": 30,
-    "deltaCount": 3
-  },
+  "inbound": { "caseCount": 247, "unitQty": 1832, "deltaRate": 12 },
+  "outbound": { "caseCount": 183, "unitQty": 904, "deltaRate": -3 },
+  "validity": { "riskItemCount": 12, "baseDays": 30, "deltaCount": 3 },
   "capacity": {
     "belowTargetSkuCount": 8,
     "totalShortageQty": 124,
-    "capacityCoverage": 0.76
+    "targetCoverage": 0.76
   },
-  "topInboundSkuList": [
-    {
-      "skuId": "SKU-001",
-      "displayName": "Aspirin",
-      "unitQty": 412
-    }
-  ],
+  "topInboundSkuList": [{ "skuId": "SKU-001", "displayName": "Aspirin", "unitQty": 412 }],
   "validityTopList": [
-    {
-      "skuId": "SKU-001",
-      "displayName": "Aspirin 500mg",
-      "zoneName": "A Zone",
-      "sectionName": "Sec-1",
-      "dDay": -3
-    }
+    { "skuId": "SKU-001", "displayName": "Aspirin 500mg", "zoneName": "A Zone", "sectionName": "Sec-1", "dDay": -3 }
   ],
   "stockWatchlist": [
-    {
-      "skuId": "SKU-001",
-      "displayName": "Aspirin 500mg",
-      "shortageQty": 32,
-      "reason": "below_target"
-    }
+    { "skuId": "SKU-001", "displayName": "Aspirin 500mg", "shortageQty": 32, "reason": "below_target" }
   ]
 }
 ```
 
-### 4.3 이동
+### 화면 이동 파라미터
 
-| 클릭 영역 | 이동 화면 | 필요한 파라미터 |
+| 클릭 영역 | 이동 화면 | 필요 파라미터 |
 |---|---|---|
-| Inbound / Outbound Top | SKU Inventory List | `scope`, `period`, `movementType` |
-| Validity Top List | Validity Tracking | `scope`, `period`, `baseDays` |
-| Stock Watchlist item | SKU Detail 또는 SKU List | `skuId`, `scope` |
-| Zone 선택 | Zone Detail | `warehouseId`, `zoneId` |
+| Inbound / Outbound Top | 02-1 SKU List | `scope`, `period`, `movementType` |
+| Validity Top List | 04 Validity Tracking | `scope`, `period`, `baseDays` |
+| Stock Watchlist row | 02-2 SKU Detail | `skuId`, `scope` |
+| Zone 카드 | 03-2 Zone Detail | `warehouseId`, `zoneId` |
 
-## 5. SKU Inventory List
+## 6. 02 Inventory SKU
 
-SKU 기준 재고 목록 화면입니다.
+### 02-1 SKU List
 
-### 5.1 필요 데이터
-
-| 데이터 그룹 | 필드 | 설명 |
+| 데이터 그룹 | 주요 필드 | 설명 |
 |---|---|---|
-| 검색/필터 | `searchQuery`, `status`, `sortKey`, `page`, `pageSize` | 목록 조회 조건 |
-| SKU 목록 | `skuId`, `displayName`, `currentQty`, `locationLabel`, `status` | 테이블에 표시되는 값 |
-| 페이지네이션 | `totalCount`, `page`, `pageSize` | 목록 페이지 처리 |
+| SKU Row | `skuId`, `displayName`, `currentQty`, `locationLabel`, `status` | 목록 row |
+| Filter | `searchQuery`, `statusFilter`, `sortKey`, `page`, `pageSize` | 검색/필터/정렬/페이지네이션 (기본 pageSize 10) |
+| Pagination | `totalCount`, `page`, `pageSize` | 페이지 처리 |
+| Selection | `selectedSkuIds[]` | 보충 요청 활성화 기준 |
 
-### 5.2 목록 row 예시
+#### row 예시
 
 ```json
 {
@@ -182,74 +131,55 @@ SKU 기준 재고 목록 화면입니다.
 }
 ```
 
-### 5.3 이동
+### 02-2 SKU Detail
 
-| 클릭 영역 | 이동 화면 | 필요한 파라미터 |
+| 데이터 그룹 | 주요 필드 | 설명 |
 |---|---|---|
-| SKU row | SKU Detail | `skuId` |
-| Request Refill | 요청 생성 또는 운영 관리자 검토 목록 | `selectedSkuIds` |
+| SKU 기본 | `skuId`, `displayName`, `category`, `supplier`, `uom` | 상품 메타 |
+| 현재 상태 | `currentQty`, `targetQty`, `shortageQty`, `status`, `lastUpdatedAt` | Target 대비 |
+| 위치 | `warehouseId`, `zoneId`, `zoneName`, `sectionId`, `sectionName`, `locationLabel` | 배치 위치 |
+| Stock Trend | `period`, `qtySeries[]` | 수량 변화 |
+| Recent Stock Events | `eventId`, `eventType`, `occurredAt`, `qtyDelta`, `resultQty`, `snapshotUrl` | 최근 이벤트 |
+| Validity Summary | `nearestExpiryDate`, `lotCount`, `d30Qty`, `d7Qty`, `validityItems[]` | Lot/Batch 요약 |
 
-## 6. SKU Detail
-
-특정 SKU의 현재 수량, 기준 재고 상태, 위치, 최근 이벤트, 수량 추이를 보여주는 화면입니다.
-
-### 6.1 필요 데이터
-
-| 데이터 그룹 | 필드 | 설명 |
-|---|---|---|
-| SKU 기본 | `skuId`, `displayName`, `category`, `supplier`, `uom` | SKU 자체의 상세 정보. 유통기한은 SKU 단일 필드가 아니라 Lot/Batch 단위 데이터에서 확인 |
-| SKU Validity 요약 | `nearestExpiryDate`, `expiryRiskCount`, `d30Qty`, `d7Qty`, `validityItems[]` | 같은 SKU 안의 Lot/Batch별 유통기한 목록을 요약 |
-| 현재 상태 | `currentQty`, `baselineQty`, `shortageQty`, `status`, `lastUpdatedAt` | 현재 재고 및 기준 재고 대비 상태 |
-| 위치 | `warehouseId`, `zoneId`, `zoneName`, `sectionId`, `sectionName`, `locationLabel` | SKU가 배치된 위치 |
-| 추이 그래프 | `period`, `qtySeries` | 일자별 수량 변화 |
-| 재고 이벤트 | `eventId`, `eventType`, `occurredAt`, `qtyDelta`, `resultQty` | 최근 입고/출고/수량 변경 이력 |
-
-### 6.2 예시 응답
+#### 예시
 
 ```json
 {
   "skuId": "SKU-001",
   "displayName": "Aspirin 500mg",
   "currentQty": 118,
-  "baselineQty": 150,
+  "targetQty": 150,
   "shortageQty": 32,
   "status": "below_target",
   "locationLabel": "A Zone / Sec-1",
   "lastUpdatedAt": "14:20",
   "qtySeries": [
-    {
-      "date": "2026-04-24",
-      "qty": 160
-    },
-    {
-      "date": "2026-04-30",
-      "qty": 118
-    }
+    { "date": "2026-04-24", "qty": 160 },
+    { "date": "2026-04-30", "qty": 118 }
   ],
   "recentEvents": [
-    {
-      "eventId": "evt-001",
-      "eventType": "pick",
-      "occurredAt": "14:20",
-      "qtyDelta": -12,
-      "resultQty": 118
-    }
+    { "eventId": "evt-001", "eventType": "pick", "occurredAt": "14:20", "qtyDelta": -12, "resultQty": 118 }
   ]
 }
 ```
 
-## 7. Zone Overview - All Zones
+### 02-3 Refill Request Modal
 
-`All Zones` 선택 시 여러 Zone의 상태를 한 번에 비교하는 화면입니다. 실제 물리 지도라기보다 Zone별 수량/위험 상태 요약 화면입니다.
-
-### 7.1 필요 데이터
-
-| 데이터 그룹 | 필드 | 설명 |
+| 데이터 그룹 | 주요 필드 | 설명 |
 |---|---|---|
-| Zone 목록 | `zoneId`, `zoneName`, `sectionCount`, `status`, `belowTargetSkuCount`, `lowStockSectionCount` | Zone 카드 표시 정보 |
-| Cross-Zone Watchlist | `zoneId`, `sectionId`, `skuId`, `displayName`, `issue`, `currentQty`, `status` | Zone 전체에서 주의할 SKU/Section 목록 |
+| Refill Request | `requestId`, `skuIds[]`, `requestedQty`, `reason`, `requestedBy`, `requestedAt`, `status` | 현장 → 운영 관리자 보충 요청 |
 
-### 7.2 Zone row 예시
+## 7. 03 Zone / Section
+
+### 03-1 Zone Overview - All Zones
+
+| 데이터 그룹 | 주요 필드 | 설명 |
+|---|---|---|
+| Zone Card | `zoneId`, `zoneName`, `sectionCount`, `status`, `belowTargetSkuCount`, `lowStockSectionCount` | 통합 보기 |
+| Cross-Zone Watchlist | `zoneId`, `sectionId`, `skuId`, `displayName`, `issueType`, `currentQty`, `shortageQty`, `status` | 확인 필요 항목 |
+
+#### Zone row 예시
 
 ```json
 {
@@ -261,88 +191,52 @@ SKU 기준 재고 목록 화면입니다.
 }
 ```
 
-### 7.3 이동
+### 03-2 Zone Detail - Selected Zone
 
-| 클릭 영역 | 이동 화면 | 필요한 파라미터 |
+| 데이터 그룹 | 주요 필드 | 설명 |
 |---|---|---|
-| Zone card | Zone Detail | `zoneId` |
-| Watchlist row | Section Detail 또는 SKU Detail | `zoneId`, `sectionId`, `skuId` |
+| Zone Detail | `zoneId`, `zoneName`, `warehouseId`, `status`, `lastUpdatedAt` | Zone 헤더 |
+| Section Card | `sectionId`, `sectionName`, `x`, `y`, `width`, `height`, `currentQty`, `mainSkuId`, `status` | 2D Layout 최소 단위 |
+| Section Event Preview | `eventId`, `sectionId`, `eventType`, `skuId`, `qtyDelta`, `occurredAt`, `snapshotUrl` | 선택 Section 최근 이벤트 |
 
-## 8. Zone Detail - Selected Zone
-
-특정 Zone 안의 Section 상태를 보여주는 화면입니다. Section이 현재 최소 공간 단위입니다.
-
-### 8.1 필요 데이터
-
-| 데이터 그룹 | 필드 | 설명 |
-|---|---|---|
-| Zone 기본 | `zoneId`, `zoneName`, `warehouseId`, `updatedAt` | Zone 헤더 정보 |
-| Section Layout | `sectionId`, `sectionName`, `x`, `y`, `width`, `height`, `status` | 2D Section 배치 정보 |
-| Section 요약 | `mainSkuId`, `mainSkuName`, `currentQty`, `baselineQty`, `skuCount` | Section 카드 또는 우측 패널 표시 정보 |
-| 최근 이벤트 | `eventId`, `eventType`, `occurredAt`, `skuId`, `displayName`, `qtyDelta`, `snapshotUrl` | 하단 Recent Section Events |
-
-### 8.2 Section 예시
+#### Section 예시
 
 ```json
 {
   "sectionId": "sec-1",
   "sectionName": "Sec-1",
-  "x": 0,
-  "y": 0,
-  "width": 1,
-  "height": 1,
+  "x": 0, "y": 0, "width": 1, "height": 1,
   "status": "below_target",
   "mainSkuId": "SKU-001",
   "mainSkuName": "Aspirin 500mg",
   "currentQty": 118,
-  "baselineQty": 150
+  "targetQty": 150
 }
 ```
 
-### 8.3 이동
+### 03-3 Section Detail
 
-| 클릭 영역 | 이동 화면 | 필요한 파라미터 |
+| 데이터 그룹 | 주요 필드 | 설명 |
 |---|---|---|
-| Section card | Section Detail | `zoneId`, `sectionId` |
-| View snapshot | 이벤트 snapshot 상세 | `eventId`, `snapshotUrl` |
+| Section Detail | `sectionId`, `sectionName`, `zoneId`, `currentQty`, `targetQty`, `status`, `mainSkuId`, `lastUpdatedAt` | Section 상세 |
+| Quantity Visualization | `unitCount`, `unitDisplayMode` | 실제 좌표가 아닌 수량 시각화 |
+| Section SKU List | `skuId`, `displayName`, `currentQty`, `status` | Section 내 SKU |
+| Section Events | `eventId`, `eventType`, `skuId`, `qtyDelta`, `beforeQty`, `afterQty`, `occurredAt`, `snapshotUrl` | 이벤트 |
+| Related Alerts | `alertId`, `type`, `status`, `priority`, `description` | 연결된 알림 |
 
-## 9. Section Detail
+Section 내부 시각화는 항상 `Quantity visualization only` 문구를 동반합니다.
 
-선택한 Section의 상세 정보 화면입니다. Section 내부의 실제 내부 칸 좌표는 제공되지 않으므로, 내부 시각화는 실제 위치가 아니라 수량 시각화로만 사용합니다.
+## 8. 04 Validity Tracking
 
-### 9.1 필요 데이터
-
-| 데이터 그룹 | 필드 | 설명 |
+| 데이터 그룹 | 주요 필드 | 설명 |
 |---|---|---|
-| Section 기본 | `sectionId`, `sectionName`, `zoneId`, `zoneName`, `warehouseId`, `status`, `lastUpdatedAt` | Section 헤더 및 정보 패널 |
-| 수량 상태 | `currentQty`, `baselineQty`, `shortageQty`, `mainSkuId`, `mainSkuName` | 상단 요약 카드 |
-| Section SKU List | `skuId`, `displayName`, `currentQty`, `status` | Section 안에 있는 SKU 목록 |
-| Related Alerts | `alertId`, `alertType`, `description`, `priority`, `status` | 관련 알림 |
-| Recent Events | `eventId`, `eventType`, `occurredAt`, `skuId`, `qtyDelta`, `snapshotUrl` | 이벤트 목록 |
+| Validity Row | `validityItemId`, `skuId`, `displayName`, `lotId`, `batchId`, `expiryDate`, `dDay`, `qty`, `zoneId`, `sectionId`, `status` | `SKU + Lot/Batch + expiryDate` row |
+| Batch / Lot | `skuId`, `lotId`, `batchId`, `receivedAt`, `expiryDate`, `currentQty` | 다른 유통기한 묶음 |
+| FEFO Signal | `expectedLotId`, `expectedExpiryDate`, `pickedLotId`, `pickedExpiryDate`, `violationType`, `violationAt` | 선기한 선출 |
+| 분석 서버 응답 | `scan_id`, `mode`, `next_action`, `next_action_mm`, `reason`, `target_slot_id`, `read_success_count`, `read_fail_count` | 이미지 업로드 후 반환 |
+| OCR Review (보류) | `scanId`, `imageId`, `originalImageUrl`, `cropImageUrl`, `ocrText`, `confidence`, `requiresReview` | 분석 서버 응답 확정 후 |
 
-### 9.2 주의
-
-```text
-Section 내부 수량 시각화 = Quantity visualization only
-```
-
-현재 데이터로는 Section 내부의 실제 상품 좌표를 알 수 없습니다. 따라서 Section 안에서 상품이 어느 칸에 있는지 실제 위치처럼 표현하지 않습니다.
-
-## 10. Validity Tracking
-
-유통기한 또는 사용 가능 기간 위험 품목을 추적하는 화면입니다.
-
-### 10.1 필요 데이터
-
-| 데이터 그룹 | 필드 | 설명 |
-|---|---|---|
-| Validity 목록 | `skuId`, `lotId`, `batchId`, `displayName`, `expiryDate`, `dDay`, `currentQty`, `zoneId`, `sectionId`, `status` | SKU + Lot/Batch 기준 유통기한 임박 목록 |
-| Batch / Lot 정보 | `skuId`, `lotId`, `batchId`, `receivedAt`, `expiryDate`, `currentQty` | 같은 SKU 안에서 유통기한이 다른 재고 묶음 |
-| 필터 | `baseDays`, `status`, `zoneId`, `searchQuery` | 조회 조건 |
-| 판독 후보 | `imageId`, `originalImageUrl`, `detectedText`, `detectedSku`, `detectedQty` | 추후 OCR 결과가 확정되면 사용 |
-| 분석 서버 응답 | `scan_id`, `mode`, `next_action`, `next_action_mm`, `reason`, `target_slot_id`, `read_success_count`, `read_fail_count` | 현재 업체 응답 기준 확정 가능한 값 |
-
-### 10.2 분석 서버 응답 예시
+### 분석 서버 응답 예시
 
 ```json
 {
@@ -357,32 +251,24 @@ Section 내부 수량 시각화 = Quantity visualization only
 }
 ```
 
-### 10.3 주의
+이 응답은 OCR 텍스트 전체가 아니라 분석 진행 상태와 다음 장비 제어 지시값입니다. SKU / 유통기한 / 수량 판독값이 별도 필드로 내려오는지는 추가 확인이 필요합니다.
 
-현재 확정된 응답만으로는 SKU ID, 유통기한 텍스트, 수량 판독값이 직접 내려온다고 볼 수 없습니다. 해당 값은 분석 서버가 별도 필드로 제공하기로 확정된 뒤 화면에 연결합니다.
+## 9. 05 Alert List
 
-## 11. Alert List
-
-사용자의 확인 또는 조치가 필요한 이벤트를 모아 보는 화면입니다.
-
-### 11.1 필요 데이터
-
-| 데이터 그룹 | 필드 | 설명 |
+| 데이터 그룹 | 주요 필드 | 설명 |
 |---|---|---|
-| Alert 요약 | `pendingCount`, `inProcessCount`, `completedCount`, `criticalCount` | 상단 상태 요약 |
-| Alert 목록 | `alertId`, `alertType`, `description`, `locationLabel`, `status`, `priority`, `createdAt` | 테이블 표시 정보 |
-| 관련 데이터 | `skuId`, `zoneId`, `sectionId`, `eventId`, `snapshotUrl` | 상세 이동 및 근거 이미지 연결 |
+| Alert Summary | `pendingCount`, `inProcessCount`, `completedCount`, `criticalCount` | 상단 chips |
+| Alert Row | `alertId`, `type`, `description`, `locationLabel`, `status`, `priority`, `createdAt`, `updatedAt` | 목록 |
+| Alert Detail | `alertId`, `type`, `sourceEventId`, `skuId`, `sectionId`, `deviceId`, `snapshotUrl`, `actionNote` | 상세 |
+| Alert Action | `status`, `handledBy`, `handledAt`, `comment` | 확인/처리중/완료/취소 |
 
-### 11.2 Alert Type
+```text
+Alert type: stock_shortage / validity_risk / device_issue / abnormal_access
+Status: pending / in_process / completed / cancelled
+Priority: low / medium / high / critical
+```
 
-| 값 | 설명 |
-|---|---|
-| `stock_shortage` | 기준 재고 미달 |
-| `validity_risk` | 유통기한/사용 가능 기간 위험 |
-| `device_issue` | 장비 이상 |
-| `abnormal_access` | 비정상 접근 또는 이상 행동 |
-
-### 11.3 Alert row 예시
+#### Alert row 예시
 
 ```json
 {
@@ -399,51 +285,35 @@ Section 내부 수량 시각화 = Quantity visualization only
 }
 ```
 
-## 12. Alert Settings
+## 10. 06 Alert Settings
 
-SKU별 기준 재고와 Alert Rule on/off를 관리하는 화면입니다.
-
-### 12.1 필요 데이터
-
-| 데이터 그룹 | 필드 | 설명 |
+| 데이터 그룹 | 주요 필드 | 설명 |
 |---|---|---|
-| Stock Thresholds | `skuId`, `displayName`, `currentQty`, `baselineQty`, `alertWhen` | 좌측 기준 재고 설정 테이블 |
-| Validity Rule | `enabled`, `warningThresholdDay`, `criticalThresholdDay` | 유통기한 위험 기준 |
-| Device Rule | `enabled`, `heartbeatTimeoutSec`, `streamTimeoutSec`, `collectionDelayMin` | 장비 이상 기준 |
-| Abnormal Access Rule | `enabled`, `detectionRule`, `actionRequired` | 이상 행동/비정상 접근 기준 |
-| 저장 정보 | `updatedBy`, `updatedAt` | 설정 변경 정보 |
+| Stock Target Rule | `skuId`, `targetQty`, `warningRatio`, `criticalRatio`, `enabled` | SKU별 기준 수량 |
+| Validity Rule | `warningDays`, `criticalDays`, `enabled` | D-day 기준 |
+| Device Rule | `heartbeatTimeoutSec`, `streamTimeoutSec`, `collectionDelayMin`, `enabled` | 장비 기준 |
+| Abnormal Access Rule | `detectionRule`, `actionRequired`, `enabled` | 이상 행동 기준 |
+| Audit | `updatedBy`, `updatedAt` | 변경 이력 |
 
-### 12.2 주의
+## 11. 07 Operational Stats
 
-`baselineQty`는 최소 기준 재고입니다. 물리적 최대 적재량이나 공간 Capacity가 아닙니다.
+재고 운영 관리자 전용.
 
-## 13. Operational Stats
-
-재고 운영 관리자가 전체 Scope의 운영 판단을 위해 사용하는 화면입니다.
-
-### 13.1 필요 데이터
-
-| 데이터 그룹 | 필드 | 설명 |
+| 데이터 그룹 | 주요 필드 | 설명 |
 |---|---|---|
-| Scope/Period | `scope`, `period`, `comparisonRange` | 조회 조건 |
-| KPI Cards | `inboundTop`, `outboundTop`, `shortageCandidates`, `fieldRequests` | 상단 요약 카드 |
-| Trend Chart | `periodBuckets`, `inboundSeries`, `outboundSeries` | 입출고 추이 |
-| Shortage Top 3 | `skuId`, `displayName`, `shortageQty`, `severity` | 부족 상위 품목 |
-| Field Requests | `requestId`, `title`, `requestedBy`, `status`, `priority` | 현장 요청 목록 |
-| Decision Candidates | `skuId`, `signal`, `evidence`, `suggestedAction`, `status` | 운영 판단 후보 |
+| KPI Cards | `inboundTop`, `outboundTop`, `shortageCandidates (skuCount, totalShortageQty)`, `fieldRequests (pendingCount, urgentCount)` | 상단 요약 |
+| Inbound/Outbound Trend | `date`, `inboundQty`, `outboundQty`, `periodBuckets` | 흐름 |
+| Shortage Top 3 | `skuId`, `displayName`, `shortageQty`, `repeatedCount`, `severity` | 부족 상위 |
+| Field Requests | `requestId`, `title`, `skuId`, `requestedBy`, `requestedAt`, `status`, `priority` | 현장 요청 |
+| Decision Candidates | `skuId`, `signal`, `evidence`, `suggestedAction`, `status` | rule-based 후보 |
+| Report Candidate | `reportId`, `period`, `scope`, `generatedAt`, `summary`, `downloadUrl` | 보고서 |
 
-### 13.2 예시
+#### 예시
 
 ```json
 {
-  "shortageCandidates": {
-    "skuCount": 8,
-    "totalShortageQty": 124
-  },
-  "fieldRequests": {
-    "pendingCount": 3,
-    "urgentCount": 1
-  },
+  "shortageCandidates": { "skuCount": 8, "totalShortageQty": 124 },
+  "fieldRequests": { "pendingCount": 3, "urgentCount": 1 },
   "decisionCandidates": [
     {
       "skuId": "SKU-001",
@@ -457,29 +327,24 @@ SKU별 기준 재고와 Alert Rule on/off를 관리하는 화면입니다.
 }
 ```
 
-### 13.3 주의
+발주 API 호출은 MVP에서 placeholder. `Request Refill`, `Generate Report` 등은 진입점으로 둡니다.
 
-발주 API 호출은 현재 화면에서 바로 확정하지 않습니다. `Request Refill`, `Generate Report` 등은 이후 연동을 위한 액션 진입점으로 둡니다.
+## 12. 08 AI Monitoring Console
 
-## 14. AI Monitoring Console
-
-재고 관리자 화면과 분리된 AI / 시스템 모니터링 담당자용 콘솔입니다.
-
-### 14.1 필요 데이터
-
-| 데이터 그룹 | 필드 | 설명 |
+| 데이터 그룹 | 주요 필드 | 설명 |
 |---|---|---|
-| Camera Status | `cameraId`, `cameraName`, `zoneId`, `sectionId`, `streamStatus`, `lastHeartbeat` | 카메라 연결 상태 |
-| Scan Progress | `scan_id`, `mode`, `scan_status`, `target_slot_id`, `read_success_count`, `read_fail_count` | 스캔 진행 상태 |
-| Plotter Position | `x_mm`, `y_mm`, `z_mm`, `positionType`, `currentSectionId` | 플로터 현재 위치 |
-| Next Action | `next_action`, `next_action_mm`, `reason` | 분석 서버가 반환한 다음 이동 지시 |
-| Performance | `fps`, `latencyMs`, `measuredAt` | 처리 성능 |
-| Device Telemetry | `deviceId`, `cpuUsage`, `cpuTemp`, `memoryUsage`, `errorCode` | 장비 상태 |
-| Logs | `logId`, `timestamp`, `category`, `message`, `severity` | 시스템 로그 |
+| Camera Status | `cameraId`, `cameraName`, `zoneId`, `sectionId`, `streamStatus`, `lastHeartbeat`, `fps`, `latencyMs` | OAK-D / 카메라 |
+| Plotter Status | `plotterId`, `xMm`, `yMm`, `zMm`, `positionType`, `currentSectionId`, `scanStatus`, `lastMoveAt` | 플로터 |
+| Scan Result | `scanId`, `mode`, `nextAction`, `nextActionMm`, `reason`, `targetSlotId`, `readSuccessCount`, `readFailCount` | 분석 서버 응답 |
+| Analysis Server | `serverStatus`, `queueSize`, `avgInferenceMs`, `errorRate` | 분석 서버 상태 |
+| AI Performance | `modelVersion`, `detectionAccuracy`, `falsePositive`, `falseNegative`, `averageConfidence` | 모델 성능 |
+| Performance | `measuredAt`, `fps`, `latencyMs` | 처리 성능 |
+| Device Telemetry | `deviceId`, `cpuUsage`, `cpuTemp`, `gpuUsage`, `memoryUsage`, `errorCode` | 장비 상태 |
+| Connection | `mqttStatus`, `mqttTimeout`, `disconnectCount` | 네트워크 |
+| Motion Event | `eventId`, `eventType`, `occurredAt`, `cameraId`, `zoneId`, `sectionId`, `detectedAction`, `confidence`, `snapshotUrl`, `actionRequired` | 행동 이벤트 |
+| System Log | `logId`, `timestamp`, `category`, `eventName`, `message`, `severity`, `deviceId`, `cameraId`, `modelVersion`, `requestId`, `stackTrace` | 원본 로그 |
 
-### 14.2 Motion Event 후보
-
-모션 인식 팀에서 이벤트를 반환할 경우, 재고 업무 화면에서는 아래 필드가 있으면 Alert 또는 Zone Detail 이벤트로 연결할 수 있습니다.
+#### Motion Event 예시
 
 ```json
 {
@@ -496,54 +361,69 @@ SKU별 기준 재고와 Alert Rule on/off를 관리하는 화면입니다.
 }
 ```
 
-| 필드 | 설명 |
-|---|---|
-| `event_id` | 감지 이벤트 ID |
-| `event_type` | 이벤트 분류. 예: `motion` |
-| `occurred_at` | 이벤트 발생 시각 |
-| `camera_id` | 감지한 카메라 |
-| `zone_id` | 발생 Zone |
-| `section_id` | 발생 Section |
-| `detected_action` | 감지 행동. `picking`, `placing`, `abnormal` |
-| `confidence` | 모델 판단 신뢰도 |
-| `snapshot_url` | 이벤트 근거 이미지 |
-| `action_required` | 사람이 확인/처리해야 하는지 여부. true면 Alert 후보 |
+## 13. 09 Account Profile
 
-## 15. 우선 필요한 API 후보
-
-실제 엔드포인트 이름은 백엔드 설계에 맞춰 조정할 수 있습니다.
-
-| 화면 | API 후보 | 설명 |
+| 데이터 그룹 | 주요 필드 | 설명 |
 |---|---|---|
-| Dashboard | `GET /dashboard/summary` | 대시보드 카드와 하단 리스트 |
-| SKU List | `GET /inventory/skus` | SKU 목록 |
-| SKU Detail | `GET /inventory/skus/{skuId}` | SKU 상세 |
-| Zone Overview | `GET /inventory/zones` | Zone 전체 보기 |
-| Zone Detail | `GET /inventory/zones/{zoneId}` | 특정 Zone Section Layout |
-| Section Detail | `GET /inventory/sections/{sectionId}` | Section 상세 |
-| Validity | `GET /validity/items` | 유통기한/Validity 목록 |
-| Alerts | `GET /alerts` | Alert 목록 |
-| Alert Settings | `GET /alert-settings`, `PUT /alert-settings` | 알림 기준 조회/수정 |
-| Operational Stats | `GET /operational-stats` | 운영 분석 |
-| AI Console | `GET /ai-monitoring/status` | AI/장비 상태 |
-| Logs | `GET /system-logs` | 시스템 로그 |
+| Profile | `userId`, `displayName`, `email`, `roleName`, `accessScopeLabel` | 내 정보 |
+| Password Change | `currentPassword`, `newPassword` | 비밀번호 변경 |
+| Preferences (Post-MVP) | `language`, `theme` | 선택 설정 |
 
-## 16. 아직 확정이 필요한 데이터
+## 14. 10 User Management
 
-| 항목 | 현재 상태 | 결정 필요 |
+재고 운영 관리자와 슈퍼 어드민이 접근. 단, 운영 관리자는 본인 Scope 이하만 권한 부여 가능.
+
+| 데이터 그룹 | 주요 필드 | 설명 |
 |---|---|---|
-| Capacity | 물리적 최대 적재량이 아니라 Target Qty 대비 현재 재고 상태로 정의됨 | `metric_definitions.md`의 Capacity/Target Qty 기준을 우선 적용 |
-| OCR 결과 | 분석 서버 응답에 SKU/날짜/수량 텍스트가 아직 없음 | 별도 판독 결과 필드 제공 여부 확인 |
-| Section 내부 위치 | Section이 최소 단위이며 내부 좌표 없음 | 내부 상품 위치처럼 표현하지 않음 |
-| Motion Event | 필요한 필드 후보는 정리됨 | 모션 팀 반환 형식 확정 필요 |
-| 발주 API | 화면에는 버튼/진입점 존재 | 실제 주문 API 연동 여부는 추후 결정 |
+| User Row | `userId`, `displayName`, `email`, `roleName`, `status`, `accessScopeLabel`, `lastLoginAt` | 사용자 목록 |
+| Invitation | `email`, `roleCode`, `scope`, `invitedBy`, `expiresAt` | 초대 |
+| Permission Assignment | `targetUserId`, `roleCode`, `companyId`, `regionId`, `warehouseIds`, `zoneIds` | 권한 부여 |
+| Audit | `actionId`, `actorId`, `targetUserId`, `actionType`, `beforeRole`, `afterRole`, `createdAt` | 권한 변경 이력 |
 
-## 17. 문서 역할 정리
+## 15. 11 Company Management
 
-이 문서는 현재 `screens_wireframe` 기준으로 프론트엔드가 백엔드에 요청해야 하는 데이터와 API 후보를 정리한 전달용 명세입니다.
+슈퍼 어드민 전용.
 
-- `page_data_requirements.md`: 내부 설계용 페이지별 데이터 필드 후보와 Mock/API 기준
-- `data_specification.md`: 현재 wireframe 기준 백엔드 전달용 데이터/API 후보 명세
-- `wireframe_data_specification.md`: 화면별 UI 요소, drill-down 흐름, 데이터 의미 설명
-- `metric_definitions.md`: Capacity, Target Qty, 상태값, 알림 기준
+| 데이터 그룹 | 주요 필드 | 설명 |
+|---|---|---|
+| Company | `companyId`, `companyName`, `status` | 고객사 |
+| Region | `regionId`, `regionName`, `companyId` | 지역/지점 |
+| Warehouse | `warehouseId`, `warehouseName`, `regionId` | 창고 |
+| Zone | `zoneId`, `zoneName`, `warehouseId` | Zone |
+| Section | `sectionId`, `sectionName`, `zoneId`, `x`, `y`, `width`, `height` | 좌표 포함 |
+| Operator Assignment | `userId`, `companyId`, `warehouseIds`, `zoneIds` | 운영 관리자 배정 |
 
+## 16. 백엔드 확인 / 결정 필요 항목
+
+| 항목 | 현재 상태 | 결정 / 확인 방향 |
+|---|---|---|
+| SKU List pagination 기본값 | `pageSize=10` 후보 | 백엔드와 확정 |
+| 검색 자동완성 / Elastic Search 도입 | 미정 | MVP 범위 확인 |
+| `targetQty` 설정 주체 / 변경 이력 | 미정 | Alert Settings에서 운영 관리자 수정 시 audit 필요 |
+| `critical` ↔ `refillNeeded` 관계 | 미정 | Alert priority `critical`이 곧 보충/발주 필요인지, 별도 플래그가 필요한지 |
+| Validity OCR 결과 | 분석 서버 응답에 SKU/날짜/수량 텍스트 미확정 | 별도 판독 결과 필드 제공 여부 확인 |
+| Zone/Section 2D 좌표 | 미정 | 백엔드 제공 vs 프론트 config 관리 |
+| Section 내부 위치 | Section이 최소 단위, 내부 좌표 없음 | `Quantity visualization only`로 표시. 실제 좌표 도입 시 SKU 부피/적재 규칙 확정 필요 |
+| Motion Event 반환 형식 | 후보 정리됨 | 모션 인식 팀 확정 |
+| 발주 API 연동 | MVP placeholder | Post-MVP 외부 발주 API 연동 시점 확정 |
+| 임시 비밀번호 발급 흐름 | 관리자 수동 처리 (MVP) | 이메일 자동 발송은 Post-MVP |
+
+## 17. Post-MVP / 보류 후보 데이터
+
+| 데이터 그룹 | 주요 필드 | 설명 |
+|---|---|---|
+| 발주 요청 | `orderRequestId`, `skuId`, `requestedQty`, `reason`, `requestedBy`, `requestedAt` | 현장 요청 또는 시스템 후보 |
+| 발주 승인 | `approvedBy`, `approvalStatus`, `approvedAt`, `rejectedReason` | 운영 관리자 승인 |
+| 외부 발주 API | `externalOrderId`, `apiStatus`, `requestedPayload`, `responsePayload` | Post-MVP |
+| 보고서 다운로드 | `reportId`, `generatedAt`, `downloadUrl`, `status` | 생성 / 다운로드 |
+| 예측 데이터 | `skuId`, `predictedDepletionDate`, `recommendedRefillQty`, `modelVersion` | 예측 모델 도입 시 |
+| OCR 확장 | `confidence`, `cropImageUrl`, `correctionStatus` | 분석 서버 확정 후 |
+| 이메일 기반 비밀번호 재설정 | `resetToken`, `expiresAt`, `email` | Post-MVP |
+
+## 18. 관련 문서
+
+- `wireframe_data_specification.md`: 화면별 UI 블록과 drill-down 흐름
+- `page_data_requirements.md`: 페이지별 내부 설계용 데이터 카탈로그
+- `metric_definitions.md`: Capacity / Target Qty / 상태 판정 / 알림 기준 단일 소스
+- `role_based_ia.md`: 권한별 메뉴 / 데이터 접근 범위
+- `pending_design_decisions.md`: 미확정 설계 기준
