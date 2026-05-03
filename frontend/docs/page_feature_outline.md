@@ -1,4 +1,4 @@
-# 페이지 기능 및 Drill-down Outline
+﻿# 페이지 기능 및 Drill-down Outline
 
 ## 1. 문서 목적
 
@@ -13,7 +13,7 @@
 - Dashboard는 각 업무 페이지로 진입하는 요약 허브입니다.
 - Inventory는 SKU 재고 목록을 담당합니다.
 - SKU의 trend chart는 Inventory 리스트에서 SKU row를 클릭한 뒤 이동하는 상세 화면 또는 상세 창에서 확인합니다.
-- Zone Detail은 Zone / Section / Shelf 단위의 공간 기반 재고 상태와 현장 이벤트 확인을 담당합니다.
+- Zone Detail은 Zone / Section 단위의 공간 기반 재고 상태와 현장 이벤트 확인을 담당합니다. Section이 현재 최소 공간 단위이며, Section 내부 하위 단위 단위는 1차 기준에서 제외합니다.
 - Zone Detail의 이벤트 리스트는 Section을 선택한 뒤 열리는 상세 화면 또는 상세 창 안에서 확인합니다.
 - 모든 재고 이벤트를 Alerts로 올리지 않습니다. 단순 입고, 출고, 수량 변경, picking, placing은 이력으로 조회하고, 사용자의 확인이나 조치가 필요한 경우만 Alerts로 승격합니다.
 - 같은 페이지라도 사용자 권한에 따라 보이는 데이터 범위와 선택 가능한 Scope가 달라집니다.
@@ -141,11 +141,11 @@ Expiry Tracking / FEFO
 
 ## 7. Zone Detail
 
-Zone Detail은 SKU 수량 목록이 아니라 특정 Zone 안에서 재고가 어느 Section / Shelf에 배치되어 있는지 확인하는 공간 기반 화면입니다.
+Zone Detail은 SKU 수량 목록이 아니라 특정 Zone 안에서 재고가 어느 Section에 배치되어 있는지 확인하는 공간 기반 화면입니다.
 
 ### 주요 기능
 
-- 2D Zone Layout으로 Zone, Section, Shelf 단위의 재고 상태를 확인합니다.
+- 2D Zone Layout으로 Zone, Section 단위의 재고 상태를 확인합니다.
 - 1차 구현은 3D가 아니라 2D 렌더링을 기준으로 합니다.
 - 1차 구현의 가장 작은 클릭 단위는 Section입니다. Zone 안에 여러 Section을 보여주고, Section을 선택해 상세로 들어갑니다.
 - 2D Layout에는 Section별 상태 색상, SKU ID 또는 SKU 개수처럼 최소 정보만 표시합니다.
@@ -322,3 +322,4 @@ AI / System Performance
 System Logs는 AI / 시스템 모니터링 담당자가 서버, 장비, 모델, 연동 오류를 확인하는 기술 로그 화면입니다.
 
 운영 관리자의 Alerts와 같은 사건에서 파생될 수 있으나, 사용자 목적이 다르므로 직접 연결을 필수로 두지 않습니다. 운영 관리자는 조치할 Alert를 보고, 모니터링 담당자는 원인 분석용 System Logs를 봅니다.
+

@@ -18,7 +18,7 @@
 - `알림 > 알림 설정`은 재고 부족, 유통기한, 장비 이상, 이상 행동 기준 설정으로 연결합니다.
 - Inventory는 SKU ID 순서의 재고 리스트가 1차 목표입니다.
 - SKU row를 클릭하면 별도 상세 화면 또는 상세 창으로 이동하고, 그 안에서 trend chart를 확인합니다.
-- Zone Detail은 Zone / Section / Shelf 단위의 2D 공간 상태 중심입니다.
+- Zone Detail은 Zone / Section 단위의 2D 공간 상태 중심입니다. Section이 현재 최소 공간 단위이며, Section 내부 하위 단위 단위는 1차 기준에서 제외합니다.
 - 재고 이벤트는 Inventory 또는 Zone Detail에서 조회하고, 조치가 필요한 이벤트만 Alerts에서 처리합니다.
 
 ## 3. 왼쪽 메뉴 구조
@@ -136,46 +136,14 @@ Dashboard의 증감률은 기본적으로 선택 기간의 값을 직전 동일 
 
 ### Capacity 지표
 
-Capacity는 재고가 기준 대비 충분한지 판단하기 위한 운영 지표입니다. 다만 현재의 `baselineQty` 또는 `safeQty`는 Alert Settings에서 설정하는 최소 안전 재고 기준이며, 최대 적재량이나 물리적 공간 용량이 아닙니다.
-
-따라서 1차 구현에서는 `capacityUtilizationRate = currentQty / baselineQty` 같은 비율을 공식 지표로 확정하지 않습니다. 이 값은 최소 기준 충족률에 가깝고 100%를 넘을 수 있으므로, 실제 공간 활용률처럼 해석하면 안 됩니다.
-
-Dashboard 카드에서는 아래처럼 기준 미달 SKU 수와 보충 필요성을 중심으로 표시합니다.
-
-```text
-Capacity
-├─ 8 SKUs below baseline
-└─ 124 units short vs baseline
-```
-
-`76% utilized` 같은 표현은 물리적 최대 적재량이나 목표 재고량이 별도로 정의된 뒤 사용할 수 있는 후보입니다. 현재 MVP에서는 사용하지 않거나, 표시하더라도 임시 지표로 명확히 구분합니다.
-
-Dashboard 카드에서는 `sections underfilled`를 기본 노출하지 않습니다. 이 값은 Section의 물리적 적재율로 오해될 수 있으므로, 필요 시 Stock Watchlist나 Zone Detail의 보조 지표로만 사용합니다.
-
-`sections underfilled`를 사용할 경우 의미는 Section의 물리적 적재율이 아니라, 해당 Section 안에 기준 재고보다 부족한 SKU가 1개 이상 있는 Section 수입니다.
-
-```text
-underfilledSectionCount
-= count(section where any SKU.currentQty < SKU.baselineQty)
-```
-
-이 정의를 사용하면 SKU별 기준 재고량만으로 기준 미달 Section을 찾을 수 있지만, 물리적 공간 활용률을 계산하는 것은 아닙니다.
-
-```text
-Capacity
-├─ belowBaselineSkuCount
-├─ totalShortageQty
-├─ underfilledSectionCount
-└─ capacityRiskTopList
-```
-
+> Capacity, Target Qty, 상태 판정 공식은 `metric_definitions.md`를 단일 기준으로 봅니다. 이 문서에서는 Dashboard에서 Capacity 카드와 Stock Watchlist를 어떻게 배치하는지만 정의합니다.
 ### Stock Watchlist
 
 Stock Watchlist는 일반 Alert 로그가 아니라, 현장 재고 관리자가 확인해야 할 재고/Capacity 중심의 업무 리스트입니다. Validity 위험은 중앙의 Validity Top List에서 이미 다루므로, Stock Watchlist에는 기본적으로 포함하지 않습니다.
 
 ```text
 Stock Watchlist
-├─ baseline보다 부족한 SKU
+├─ Target Qty보다 부족한 SKU
 ├─ 기준 대비 부족 수량이 큰 SKU
 ├─ 반복적으로 기준 미달이 발생한 SKU
 └─ 보충 검토가 필요한 SKU
@@ -186,13 +154,13 @@ Stock Watchlist
 ```text
 Stock Watchlist
 ├─ Aspirin 500mg
-│  └─ 32 below baseline
+│  └─ 32 below target
 ├─ Tylenol ER
-│  └─ 18 below baseline
+│  └─ 18 below target
 ├─ Cefixime 100mg
-│  └─ 38 below baseline
+│  └─ 38 below target
 └─ Metformin 500mg
-   └─ 14 below baseline
+   └─ 14 below target
 ```
 
 ## 6. Inventory: 재고 > SKU별
@@ -244,7 +212,7 @@ Zone Detail
 │  ├─ 현장 재고 관리자: 담당 창고 안의 접근 가능한 Zone
 │  └─ 재고 운영 관리자: 여러 창고 / 창고 전체 / 특정 Zone 선택 가능
 ├─ 중앙: 2D Zone Layout
-│  ├─ Section / Shelf 단위 박스
+│  ├─ Section 단위 박스
 │  ├─ Section별 재고 상태 색상
 │  ├─ Section별 SKU ID 또는 SKU 개수
 │  ├─ 유통기한 위험 색상
@@ -262,7 +230,7 @@ Zone Detail
 
 ### 2D Layout 기준
 
-1차 구현은 3D가 아니라 2D 렌더링을 기준으로 합니다. 가장 작은 클릭 단위는 Section이며, Zone 안에 여러 Section을 보여줍니다. 각 Section은 실제 배치와 화면 좌표를 연결하기 위해 `x`, `y`, `width`, `height`, `shelfCode`를 가질 수 있습니다.
+1차 구현은 3D가 아니라 2D 렌더링을 기준으로 합니다. 가장 작은 클릭 단위는 Section이며, Zone 안에 여러 Section을 보여줍니다. 각 Section은 실제 배치와 화면 좌표를 연결하기 위해 `x`, `y`, `width`, `height`를 가질 수 있습니다. Section 내부 하위 단위 단위의 내부 좌표는 현재 제공 데이터가 아니므로 화면에서 실제 위치처럼 표현하지 않습니다.
 
 ## 8. Expiry Tracking / FEFO
 
@@ -460,3 +428,100 @@ System Logs
 ```
 
 System Logs는 모니터링 담당자의 원인 분석 화면입니다. 운영 관리자의 Alerts와 같은 원천 사건을 공유할 수 있지만, 직접 연결을 필수로 두지 않습니다.
+
+## 최신 와이어프레임 반영 보완
+
+### Capacity / Target Qty
+
+> Capacity / Target Qty / 상태 판정 기준은 `metric_definitions.md`를 단일 기준으로 봅니다. 이 문서에서는 화면 표시 위치와 UI 블록만 관리합니다.
+### Zone 화면 분리
+
+Zone 관련 레이아웃은 3개 화면으로 분리합니다.
+
+```text
+Zone Overview - All Zones
+├─ 여러 Zone 카드
+├─ Zone별 상태 요약
+└─ Cross-Zone Stock Watchlist
+
+Zone Detail - Selected Zone
+├─ Section 카드 기반 Zone Layout
+├─ 선택 Section 요약 패널
+└─ Recent Section Events
+
+Section Detail - Selected Section
+├─ Section 요약 카드
+├─ Quantity visualization only
+├─ Section SKU List
+├─ Related Alerts
+└─ Recent Section Events / Snapshot
+```
+
+`Section Detail`은 `Zone Detail`에서 Section을 클릭해 들어가는 drill-down 결과입니다. 동시에 화면 레이아웃 문서에서는 독립 페이지로 분리해서 다룹니다.
+
+### Section 내부 시각화
+
+Section이 현재 최소 공간 단위입니다. Section 내부 하위 위치나 실제 좌표는 확정하지 않습니다.
+
+따라서 Section 상세의 내부 칸 표현은 실제 위치가 아니라 수량 시각화입니다. 화면에는 아래 문구를 사용합니다.
+
+```text
+Quantity visualization only
+```
+
+### Alert Settings
+
+최신 화면 기준 Alert Settings는 두 영역으로 구성합니다.
+
+```text
+Alert Settings
+├─ Stock Thresholds
+│  ├─ SKU ID
+│  ├─ Product Name
+│  ├─ Current Qty
+│  ├─ Target Qty
+│  └─ Alert When
+└─ Alert Rules
+   ├─ Validity Risk toggle
+   ├─ Device Issue toggle
+   └─ Abnormal Access toggle
+```
+
+`Target Qty`는 SKU별 목표/기준 재고이며 물리적 capacity가 아닙니다. 내부 계산 필드로 `baselineQty`를 유지하더라도 화면에는 `Target Qty`로 표시합니다.
+
+### Operational Stats
+
+Operational Stats는 재고 운영 관리자 전용 화면입니다. 최신 와이어프레임 기준으로 상단 4개 지표만 강조하는 방식이 아니라, 운영 판단에 필요한 흐름과 후보 목록을 함께 보여줍니다.
+
+```text
+Operational Stats
+├─ Scope / Period
+├─ Inbound Top
+├─ Outbound Top
+├─ Shortage Candidates
+├─ Field Requests
+├─ Inbound / Outbound Trend
+├─ Shortage Top 3
+├─ Field Requests list
+├─ Operational Decision Candidates
+└─ Generate Report
+```
+
+발주 API 직접 호출은 MVP 범위에서 제외하고, 버튼 또는 후보 액션으로만 둡니다.
+
+### AI Monitoring Console
+
+AI Monitoring Console은 재고 관리자 화면과 분리된 독립 콘솔입니다.
+
+```text
+AI Monitoring Console
+├─ Camera / Device Status
+├─ Scan Progress
+├─ Plotter Position
+├─ Performance
+├─ System Logs
+└─ Detection / Motion Events
+```
+
+재고 관리자는 조치가 필요한 Alert만 보고, 모니터링 담당자는 원시 장비 상태와 시스템 로그를 봅니다.
+

@@ -80,7 +80,7 @@
 │  │  └─ 보충 / 발주 요청
 │  └─ ZONE별 (Zone Detail)
 │     ├─ 담당 창고 안에서 접근 가능한 Zone의 공간 기반 재고 현황
-│     ├─ Zone / Section / Shelf 구조
+│     ├─ Zone / Section 구조
 │     ├─ Section 상세의 재고 이벤트 리스트
 │     └─ 이벤트 상세 Snapshot
 ├─ Expiry Tracking / FEFO
@@ -112,7 +112,7 @@
 │  │  └─ 운영 판단 참고
 │  └─ ZONE별 (Zone Detail)
 │     ├─ 창고 전체 또는 특정 Zone의 공간 기반 상태 확인
-│     ├─ Zone / Section / Shelf 구조
+│     ├─ Zone / Section 구조
 │     ├─ Section 상세의 재고 이벤트 확인
 │     └─ 관련 Alert 확인
 ├─ Expiry Tracking / FEFO
@@ -197,7 +197,7 @@ Zone Detail은 권한별로 접근 가능한 Zone 범위가 달라지는 공간 
 
 ### Motion / Detection
 
-운영자 IA에서는 Motion Analysis를 독립 메뉴로 두기보다 Alerts와 Operational Stats에 흡수합니다. 비정상 접근, 도난 의심, 이상 행동, 선반 상호작용 같은 행동 기반 이벤트는 현장 담당자가 조치할 Alert가 되고, 재고 운영 관리자에게는 담당자 조치 현황과 반복 발생 경향을 보는 감독 지표가 됩니다.
+운영자 IA에서는 행동 분석 성격의 이벤트를 독립 메뉴로 두기보다 Alerts와 Operational Stats에 흡수합니다. 비정상 접근, 도난 의심, 이상 행동, Section 상호작용 같은 행동 기반 이벤트는 현장 담당자가 조치할 Alert가 되고, 재고 운영 관리자에게는 담당자 조치 현황과 반복 발생 경향을 보는 감독 지표가 됩니다.
 
 AI/시스템 모니터링 담당자에게는 같은 이벤트가 모델 탐지 품질 확인 대상입니다. 이 경우에는 오탐/미탐, 원본 영상, keypoint 데이터가 중요하므로 별도 콘솔의 Motion / Detection Monitoring에서 다룹니다.
 

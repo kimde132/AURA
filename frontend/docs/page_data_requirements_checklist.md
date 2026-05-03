@@ -71,23 +71,23 @@ AI/시스템 담당자 화면:
 "왜 실패했지? 어떤 장비/모델/로그가 문제지?" 중심
 ```
 
-## 0.2 Dashboard V2 이후 추후 수정 대상
+## 0.2 현재 Dashboard 기준 추후 수정 대상
 
-Dashboard V2의 운영 지표 방향을 먼저 확정한 뒤, 아래 항목을 기준으로 다른 페이지의 데이터/권한/화면 구성을 순차적으로 수정합니다.
+현재 Dashboard의 운영 지표 방향을 기준으로, 아래 항목을 다른 페이지의 데이터/권한/화면 구성과 계속 동기화합니다.
 
 | 구분 | 현재 차이점/주의점 | 추후 수정 방향 | 영향 페이지 |
 |---|---|---|---|
-| Dashboard V2 신규 지표 | Inbound / Outbound는 현재 요구사항 ID에 명확히 매핑되어 있지 않음 | 입고/출고 이벤트, 수량, 건수, Top Items에 대한 요구사항 ID 또는 데이터 명세 추가 | Dashboard, Inventory, KPI Stats |
-| 기존 Dashboard KPI 이동 | 기존 Dashboard의 F-021 KPI는 재고 정확도, FEFO 준수율, AI 정확도, 운영 효율 중심이었음 | 메인에서는 제외하고 KPI Stats / AI Performance로 이동 | Dashboard, KPI Stats, AI Performance |
-| AI 지표 중복 | Detection accuracy, OCR accuracy, FPS/Latency가 KPI Stats와 AI Performance에 중복될 수 있음 | 운영 효율 지표는 KPI Stats, 모델/장비 성능 지표는 AI Performance로 분리 | KPI Stats, AI Performance |
-| AI 담당자 역할 | 현재 상황에서는 AI 모니터링 담당자가 필수 사용자는 아닐 수 있음 | 별도 핵심 사용자로 확정하기보다 내부 모니터링 메뉴/시스템 로그 중심으로 유지 검토 | AI Performance, Logs |
-| Detection 정확도 번호 | F-034와 F-037이 모두 Detection 정확도 성격으로 보임 | 요구사항 명세 원문에서 번호/명칭 중복 여부 확인 | KPI Stats, AI Performance |
+| Dashboard 신규 지표 | Inbound / Outbound는 현재 요구사항 ID에 명확히 매핑되어 있지 않음 | 입고/출고 이벤트, 수량, 건수, Top Items에 대한 요구사항 ID 또는 데이터 명세 추가 | Dashboard, Inventory, Operational Stats |
+| 기존 Dashboard KPI 이동 | 기존 Dashboard의 F-021 KPI는 재고 정확도, FEFO 준수율, AI 정확도, 운영 효율 중심이었음 | 메인에서는 제외하고 운영 판단 지표는 Operational Stats, AI/장비 성능은 AI Monitoring Console로 분리 | Dashboard, Operational Stats, AI Monitoring Console |
+| AI 지표 중복 | Detection accuracy, OCR accuracy, FPS/Latency가 운영 지표와 AI 성능 지표에 중복될 수 있음 | 운영 효율 지표는 Operational Stats, 모델/장비 성능 지표는 AI Monitoring Console로 분리 | Operational Stats, AI Monitoring Console |
+| AI 담당자 역할 | 현재 상황에서는 AI 모니터링 담당자가 재고 운영 사용자와 별도 역할임 | 재고 화면과 분리된 독립 콘솔 기준으로 유지 | AI Monitoring Console, System Logs |
+| Detection 정확도 번호 | F-034와 F-037이 모두 Detection 정확도 성격으로 보임 | 요구사항 명세 원문에서 번호/명칭 중복 여부 확인 | AI Monitoring Console |
 | 권한 범위 | 페이지 접근 가능 여부뿐 아니라 데이터 조회 범위 정의가 필요함 | 역할 + 고객사/지점/창고/Zone/Section 범위 기반으로 확장 | 전체 페이지 |
 | 페이지 분리 여부 | 역할별로 별도 페이지를 만들면 중복 구현이 커짐 | 동일 페이지를 유지하고 권한별로 선택 가능한 Scope 드롭다운만 제한 | 전체 페이지 |
 | 고객사 선택 권한 | 운영 관리자와 슈퍼어드민의 고객사 선택 권한 구분 필요 | 운영 관리자는 할당 고객사 내부 조회, 슈퍼어드민은 고객사 선택 가능 구조로 검토 | Dashboard, Account, Permission |
-| 사진/영상 데이터 | OCR, Zone Detail, Motion Analysis, AI Performance는 이미지/영상 데이터 의존도가 높음 | 원본 이미지, 분석 서버 스캔 응답, before/after, stream 여부를 페이지별로 명시. crop은 제공 여부 확인 후 반영 | Expiry, Area Detail, Motion Analysis, AI Performance |
-| Alert 기준 | Dashboard V2에서 Alert를 강조하지만 어떤 이벤트를 Alert로 볼지 확정 필요 | 재고 부족, 유통기한, FEFO 위반, OCR 실패, 비정상 접근, 시스템 장애 중 메인 노출 기준 확정 | Dashboard, Logs, Motion Analysis, Expiry |
-| 기간/비교 기준 | Dashboard V2의 기간 필터와 비교 문구가 아직 확정 전 | Yesterday/1 Week/1 Month 선택 시 비교 기준을 전일/전주/전월 중 무엇으로 둘지 결정 | Dashboard, Stats, KPI Stats |
+| 사진/영상 데이터 | OCR, Zone Detail, 행동 이벤트, AI Monitoring은 이미지/영상 데이터 의존도가 높음 | 원본 이미지, 분석 서버 스캔 응답, before/after, stream 여부를 페이지별로 명시. crop은 제공 여부 확인 후 반영 | Validity, Zone Detail, Alerts, AI Monitoring |
+| Alert 기준 | Dashboard에서 Alert/Watchlist를 보여주지만 어떤 이벤트를 Alert로 볼지 지속 확인 필요 | 재고 부족, 유통기한, FEFO 위반, OCR 실패, 비정상 접근, 시스템 장애 중 메인 노출 기준 확정 | Dashboard, Alerts, System Logs, Validity |
+| 기간/비교 기준 | Dashboard의 기간 필터와 비교 문구 기준 유지 필요 | Today/1 Week/1 Month/Custom 선택 시 비교 기준을 직전 동일 기간 또는 어제 마감 기준으로 관리 | Dashboard, Operational Stats |
 | 생산성 지표 제외 | 목표 입출고량, 평균 처리량, 최대 처리량, PPM/PPH는 창고 재고조사 관점과 맞지 않음 | 메인 대시보드에서 제외하고 현재 재고 상태/입출고 흐름/알림 중심으로 구성 | Dashboard |
 
 ## 1. 문서 목적
@@ -132,7 +132,7 @@ Dashboard V2의 운영 지표 방향을 먼저 확정한 뒤, 아래 항목을 �
 | F-008 | FEFO 위반 감지/Alert | Alerts, Expiry Tracking / FEFO | feature, data | 부분 반영 | Alert 승격 기준 |
 | F-009 | ROI별 FEFO 준수율 | Expiry Tracking / FEFO | data | 부분 반영 | ROI/Section 매핑 필요 |
 | F-010 | SKU별 재고 현황 | Inventory, Dashboard | feature, data, layout | 반영 | Top SKU 리스트 보강 |
-| F-011 | Section별 배치 현황 | Zone Detail, Inventory | feature, data, layout | 부분 반영 | 2D layout 좌표, Section/Shelf 구조 |
+| F-011 | Section별 배치 현황 | Zone Detail, Inventory | feature, data, layout | 부분 반영 | 2D layout 좌표, Section 구조. Section이 최소 단위이며 Section 내부 하위 단위는 1차 기준에서 제외 |
 | F-012 | 접근 이벤트 전/후 재고 변화 | Zone Detail, Alerts | feature, data, layout | 부분 반영 | snapshot, before/after 수량 연결 |
 | F-013 | 재고 소모량/소진 추이 | Operational Stats | data, layout | 부분 반영 | depletionRate, expectedDepletionDays |
 | F-014 | 최근 재고 변화 이력 | Inventory, Zone Detail, System Logs | feature, data | 부분 반영 | 운영 이력과 원본 로그 분리 |
@@ -176,7 +176,7 @@ Dashboard V2의 운영 지표 방향을 먼저 확정한 뒤, 아래 항목을 �
 | Dashboard | Inbound/Outbound/Expiring Soon/Alert 방향 반영 | comparisonRange, topInboundSkuList, topOutboundSkuList, selectedPeriodTotal |
 | Inventory | SKU 수량/위치/안전 재고 반영 | changeHistory, reviewStatus, outboundFrequency |
 | Expiry / FEFO | 임박/OCR/FEFO 방향 반영 | originalImageUrl, scan_id, mode, next_action, target_slot_id, read_success_count, read_fail_count, fefoViolationId |
-| Zone Detail | 공간 기반 재고 확인으로 재정의 | layoutId, sectionId, shelfCode, x, y, width, height, snapshotUrl |
+| Zone Detail | 공간 기반 재고 확인으로 재정의 | layoutId, sectionId, x, y, width, height, snapshotUrl |
 | Alerts | 조치 필요 이벤트 중심으로 반영 | alertId, alertType, severity, status, assigneeId, resolvedAt |
 | Motion Detection | 독립 메뉴 대신 Alert 유형으로 흡수 | detectedAction, confidence, eventId, beforeQty, afterQty, qtyDiff |
 | Operational Stats | 운영 분석 방향 반영 | depletionRate, expectedDepletionDays, ruleId, threshold, reasonCode |
@@ -193,9 +193,9 @@ Dashboard V2의 운영 지표 방향을 먼저 확정한 뒤, 아래 항목을 �
 
 | 기존 명칭 | 현재 정리 방향 |
 |---|---|
-| Motion Analysis | 운영자 화면에서는 Alerts / Operational Stats에 흡수, AI Console에서는 탐지 품질 확인 |
+| 행동 이벤트 / 이상 행동 감지 | 운영자 화면에서는 Alerts / Operational Stats에 흡수, AI Console에서는 탐지 품질 확인 |
 | Comprehensive Stats | Operational Stats |
-| KPI Stats | 운영 KPI는 Operational Stats, AI 성능은 AI / System Performance |
+| KPI Stats | 운영 KPI는 Operational Stats, AI 성능은 AI Monitoring Console |
 | System Logs | 운영자는 Alerts 요약, 모니터링 담당자는 원본 System Logs |
 | Area Detail | Zone Detail |
 
@@ -205,3 +205,4 @@ Dashboard V2의 운영 지표 방향을 먼저 확정한 뒤, 아래 항목을 �
 - `page_layout_outline.md`의 화면 영역과 `page_data_requirements.md`의 데이터 필드를 서로 대조한다.
 - `부분 반영` 항목은 데이터 필드 또는 레이아웃 블록이 추가되면 `반영`으로 변경한다.
 - `보류` 항목은 MVP 포함 여부가 결정되면 별도 섹션으로 이동한다.
+

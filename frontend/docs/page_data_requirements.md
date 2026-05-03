@@ -27,38 +27,13 @@
 | Inbound 카드 | inboundCount, inboundQty, comparisonRate | 선택 기간 입고 건수/수량/증감률 |
 | Outbound 카드 | outboundCount, outboundQty, comparisonRate | 선택 기간 출고 건수/수량/증감률 |
 | Validity 카드 | expiringSkuCount, baseDays, increasedCount | 유통기한/사용 가능 기간 위험 현황 |
-| Capacity 카드 | belowBaselineSkuCount, totalShortageQty, underfilledSectionCount, capacityRiskCount | SKU별 기준 재고 대비 부족 현황 |
+| Capacity 카드 | belowTargetSkuCount, totalShortageQty, capacityCoverage | Target Qty 대비 부족 SKU 수, 총 부족 수량, 현재 재고 충족률 |
 | Top List | topInboundSkuList, topOutboundSkuList, validityTopList, stockWatchlist, capacityRiskTopList | 하단 리스트 및 drill-down 대상 |
 
-### Capacity 계산 기준
-
-현재 `baselineQty` 또는 `safeQty`는 Alert Settings에서 설정하는 최소 안전 재고 기준입니다. 이는 최대 적재량이나 물리적 공간 용량이 아니므로, 아래 공식을 공식 Capacity 지표로 사용하지 않습니다.
-
-```text
-capacityUtilizationRate = sum(currentQty) / sum(baselineQty)  // MVP 공식 지표로 사용하지 않음
-```
-
-1차 구현에서는 Capacity를 기준 재고 대비 부족 현황으로 봅니다.
-
-```text
-belowBaselineSkuCount = count(sku where currentQty < baselineQty)
-shortageQty = max(baselineQty - currentQty, 0)
-totalShortageQty = sum(shortageQty)
-```
-
-`underfilledSectionCount`는 Section의 물리적 적재율이 아니라, 기준 재고보다 부족한 SKU가 1개 이상 있는 Section 수입니다. Dashboard KPI 카드에는 기본 노출하지 않고, 필요 시 Stock Watchlist나 Zone Detail 보조 지표로 사용합니다.
-
-```text
-underfilledSectionCount = count(section where any SKU.currentQty < SKU.baselineQty)
-```
-
-따라서 1차 구현에 필요한 기준 데이터는 SKU별 `baselineQty` 또는 `safeQty`입니다. SKU별 부피, 최대 적재량, Section별 물리 용량이 없으므로 실제 공간 활용률은 계산하지 않습니다.
-
-`stockWatchlist`는 Validity 위험을 제외하고, 재고/Capacity 중심 항목만 담습니다.
-
+> Capacity, Target Qty, 상태 판정 공식은 `metric_definitions.md`를 단일 기준으로 봅니다. 이 문서에는 API/Mock에 필요한 필드만 유지합니다.
 | 데이터 그룹 | 필드 | 설명 |
 |---|---|---|
-| Stock Watchlist | skuId, displayName, currentQty, baselineQty, shortageQty, reasonCode, updatedAt | 기준 재고 미달, 부족 수량, 반복 부족 등 현장 관리자가 확인해야 하는 재고 중심 항목 |
+| Stock Watchlist | skuId, displayName, currentQty, targetQty, shortageQty, reasonCode, updatedAt | Target Qty 미달, 부족 수량, 반복 부족 등 현장 관리자가 확인해야 하는 재고 중심 항목 |
 
 ## 4. Inventory
 
@@ -124,7 +99,7 @@ Zone Detail은 공간 기반 재고 상태와 Section 상세의 현장 이벤트
 | 데이터 그룹 | 필드 | 설명 |
 |---|---|---|
 | Zone 기본 정보 | zoneId, zoneName, warehouseId, status, assigneeId, updatedAt | Zone 헤더 정보 |
-| 2D Layout | layoutId, sectionId, sectionName, x, y, width, height, shelfCode | 2D 렌더링 좌표와 실제 Section 연결 |
+| 2D Layout | layoutId, sectionId, sectionName, x, y, width, height | 2D 렌더링 좌표와 실제 Section 연결. Section이 현재 최소 공간 단위이며, Section 내부 하위 단위 단위는 1차 기준에서 제외 |
 | Layout 표시 정보 | sectionId, skuIds, skuCount, status, riskLevel | 2D Layout 박스에 표시할 최소 정보 |
 | Section 상세 | sectionId, skuId, name, currentQty, safeQty, status, positionLabel | Section 클릭 후 상세 화면/창에서 보여줄 SKU 배치 |
 | Section 이벤트 이력 | eventId, sectionId, eventType, occurredAt, beforeQty, afterQty, qtyDelta, source | Section 상세 안에서 조회하는 입고/출고/수량 변경 이벤트 |
@@ -230,3 +205,34 @@ Zone Detail은 공간 기반 재고 상태와 Section 상세의 현장 이벤트
 | 발주 승인 | approvedBy, approvalStatus, approvedAt, rejectedReason | 운영 관리자 승인/반려 |
 | 발주 API 연동 | externalOrderId, apiStatus, requestedPayload, responsePayload | Post-MVP 외부 발주 API 연동 |
 | 보고서 | reportId, generatedAt, downloadUrl, status | 보고서 생성 및 다운로드 |
+
+## 최신 데이터 기준 보완
+
+### Capacity 데이터 기준
+
+> Capacity / Target Qty / 상태 판정 기준은 `metric_definitions.md`를 단일 기준으로 봅니다. 이 섹션에서는 화면별 데이터 필드만 관리합니다.
+| 화면 | 필드 | 설명 |
+|---|---|---|
+| Zone Overview - All Zones | zoneId, zoneName, sectionCount, zoneStatus, belowTargetSkuCount | 여러 Zone을 비교하는 통합 보기 |
+| Zone Detail - Selected Zone | zoneId, sectionId, sectionName, x, y, width, height, sectionStatus, currentQty, targetQty | 특정 Zone 안의 Section 카드 기반 보기 |
+| Section Detail - Selected Section | sectionId, currentQty, targetQty, mainSku, skuList, relatedAlerts, recentEvents, snapshotUrl | 선택 Section의 상세 보기 |
+
+Section 내부의 하위 위치 데이터는 1차 기준에서 제외합니다. Section Detail의 내부 시각화는 실제 위치가 아니라 수량 시각화입니다.
+
+```text
+Quantity visualization only
+```
+
+### AI Monitoring / OAK-D / Plotter 데이터 분리
+
+재고 관리자 화면과 AI 모니터링 콘솔은 데이터 목적이 다릅니다.
+
+| 구분 | 필요한 데이터 | 사용 화면 |
+|---|---|---|
+| 재고 운영 데이터 | skuId, currentQty, targetQty, zoneId, sectionId, alertStatus, snapshotUrl | Dashboard, Inventory, Zone, Alerts |
+| 장비 원시 상태 | cameraId, streamStatus, lastHeartbeatAt, fps, latencyMs | AI Monitoring Console |
+| Plotter 상태 | xMm, yMm, zMm, currentSectionId, nextAction, nextActionMm, reason | AI Monitoring Console |
+| 스캔 상태 | scanId, mode, readSuccessCount, readFailCount, targetSlotId | AI Monitoring Console |
+
+OCR 결과는 현재 SKU ID, 유통기한 텍스트, 수량 판독값이 확정되지 않았으므로 보류 데이터로 둡니다.
+
