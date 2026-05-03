@@ -1,15 +1,38 @@
-# logic/candidate_estimator.py
+from __future__ import annotations
 
+from logic.section_score_tracker import SectionScoreTracker
 from models.schemas import CandidateCell
 
 
 class CandidateEstimator:
+    def __init__(self) -> None:
+        self.tracker = SectionScoreTracker()
+        self.session_active = False
+        self.session_started_at: float | None = None
+
+    def start_session(self, now: float) -> None:
+        self.tracker.reset()
+        self.session_active = True
+        self.session_started_at = now
+
+    def update_session(self, pose_result: dict, sections: list[dict], now: float) -> dict:
+        if not self.session_active:
+            return {"top_section": None}
+
+        return self.tracker.update(pose_result=pose_result, sections=sections, now=now)
+
+    def finish_session(self) -> list[dict]:
+        if not self.session_active:
+            return []
+
+        candidates = self.tracker.finish()
+        self.reset_session()
+        return candidates
+
+    def reset_session(self) -> None:
+        self.tracker.reset()
+        self.session_active = False
+        self.session_started_at = None
+
     def estimate(self, pose_result: dict) -> list[CandidateCell]:
-        """
-        현재는 테스트용 candidate cell 반환.
-        나중에 손목 위치 / 팔 방향 / 체류 패턴 기반 규칙 로직으로 교체 예정.
-        """
-        return [
-            CandidateCell(cell_id="CELL-01", score=0.91, rank=1),
-            CandidateCell(cell_id="CELL-02", score=0.62, rank=2),
-        ]
+        return []

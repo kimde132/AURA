@@ -1,0 +1,26 @@
+/**:
+  ros__parameters:
+    camera:
+      i_pipeline_type: RGBD
+      i_enable_imu: false
+      i_enable_ir: false
+    rgb:
+      i_fps: 30.0
+      i_width: 1280
+      i_height: 720
+      i_resolution: '720P'
+      i_low_bandwidth: false
+      i_publish_topic: true
+    stereo:
+      i_publish_topic: true
+      i_align_depth: true
+      i_subpixel: true
+      i_lr_check: true
+      i_lrc_threshold: 5
+      i_stereo_conf_threshold: 200
+      i_depth_preset: 'HIGH_ACCURACY'
+      i_depth_filter_size: 7
+      i_enable_spatial_filter: true
+      i_enable_temporal_filter: true
+      i_enable_speckle_filter: true
+      i_enable_threshold_filter: true
