@@ -17,6 +17,31 @@
 - Zone Detail의 이벤트 리스트는 Section을 선택한 뒤 열리는 상세 화면 또는 상세 창 안에서 확인합니다.
 - 모든 재고 이벤트를 Alerts로 올리지 않습니다. 단순 입고, 출고, 수량 변경, picking, placing은 이력으로 조회하고, 사용자의 확인이나 조치가 필요한 경우만 Alerts로 승격합니다.
 - 같은 페이지라도 사용자 권한에 따라 보이는 데이터 범위와 선택 가능한 Scope가 달라집니다.
+- v2 페이지 번호 체계는 전체 권한의 페이지 카탈로그입니다. 실제 노출 메뉴는 역할과 Scope에 따라 달라집니다.
+- B2B 계정 구조이므로 공개 회원가입은 두지 않고, Super Admin 또는 재고 운영 관리자가 계정을 초대/생성합니다.
+- 로그인 ID는 이메일을 기준으로 합니다.
+
+## 2.1 Auth / Account 기본 흐름
+
+```text
+00_auth
+├─ Login
+│  └─ 이메일 / 비밀번호 로그인
+├─ Password Reset
+│  └─ MVP에서는 관리자 재설정 요청 팝업
+└─ First Login Setup
+   └─ Post-MVP 후보 / MVP에서는 사용하지 않음
+
+09_account_profile
+└─ 좌측 하단 사용자 영역 클릭
+   ├─ 이름 / 이메일 / 역할 / 접근 Scope 확인
+   ├─ 비밀번호 변경
+   └─ 언어 / 테마 후보 설정
+```
+
+공개 회원가입은 제공하지 않습니다. 계정 생성과 권한 부여는 `User Management`에서 처리하고, 사용자는 이메일 기반 계정으로 로그인합니다.
+
+MVP의 비밀번호 찾기는 이메일 기반 재설정 링크가 아니라 관리자 재설정 요청으로 처리합니다. 사용자가 로그인 화면에서 `관리자에게 재설정 요청`을 누르면 이메일 입력 팝업이 열리고, 요청 이후 임시 비밀번호 발급 또는 초기화는 관리자가 처리합니다. 사용자는 임시 비밀번호로 로그인한 뒤 `09_account_profile`에서 비밀번호를 변경합니다. 이메일 기반 비밀번호 재설정 링크는 Post-MVP 확장으로 둡니다.
 
 ## 3. 권한별 업무 메뉴 기준
 
@@ -24,23 +49,28 @@
 현장 재고 관리자
 ├─ Dashboard
 ├─ 재고
-│  ├─ SKU별 (Inventory)
-│  └─ ZONE별 (Zone Detail)
-├─ Expiry Tracking / FEFO
-└─ 알림
+│  ├─ SKU List
+│  └─ Zone Detail
+├─ Validity Tracking
+└─ Alerts
    ├─ Alerts
-   └─ 알림 설정
+   └─ Alert Settings
 
 재고 운영 관리자
 ├─ Dashboard
 ├─ 재고
-│  ├─ SKU별 (Inventory)
-│  └─ ZONE별 (Zone Detail)
-├─ Expiry Tracking / FEFO
+│  ├─ SKU List
+│  └─ Zone Detail
+├─ Validity Tracking
 ├─ Operational Stats
-└─ 알림
+├─ Alerts
    ├─ Alerts
-   └─ 알림 설정
+   └─ Alert Settings
+└─ User Management
+
+Super Admin
+├─ User Management
+└─ Company Management
 
 AI / 시스템 모니터링 담당자
 ├─ AI / System Performance
@@ -49,14 +79,14 @@ AI / 시스템 모니터링 담당자
 
 현장 재고 관리자는 담당 창고가 1개 있고, 그 창고 안에서 접근 가능한 Zone을 봅니다. 접근 가능한 Zone은 전체일 수도 있고 일부일 수도 있습니다. 재고 운영 관리자는 할당된 고객사 안에서 여러 창고를 볼 수 있으며, 창고 전체 또는 특정 Zone 기준으로 내려가서 확인할 수 있습니다.
 
-사이드바 표시명은 `재고 > SKU별`, `재고 > ZONE별`처럼 묶을 수 있습니다. 이때 `SKU별`은 Inventory, `ZONE별`은 Zone Detail을 의미합니다. 즉 Inventory 안에 Zone 탭을 넣는 구조가 아니라, 같은 재고 분류 아래 두 개의 메뉴를 두는 방식입니다.
+사이드바 표시명은 `Inventory > SKU List`, `Inventory > Zone Detail`로 둡니다. `SKU List`는 SKU 재고 목록 중심 화면이고, `Zone Detail`은 Zone/Section 기반 공간 상태 화면입니다. 즉 Inventory 안에 Zone 탭을 넣는 구조가 아니라, 같은 Inventory 그룹 아래 두 개의 메뉴를 두는 방식입니다.
 
 ## 4. Dashboard Drill-down
 
 ```text
 Dashboard
 ├─ Validity 카드 / 리스트의 자세히 보기
-│  └─ Expiry Tracking / FEFO
+│  └─ Validity Tracking / FEFO
 ├─ Inbound Top SKU / Outbound Top SKU 자세히 보기
 │  └─ Inventory
 ├─ Capacity 카드 / 기준 대비 부족 항목 클릭
@@ -71,7 +101,7 @@ Dashboard
 
 | Dashboard 요소 | 이동 대상 | 목적 |
 |---|---|---|
-| Validity | Expiry Tracking / FEFO | 유통기한/사용 가능 기간 위험 품목과 FEFO 우선순위 확인 |
+| Validity | Validity Tracking / FEFO | 유통기한/사용 가능 기간 위험 품목과 FEFO 우선순위 확인 |
 | Inbound Top SKU | Inventory | 선택 기간 내 입고량 상위 SKU 확인 |
 | Outbound Top SKU | Inventory | 선택 기간 내 출고량 상위 SKU 확인 |
 | Capacity | Inventory 또는 Stock Watchlist | SKU별 기준 재고 대비 부족 SKU와 부족 수량 확인 |
@@ -116,23 +146,34 @@ Inventory
 
 SKU 소진 속도나 반복 부족 판단은 Inventory에서 직접 결론을 내기보다 Operational Stats에서 다룹니다. Inventory는 SKU 목록과 개별 SKU의 확인 화면에 가깝습니다.
 
-## 6. Expiry Tracking / FEFO
+## 6. Validity Tracking / FEFO
 
 ### 주요 기능
 
-- 유통기한 임박/만료 SKU를 D-day 기준 리스트로 확인합니다.
-- FEFO 기준으로 먼저 처리해야 할 품목을 정렬합니다.
+- 유통기한 임박/만료 재고를 D-day 기준 리스트로 확인합니다.
+- FEFO 기준으로 먼저 처리해야 할 Lot/Batch를 정렬합니다.
 - OCR 결과가 확정되지 않은 항목은 확인 필요 상태로 표시할 수 있습니다.
 - 현재 장비 FastAPI는 촬영 이미지 JPEG를 제공하고, 업체 공유 분석 서버 응답은 이미지 업로드 후 `scan_id`, `mode`, `next_action`, `target_slot_id`, `read_success_count`, `read_fail_count` 같은 스캔 진행 상태와 다음 이동 지시값을 반환합니다.
 - SKU ID, 날짜 텍스트, 수량은 화면상 필요한 판독 후보이지만, 실제 응답 필드로 내려오는지는 추가 확인이 필요합니다. confidence나 crop image도 별도 분석 서버 응답이 확정된 뒤 반영합니다.
 - 요약 카드는 1차 필수 구성에서 제외하고, 리스트와 row 상세를 우선합니다.
 
+### SKU / Lot / Batch 기준
+
+- SKU ID는 “어떤 상품인가”를 식별하는 값입니다.
+- Lot 번호 또는 Batch ID는 같은 SKU 안에서 생산/입고 묶음을 구분하는 값입니다.
+- 유통기한은 SKU 단독 값이 아니라 Lot/Batch에 귀속되는 값입니다.
+- 따라서 같은 SKU라도 여러 Lot/Batch가 있으면 유통기한이 여러 개 존재할 수 있습니다.
+- Validity Tracking의 row는 장기적으로 `SKU + Lot/Batch + expiryDate` 단위로 보는 것이 맞습니다.
+- FEFO는 SKU 기준으로 출고 대상 상품을 찾고, 해당 SKU의 Lot/Batch 목록 중 유통기한이 가장 빠른 묶음부터 우선 처리하도록 판단합니다.
+- SKU Detail에서는 단일 유통기한을 확정값처럼 보여주기보다 nearest expiry, D-30/D-7 수량, Lot/Batch별 유통기한 목록으로 요약합니다.
+
 ### Drill-down
 
 ```text
-Expiry Tracking / FEFO
-└─ 임박 SKU row 클릭
+Validity Tracking / FEFO
+└─ 임박 Lot/Batch row 클릭
    └─ 유통기한 상세 화면 또는 상세 창
+      ├─ SKU ID / Lot 또는 Batch ID
       ├─ 유통기한 / D-day
       ├─ 위치 요약
       ├─ 관련 이미지 후보
@@ -220,10 +261,10 @@ Alert priority
 
 표시 문구는 화면에서 `미확인`, `처리중`, `해결완료`, `취소됨`처럼 한국어로 보여줄 수 있습니다.
 
-### 알림 설정
+### Alert Settings
 
 ```text
-알림 설정
+Alert Settings
 ├─ 재고 부족 기준
 │  ├─ SKU별 기준
 │  ├─ Section별 점유율 기준
@@ -322,4 +363,3 @@ AI / System Performance
 System Logs는 AI / 시스템 모니터링 담당자가 서버, 장비, 모델, 연동 오류를 확인하는 기술 로그 화면입니다.
 
 운영 관리자의 Alerts와 같은 사건에서 파생될 수 있으나, 사용자 목적이 다르므로 직접 연결을 필수로 두지 않습니다. 운영 관리자는 조치할 Alert를 보고, 모니터링 담당자는 원인 분석용 System Logs를 봅니다.
-

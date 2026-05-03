@@ -122,15 +122,15 @@ AI/시스템 담당자 화면:
 
 | F-ID / 항목 | 기존 요구사항 성격 | 현재 반영 위치 | 주요 반영 문서 | 반영 상태 | 보완 필요 |
 |---|---|---|---|---|---|
-| F-001 | 유통기한 결과 조회 | Expiry Tracking / FEFO | data, layout | 부분 반영 | 원본 이미지, 분석 서버 스캔 응답 반영. 실제 유통기한 텍스트 결과 필드 확인 필요 |
-| F-002 | 저신뢰 OCR 결과 조회 | Expiry Tracking / FEFO, Alerts, AI Console | feature, data | 부분 반영 | read_success_count/read_fail_count는 반영. 저신뢰도 confidence 제공 여부 확인 필요 |
-| F-003 | 위험 SKU 분류 | Expiry Tracking / FEFO | data | 반영 | 위험 기준 확정 필요 |
-| F-004 | 유통기한 임박 Alert | Alerts, Dashboard, Expiry Tracking / FEFO | feature, data | 반영 | Alert 상태값 확정 필요 |
-| F-005 | 만료 SKU 경고 | Alerts, Expiry Tracking / FEFO | feature, data | 반영 | 폐기/격리 액션 여부 |
-| F-006 | FEFO 준수율 | Expiry Tracking / FEFO, Operational Stats | data | 부분 반영 | 기간별 FEFO 계산 기준 |
-| F-007 | FEFO 위반 현황 | Expiry Tracking / FEFO | data | 부분 반영 | 위반 상세 데이터 보강 |
-| F-008 | FEFO 위반 감지/Alert | Alerts, Expiry Tracking / FEFO | feature, data | 부분 반영 | Alert 승격 기준 |
-| F-009 | ROI별 FEFO 준수율 | Expiry Tracking / FEFO | data | 부분 반영 | ROI/Section 매핑 필요 |
+| F-001 | 유통기한 결과 조회 | Validity Tracking / FEFO | data, layout | 부분 반영 | 원본 이미지, 분석 서버 스캔 응답 반영. 실제 유통기한 텍스트 결과 필드 확인 필요 |
+| F-002 | 저신뢰 OCR 결과 조회 | Validity Tracking / FEFO, Alerts, AI Console | feature, data | 부분 반영 | read_success_count/read_fail_count는 반영. 저신뢰도 confidence 제공 여부 확인 필요 |
+| F-003 | 위험 SKU 분류 | Validity Tracking / FEFO | data | 반영 | 위험 기준 확정 필요 |
+| F-004 | 유통기한 임박 Alert | Alerts, Dashboard, Validity Tracking / FEFO | feature, data | 반영 | Alert 상태값 확정 필요 |
+| F-005 | 만료 SKU 경고 | Alerts, Validity Tracking / FEFO | feature, data | 반영 | 폐기/격리 액션 여부 |
+| F-006 | FEFO 준수율 | Validity Tracking / FEFO, Operational Stats | data | 부분 반영 | 기간별 FEFO 계산 기준 |
+| F-007 | FEFO 위반 현황 | Validity Tracking / FEFO | data | 부분 반영 | 위반 상세 데이터 보강 |
+| F-008 | FEFO 위반 감지/Alert | Alerts, Validity Tracking / FEFO | feature, data | 부분 반영 | Alert 승격 기준 |
+| F-009 | ROI별 FEFO 준수율 | Validity Tracking / FEFO | data | 부분 반영 | ROI/Section 매핑 필요 |
 | F-010 | SKU별 재고 현황 | Inventory, Dashboard | feature, data, layout | 반영 | Top SKU 리스트 보강 |
 | F-011 | Section별 배치 현황 | Zone Detail, Inventory | feature, data, layout | 부분 반영 | 2D layout 좌표, Section 구조. Section이 최소 단위이며 Section 내부 하위 단위는 1차 기준에서 제외 |
 | F-012 | 접근 이벤트 전/후 재고 변화 | Zone Detail, Alerts | feature, data, layout | 부분 반영 | snapshot, before/after 수량 연결 |
@@ -155,10 +155,10 @@ AI/시스템 담당자 화면:
 | F-031 | 이탈 후 재고 변화 산출 | Zone Detail, Alerts | data | 부분 반영 | before/after snapshot |
 | F-032 | 보충/피킹 판단 | Zone Detail, Operational Stats | pending, data | 부분 반영 | picking/placing/abnormal 기준 |
 | F-032+ | 모션 패턴 기반 보충/피킹 판단 | AI Console, Zone Detail, Alerts | pending, data | 보류 | MediaPipe 기반 모션 패턴을 MVP에 포함할지 결정 필요 |
-| F-033 | FEFO 준수 여부 판단 | Expiry Tracking / FEFO, Alerts | feature, data | 부분 반영 | F-032 보충 행동 감지 후 FEFO 위반 Alert 연결 |
+| F-033 | FEFO 준수 여부 판단 | Validity Tracking / FEFO, Alerts | feature, data | 부분 반영 | F-032 보충 행동 감지 후 FEFO 위반 Alert 연결 |
 | F-034 | Detection 정확도 | AI / System Performance | data | 부분 반영 | F-037과 중복 여부 확인 |
 | F-035 | MediaPipe Pose 모션 감지 | AI Console, Alerts | ia, feature | 구조 변경 | 운영자 메뉴에서는 Alert 유형으로 흡수 |
-| F-036 | OCR 정확도 | AI / System Performance, Expiry Tracking / FEFO | data | 부분 반영 | read_success_count/read_fail_count는 반영. confidence/crop 제공 여부 확인 필요 |
+| F-036 | OCR 정확도 | AI / System Performance, Validity Tracking / FEFO | data | 부분 반영 | read_success_count/read_fail_count는 반영. confidence/crop 제공 여부 확인 필요 |
 | F-037 | Detection 정확도 시각화 | AI / System Performance | data | 부분 반영 | F-034와 중복 여부 확인 |
 | F-038 | FPS/Latency | AI / System Performance, System Logs | data | 반영 | 운영자에게는 Alert로 요약 |
 | F-039 | 장비 Telemetry | AI Console, Zone Detail 요약, Alerts | feature, data | 부분 반영 | 원본 telemetry와 운영 Alert 분리 |
@@ -175,7 +175,7 @@ AI/시스템 담당자 화면:
 |---|---|---|
 | Dashboard | Inbound/Outbound/Expiring Soon/Alert 방향 반영 | comparisonRange, topInboundSkuList, topOutboundSkuList, selectedPeriodTotal |
 | Inventory | SKU 수량/위치/안전 재고 반영 | changeHistory, reviewStatus, outboundFrequency |
-| Expiry / FEFO | 임박/OCR/FEFO 방향 반영 | originalImageUrl, scan_id, mode, next_action, target_slot_id, read_success_count, read_fail_count, fefoViolationId |
+| Validity / FEFO | 임박/OCR/FEFO 방향 반영 | originalImageUrl, scan_id, mode, next_action, target_slot_id, read_success_count, read_fail_count, fefoViolationId |
 | Zone Detail | 공간 기반 재고 확인으로 재정의 | layoutId, sectionId, x, y, width, height, snapshotUrl |
 | Alerts | 조치 필요 이벤트 중심으로 반영 | alertId, alertType, severity, status, assigneeId, resolvedAt |
 | Motion Detection | 독립 메뉴 대신 Alert 유형으로 흡수 | detectedAction, confidence, eventId, beforeQty, afterQty, qtyDiff |
@@ -205,4 +205,5 @@ AI/시스템 담당자 화면:
 - `page_layout_outline.md`의 화면 영역과 `page_data_requirements.md`의 데이터 필드를 서로 대조한다.
 - `부분 반영` 항목은 데이터 필드 또는 레이아웃 블록이 추가되면 `반영`으로 변경한다.
 - `보류` 항목은 MVP 포함 여부가 결정되면 별도 섹션으로 이동한다.
+
 

@@ -1,4 +1,4 @@
-# 페이지 데이터 요구사항 Outline
+﻿# 페이지 데이터 요구사항 Outline
 
 ## 1. 문서 목적
 
@@ -51,17 +51,18 @@ Inventory는 SKU 리스트와 SKU 상세 화면/창 중심입니다. Zone / Sect
 | 보충/발주 요청 | requestId, skuId, requestedQty, reason, requestedBy, status | 현장 재고 관리자가 재고 운영 관리자에게 보내는 요청 |
 | 관련 Alert | alertId, alertType, severity, status | SKU와 연결된 조치 필요 알림 |
 
-## 5. Expiry Tracking / FEFO
+## 5. Validity Tracking / FEFO
 
 | 데이터 그룹 | 필드 | 설명 |
 |---|---|---|
-| 유통기한 임박 | skuId, name, expiryDate, dDay, status, zoneId, sectionId | 임박/만료 SKU 목록 |
+| 유통기한 임박 Batch | skuId, lotId, batchId, name, expiryDate, dDay, currentQty, status, zoneId, sectionId | SKU + Lot/Batch 기준 임박/만료 재고 묶음 |
+| Batch / Lot 재고 | skuId, lotId, batchId, receivedAt, expiryDate, currentQty, zoneId, sectionId | 같은 SKU 안에서 유통기한이 다른 재고 묶음 |
 | 촬영 원본 이미지 | imageId, originalImageUrl, thumbnailUrl | 장비 `shot-image` 또는 내부 저장소에 보관된 원본 JPEG |
 | 분석 서버 스캔 응답 | scan_id, mode, next_action, next_action_mm, reason, target_slot_id, read_success_count, read_fail_count | 이미지 업로드 후 반환되는 현재 분석 상태와 다음 장비 이동 지시값 |
 | OCR / 판독 최소 후보 | imageId, detectedText, detectedSku, detectedQty, capturedAt | 1차 설계에서 이미지 기준으로 받을 수 있다고 보는 최소 후보 필드. 업체 응답에 포함되는지 별도 확인 필요 |
 | OCR 확장 후보 | confidence, cropImageUrl, correctionStatus | 분석 서버가 실제로 제공하는 경우에만 추가 |
-| FEFO 지표 | fefoRate, violationCount, violationSkuList | FEFO 준수율과 위반 현황 |
-| FEFO 위반 | fefoViolationId, skuId, violationAt, wrongItem, expectedItem, roiId | FEFO 위반 상세 |
+| FEFO 지표 | fefoRate, violationCount, violationBatchList | FEFO 준수율과 Lot/Batch 단위 위반 현황 |
+| FEFO 위반 | fefoViolationId, skuId, expectedLotId, pickedLotId, expectedExpiryDate, pickedExpiryDate, violationAt, sectionId | FEFO 위반 상세 |
 | 수동 수정 | expiryId, newExpiryDate, reason, updatedBy, updatedAt | 유통기한 수동 보정 |
 
 ### 분석 서버 스캔 응답 예시
@@ -115,7 +116,7 @@ Zone Detail은 공간 기반 재고 상태와 Section 상세의 현장 이벤트
 | Alert 기본 | alertId, alertType, description, status, priority, createdAt, updatedAt | Alert 리스트 기본 컬럼 |
 | 위치 정보 | customerId, branchId, warehouseId, zoneId, sectionId | Alert 발생 위치 |
 | 재고 부족 | skuId, currentQty, safeQty, shortageQty | 재고 부족 Alert 데이터 |
-| 유통기한 임박 | skuId, expiryDate, dDay | 유통기한 Alert 데이터 |
+| 유통기한 임박 | skuId, lotId, batchId, expiryDate, dDay, currentQty | SKU + Lot/Batch 기준 유통기한 Alert 데이터 |
 | 장비 이상 | deviceId, deviceType, deviceStatus, lastHeartbeat | 현장 조치가 필요한 장비 상태 |
 | 이상 행동 | eventId, detectedAction, anomalyType, confidence | 이상 행동/비정상 접근 Alert 데이터 |
 | 재고 전후 변화 | relatedSkuId, beforeQty, afterQty, qtyDelta | Alert와 연결된 재고 변화 |
@@ -149,7 +150,7 @@ Zone Detail은 공간 기반 재고 상태와 Section 상세의 현장 이벤트
 | 입고 Top 3 | skuId, displayName, inboundQty, rank | 선택 기간 입고 상위 SKU |
 | 출고 Top 3 | skuId, displayName, outboundQty, rank | 선택 기간 출고 상위 SKU |
 | 부족 재고 Top 3 | skuId, displayName, shortageQty, shortageReason, rank | 부족 상태 우선 확인 품목 |
-| 유통기한 위험 Top 3 | skuId, displayName, expiryDate, dDay, rank | 유통기한이 짧거나 위험한 품목 |
+| 유통기한 위험 Top 3 | skuId, lotId, batchId, displayName, expiryDate, dDay, currentQty, rank | SKU + Lot/Batch 기준 유통기한이 짧거나 위험한 재고 묶음 |
 | 반복 부족 SKU | skuId, shortageCount, averageShortageQty, latestShortageAt | 반복적으로 부족한 SKU |
 | 재고 소진 지표 | skuId, depletionRate, averageDailyOutbound, expectedDepletionDays, periodBuckets | 소진 속도와 예상 소진일 |
 | 입출고 흐름 | inboundQty, outboundQty, netChange, periodBuckets | 기간별 입고/출고 흐름 |
@@ -235,4 +236,5 @@ Quantity visualization only
 | 스캔 상태 | scanId, mode, readSuccessCount, readFailCount, targetSlotId | AI Monitoring Console |
 
 OCR 결과는 현재 SKU ID, 유통기한 텍스트, 수량 판독값이 확정되지 않았으므로 보류 데이터로 둡니다.
+
 

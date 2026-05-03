@@ -1,4 +1,4 @@
-# AURA 와이어프레임 기반 화면/데이터 설명서
+﻿# AURA 와이어프레임 기반 화면/데이터 설명서
 
 ## 1. 문서 목적
 
@@ -99,7 +99,7 @@ Dashboard
 Inventory
   - SKU
   - Zone
-Expiry Tracking
+Validity Tracking
 Alerts
   - Alert List
   - Alert Settings
@@ -112,7 +112,7 @@ Dashboard
 Inventory
   - SKU
   - Zone
-Expiry Tracking
+Validity Tracking
 Operational Stats
 Alerts
   - Alert List
@@ -608,7 +608,7 @@ SKU 목록에서 선택한 특정 SKU의 현재 상태와 변화 추이를 자�
 
 ### 화면 목적
 
-유통기한 또는 사용 가능 기간이 임박한 SKU를 확인하는 화면입니다.
+유통기한 또는 사용 가능 기간이 임박한 재고 묶음을 확인하는 화면입니다. 같은 SKU라도 Lot/Batch가 다르면 유통기한이 다를 수 있으므로, 이 화면의 목록은 장기적으로 `SKU + Lot/Batch + expiryDate` 단위로 해석합니다.
 
 ### 주요 화면 요소
 
@@ -630,15 +630,19 @@ SKU 목록에서 선택한 특정 SKU의 현재 상태와 변화 추이를 자�
 필요한 데이터:
 
 - SKU ID
+- Lot ID 또는 Batch ID
 - 상품명
 - 유통기한
 - D-day
+- 현재 수량
 - 위치
 - 상태
 
 기능:
 
-- 유통기한이 임박한 SKU를 D-day 기준으로 확인합니다.
+- 유통기한이 임박한 Lot/Batch를 D-day 기준으로 확인합니다.
+- 같은 SKU가 서로 다른 Lot/Batch와 유통기한을 가지면 목록에 여러 row로 표시될 수 있습니다.
+- SKU Detail에서 단일 유통기한을 보여주기보다, 가장 임박한 유통기한 또는 Lot/Batch별 상세 목록으로 drill-down하는 기준 화면입니다.
 
 #### OCR / 분석 결과 후보
 
@@ -1259,5 +1263,6 @@ AI Monitoring Console에서 필요한 값:
 | Operational Stats | 최신 화면 반영 필요 | 운영 관리자 전용 분석/요청/판단 화면으로 정리 |
 | AI Monitoring | 최신 화면 반영 필요 | 장비 원시 상태와 시스템 로그 중심으로 정리 |
 | OCR 결과 | SKU/수량/유통기한 판독값 미확정 | 분석 서버 응답 확정 전까지 보류 |
+
 
 

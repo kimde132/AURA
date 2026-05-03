@@ -12,14 +12,19 @@
 
 - 페이지 레이아웃은 사용자 권한별로 구상합니다.
 - 왼쪽 사이드바는 큰 업무 분류를 먼저 보여주고, 하위 메뉴로 실제 페이지를 둡니다.
-- `재고 > SKU별`은 Inventory로 연결합니다.
-- `재고 > ZONE별`은 Zone Detail로 연결합니다.
-- `알림 > Alerts`는 조치가 필요한 알림 리스트로 연결합니다.
-- `알림 > 알림 설정`은 재고 부족, 유통기한, 장비 이상, 이상 행동 기준 설정으로 연결합니다.
+- `Inventory > SKU List`는 SKU 재고 목록으로 연결합니다.
+- `Inventory > Zone Detail`은 Zone / Section 기반 공간 상태 화면으로 연결합니다.
+- `Alerts > Alert List`는 조치가 필요한 알림 리스트로 연결합니다.
+- `Alerts > Alert Settings`는 재고 부족, 유통기한, 장비 이상, 이상 행동 기준 설정으로 연결합니다.
 - Inventory는 SKU ID 순서의 재고 리스트가 1차 목표입니다.
 - SKU row를 클릭하면 별도 상세 화면 또는 상세 창으로 이동하고, 그 안에서 trend chart를 확인합니다.
 - Zone Detail은 Zone / Section 단위의 2D 공간 상태 중심입니다. Section이 현재 최소 공간 단위이며, Section 내부 하위 단위 단위는 1차 기준에서 제외합니다.
 - 재고 이벤트는 Inventory 또는 Zone Detail에서 조회하고, 조치가 필요한 이벤트만 Alerts에서 처리합니다.
+- 노란색 상단 영역에는 현재 페이지 Heading을 반복하지 않고, 데이터 Scope 선택 정보와 우측 유틸리티만 둡니다.
+- 각 페이지의 실제 제목은 본문 첫 영역에 굵은 검은색 텍스트로 표시합니다.
+  - 예: `Zone Status Overview`, `SKU List`, `Alert List`, `Operational Stats`
+- 좌측 navbar의 active 상태는 현재 메뉴 위치를 나타내고, 상단 breadcrumb는 현재 데이터 접근 Scope를 나타냅니다.
+- 리스트 페이지의 기본 pagination은 10개 row 기준으로 시작합니다. 전체 개수는 `Showing 1 to 10 of {totalCount} results`처럼 표시합니다.
 
 ## 3. 왼쪽 메뉴 구조
 
@@ -28,31 +33,36 @@
 ```text
 현장 재고 관리자 Sidebar
 ├─ Dashboard
-├─ 재고
-│  ├─ SKU별
-│  └─ ZONE별
-├─ Expiry Tracking / FEFO
-└─ 알림
-   ├─ Alerts
-   └─ 알림 설정
+├─ Inventory
+│  ├─ SKU List
+│  └─ Zone Detail
+├─ Validity Tracking
+└─ Alerts
+   ├─ Alert List
+   └─ Alert Settings
 
 재고 운영 관리자 Sidebar
 ├─ Dashboard
-├─ 재고
-│  ├─ SKU별
-│  └─ ZONE별
-├─ Expiry Tracking / FEFO
+├─ Inventory
+│  ├─ SKU List
+│  └─ Zone Detail
+├─ Validity Tracking
 ├─ Operational Stats
-└─ 알림
-   ├─ Alerts
-   └─ 알림 설정
+├─ Alerts
+   ├─ Alert List
+   └─ Alert Settings
+└─ User Management
+
+Super Admin Sidebar
+├─ User Management
+└─ Company Management
 
 AI / 시스템 모니터링 담당자 Sidebar
 ├─ AI / System Performance
 └─ System Logs
 ```
 
-`SKU별`과 `ZONE별`은 Inventory 내부 탭이 아닙니다. 사이드바에서 같은 `재고` 그룹 아래에 묶이는 별도 메뉴입니다.
+`SKU List`와 `Zone Detail`은 Inventory 내부 탭이 아닙니다. 사이드바에서 같은 `Inventory` 그룹 아래에 묶이는 별도 메뉴입니다.
 
 ## 4. 사용자별 Layout Scope
 
@@ -61,12 +71,12 @@ AI / 시스템 모니터링 담당자 Sidebar
 ```text
 현장 재고 관리자
 ├─ Dashboard: 담당 창고 / 담당 Zone 기준 요약
-├─ 재고 > SKU별: 담당 창고 안에서 접근 가능한 Zone의 SKU 리스트
-├─ 재고 > ZONE별: 담당 창고 안에서 접근 가능한 Zone / Section 2D 상태
-├─ Expiry Tracking / FEFO: 담당 창고 안에서 접근 가능한 Zone의 유통기한 위험
-└─ 알림
-   ├─ Alerts: 담당 창고 안에서 접근 가능한 Zone의 조치 필요 알림
-   └─ 알림 설정: 본인 Scope의 기준 확인 또는 제한적 수정
+├─ Inventory > SKU List: 담당 창고 안에서 접근 가능한 Zone의 SKU 리스트
+├─ Inventory > Zone Detail: 담당 창고 안에서 접근 가능한 Zone / Section 2D 상태
+├─ Validity Tracking: 담당 창고 안에서 접근 가능한 Zone의 유통기한 위험과 FEFO 기준
+└─ Alerts
+   ├─ Alert List: 담당 창고 안에서 접근 가능한 Zone의 조치 필요 알림
+   └─ Alert Settings: 본인 Scope의 기준 확인 또는 제한적 수정
 ```
 
 현장 재고 관리자는 담당 창고가 1개 있으며, 그 창고 안의 Zone 권한은 전체일 수도 있고 일부일 수도 있습니다.
@@ -76,13 +86,14 @@ AI / 시스템 모니터링 담당자 Sidebar
 ```text
 재고 운영 관리자
 ├─ Dashboard: 고객사 / 지점 / 창고 / Zone Scope 요약
-├─ 재고 > SKU별: 여러 창고 또는 선택 창고의 SKU 리스트
-├─ 재고 > ZONE별: 창고 전체 또는 특정 Zone의 공간 상태
-├─ Expiry Tracking / FEFO: 여러 창고 또는 선택 Scope의 유통기한 위험
+├─ Inventory > SKU List: 여러 창고 또는 선택 창고의 SKU 리스트
+├─ Inventory > Zone Detail: 창고 전체 또는 특정 Zone의 공간 상태
+├─ Validity Tracking: 여러 창고 또는 선택 Scope의 유통기한 위험과 FEFO 기준
 ├─ Operational Stats: 운영 판단과 요청 검토
-└─ 알림
-   ├─ Alerts: 현장 알림과 미처리/조치 지연 감독
-   └─ 알림 설정: 창고/Zone/SKU별 알림 기준 관리
+├─ Alerts
+   ├─ Alert List: 현장 알림과 미처리/조치 지연 감독
+   └─ Alert Settings: 창고/Zone/SKU별 알림 기준 관리
+└─ User Management: 본인 Scope 이하의 현장 관리자 초대와 권한 부여
 ```
 
 재고 운영 관리자는 할당된 고객사 안에서 여러 창고를 볼 수 있습니다. 창고 기준 전체 현황을 볼 수도 있고, 특정 창고의 특정 Zone까지 내려가서 확인할 수도 있습니다.
@@ -109,13 +120,13 @@ Dashboard
 │  ├─ Validity
 │  └─ Capacity
 ├─ 하단 좌측: Inbound / Outbound Top SKU
-│  └─ 재고 > SKU별로 이동
+│  └─ Inventory > SKU List로 이동
 ├─ 하단 중앙: Validity Top List
-│  └─ Expiry Tracking / FEFO로 이동
+│  └─ Validity Tracking / FEFO로 이동
 ├─ 하단 우측: Stock Watchlist
 │  └─ 기준 재고 미달 SKU와 Capacity 위험 항목 확인
 └─ 보조 영역: Zone Summary / 반복 위험 요약
-   ├─ 재고 > ZONE별로 이동
+   ├─ Inventory > Zone Detail로 이동
    └─ Operational Stats로 이동
 ```
 
@@ -163,7 +174,7 @@ Stock Watchlist
    └─ 14 below target
 ```
 
-## 6. Inventory: 재고 > SKU별
+## 6. Inventory: SKU List
 
 Inventory는 SKU 리스트 화면입니다. 1차 와이어프레임은 SKU ID 순서의 목록을 우선으로 하며, 상단 요약 카드는 기본 구성에서 제외합니다.
 
@@ -202,7 +213,7 @@ SKU checkbox 선택
 
 `위치 보기 → Zone Detail` 연결은 1차 구현에서 필수로 두지 않습니다. 나중에 SKU의 실제 배치 위치 확인이 중요해지면 상세 화면 안에 도입할 수 있는 확장 포인트로 둡니다.
 
-## 7. Zone Detail: 재고 > ZONE별
+## 7. Inventory: Zone Detail
 
 Zone Detail은 특정 창고 또는 Zone 안의 공간 기반 재고 상태를 보는 화면입니다. 1차 화면에서는 2D Layout 자체에 최소 정보만 보여주고, Section을 클릭했을 때 상세 화면 또는 상세 창으로 들어가는 방식이 우선입니다.
 
@@ -232,17 +243,19 @@ Zone Detail
 
 1차 구현은 3D가 아니라 2D 렌더링을 기준으로 합니다. 가장 작은 클릭 단위는 Section이며, Zone 안에 여러 Section을 보여줍니다. 각 Section은 실제 배치와 화면 좌표를 연결하기 위해 `x`, `y`, `width`, `height`를 가질 수 있습니다. Section 내부 하위 단위 단위의 내부 좌표는 현재 제공 데이터가 아니므로 화면에서 실제 위치처럼 표현하지 않습니다.
 
-## 8. Expiry Tracking / FEFO
+## 8. Validity Tracking / FEFO
 
-Expiry Tracking / FEFO도 1차 와이어프레임에서는 요약 카드보다 리스트 중심으로 구성합니다.
+Validity Tracking / FEFO도 1차 와이어프레임에서는 요약 카드보다 리스트 중심으로 구성합니다. 유통기한은 SKU 단일 값이 아니라 Lot/Batch에 귀속되는 값으로 보며, 같은 SKU라도 Lot/Batch가 다르면 서로 다른 유통기한 row로 표시될 수 있습니다.
 
 ```text
-Expiry Tracking / FEFO
+Validity Tracking / FEFO
 ├─ 상단: Scope / 기간 / 위험 기준 필터
 ├─ 중앙: 유통기한 임박 리스트
 │  ├─ SKU ID
+│  ├─ Lot ID 또는 Batch ID
 │  ├─ 상품명
 │  ├─ 유통기한 / D-day
+│  ├─ 현재 수량
 │  ├─ 위치 요약
 │  ├─ OCR 확인 상태 후보
 │  └─ 처리 상태
@@ -258,7 +271,7 @@ Expiry Tracking / FEFO
 
 현재 장비 FastAPI 기준으로 확정된 것은 촬영 JPEG입니다. 업체 공유 분석 서버 응답 기준으로는 이미지 업로드 후 현재 스캔 상태와 다음 이동 지시값을 받을 수 있습니다. 1차 화면에서는 이 값을 판독 진행 상태로 활용할 수 있고, SKU ID, 날짜 텍스트, 수량, crop image, confidence는 실제 응답 확정 후 UI 반영 범위를 정합니다.
 
-## 9. Alerts: 알림 > Alerts
+## 9. Alerts: Alert List
 
 ```text
 Alerts
@@ -306,12 +319,12 @@ Priority
 └─ critical
 ```
 
-## 10. 알림 설정: 알림 > 알림 설정
+## 10. Alerts: Alert Settings
 
-알림 설정은 Alerts와 같은 `알림` 그룹 아래에 둡니다. 재고 부족 기준은 SKU마다 다르기 때문에 전체 공통값만 두지 않고, SKU별 안전 재고 / 위험 재고 기준을 우선 설정할 수 있어야 합니다.
+Alert Settings는 Alerts와 같은 그룹 아래에 둡니다. 재고 부족 기준은 SKU마다 다르기 때문에 전체 공통값만 두지 않고, SKU별 안전 재고 / 위험 재고 기준을 우선 설정할 수 있어야 합니다.
 
 ```text
-알림 설정
+Alert Settings
 ├─ 상단: Scope / 창고 / Zone / SKU 검색
 ├─ 중앙: 알림 기준 리스트
 │  ├─ SKU ID
@@ -429,6 +442,64 @@ System Logs
 
 System Logs는 모니터링 담당자의 원인 분석 화면입니다. 운영 관리자의 Alerts와 같은 원천 사건을 공유할 수 있지만, 직접 연결을 필수로 두지 않습니다.
 
+## 14. Auth / Account
+
+Auth와 Account 화면은 재고 업무 화면과 별도로 서비스 진입과 계정 확인을 담당합니다.
+
+### 00-1 Login
+
+기존 `src-v1` 로그인 화면 구조를 재사용하되, 로고와 서비스명은 현재 버전의 `AURA` 기준으로 교체합니다.
+
+```text
+Login
+├─ AURA 로고 / 서비스명
+├─ 이메일 입력
+├─ 비밀번호 입력
+├─ 로그인 버튼
+└─ 관리자에게 재설정 요청 버튼
+```
+
+- 공개 회원가입 버튼은 두지 않습니다.
+- 로그인 ID는 이메일을 기준으로 합니다.
+- 계정은 Super Admin 또는 재고 운영 관리자가 초대/생성합니다.
+
+### 00-2 Password Reset Request
+
+MVP의 비밀번호 찾기는 이메일 재설정 링크 발송이 아니라 관리자 재설정 요청 팝업으로 처리합니다. 로그인 화면에서 `관리자에게 재설정 요청` 버튼을 누르면 이메일 입력 팝업이 열립니다.
+
+```text
+Password Reset Request Modal
+├─ 이메일 입력
+├─ 관리자에게 재설정 요청 버튼
+└─ 요청 후 관리자 처리 안내 문구
+```
+
+Post-MVP에서는 이메일 기반 비밀번호 재설정 링크 발송으로 확장할 수 있습니다.
+
+### 00-3 First Login Setup
+
+MVP에서는 사용하지 않습니다. 운영자가 임시 비밀번호를 전달하고, 사용자는 로그인 후 `09_account_profile`의 비밀번호 변경으로 처리합니다. 초대 링크에서 사용자가 직접 비밀번호를 설정하는 방식은 Post-MVP 후보로 둡니다.
+
+### 09 Account Profile
+
+좌측 하단 사용자 영역을 클릭하면 이동하는 공통 계정 설정 화면입니다.
+
+```text
+Account Profile
+├─ 기본 정보
+│  ├─ 이름
+│  ├─ 이메일
+│  ├─ 역할
+│  └─ 접근 Scope
+├─ 계정 보안
+│  └─ 비밀번호 변경 버튼
+└─ 개인 설정 후보
+   ├─ 언어
+   └─ 테마
+```
+
+역할과 접근 Scope는 사용자가 직접 수정하지 않고 읽기 전용으로 표시합니다. 권한 변경은 `User Management`에서 처리합니다.
+
 ## 최신 와이어프레임 반영 보완
 
 ### Capacity / Target Qty
@@ -524,4 +595,3 @@ AI Monitoring Console
 ```
 
 재고 관리자는 조치가 필요한 Alert만 보고, 모니터링 담당자는 원시 장비 상태와 시스템 로그를 봅니다.
-

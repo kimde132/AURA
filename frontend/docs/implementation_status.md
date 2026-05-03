@@ -22,7 +22,7 @@
 |---|---|---|---|---|---|---|---|
 | Dashboard | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
 | Inventory | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
-| Expiry Tracking / FEFO | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
+| Validity Tracking / FEFO | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
 | Zone Detail | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
 | Alerts | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
 | Operational Stats | page_feature_outline, page_layout_outline, page_data_requirements | 미확인 | 미확인 | 미확인 | 미확인 | 미확인 | 추후 점검 |
@@ -43,3 +43,4 @@
 `page_data_requirements_checklist.md`는 요구사항명세서 F-ID가 설계 문서에 반영되었는지 확인하는 문서입니다.
 
 이 문서는 실제 프론트엔드 코드 구현 여부를 확인하는 문서입니다. 두 문서는 목적이 다르므로 분리해서 관리합니다.
+

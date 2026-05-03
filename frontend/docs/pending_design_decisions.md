@@ -24,7 +24,9 @@
 현재 wireframe에는 재고 업무 중심 화면만 있으며, 서비스 진입과 계정 관리 화면이 빠져 있습니다.
 
 - [ ] 로그인 페이지 설계
-- [ ] 비밀번호 찾기 또는 계정 복구가 필요한지 확인
+- [x] MVP 비밀번호 찾기는 관리자 재설정 요청 팝업으로 처리
+- [x] MVP에서는 초대 수락 후 별도 비밀번호 설정 페이지를 사용하지 않음
+- [ ] 내 정보 / 계정 설정 페이지 설계
 - [ ] 계정 초대 페이지 설계
 - [ ] 사용자 권한 부여 페이지 설계
 - [ ] 좌측 하단 사용자 영역 클릭 시 이동할 개인정보 설정 페이지 설계
@@ -38,25 +40,105 @@
 
 결정 필요:
 
-- 계정 초대/권한 부여를 Super Admin 전용으로 둘지
-- 재고 운영 관리자가 일부 사용자 초대 권한을 가질 수 있는지
+- 공개 회원가입은 두지 않습니다. B2B 시스템이므로 Super Admin 또는 재고 운영 관리자가 계정을 초대/생성하고, 사용자는 발급된 계정을 기반으로 로그인합니다.
+- 로그인 ID는 이메일을 권장합니다. 초대, 비밀번호 재설정, 사용자 식별이 모두 이메일 중심으로 연결되기 때문입니다.
+- 로그인 화면은 기존 `src-v1` 로그인 화면 구조를 재사용하되, 로고와 서비스명은 현재 버전의 `AURA` 기준으로 교체합니다.
+- 최초 로그인은 운영자가 임시 비밀번호를 전달하는 방식으로 시작합니다. 사용자는 로그인 후 `09_account_profile`에서 비밀번호를 변경할 수 있습니다.
+- MVP의 비밀번호 찾기는 이메일 재설정 링크 발송이 아니라 `관리자에게 재설정 요청` 방식으로 둡니다.
+  - 로그인 화면의 `비밀번호 찾기` 또는 `관리자에게 재설정 요청` 버튼을 누르면 이메일 입력 팝업이 열립니다.
+  - 사용자는 이메일만 입력하고 재설정 요청을 보냅니다.
+  - 실제 임시 비밀번호 발급 또는 비밀번호 초기화는 관리자 처리로 둡니다.
+  - Post-MVP에서 이메일 기반 비밀번호 재설정 링크 발송으로 확장합니다.
+- 내 정보 / 계정 설정 페이지에는 이름, 이메일, 역할, 접근 Scope, 비밀번호 변경 버튼을 기본으로 둡니다.
+- 계정 초대/권한 부여는 Super Admin과 재고 운영 관리자가 모두 사용할 수 있음
+- 재고 운영 관리자는 본인에게 할당된 Scope 이하에 대해서만 현장 재고 관리자를 초대하거나 권한을 부여할 수 있음
+- Super Admin은 현장 재고 관리자와 재고 운영 관리자 모두에게 자유롭게 권한을 부여할 수 있음
+- Super Admin에게 재고 운영 관리자가 보는 운영 화면까지 동일하게 열어줄지는 후순위 기능으로 둠
+  - 권장 방향: 기본은 User Management / Company Management 중심
+  - 추후 필요 시 `View as Operator` 방식으로 특정 고객사/창고 Scope를 선택해 운영 화면을 미리보기
 - 개인정보 설정 페이지를 공통 페이지로 둘지, 역할별로 일부 정보만 다르게 보여줄지
+
+v2 기준 페이지 번호 체계:
+
+```text
+00_auth
+├─ 00-1_login
+├─ 00-2_password_reset
+└─ 00-3_first_login_setup (Post-MVP 후보 / MVP 제외)
+
+01_dashboard
+├─ 01-1_dashboard_field_manager
+└─ 01-2_dashboard_ops_manager
+
+02_inventory_sku
+├─ 02-1_sku_list
+├─ 02-2_sku_detail
+└─ 02-3_refill_request_modal
+
+03_zone
+├─ 03-1_zone_overview_all_zones
+├─ 03-2_zone_detail_selected_zone
+└─ 03-3_section_detail
+
+04_validity_tracking
+
+05_alert_list
+
+06_alert_settings
+
+07_operational_stats
+
+08_ai_monitoring_console
+
+09_account_profile
+
+10_user_management
+├─ 10-1_user_list
+├─ 10-2_invite_user
+├─ 10-3_user_detail
+└─ 10-4_permission_assignment
+
+11_company_management
+├─ 11-1_company_list
+├─ 11-2_company_scope_management
+└─ 11-3_operator_assignment
+```
+
+번호 체계 해석:
+
+- v2 번호 체계는 모든 권한의 화면을 합친 전체 페이지 카탈로그입니다.
+- 실제 사용자가 열람할 수 있는 페이지는 `role_based_ia.md`의 역할과 Scope 기준에 따라 달라집니다.
+- 따라서 문서에는 00-11번 화면을 모두 나열하되, 현장 재고 관리자, 재고 운영 관리자, Super Admin, AI/시스템 모니터링 담당자가 실제로 보는 메뉴와 페이지 구성은 서로 다릅니다.
+- V1 문서는 화면을 일괄 나열하는 성격이 강했지만, 현재 docs 기준은 IA와 권한 구조를 함께 적용하여 사용자별 접근 가능 화면을 분리해서 봅니다.
+
+번호 기준:
+
+- 완전히 다른 업무 목적 또는 다른 URL/route는 새 번호를 부여합니다.
+- 같은 페이지에서 필터, Scope, 선택 상태만 바뀌는 경우는 `04-1`, `04-2`처럼 하위 번호를 사용합니다.
+- 모달, 우측 패널, 선택 상세는 독립 라우트가 아니라면 하위 번호로 둡니다.
+- Alert Settings는 Alert List와 목적이 다르므로 별도 페이지로 봅니다.
+- 왼쪽 메뉴바에서 클릭해 진입하는 화면은 주요 페이지 번호로 둡니다.
+- 좌측 하단 사용자 정보 클릭으로 진입하는 화면은 `09_account_profile`로 분리합니다.
+- 재고 운영 관리자 메뉴에는 `User Management`가 추가됩니다.
+- Super Admin 메뉴는 `User Management`와 `Company Management` 두 개를 기본으로 둡니다.
 
 ### 2.2 Heading / 현재 위치 표시 방식
 
 일부 화면에는 상단 Heading 또는 breadcrumb가 현재 위치를 반복해서 표시합니다. 좌측 navbar에서 이미 현재 메뉴가 색상으로 표시되므로, 중복 표기가 될 수 있습니다.
 
-- [ ] 각 페이지에서 상단 Heading을 유지할지 제거할지 결정
+- [x] 노란색 상단 영역의 Heading은 제거
 - [ ] 좌측 navbar의 active 상태만으로 현재 위치를 충분히 알 수 있는지 확인
-- [ ] breadcrumb는 데이터 Scope 표시용으로만 사용할지 결정
+- [x] breadcrumb는 데이터 Scope 표시와 선택용으로만 사용
   - 예: `DHL > Singapore > Warehouse 1 > Zone A`
+- [x] 화면 제목은 노란색 상단 영역 아래 본문 첫 영역에서 굵은 검은색 텍스트로 표시
 - [ ] 화면 제목과 메뉴 active 표시가 중복되는 페이지 정리
 
 권장 방향:
 
 - 메뉴 위치는 좌측 navbar active 상태로 표시합니다.
-- 상단 breadcrumb는 “현재 데이터 접근 범위”를 보여주는 용도로 유지합니다.
-- 화면 제목은 필요한 페이지에서만 사용하고, 메뉴명과 완전히 중복되는 제목은 축소하거나 제거합니다.
+- 상단 노란색 영역에는 서비스/페이지 Heading을 반복하지 않고, `DHL > Singapore > Warehouse 1 > Zone A` 같은 Scope 선택 정보와 우측 유틸리티만 둡니다.
+- 본문에는 `Zone Status Overview`, `SKU List`, `Alert List`처럼 해당 화면의 업무 목적을 나타내는 굵은 검은색 페이지명을 둡니다.
+- 화면 제목은 메뉴명을 그대로 반복하기보다 사용자가 현재 수행하는 작업을 구체적으로 설명합니다.
 
 ### 2.3 메뉴 표기명 재정리
 
@@ -64,43 +146,65 @@
 
 - [ ] 최종 메뉴명 목록 확정
 - [ ] 좌측 메뉴명과 상단 화면 제목의 관계 확정
-- [ ] `Inventory > SKU`, `Inventory > Zone` 구조 유지 여부 확정
-- [ ] `Expiry Tracking`과 `Validity Tracking` 중 최종 명칭 확정
+- [x] `Inventory > SKU List`, `Inventory > Zone Detail` 구조로 확정
+- [x] `Expiry Tracking` 대신 `Validity Tracking`으로 최종 명칭 확정
 - [ ] `Operational Stats`의 한국어/영어 표기 확정
-- [ ] `Alerts`, `Alert List`, `Alert Settings` 표기 통일
+- [x] 메뉴명은 `Alerts`로 통일하고, 하위 화면은 `Alert List`, `Alert Settings`로 구분
 
 권장 방향:
 
 - 좌측 메뉴는 업무 단위 중심으로 유지합니다.
 - 화면 제목은 사용자가 현재 수행하는 작업을 더 구체적으로 나타냅니다.
 - `baseline`이라는 단어는 화면에 노출하지 않고, 화면에서는 `Target Qty`, `Capacity`, `Below target`, `Refill needed`를 사용합니다.
+- 재고 하위 메뉴는 `SKU List`와 `Zone Detail`로 표기합니다.
+- 유통기한/FEFO 메뉴는 `Validity Tracking`으로 표기합니다.
+- 알림 메뉴는 `Alerts`로 표기합니다.
 
 ### 2.4 SKU Detail의 유통기한 데이터 구조
 
 SKU 상세 페이지에서 유통기한은 단일 값으로 볼 수 없습니다. 같은 SKU라도 입고 배치, lot, section에 따라 유통기한이 다를 수 있습니다.
 
-- [ ] SKU Detail에서 단일 `expiryDate` 표시 제거 또는 의미 변경
-- [ ] SKU별 유통기한을 lot/batch 단위 목록으로 표시할지 결정
-- [ ] SKU Detail에서 보여줄 유통기한 요약 기준 확정
-  - 가장 임박한 유통기한
-  - D-30 이내 수량
-  - D-7 이내 수량
-  - lot별 유통기한 목록
-- [ ] Validity Tracking 페이지와 SKU Detail의 유통기한 데이터 관계 정의
+현재 도입 기준:
+
+- SKU ID는 상품 식별자입니다. 같은 상품명/규격이면 생산일이나 입고일이 달라도 같은 SKU ID를 가집니다.
+- Lot 번호 또는 Batch ID는 동일 생산/입고 묶음을 구분하는 단위입니다.
+- 유통기한은 SKU 단독 속성이 아니라 특정 Lot/Batch에 귀속되는 속성입니다.
+- 따라서 `[SKU ID] + [Lot/Batch ID]`가 결정되면 해당 묶음의 유통기한이 하나로 확정됩니다.
+- 같은 SKU라도 여러 Lot/Batch가 존재하면 서로 다른 유통기한을 가질 수 있습니다.
+- FEFO는 SKU ID로 출고 대상 상품을 찾은 뒤, 해당 SKU의 Lot/Batch 목록을 유통기한이 빠른 순서로 정렬하여 가장 먼저 만료되는 묶음부터 출고하는 방식입니다.
+
+현재 반영 방향:
+
+- [x] SKU Detail에서 단일 `expiryDate`를 확정값처럼 표시하지 않음
+- [x] SKU별 유통기한은 Lot/Batch 단위 목록 또는 Validity Tracking drill-down에서 확인하는 방향으로 정의
+- [x] SKU Detail에는 `nearest expiry`, `D-30 이내 수량`, `D-7 이내 수량`, `lot별 유통기한 목록` 중 요약값을 표시할 수 있음
+- [x] Validity Tracking은 SKU 단일 row가 아니라 SKU + Lot/Batch 기준의 유통기한 위험 목록으로 해석
+
+남은 확인:
+
+- [ ] Lot 번호를 입고 시점에 직접 생성할지, 외부 시스템/바코드에서 받을지 결정
+- [ ] Lot/Batch 단위 수량을 Section과 어떻게 연결할지 결정
+- [ ] OCR 또는 분석 서버가 SKU ID, Lot 번호, 유통기한 텍스트를 직접 내려줄 수 있는지 확인
+- [ ] FEFO 위반 이벤트의 저장 필드 확정
+  - expectedLotId
+  - pickedLotId
+  - expectedExpiryDate
+  - pickedExpiryDate
+  - violationAt
 
 권장 방향:
 
 - SKU Detail에는 “nearest expiry” 또는 “validity summary”를 표시합니다.
 - 상세 유통기한 목록은 Validity Tracking으로 drill-down합니다.
-- 백엔드 데이터는 SKU 단일 필드가 아니라 `expiryLots[]` 또는 `validityItems[]` 형태를 고려합니다.
+- 백엔드 데이터는 SKU 단일 필드가 아니라 `expiryLots[]`, `validityItems[]`, `batchItems[]` 형태를 고려합니다.
 
 ### 2.5 SKU List 페이지네이션 기준
 
 SKU List 하단 pagination의 기준이 명확하지 않습니다.
 
-- [ ] 한 페이지당 기본 row 수 확정
+- [x] 한 페이지당 기본 row 수는 10개로 시작
   - 예: 10개, 20개, 50개
-- [ ] 사용자가 page size를 변경할 수 있는지 결정
+- [ ] 사용자가 page size를 20개/50개로 변경할 수 있는지 결정
 - [ ] 현재 페이지, 전체 페이지 수, 전체 SKU 수 표시 방식 확정
 - [ ] `Showing 1 to 10 of 128 results`의 기준 데이터 확정
 - [ ] backend API 요청 파라미터 확정
@@ -115,6 +219,7 @@ SKU List 하단 pagination의 기준이 명확하지 않습니다.
 - 기본 page size는 10개로 시작합니다.
 - 전체 개수는 backend에서 `totalCount`로 내려줍니다.
 - 프론트는 `Showing {start} to {end} of {totalCount} results` 형태로 표시합니다.
+- 정렬은 SKU ID 순, 상태값 순, 수량 기준, 최신 업데이트 순을 우선 후보로 둡니다.
 
 ### 2.6 List 필터링 / 정렬 / 검색 기준
 

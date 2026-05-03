@@ -283,3 +283,6 @@ tmp/
 ### Claude Code ###
 .claude/
 backend/venv/
+
+# Local agent working notes
+frontend/docs/bk_agent_working.md

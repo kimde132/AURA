@@ -197,7 +197,8 @@ SKU 기준 재고 목록 화면입니다.
 
 | 데이터 그룹 | 필드 | 설명 |
 |---|---|---|
-| SKU 기본 | `skuId`, `displayName`, `category`, `supplier`, `uom`, `batchNo`, `expiryDate` | SKU 상세 정보 |
+| SKU 기본 | `skuId`, `displayName`, `category`, `supplier`, `uom` | SKU 자체의 상세 정보. 유통기한은 SKU 단일 필드가 아니라 Lot/Batch 단위 데이터에서 확인 |
+| SKU Validity 요약 | `nearestExpiryDate`, `expiryRiskCount`, `d30Qty`, `d7Qty`, `validityItems[]` | 같은 SKU 안의 Lot/Batch별 유통기한 목록을 요약 |
 | 현재 상태 | `currentQty`, `baselineQty`, `shortageQty`, `status`, `lastUpdatedAt` | 현재 재고 및 기준 재고 대비 상태 |
 | 위치 | `warehouseId`, `zoneId`, `zoneName`, `sectionId`, `sectionName`, `locationLabel` | SKU가 배치된 위치 |
 | 추이 그래프 | `period`, `qtySeries` | 일자별 수량 변화 |
@@ -335,7 +336,8 @@ Section 내부 수량 시각화 = Quantity visualization only
 
 | 데이터 그룹 | 필드 | 설명 |
 |---|---|---|
-| Validity 목록 | `skuId`, `displayName`, `expiryDate`, `dDay`, `zoneId`, `sectionId`, `status` | 유통기한 임박 목록 |
+| Validity 목록 | `skuId`, `lotId`, `batchId`, `displayName`, `expiryDate`, `dDay`, `currentQty`, `zoneId`, `sectionId`, `status` | SKU + Lot/Batch 기준 유통기한 임박 목록 |
+| Batch / Lot 정보 | `skuId`, `lotId`, `batchId`, `receivedAt`, `expiryDate`, `currentQty` | 같은 SKU 안에서 유통기한이 다른 재고 묶음 |
 | 필터 | `baseDays`, `status`, `zoneId`, `searchQuery` | 조회 조건 |
 | 판독 후보 | `imageId`, `originalImageUrl`, `detectedText`, `detectedSku`, `detectedQty` | 추후 OCR 결과가 확정되면 사용 |
 | 분석 서버 응답 | `scan_id`, `mode`, `next_action`, `next_action_mm`, `reason`, `target_slot_id`, `read_success_count`, `read_fail_count` | 현재 업체 응답 기준 확정 가능한 값 |

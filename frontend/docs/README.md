@@ -17,6 +17,51 @@
 | [pending_design_decisions.md](./pending_design_decisions.md) | 임시 설계 기준 확인 문서 | 아직 팀/멘토링에서 확정해야 하는 기준 |
 | [implementation_status.md](./implementation_status.md) | 프론트엔드 구현 현황 점검 | 실제 코드 구현, Mock 데이터, API 연동 상태 |
 
+## v2 페이지 번호 체계
+
+v2 번호 체계는 모든 권한의 화면을 합친 전체 페이지 카탈로그입니다. 실제 사용자가 열람할 수 있는 페이지는 `role_based_ia.md`의 역할과 Scope 기준에 따라 달라집니다.
+
+```text
+00_auth
+├─ 00-1_login
+├─ 00-2_password_reset
+└─ 00-3_first_login_setup (Post-MVP 후보 / MVP 제외)
+
+01_dashboard
+├─ 01-1_dashboard_field_manager
+└─ 01-2_dashboard_ops_manager
+
+02_inventory_sku
+├─ 02-1_sku_list
+├─ 02-2_sku_detail
+└─ 02-3_refill_request_modal
+
+03_zone
+├─ 03-1_zone_overview_all_zones
+├─ 03-2_zone_detail_selected_zone
+└─ 03-3_section_detail
+
+04_validity_tracking
+05_alert_list
+06_alert_settings
+07_operational_stats
+08_ai_monitoring_console
+09_account_profile
+
+10_user_management
+├─ 10-1_user_list
+├─ 10-2_invite_user
+├─ 10-3_user_detail
+└─ 10-4_permission_assignment
+
+11_company_management
+├─ 11-1_company_list
+├─ 11-2_company_scope_management
+└─ 11-3_operator_assignment
+```
+
+현장 재고 관리자, 재고 운영 관리자, Super Admin, AI/시스템 모니터링 담당자는 같은 전체 카탈로그 안에서도 서로 다른 메뉴와 페이지를 봅니다. 번호는 Figma/wireframe 정리용 기준이고, 실제 노출 범위는 IA 문서를 우선합니다.
+
 ## 문서 읽는 순서
 
 1. `role_based_ia.md`에서 권한별 메뉴와 접근 범위를 먼저 확인합니다.
