@@ -14,7 +14,7 @@ from config.calibration_loader import load_calibration, save_calibration  # noqa
 from utils.logger import log  # noqa: E402
 
 
-CAMERA_INDEX = 1
+CAMERA_INDEX = 0
 WINDOW_NAME = "ROI / Section Calibration"
 BUTTON_HEIGHT = 48
 BUTTONS = {

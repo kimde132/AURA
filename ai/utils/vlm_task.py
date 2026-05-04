@@ -45,6 +45,13 @@ def vlm_worker(vlm_model, vlm_processor, result_dir):
         except Exception as e:
             print(f"[VLM] Error during worker processing: {e}")
         finally:
+            # [FIX] VLM 추론 후 GPU 메모리(VRAM) 누수 방지를 위한 캐시 정리
+            import torch
+            import gc
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+            
             vlm_queue.task_done()
 
 def run_vlm_analysis(vlm_model, vlm_processor, video_path, person_id, result_dir):
