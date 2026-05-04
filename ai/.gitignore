@@ -219,3 +219,6 @@ build/
 # IDE
 .vscode/
 .idea/
+
+recordings/*
+results/*

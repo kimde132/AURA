@@ -402,12 +402,13 @@ class AIPipeline:
                         f"이유=손 뻗기 모션 section={motion_trigger_result['target_section_id']}"
                     )
 
-        # [VLM 통합] 활성 상태인 경우 프레임 기록
-        if self.recorder and self.roi_state in {"inside", "approach_confirmed"}:
-            self.recorder.add_frame(frame)
-
+        # 가이드라인(ROI 및 섹션 Grid) 먼저 그리기
         self.roi_checker.draw_roi(frame)
         self.section_manager.draw_sections(frame)
+
+        # [VLM 통합] 가이드라인이 포함된 프레임을 녹화 (단, 사람 박스는 제외하여 시야 방해 최소화)
+        if self.recorder and self.roi_state in {"inside", "approach_confirmed"}:
+            self.recorder.add_frame(frame)
         self._draw_detection(frame, primary_detection, dwell_time, overlap_ratio)
 
         total_duration = time.perf_counter() - total_start
