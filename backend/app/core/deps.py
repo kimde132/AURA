@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import AsyncIterator
 
 from fastapi import Depends, HTTPException, Request, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.security import verify_token
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=True)
+http_bearer = HTTPBearer(auto_error=True)
 
 
 def get_mongo_db(request: Request) -> AsyncIOMotorDatabase:
@@ -57,7 +57,8 @@ def get_redis(request: Request) -> Redis:
     return client
 
 
-async def get_current_user(token: str = Depends(oauth2_scheme)) -> dict:
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(http_bearer)) -> dict:
+    token = credentials.credentials
     """JWT 검증 후 payload(사용자 정보) 반환. 실패 시 401."""
     try:
         payload = verify_token(token)
