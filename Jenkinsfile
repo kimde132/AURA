@@ -44,9 +44,13 @@ pipeline {
                 sh '''
                     mkdir -p /home/ubuntu/app/mosquitto
                     mkdir -p /home/ubuntu/app/nginx
+                    mkdir -p /home/ubuntu/app/prometheus
+                    mkdir -p /home/ubuntu/app/grafana/provisioning
                     cp ${WORKSPACE}/infra/mosquitto/mosquitto.conf /home/ubuntu/app/mosquitto/mosquitto.conf
                     cp ${WORKSPACE}/infra/nginx/default.conf /home/ubuntu/app/nginx/default.conf
-                    docker compose -f ${WORKSPACE}/docker-compose.yml up -d
+                    cp ${WORKSPACE}/infra/prometheus/prometheus.yml /home/ubuntu/app/prometheus/prometheus.yml
+                    cp -r ${WORKSPACE}/infra/grafana/provisioning/. /home/ubuntu/app/grafana/provisioning/
+                    docker compose -f ${WORKSPACE}/docker-compose.yml up -d --no-recreate
                 '''
             }
         }

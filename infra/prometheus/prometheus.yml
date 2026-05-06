@@ -1,0 +1,28 @@
+# infra/prometheus/prometheus.yml
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Backend API 메트릭
+  - job_name: "backend"
+    static_configs:
+      - targets: ["backend:8000"]
+    metrics_path: "/metrics"
+
+  # MongoDB exporter (추후 mongo-exporter 컨테이너 추가 시 활성화)
+  # - job_name: "mongodb"
+  #   static_configs:
+  #     - targets: ["mongo-exporter:9216"]
+
+  # Redis exporter (추후 redis-exporter 컨테이너 추가 시 활성화)
+  # - job_name: "redis"
+  #   static_configs:
+  #     - targets: ["redis-exporter:9121"]
+
+  # Pushgateway — On-Premise (Motion Inference PC, Device Control API) 메트릭 수집
+  - job_name: "pushgateway"
+    honor_labels: true
+    static_configs:
+      - targets: ["pushgateway:9091"]
