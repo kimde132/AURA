@@ -63,16 +63,7 @@ services:
       - app-network
     restart: unless-stopped
     healthcheck:
-      test: |
-        mongosh --quiet --eval "
-          try {
-            rs.status();
-            quit(0);
-          } catch(e) {
-            rs.initiate();
-            quit(0);
-          }
-        "
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
       interval: 10s
       timeout: 10s
       retries: 5
