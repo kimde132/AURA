@@ -1,0 +1,126 @@
+"""관리자 도메인 Request/Response 모델."""
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel
+
+
+UserRole = Literal["super_admin", "ops_manager", "field_manager", "ai_monitor"]
+
+
+# ---------- GET /admin/users ----------
+
+class AdminUserItem(BaseModel):
+    user_id: str
+    username: str
+    email: str
+    role: UserRole
+    is_active: bool
+    last_login_at: datetime | None = None
+    created_at: datetime
+
+
+class AdminUsersResponse(BaseModel):
+    items: list[AdminUserItem]
+
+
+# ---------- POST /admin/users ----------
+
+class CreateUserRequest(BaseModel):
+    username: str
+    email: str
+    role: UserRole
+    site_id: str
+
+
+class CreateUserResponse(BaseModel):
+    user_id: str
+    username: str
+    temporary_password: str
+
+
+# ---------- PATCH /admin/users/{user_id} ----------
+
+class UpdateUserRequest(BaseModel):
+    email: str | None = None
+    is_active: bool | None = None
+
+
+# ---------- GET /admin/users/{user_id}/permissions ----------
+
+class ZonePermission(BaseModel):
+    zone_id: str
+    zone_name: str
+
+
+class UserPermissionsResponse(BaseModel):
+    user_id: str
+    zone_permissions: list[ZonePermission]
+
+
+# ---------- POST /admin/users/{user_id}/permissions ----------
+
+class GrantZonePermissionsRequest(BaseModel):
+    zone_ids: list[str]
+
+
+# ---------- GET /admin/skus ----------
+
+class SkuItem(BaseModel):
+    sku_id: str
+    sku_code: str
+    sku_name: str
+    category: str | None = None
+    unit: str | None = None
+    width_mm: float | None = None
+    depth_mm: float | None = None
+    height_mm: float | None = None
+    safety_stock: int
+    is_active: bool
+
+
+class SkusResponse(BaseModel):
+    items: list[SkuItem]
+    total_count: int
+
+
+# ---------- POST /admin/skus ----------
+
+class CreateSkuRequest(BaseModel):
+    sku_code: str
+    sku_name: str
+    category: str | None = None
+    unit: str | None = None
+    width_mm: float | None = None
+    depth_mm: float | None = None
+    height_mm: float | None = None
+    safety_stock: int = 0
+
+
+class CreateSkuResponse(BaseModel):
+    sku_id: str
+    sku_name: str
+
+
+# ---------- GET /admin/capacity-settings ----------
+
+class CapacitySettingItem(BaseModel):
+    sku_id: str
+    sku_name: str
+    slot_id: str | None = None
+    capacity: int
+    updated_at: datetime
+
+
+class CapacitySettingsResponse(BaseModel):
+    items: list[CapacitySettingItem]
+
+
+# ---------- PATCH /admin/capacity-settings ----------
+
+class UpdateCapacityRequest(BaseModel):
+    sku_id: str
+    slot_id: str | None = None
+    capacity: int

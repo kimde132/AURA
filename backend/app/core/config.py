@@ -21,14 +21,14 @@ class Settings(BaseSettings):
     MONGO_INITDB_ROOT_PASSWORD: str = "changeme"
     MONGODB_HOST: str = "localhost"          # docker 배포 시 "mongodb"로 오버라이드
     MONGODB_PORT: int = 27017
-    MONGODB_DATABASE: str = "inventory"
+    MONGODB_DATABASE: str = "aura"
 
     # MySQL - docker-compose의 MYSQL_* 변수와 공유
     MYSQL_USER: str = "root"
     MYSQL_ROOT_PASSWORD: str = "changeme"
     MYSQL_HOST: str = "localhost"            # docker 배포 시 "mysql"로 오버라이드
     MYSQL_PORT: int = 3306
-    MYSQL_DATABASE: str = "inventory"
+    MYSQL_DATABASE: str = "aura"
 
     # Redis
     REDIS_HOST: str = "localhost"            # docker 배포 시 "redis"로 오버라이드

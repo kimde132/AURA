@@ -12,8 +12,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.v1.router import api_router
+from app.core import database
 from app.core.config import settings
-from app.infrastructure.database import mongodb, mysql, redis
 
 logger = logging.getLogger(__name__)
 
@@ -22,24 +22,24 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     # 인프라 연결 - 개별 실패가 앱 부팅을 막지 않도록 각각 격리
     for name, connector in (
-        ("MongoDB", mongodb.connect),
-        ("MySQL", mysql.connect),
-        ("Redis", redis.connect),
+        ("MongoDB", database.connect_mongo),
+        ("MySQL", database.connect_mysql),
+        ("Redis", database.connect_redis),
     ):
         try:
-            await connector()
+            await connector(app)
         except Exception as exc:  # noqa: BLE001 - 부팅 단계에서는 모든 예외를 흡수
             logger.warning("%s 연결 실패 (앱은 계속 기동): %s", name, exc)
 
     yield
 
     for name, disconnector in (
-        ("MongoDB", mongodb.disconnect),
-        ("MySQL", mysql.disconnect),
-        ("Redis", redis.disconnect),
+        ("MongoDB", database.disconnect_mongo),
+        ("MySQL", database.disconnect_mysql),
+        ("Redis", database.disconnect_redis),
     ):
         try:
-            await disconnector()
+            await disconnector(app)
         except Exception as exc:  # noqa: BLE001
             logger.warning("%s 연결 해제 실패: %s", name, exc)
 

@@ -1,0 +1,57 @@
+"""인증 API."""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.deps import get_current_user, get_mysql_session
+from app.models.common import SuccessResponse
+from app.repositories.admin_repo import AdminRepository
+from app.services.auth_service import AuthService
+
+router = APIRouter()
+
+
+class LoginRequest(BaseModel):
+    username: str
+    password: str
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
+
+
+@router.post("/login", response_model=SuccessResponse)
+async def login(req: LoginRequest, session: AsyncSession = Depends(get_mysql_session)):
+    service = AuthService(AdminRepository(session))
+    try:
+        data = await service.login(req.username, req.password)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
+@router.post("/logout", response_model=SuccessResponse)
+async def logout(
+    user: dict = Depends(get_current_user),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    service = AuthService(AdminRepository(session))
+    await service.logout(user["sub"])
+    return SuccessResponse(data=None)
+
+
+@router.patch("/password", response_model=SuccessResponse)
+async def change_password(
+    req: ChangePasswordRequest,
+    user: dict = Depends(get_current_user),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    service = AuthService(AdminRepository(session))
+    try:
+        await service.change_password(user["sub"], req.current_password, req.new_password)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    return SuccessResponse(data=None)

@@ -1,0 +1,93 @@
+"""관리자 도메인 Repository 인터페이스."""
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from typing import Any
+
+
+class AdminRepositoryInterface(ABC):
+    # ===== users =====
+
+    @abstractmethod
+    async def find_users(self, site_id: str) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def get_user_by_id(self, user_id: str) -> dict[str, Any] | None: ...
+
+    @abstractmethod
+    async def get_user_by_username(self, username: str) -> dict[str, Any] | None: ...
+
+    @abstractmethod
+    async def insert_user(self, user: dict[str, Any]) -> None: ...
+
+    @abstractmethod
+    async def update_user(self, user_id: str, fields: dict[str, Any]) -> int: ...
+
+    @abstractmethod
+    async def update_user_password(
+        self, user_id: str, password_hash: str, is_first_login: bool
+    ) -> int: ...
+
+    @abstractmethod
+    async def update_last_login(self, user_id: str) -> None: ...
+
+    # ===== zone_permissions =====
+
+    @abstractmethod
+    async def find_user_zone_permissions(self, user_id: str) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def insert_zone_permission(
+        self, user_id: str, zone_id: str, granted_by: str
+    ) -> None: ...
+
+    @abstractmethod
+    async def delete_zone_permission(self, user_id: str, zone_id: str) -> int: ...
+
+    # ===== skus =====
+
+    @abstractmethod
+    async def find_skus(
+        self, site_id: str, keyword: str | None = None, skip: int = 0, limit: int = 20
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def count_skus(self, site_id: str, keyword: str | None = None) -> int: ...
+
+    @abstractmethod
+    async def insert_sku(self, sku: dict[str, Any]) -> None: ...
+
+    @abstractmethod
+    async def update_sku(self, sku_id: str, fields: dict[str, Any]) -> int: ...
+
+    # ===== capacity_settings =====
+
+    @abstractmethod
+    async def find_capacity_settings(
+        self, site_id: str, sku_id: str | None = None
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def upsert_capacity(
+        self,
+        site_id: str,
+        sku_id: str,
+        slot_id: str | None,
+        capacity: int,
+        updated_by: str,
+    ) -> None: ...
+
+    # ===== alert_settings =====
+
+    @abstractmethod
+    async def find_alert_settings(self, site_id: str) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def update_alert_setting(
+        self,
+        site_id: str,
+        alert_type: str,
+        threshold_value: int,
+        is_active: bool,
+        updated_by: str,
+    ) -> int: ...
