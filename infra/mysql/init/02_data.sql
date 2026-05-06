@@ -1,0 +1,110 @@
+-- ============================================================
+-- AURA MySQL 초기 데이터
+-- 개발/테스트 환경용 가상 데이터
+-- ============================================================
+
+USE aura;
+
+-- ============================================================
+-- 1. sites — 현장 1개 (병원 창고)
+-- ============================================================
+INSERT INTO sites (site_id, site_name, address, timezone, is_active)
+VALUES (
+  'site-001',
+  'AURA 병원 창고',
+  '서울특별시 강남구 테헤란로 123',
+  'Asia/Seoul',
+  TRUE
+);
+
+-- ============================================================
+-- 2. zones — Zone 2개
+-- ============================================================
+INSERT INTO zones (zone_id, site_id, zone_name, description, is_active)
+VALUES
+  ('zone-A', 'site-001', 'Zone A', '의약품 보관 구역 A', TRUE),
+  ('zone-B', 'site-001', 'Zone B', '의약품 보관 구역 B', TRUE);
+
+-- ============================================================
+-- 3. sections — 각 Zone당 2개
+-- ============================================================
+INSERT INTO sections (section_id, zone_id, site_id, section_name, description, is_active)
+VALUES
+  ('sec-A1', 'zone-A', 'site-001', 'SEC-A1', 'Zone A 1번 섹션', TRUE),
+  ('sec-A2', 'zone-A', 'site-001', 'SEC-A2', 'Zone A 2번 섹션', TRUE),
+  ('sec-B1', 'zone-B', 'site-001', 'SEC-B1', 'Zone B 1번 섹션', TRUE),
+  ('sec-B2', 'zone-B', 'site-001', 'SEC-B2', 'Zone B 2번 섹션', TRUE);
+
+-- ============================================================
+-- 4. slots — 각 Section당 3개 (섹션당 최대 3 SKU 규칙 기준)
+-- ============================================================
+INSERT INTO slots (slot_id, section_id, zone_id, site_id, slot_name, position_x, position_y, is_active)
+VALUES
+  -- sec-A1
+  ('slot-A1-1', 'sec-A1', 'zone-A', 'site-001', 'A1-1', 1, 1, TRUE),
+  ('slot-A1-2', 'sec-A1', 'zone-A', 'site-001', 'A1-2', 2, 1, TRUE),
+  ('slot-A1-3', 'sec-A1', 'zone-A', 'site-001', 'A1-3', 3, 1, TRUE),
+  -- sec-A2
+  ('slot-A2-1', 'sec-A2', 'zone-A', 'site-001', 'A2-1', 1, 1, TRUE),
+  ('slot-A2-2', 'sec-A2', 'zone-A', 'site-001', 'A2-2', 2, 1, TRUE),
+  ('slot-A2-3', 'sec-A2', 'zone-A', 'site-001', 'A2-3', 3, 1, TRUE),
+  -- sec-B1
+  ('slot-B1-1', 'sec-B1', 'zone-B', 'site-001', 'B1-1', 1, 1, TRUE),
+  ('slot-B1-2', 'sec-B1', 'zone-B', 'site-001', 'B1-2', 2, 1, TRUE),
+  ('slot-B1-3', 'sec-B1', 'zone-B', 'site-001', 'B1-3', 3, 1, TRUE),
+  -- sec-B2
+  ('slot-B2-1', 'sec-B2', 'zone-B', 'site-001', 'B2-1', 1, 1, TRUE),
+  ('slot-B2-2', 'sec-B2', 'zone-B', 'site-001', 'B2-2', 2, 1, TRUE),
+  ('slot-B2-3', 'sec-B2', 'zone-B', 'site-001', 'B2-3', 3, 1, TRUE);
+
+-- ============================================================
+-- 5. skus — 가상 약품 마스터 6종
+-- ============================================================
+INSERT INTO skus (sku_id, site_id, sku_code, sku_name, category, unit, width_mm, depth_mm, height_mm, safety_stock, is_active)
+VALUES
+  ('sku-001', 'site-001', '8801234567001', '아스피린 500mg',     '해열진통제', '정', 60.0, 40.0, 20.0, 5,  TRUE),
+  ('sku-002', 'site-001', '8801234567002', '타이레놀 500mg',     '해열진통제', '정', 55.0, 38.0, 18.0, 5,  TRUE),
+  ('sku-003', 'site-001', '8801234567003', '이부프로펜 200mg',   '소염진통제', '정', 58.0, 42.0, 22.0, 5,  TRUE),
+  ('sku-004', 'site-001', '8801234567004', '아목시실린 250mg',   '항생제',     '캡슐', 50.0, 35.0, 25.0, 3, TRUE),
+  ('sku-005', 'site-001', '8801234567005', '오메프라졸 20mg',    '위장약',     '캡슐', 52.0, 36.0, 24.0, 3, TRUE),
+  ('sku-006', 'site-001', '8801234567006', '세티리진 10mg',      '항히스타민', '정', 48.0, 32.0, 16.0, 5,  TRUE);
+
+-- ============================================================
+-- 6. users — 슈퍼어드민 계정
+-- password: Admin1234! (bcrypt hash)
+-- ============================================================
+INSERT INTO users (user_id, site_id, username, email, password_hash, role, is_active, is_first_login)
+VALUES (
+  'user-001',
+  'site-001',
+  'admin',
+  'admin@aura.com',
+  '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/HS.iK8S',
+  'super_admin',
+  TRUE,
+  TRUE
+);
+
+-- ============================================================
+-- 7. alert_settings — 기본 알림 임계값
+-- ============================================================
+INSERT INTO alert_settings (site_id, alert_type, threshold_value, threshold_unit, is_active, updated_by)
+VALUES
+  ('site-001', 'expiry_warning',   30, 'days',    TRUE, 'user-001'),
+  ('site-001', 'expiry_critical',   7, 'days',    TRUE, 'user-001'),
+  ('site-001', 'stock_shortage',    0, 'qty',     TRUE, 'user-001'),
+  ('site-001', 'stock_low',         2, 'qty',     TRUE, 'user-001'),
+  ('site-001', 'fps_low',          25, 'fps',     TRUE, 'user-001'),
+  ('site-001', 'ocr_accuracy_low', 80, 'percent', TRUE, 'user-001');
+
+-- ============================================================
+-- 8. capacity_settings — 기본 Capacity 설정
+-- ============================================================
+INSERT INTO capacity_settings (site_id, sku_id, slot_id, capacity, updated_by)
+VALUES
+  ('site-001', 'sku-001', NULL, 20, 'user-001'),
+  ('site-001', 'sku-002', NULL, 20, 'user-001'),
+  ('site-001', 'sku-003', NULL, 20, 'user-001'),
+  ('site-001', 'sku-004', NULL, 15, 'user-001'),
+  ('site-001', 'sku-005', NULL, 15, 'user-001'),
+  ('site-001', 'sku-006', NULL, 20, 'user-001');
