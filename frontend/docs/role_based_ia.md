@@ -101,7 +101,7 @@ AI / 시스템 모니터링 담당자
 
 왼쪽 사이드바에서는 `Inventory`라는 큰 분류 아래 `SKU List`와 `Zone Detail`을 둡니다. 단, 문서상 페이지 역할은 분리합니다. `SKU List`는 SKU 리스트 중심 화면이고, `Zone Detail`은 공간 기반 2D 구조도 화면입니다.
 
-`AI Monitoring Console`은 v2 기준 단일 페이지로, V1의 `AI / System Performance` + `Hardware Telemetry` + `Motion / Detection Monitoring` + `System Logs` + `Failure Review`를 5 패널 구조로 통합합니다.
+`AI Monitoring Console`은 v2 기준 단일 페이지로, V1의 `AI / System Performance` + `Hardware Telemetry` + `Motion / Detection Monitoring` + `System Logs` + `Failure Review`를 5 패널 구조로 통합합니다. 2026-05-06 결정으로 5 패널은 frontend가 직접 설계하지 않고 **Grafana 대시보드로 위임**합니다 (`pending §3.20`). frontend는 진입점만 책임지며, 진입 형태(외부 링크 / iframe / redirect)와 권한 게이트 위치는 `pending §2.20`에서 추적합니다.
 
 `Account Profile`은 모든 역할이 공통으로 좌측 하단 사용자 영역 클릭으로 진입하는 화면입니다. 역할 / 접근 Scope는 읽기 전용으로 표시되며, 권한 변경은 `User Management`에서 처리합니다.
 
@@ -147,7 +147,7 @@ AI / 시스템 모니터링 담당자
    │  ├─ 장비 이상 (device_issue)
    │  └─ 이상 행동 (abnormal_access)
    └─ 06 Alert Settings
-      ├─ Stock Thresholds (SKU별 Target Qty)
+      ├─ Stock Thresholds (SKU별 Standard Qty)
       └─ Alert Rules (Validity / Device / Abnormal Access on/off + 기준값)
 
 재고 운영 관리자
@@ -175,13 +175,14 @@ AI / 시스템 모니터링 담당자
    └─ 10-4 Permission Assignment (본인 Scope 이하)
 
 AI / 시스템 모니터링 담당자
-└─ 08 AI Monitoring Console (단일 페이지 / 5 패널 통합)
-   ├─ Camera / Device Status (cameraId, streamStatus, lastHeartbeat, fps, latencyMs)
-   ├─ Scan Progress (scanId, mode, scanStatus, target_slot_id, read_success_count, read_fail_count)
-   ├─ Plotter Position (xMm, yMm, zMm, currentSectionId, nextAction, nextActionMm, reason)
-   ├─ Performance & Telemetry (FPS / latency, CPU/GPU, MQTT, OCR confidence, detection accuracy)
-   ├─ Detection / Motion Events (eventId, detectedAction, confidence, snapshot, action_required)
-   └─ System Logs (timestamp, category, message, severity, stackTrace)
+└─ 08 AI Monitoring Console (Grafana 위임 — frontend는 진입점만)
+   └─ Grafana 대시보드에서 노출 (백엔드/SRE 협업, 데이터 소스 매핑은 `page_data_requirements.md` §11 참고)
+      ├─ Camera / Device Status
+      ├─ Scan Progress (scanId, mode, target_item_id, read_success_count, read_fail_count, items[])
+      ├─ Plotter Position
+      ├─ Performance & Telemetry
+      ├─ Detection / Motion Events
+      └─ System Logs
 
 슈퍼 어드민
 ├─ 10 User Management
@@ -239,14 +240,14 @@ Operational Stats는 재고 운영 관리자 전용에 가까운 운영 분석 �
 
 운영 관리자의 Alerts는 현장 재고 관리자의 알림을 포함합니다. 현장 담당자는 본인 담당 창고/Zone의 조치 필요 항목을 처리하고, 재고 운영 관리자는 전체 처리 상태와 미처리 위험을 감독합니다.
 
-08 AI Monitoring Console은 AI / 시스템 모니터링 담당자의 원인 분석 화면이며, 단일 페이지에 5개 패널(Camera / Scan Progress / Plotter / Performance & Telemetry / Detection & Motion Events / System Logs)을 통합합니다. 운영자에게는 조치해야 하는 결과 알림(Alerts)이 필요하고, 모니터링 담당자에게는 왜 문제가 생겼는지 추적할 수 있는 원본 로그가 필요합니다.
+08 AI Monitoring Console은 AI / 시스템 모니터링 담당자의 원인 분석 화면이며, 5 패널(Camera / Scan Progress / Plotter / Performance & Telemetry / Detection & Motion Events / System Logs)을 **Grafana 대시보드로 위임**합니다 (2026-05-06 결정, `pending §3.20`). 운영자에게는 조치해야 하는 결과 알림(Alerts)이 필요하고, 모니터링 담당자에게는 왜 문제가 생겼는지 추적할 수 있는 원본 로그가 필요합니다.
 
 ```text
-운영자 Alerts (05 Alert List)
+운영자 Alerts (05 Alert List, frontend)
 └─ 재고 부족, 유통기한 임박, 장비 이상, 이상 행동, 조치 필요 이벤트
 
-모니터링 담당자 AI Monitoring Console (08)
-└─ camera_id, model_version, confidence, latency, mqtt_timeout, server_error, stack trace, plotter 좌표, scan 카운트
+모니터링 담당자 AI Monitoring Console (08, Grafana)
+└─ camera_id, model_version, latency, mqtt_timeout, server_error, stack trace, plotter 좌표, scan_id, target_item_id, items[], read_success, read_method
 ```
 
 ### Account Profile
@@ -267,19 +268,13 @@ page_feature_outline.md
 └─ 페이지별 주요 기능, 사용자 액션, drill-down 흐름
 
 page_layout_outline.md
-└─ 페이지별 1차 레이아웃, 화면 영역, UI 블록
+└─ 페이지별 1차 레이아웃, 화면 영역, UI 블록 + 화면 이동 파라미터 (Stitch / Figma + 백엔드 공유 기준 단일 문서)
 
 page_data_requirements.md
-└─ 각 페이지에 필요한 데이터 필드, API/Mock 데이터 기준
-
-wireframe_data_specification.md
-└─ v2 페이지 번호 체계 기준 화면 목적 / UI 블록 / drill-down 의미 (백엔드 / 디자이너 공유용)
-
-data_specification.md
-└─ v2 페이지 번호 체계 기준 백엔드 전달용 데이터 그룹 / API 후보 / JSON 예시
+└─ 각 페이지 데이터 필드 + API 후보 + JSON 예시 (프론트 UI/UX 시선의 내부 카탈로그)
 
 metric_definitions.md
-└─ Capacity / Target Qty / 상태 판정 / 알림 기준 단일 소스
+└─ Capacity / Standard Qty / Safety Stock / 상태 판정 / 알림 기준 단일 소스
 
 page_data_requirements_checklist.md
 └─ 요구사항명세서 F-ID가 현재 어느 문서/페이지로 흡수됐는지 추적

@@ -2,36 +2,30 @@
 
 ## 1. 문서 목적
 
-이 문서는 현재 IA, wireframe, layout, 데이터 명세를 만들면서 아직 확정되지 않은 기준을 모아두는 작업용 체크리스트입니다.
+이 문서는 IA / wireframe / layout / 데이터 명세를 정리하면서 아직 확정되지 않은 항목을 모은 **작업용 TODO 로드맵**입니다.
 
-확정된 내용은 관련 기준 문서로 이동하고, 이 문서에서는 앞으로 해결해야 할 항목을 우선적으로 확인할 수 있도록 남은 항목을 먼저 둡니다.
+- §2 **미결정 항목**: 앞으로 결정해야 할 작업. 위에서 아래로 하나씩 합의해 나가는 체크리스트.
+- §3 **확정된 결정 사항 (이력)**: 이미 결정되어 관련 명세 문서로 반영된 항목. §2와 같은 번호 체계.
+- §4 **문서 반영 위치 표**: 어떤 결정이 어느 명세 문서에 들어갔는지 한눈에 보기 위한 인덱스.
 
 관련 문서:
 
 - `role_based_ia.md`: 권한, 메뉴, 접근 범위
 - `page_feature_outline.md`: 페이지 역할, 주요 기능, drill-down 흐름
 - `page_layout_outline.md`: 페이지별 1차 레이아웃과 UI 블록
-- `metric_definitions.md`: Capacity, Target Qty, 상태 기준, 알림 기준
+- `metric_definitions.md`: Capacity, Standard Qty, 상태 기준, 알림 기준
 - `page_data_requirements.md`: 페이지별 데이터 그룹과 Mock/API 기준
-- `wireframe_data_specification.md`: v2 페이지 번호 체계 기준 화면별 UI 블록과 drill-down 의미
-- `data_specification.md`: v2 페이지 번호 체계 기준 백엔드 전달용 데이터 그룹/API 후보 명세
 - `page_data_requirements_checklist.md`: 요구사항 F-ID 반영 위치 추적
 
-## 2. 남은 해결 항목
+> 2026-05-06: `wireframe_data_specification.md`는 `page_layout_outline.md`로, `data_specification.md`는 `page_data_requirements.md`로 통합됨. `implementation_status.md`는 코드 구현 진입 시점에 단계적으로 신규 작성. 본 문서의 이전 항목들이 통합 전 파일명을 참조할 수 있으니 새 위치로 매핑하여 읽으면 됨.
 
-### 2.1 추가 필요 페이지
+---
 
-기존 V1 wireframe에는 재고 업무 중심 화면만 있으며, 서비스 진입과 계정 관리 화면이 빠져 있습니다. v2 기준에서는 Auth, Account Profile, User Management, Company Management를 페이지 카탈로그에 추가합니다.
+## 2. 미결정 항목 (TODO 로드맵)
 
-> v2 페이지 카탈로그(00–11)와 번호 체계 해석은 `README.md` 및 `wireframe_data_specification.md`를 단일 기준으로 봅니다. 이 문서에서는 카탈로그 자체를 다시 적지 않고, 미확정 항목과 결정 사항만 추적합니다.
+### 2.1 추가 필요 페이지 — 와이어프레임 / 역할별 차이
 
-문서 카탈로그 등재 / 데이터 명세 반영 (현재 문서 기준):
-
-- [x] 00 Auth (Login / Password Reset Request / First Login Setup) 페이지 카탈로그 등재
-- [x] 09 Account Profile 페이지 카탈로그 등재
-- [x] 10 User Management (List / Invite / Detail / Permission Assignment) 페이지 카탈로그 등재
-- [x] 11 Company Management (List / Scope Management / Operator Assignment) 페이지 카탈로그 등재
-- [x] 카탈로그가 `page_feature_outline.md`, `page_layout_outline.md`, `page_data_requirements.md`, `wireframe_data_specification.md`, `data_specification.md`, `role_based_ia.md`, `README.md` 모두에 동일 골격으로 반영됨
+> 페이지 카탈로그 등재와 인증 흐름은 §3.1로 이동. 남은 작업은 실제 와이어프레임 산출과 역할별 분기 결정.
 
 실제 와이어프레임 (Stitch / Figma) 생성:
 
@@ -41,36 +35,15 @@
 - [ ] 10-1 User List, 10-2 Invite User, 10-3 User Detail, 10-4 Permission Assignment 와이어프레임
 - [ ] 11-1 Company List, 11-2 Scope Management, 11-3 Operator Assignment 와이어프레임
 
-확정된 결정 (재확인용):
-
-- [x] 공개 회원가입 없음. Super Admin 또는 재고 운영 관리자가 초대/생성
-- [x] 로그인 ID는 이메일 기준
-- [x] 로그인 화면은 기존 `src-v1` 구조를 재사용하되 로고/서비스명은 `AURA`
-- [x] MVP 최초 로그인: 운영자가 임시 비밀번호 전달 → 09 Account Profile에서 변경
-- [x] MVP 비밀번호 찾기: 관리자에게 재설정 요청 팝업
-- [x] MVP에서 초대 수락 후 별도 비밀번호 설정 페이지(`00-3 First Login Setup`)는 사용하지 않음 (Post-MVP)
-- [x] Post-MVP: 이메일 기반 비밀번호 재설정 링크
-- [x] 내 정보 / Account Profile 항목: 이름, 이메일, 역할, 접근 Scope, 비밀번호 변경, (Post-MVP) language/theme
-- [x] 계정 초대/권한 부여: Super Admin + 재고 운영 관리자
-- [x] 재고 운영 관리자: 본인 Scope 이하만 권한 부여 가능
-- [x] Super Admin: 현장/운영 관리자 모두 권한 부여 가능
-- [x] Super Admin의 운영 화면 직접 사용은 후순위, `View as Operator` 형태 검토
-
-미결정 항목:
+역할별 화면 분기:
 
 - [ ] Account Profile을 모든 역할이 동일하게 쓸지, 역할별로 일부 정보 표시 차이를 둘지
 - [ ] Dashboard 01-1 Field Manager / 01-2 Ops Manager를 별도 화면으로 분기할지, 같은 화면 + Scope만 차이로 처리할지 (현재 카탈로그상 분기되어 있음, 실 와이어프레임 시 결정)
 - [ ] 슈퍼 어드민의 `View as Operator` 도입 시점과 진입점 (Post-MVP 후보)
 
-### 2.2 Heading / 현재 위치 표시 방식
+### 2.2 Heading / 현재 위치 표시
 
-일부 화면에는 상단 Heading 또는 breadcrumb가 현재 위치를 반복해서 표시합니다. 좌측 navbar에서 이미 현재 메뉴가 색상으로 표시되므로, 중복 표기가 될 수 있습니다.
-
-- [x] 노란색 상단 영역의 Heading은 제거
 - [ ] 좌측 navbar의 active 상태만으로 현재 위치를 충분히 알 수 있는지 확인
-- [x] breadcrumb는 데이터 Scope 표시와 선택용으로만 사용
-  - 예: `DHL > Singapore > Warehouse 1 > Zone A`
-- [x] 화면 제목은 노란색 상단 영역 아래 본문 첫 영역에서 굵은 검은색 텍스트로 표시
 - [ ] 화면 제목과 메뉴 active 표시가 중복되는 페이지 정리
 
 권장 방향:
@@ -80,140 +53,52 @@
 - 본문에는 `Zone Status Overview`, `SKU List`, `Alert List`처럼 해당 화면의 업무 목적을 나타내는 굵은 검은색 페이지명을 둡니다.
 - 화면 제목은 메뉴명을 그대로 반복하기보다 사용자가 현재 수행하는 작업을 구체적으로 설명합니다.
 
-### 2.3 메뉴 표기명 재정리
+### 2.3 메뉴 표기명 잔여
 
-현재 메뉴명은 wireframe 생성 과정에서 `Inventory`, `Zone`, `Expiry Tracking`, `Validity`, `Operational Stats` 등이 섞여 있습니다.
-
-- [x] 최종 메뉴명 목록 확정 — `Dashboard / Inventory(SKU List, Zone Detail) / Validity Tracking / Operational Stats / Alerts(Alert List, Alert Settings) / AI Monitoring Console / Account Profile / User Management / Company Management` (bk_agent_working.md §4)
-- [x] 좌측 메뉴명과 상단 화면 제목의 관계 확정 — 메뉴명은 사이드바 active로, 본문 첫 영역에 굵은 페이지 제목 표시
-- [x] `Inventory > SKU List`, `Inventory > Zone Detail` 구조로 확정
-- [x] `Expiry Tracking` 대신 `Validity Tracking`으로 최종 명칭 확정
 - [ ] `Operational Stats`의 한국어/영어 표기 확정 (현재 영어 유지 후보)
-- [x] 메뉴명은 `Alerts`로 통일하고, 하위 화면은 `Alert List`, `Alert Settings`로 구분
-- [x] V1의 `AI / System Performance` + `System Logs` + `Hardware Telemetry` + `Motion / Detection Monitoring` + `Failure Review`는 v2의 단일 페이지 `AI Monitoring Console`(5 패널 통합)로 합침
+
+### 2.4 SKU / Batch / Slot — 잔여
+
+> 도메인 정의 / UI 결정 / 백엔드 연결 / OCR 입력 협의는 모두 §3.4 (2026-05-06 SSAFY 연동 PDF 기준)로 이동. 본 항목에는 잔여 미결정만 남김.
+
+> 기존에 있던 "AI Monitoring Console 분석 서버 원본 응답 패널 설계"는 §2.20 Grafana 위임 결정으로 폐기되었습니다.
+
+- (현재 잔여 항목 없음 — Lot/Batch 번호 생성 흐름은 §2.18 Post-MVP F-014 입고 등록과 연결)
 
 권장 방향:
 
-- 좌측 메뉴는 업무 단위 중심으로 유지합니다.
-- 화면 제목은 사용자가 현재 수행하는 작업을 더 구체적으로 나타냅니다.
-- `baseline`이라는 단어는 화면에 노출하지 않고, 화면에서는 `Target Qty`, `Capacity`, `Below target`, `Refill needed`를 사용합니다.
-- 재고 하위 메뉴는 `SKU List`와 `Zone Detail`로 표기합니다.
-- 유통기한/FEFO 메뉴는 `Validity Tracking`으로 표기합니다.
-- 알림 메뉴는 `Alerts`로 표기합니다.
-
-### 2.4 SKU Detail의 유통기한 데이터 구조
-
-SKU 상세 페이지에서 유통기한은 단일 값으로 볼 수 없습니다. 같은 SKU라도 입고 배치, lot, section에 따라 유통기한이 다를 수 있습니다.
-
-현재 도입 기준:
-
-- SKU ID는 상품 식별자입니다. 같은 상품명/규격이면 생산일이나 입고일이 달라도 같은 SKU ID를 가집니다.
-- Lot 번호 또는 Batch ID는 동일 생산/입고 묶음을 구분하는 단위입니다.
-- 유통기한은 SKU 단독 속성이 아니라 특정 Lot/Batch에 귀속되는 속성입니다.
-- 따라서 `[SKU ID] + [Lot/Batch ID]`가 결정되면 해당 묶음의 유통기한이 하나로 확정됩니다.
-- 같은 SKU라도 여러 Lot/Batch가 존재하면 서로 다른 유통기한을 가질 수 있습니다.
-- FEFO는 SKU ID로 출고 대상 상품을 찾은 뒤, 해당 SKU의 Lot/Batch 목록을 유통기한이 빠른 순서로 정렬하여 가장 먼저 만료되는 묶음부터 출고하는 방식입니다.
-
-현재 반영 방향:
-
-- [x] SKU Detail에서 단일 `expiryDate`를 확정값처럼 표시하지 않음
-- [x] SKU별 유통기한은 Lot/Batch 단위 목록 또는 Validity Tracking drill-down에서 확인하는 방향으로 정의
-- [x] SKU Detail에는 `nearest expiry`, `D-30 이내 수량`, `D-7 이내 수량`, `lot별 유통기한 목록` 중 요약값을 표시할 수 있음
-- [x] Validity Tracking은 SKU 단일 row가 아니라 SKU + Lot/Batch 기준의 유통기한 위험 목록으로 해석
-
-남은 확인:
-
-- [ ] Lot 번호를 입고 시점에 직접 생성할지, 외부 시스템/바코드에서 받을지 결정
-- [ ] Lot/Batch 단위 수량을 Section과 어떻게 연결할지 결정
-- [ ] OCR 또는 분석 서버가 SKU ID, Lot 번호, 유통기한 텍스트를 직접 내려줄 수 있는지 확인
-- [ ] FEFO 위반 이벤트의 저장 필드 확정
-  - expectedLotId
-  - pickedLotId
-  - expectedExpiryDate
-  - pickedExpiryDate
-  - violationAt
-
-권장 방향:
-
-- SKU Detail에는 “nearest expiry” 또는 “validity summary”를 표시합니다.
+- SKU Detail에는 "nearest expiry" 또는 "validity summary"를 표시합니다.
 - 상세 유통기한 목록은 Validity Tracking으로 drill-down합니다.
 - 백엔드 데이터는 SKU 단일 필드가 아니라 `expiryLots[]`, `validityItems[]`, `batchItems[]` 형태를 고려합니다.
 
-### 2.5 SKU List 페이지네이션 기준
+### 2.5 SKU List 페이지네이션 잔여
 
-SKU List 하단 pagination의 기준이 명확하지 않습니다.
-
-- [x] 한 페이지당 기본 row 수는 10개로 시작
-- [x] `Showing {start} to {end} of {totalCount} results` 표시 방식 (page_layout_outline.md §1)
-- [x] backend API 요청 파라미터 후보 정의 (`page`, `pageSize`, `totalCount`, `sortKey`, `searchQuery`, `statusFilter`) — data_specification.md §6
 - [ ] 사용자가 page size를 20/50으로 변경할 수 있는지 결정 (현재 10 고정 가정)
 - [ ] 정렬 기본값 / 정렬 옵션 (SKU ID 순, 상태값 순, 수량 순, 최신 업데이트 순 후보)
 
-권장 방향:
-
-- 기본 page size는 10개로 시작합니다.
-- 전체 개수는 backend에서 `totalCount`로 내려줍니다.
-- 프론트는 `Showing {start} to {end} of {totalCount} results` 형태로 표시합니다.
-- 정렬은 SKU ID 순, 상태값 순, 수량 기준, 최신 업데이트 순을 우선 후보로 둡니다.
-
 ### 2.6 List 필터링 / 정렬 / 검색 기준
 
-List 페이지의 필터링 기준과 검색 동작을 더 명확히 해야 합니다.
-
-- [ ] SKU List 필터 기준 확정
-  - status
-  - zone
-  - section
-  - category
-  - capacity 상태
-- [ ] Validity List 필터 기준 확정
-  - D-7
-  - D-30
-  - expired
-  - zone
-  - SKU
-- [ ] Alert List 필터 기준 확정
-  - type
-  - status
-  - priority
-  - location
-  - createdAt
-- [ ] 정렬 기준 확정
-  - SKU ID
-  - product name
-  - qty
-  - status
-  - createdAt
-  - priority
-- [ ] 검색 자동완성 범위 확정
-  - SKU ID
-  - product name
-  - display name
-  - location
-- [ ] Elastic Search 도입 범위 확인
-- [ ] Elastic Search가 MVP에 들어가는지, 추후 고도화인지 결정
+- [x] SKU List 필터 기준 확정 — `stockStatus`, `zone`, `category`, 검색어 중심. `section`은 기본 필터에서 제외하고 Zone / Section drill-down 또는 위치 상세에서 사용
+- [x] Validity List 필터 기준 확정 — D-7, D-30, expired, zone, SKU. 필요 시 row 상세에서 section 확인
+- [x] Alert List 필터 기준 확정 — type, alertStatus, priority, location, createdAt
+- [x] 정렬 기준 1차 확정 — SKU List: `stockStatus` 우선 + SKU ID / product name / currentQty / updatedAt. Alert List: `priority` + createdAt 우선
+- [x] 검색 자동완성 범위 1차 확정 — SKU ID, product name, display name, location. MVP는 일반 API 검색으로 시작
+- [x] Elastic Search 도입 범위 / MVP 포함 여부 결정 — MVP 제외, Post-MVP 검색 품질 고도화 후보
 
 권장 방향:
 
 - MVP에서는 일반 API 검색과 필터를 먼저 정의합니다.
-- Elastic Search는 검색 품질 고도화 항목으로 분리하되, 백엔드가 미리 인덱싱 가능성을 고려할 수 있도록 검색 대상 필드는 명시합니다.
+- Elasticsearch는 요구사항 명세의 로그/키워드 검색 고도화 후보와 연결됩니다. MVP에서는 MongoDB 텍스트 인덱스 또는 일반 API 검색으로 충분히 시작하고, Post-MVP에서 검색 품질, 자동완성, 로그 검색 범위가 커질 때 도입합니다.
 
 ### 2.7 선택박스 / Bulk Action 용도
-
-Inventory List의 선택박스는 `Request Refill` 버튼 활성화 용도로 이해됩니다. Validity List의 선택박스는 아직 용도가 불명확합니다.
 
 - [ ] Inventory SKU List 선택박스 동작 확정
   - 선택한 SKU가 있을 때만 `Request Refill` 활성화
   - 다중 SKU 발주 요청 가능 여부
 - [ ] Validity List 선택박스 용도 확정
-  - 일괄 확인 처리
-  - 일괄 폐기/출고 요청
-  - FEFO 대상 선택
-  - 단순 선택 제거
+  - 일괄 확인 처리 / 일괄 폐기·출고 요청 / FEFO 대상 선택 / 단순 선택 제거 중 택일
 - [ ] Alert List 선택박스 용도 확정
-  - 일괄 상태 변경
-  - 일괄 담당자 지정
-  - 일괄 완료 처리
+  - 일괄 상태 변경 / 일괄 담당자 지정 / 일괄 완료 처리
 - [ ] 각 리스트의 선택박스가 없다면 제거할 화면 확정
 
 권장 방향:
@@ -221,103 +106,109 @@ Inventory List의 선택박스는 `Request Refill` 버튼 활성화 용도로 �
 - 선택박스는 반드시 bulk action과 연결된 경우에만 유지합니다.
 - 단순 상세보기 목적이면 row click 또는 detail button을 사용합니다.
 
-### 2.8 Status 값 통일
+### 2.8 Status 값 통일 잔여
 
-현재 페이지별 status 표현이 섞여 있습니다. 특히 SKU, Zone, Section, Alert에서 상태값이 서로 다른 표현으로 나타납니다.
-
-- [ ] SKU 재고 상태값 확정
-  - `normal`
-  - `watch`
-  - `warning`
-  - `critical`
-  - `out_of_stock`
-- [ ] 화면 표시 문구 확정
-  - Normal
-  - Below target
-  - Needs review
-  - Refill needed
-  - Urgent refill
-- [ ] Zone/Section 상태값이 SKU 상태값을 어떻게 집계하는지 정의
-- [ ] Alert status와 stock status를 분리해서 정의
+- [x] Zone/Section 상태값이 SKU 상태값을 어떻게 집계하는지 정의 — 포함 SKU 중 가장 높은 위험 상태를 대표 상태로 사용 (`out_of_stock` > `critical` > `warning` > `watch` > `normal`). Overstock은 별도 축으로 분리해서 카운트
+- [x] Alert status와 stock status를 분리해서 정의
   - Alert status: `pending`, `in_process`, `completed`, `cancelled`
-  - Stock status: `normal`, `watch`, `warning`, `critical`, `out_of_stock`
-- [ ] 색상 기준 통일
-- [ ] 필터에서 사용하는 값과 화면 표시 문구 매핑 표 작성
+  - Stock status: `normal`, `watch`, `warning`, `critical`, `out_of_stock`, `overstock` (2026-05-06 추가)
+- [x] **Overstock 도입 결정 (2026-05-06)** — 클라이언트 PoC 협의 인용("스페이스가 돈", "넘친다라는 걸 알려줘야지", "0이 되는 게 제일 좋잖아요") 기반. Pharma WMS 표준 ±5% (`capacityRate > 1.05`)를 MVP 기본값으로 채택. `normal` 구간은 `0.95 ~ 1.05`로 좁아짐, `watch` 상한은 `0.95`로 정렬, `warning`(0.2~0.8) 변동 없음
+- [x] **MVP overstock 처리 = 시각 + 액션 차단**: SKU List / Detail에 Purple 배지 + `Above standard +N` 텍스트, Request Refill 버튼·checkbox 비활성화로 잘못된 보충 요청 차단. 별도 Alert 생성 안 함, Stock Watchlist에 노출 안 함 (02-1 SKU List 필터로 확인)
+- [x] **Overstock Alert 도입은 Post-MVP**: 알림은 그 자체로 의미가 아니라 "알림 → 운영 액션" 흐름이 필요. 운영자가 overstock 상황에서 취할 수 있는 행동(반품 / 폐기 / 이송 / 가격 조정 등)은 외부 시스템 연동 또는 별도 워크플로우 필요 → Post-MVP 시점에 알림 흐름과 운영 액션을 함께 재고
+- [x] **임계값 운영 설정 조정도 Post-MVP**: SKU별 / 카테고리별 임계값(±2% ~ ±15%) 조정 UI는 Alert Settings 확장으로 Post-MVP 도입
+- [x] Alert List 표시/보관 정책 1차 확정
+  - Dashboard / Stock Watchlist / SKU Detail의 `Refill needed` 문구는 조치가 필요한 현재 항목을 보여주는 표시 문구
+  - 사용자가 확인하거나 처리하면 해당 화면의 현재 조치 목록에서는 사라지거나 상태가 변경될 수 있음
+  - 단, Alert List에는 이력이 남아야 하며 `alertStatus`가 `completed` 또는 `cancelled`로 변경되어 조회 가능해야 함
+  - 즉 "화면에서 사라짐"은 삭제가 아니라 현재 미처리 목록에서 제외되는 의미
+- [x] 색상 기준 통일 — `normal` green, `watch` blue/gray, `warning` orange, `critical/out_of_stock` red. Alert `priority=critical`도 red 계열 강조
+- [x] 필터에서 사용하는 값과 화면 표시 문구 매핑 표 작성
 
 권장 방향:
 
 - 상태값의 기준은 `metric_definitions.md`에서 관리합니다.
 - 페이지별 문서에는 해당 상태값을 어디에 보여주는지만 적습니다.
+- 재고 상태, 유통기한 상태, Alert 처리 상태, Alert 우선순위는 서로 다른 필드로 분리합니다.
+- Alert List에서 `critical`은 우선순위/필터 값이고, 재고의 `critical`은 수량 상태입니다. UI에서는 혼선을 줄이기 위해 조치 문구를 `Refill needed`로 통일합니다.
 
-### 2.9 Capacity / Target Qty 표시 기준
+| 구분 | 내부값 | 화면 문구 | 의미 |
+|---|---|---|---|
+| 재고 상태 | `out_of_stock` | Refill needed | 현재 수량 0 |
+| 재고 상태 | `critical` | Refill needed | 기준 대비 20% 미만 |
+| 재고 상태 | `warning` | Low capacity | 기준 대비 20% 이상 80% 미만 |
+| 재고 상태 | `watch` | Below standard | 기준 대비 80% 이상 95% 미만 |
+| 재고 상태 | `normal` | Normal | 기준 수량 ±5% 이내 (95%~105%) |
+| 재고 상태 | `overstock` | Above standard | 기준 초과 (105% 초과). MVP는 Refill 비활성화, Alert는 Post-MVP |
+| Alert 처리 상태 | `pending`, `in_process`, `completed`, `cancelled` | Pending / In process / Completed / Cancelled | 알림 처리 흐름 |
+| Alert 우선순위 | `low`, `medium`, `high`, `critical` | Low / Medium / High / Critical | 업무 처리 긴급도 |
 
-메인 Dashboard의 Capacity 카드에서 적정 재고량 또는 목표 재고량을 어떻게 보여줄지 추가 정리가 필요합니다.
+### 2.9 Capacity / Standard Qty 표시 기준
 
-- [ ] `Capacity`의 최종 의미를 화면 기준으로 다시 점검
-- [ ] `Target Qty`와 `Capacity`의 관계를 사용자에게 어떻게 설명할지 결정
-- [ ] `baseline` 단어가 wireframe, layout 문서, 데이터 명세에 남아 있는지 재점검
-- [ ] 화면에서는 `baseline` 대신 아래 표현 사용
-  - Target Qty
-  - Below target
-  - Capacity
-  - Refill needed
-  - Urgent refill
-- [ ] Dashboard Capacity 카드 표시값 확정
-  - `76% vs target`
-  - `8 SKUs below target`
-  - `124 units short`
-- [ ] Capacity가 낮을 때 Alert 또는 Stock Watchlist에 어떻게 노출되는지 정의
-- [ ] `critical` 상태와 `Refill needed` 조치 문구의 관계를 실제 화면에 반영
+- [x] `Capacity`의 최종 의미를 화면 기준으로 다시 점검 — 물리적 적재율이 아니라 기준 수량 대비 현재 재고 상태
+- [x] `Standard Qty`와 `Capacity`의 관계를 사용자에게 어떻게 설명할지 결정 — `Standard Qty`는 기준 수량, `Capacity`는 그 기준 대비 현재 상태
+- [x] `baseline` 단어가 wireframe / layout 문서 / 데이터 명세에 남아 있는지 재점검 — 내부 계산 필드 `baselineQty`만 허용
+- [x] 화면에서는 `baseline` 대신 `Standard Qty / Capacity Standard / Below standard / Low capacity / Refill needed` 사용 검수
+- [x] Dashboard Capacity 카드 표시값 확정 — `76% vs standard`, `8 SKUs below standard`, `124 units short`
+- [x] Capacity가 낮을 때 Alert 또는 Stock Watchlist에 어떻게 노출되는지 정의 — Stock Watchlist에 우선 노출, `critical/out_of_stock`은 Alert priority `critical`로 승격 가능
+- [ ] **`inventory_snapshots` 기반 "이전 scan 대비 SKU별 변화량" Dashboard 표시 위치** — SSAFY 연동 PDF Section 22 권장 표시값(전체 변화량, SKU별 증가/감소량) 참고. Stock Watchlist 카드 / Inbound·Outbound 카드 / 별도 영역 중 어디에 둘지 결정
 
 권장 방향:
 
-- `Capacity`는 “Target Qty 대비 현재 재고 상태”로 유지합니다.
-- `Critical`은 내부 상태값/필터값입니다.
+- `Capacity`는 "Standard Qty 대비 현재 재고 상태"로 유지합니다.
+- `critical`은 재고 상태값일 때 기준 수량의 20% 미만, Alert 우선순위일 때 가장 높은 긴급도입니다.
 - `Refill needed`는 사용자에게 보여주는 조치 문구입니다.
 
-### 2.10 OCR / 분석 서버 판독 결과
+### 2.10 OCR / 분석 서버 응답 — UI 노출 정책 잔여
 
-현재 업체 측에서 공유된 분석 서버 응답은 이미지 업로드 후 현재 분석 단계와 다음 이동 지시값을 반환하는 형태입니다.
+> 응답 schema 자체와 SKU 매핑 책임 분리는 2026-05-06 SSAFY 연동 PDF로 확정 (§3.10 참고). 본 항목에는 화면 노출/표시 정책 잔여만 남김.
 
-```json
-{
-  "scan_id": 101,
-  "mode": "overview",
-  "next_action": "MOVE_LEFT",
-  "next_action_mm": 80,
-  "reason": "retry_target_is_on_left_side",
-  "target_slot_id": 2,
-  "read_success_count": 7,
-  "read_fail_count": 1
-}
-```
+- [x] **`read_method` (barcode / ocr) Validity Tracking row 노출 여부** — 기본 목록 컬럼에는 노출하지 않고 row 상세/보조 정보로 표시. `read_method`는 "이 Batch/Lot이 barcode로 읽혔는지 OCR로 읽혔는지"를 나타내는 추적 정보이며, 운영자가 매번 봐야 하는 기본 재고 컬럼은 아님
+- [x] **`UNKNOWN` (`sku_identified=false`) 항목 표시 정책**:
+  - SKU List 기본 목록에는 노출하지 않음
+  - Validity Tracking 기본 목록에는 SKU가 확정된 Batch/Lot만 노출
+  - `read_success=true & sku_identified=false`는 검토 대기 큐 후보로 관리하고, Post-MVP F-014 신규 상품 등록 흐름과 연결
+  - `read_success=false & sku_identified=false`는 UNKNOWN retry/보류 대상으로 보고 Grafana/관리자 보조 화면에서 확인
+- (보류) `confidence` 별도 도입 여부 — `read_success` + `sku_identified` 분리 관리로 §3.10에서 결정. 운영 중 추가 신뢰도 신호가 필요해지면 재검토
+- (보류) `slot_depth` — 백엔드 내부 처리 (Jetson에서 Cloud FastAPI로 직접 전송 가능성). frontend 화면 노출 없음
+- (보류) crop image, requiresReview — 분석 서버 응답에 명시되지 않음. frontend에서 우선 사용 안 함
 
-남은 확인:
+### 2.20 AI Monitoring Console = Grafana 위임 후속 작업
 
-- 슬롯별 `sku_id`를 받을 수 있는지
-- OCR로 읽은 유통기한 텍스트를 받을 수 있는지
-- 판독된 수량을 받을 수 있는지
-- 각 slot과 실제 Section의 매핑 기준
-- crop image, confidence, requiresReview 제공 여부
-- `target_slot_id`가 프론트의 Section/시각화 단위와 어떻게 연결되는지
+> AI / 시스템 모니터링 담당자 콘솔 (08)은 frontend가 직접 패널을 설계하지 않고 **Grafana로 위임**하기로 결정 (§3.20). 본 항목은 위임 결정에 따른 후속 작업.
 
-추후 가능한 확장 응답 예:
+- [ ] frontend 08 페이지 형태 결정 — **외부 링크**(별도 탭 새 창)로 둘지, **iframe 임베딩**으로 둘지, **권한 게이트만 거는 redirect**로 둘지
+- [ ] AI / 시스템 모니터링 담당자 외 다른 역할의 접근 차단 방식 — Grafana 자체 인증 / SSO / frontend 라우터 가드 중 어디서 처리할지
+- [ ] Grafana 데이터 소스 매핑 — Cloud FastAPI / MongoDB / 분석 서버 telemetry 중 무엇을 어떻게 노출할지 (백엔드 협업 항목, frontend는 진입점만 책임)
 
-```json
-{
-  "scan_id": 101,
-  "slot_results": [
-    {
-      "slot_id": 1,
-      "sku_id": "SKU-001",
-      "expiry_text": "2026-08-31",
-      "qty": 12,
-      "read_status": "success",
-      "fail_reason": null
-    }
-  ]
-}
-```
+### 2.21 카테고리 enum 인라인 정의 정리 (로그 형식)
+
+> `status` enum은 metric §5에서 단일 기준으로 정의되었지만, **그 외 카테고리 enum 필드들은 enum 값 목록이 명시되지 않은 채로 화면 곳곳에 등장**합니다. `eventType`/`alertType`처럼 **각 enum이 처음 등장하는 곳에 인라인 정의를 두는 패턴을 일관되게 적용**해야 합니다.
+>
+> 본 항목은 한 번에 정리하지 않고, **로그 형식으로 각 enum을 시점에 맞게 하나씩 정의**해 갑니다 (`status` 처리 흐름과 분리). 결정된 항목은 `[x]`로 표시하고 `metric_definitions.md` 또는 해당 페이지 섹션에 인라인 enum을 기록합니다.
+
+대상 enum 목록 (현재 추적):
+
+- [x] `status` (재고) — metric §5 단일 정의 (✅ 완료)
+- [x] `alertType` — data_req §8 line 311에 인라인 정의 (`stock_shortage / validity_risk / device_issue / abnormal_access`) (✅ 기존 반영)
+- [x] `alertStatus` (`pending / in_process / completed / cancelled`) — pending §3.8 매핑 표 + data_req §1 (✅ 기존 반영)
+- [x] `priority` (`low / medium / high / critical`) — pending §3.8 (✅ 기존 반영)
+- [x] `eventType` — data_req §6 line 223에 인라인 정의 (`inbound / outbound / count_change / picking / placing / abnormal`) (✅ 기존 반영)
+- [x] `read_success` / `sku_identified` — metric §9 + pending §3.10 (✅ 2026-05-06 결정)
+- [ ] **`reason` / `reasonCode` (Stock Watchlist)** — 1차 정의 (`below_standard / repeated_shortage / near_critical`) data_req §4에 인라인 추가됨. 추후 overstock 도입 시점에 별도 reason 필요 여부 재검토
+- [ ] **`issueType` (Cross-Zone Stock Watchlist)** — 후보 미정. data_req §6 Cross-Zone Watchlist에 인라인 정의 필요
+- [ ] **`signal` / `reasonCode` (Operational Stats Decision Candidate)** — 후보: `repeated_shortage / persistent_overstock / fefo_violation` 등. data_req §10에 인라인 정의 필요
+- [ ] **`violationType` (FEFO)** — 후보: `picked_later_expiry / expired_picked` 등. data_req §7에 인라인 정의 필요
+- [ ] **`detectedAction`** — 후보: `picking / placing / abnormal` (이미 §1 행동 enum과 겹침. 통합 여부 결정)
+- [ ] **`anomalyType`** (abnormal_access Alert 상세) — 후보 미정
+- [ ] **`scanStatus`** (Scan Result) — 후보 미정. AI Monitoring Console (Grafana) 영역
+- [ ] **`source`** (Section Events) — 후보: `analyzer / manual / external_api` 등
+- [ ] **`mode`** (분석 서버 응답) — 이미 SSAFY PDF에서 `overview / retry`로 확정. 인라인 명시 필요
+
+원칙:
+
+- 새 enum이 등장할 때마다 본 §2.21 항목에 추가하고 후보값 명시
+- 정의되면 `[x]`로 표시하고 인라인 정의 위치를 함께 기록
+- metric에 들어갈지 (도메인 공통) data_req에 들어갈지 (페이지 specific)는 enum의 사용 범위에 따라 결정. metric 후보: 여러 페이지에서 공통 사용. data_req 후보: 특정 페이지·필드에서만 사용
 
 ### 2.11 이미지 / Snapshot 저장 방식
 
@@ -337,19 +228,11 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - [ ] `x`, `y`, `width`, `height`를 API로 받을지
 - [ ] 1차 구현에서는 고정 레이아웃 config를 사용할지
 - [ ] Section 단위로 표시할 SKU ID, SKU 이름, 현재 수량, 상태 필드
-- [ ] Section Detail의 “Quantity visualization only” 표현 방식 확정
+- [ ] Section Detail의 "Quantity visualization only" 표현 방식 확정
 
 ### 2.13 재고 이벤트와 Alert 승격 기준
 
-재고 이벤트는 조회용 이력이고, 사용자의 확인이나 조치가 필요한 이벤트만 Alert로 승격합니다.
-
-현재 방향:
-
-- picking / placing / count change는 Section Detail의 이벤트 이력으로 표시
-- abnormal access / abnormal motion은 Alerts에 표시
-- stock shortage / validity risk / device issue는 Alerts에 표시
-
-남은 확인:
+> 현재 방향: picking / placing / count change는 Section Detail 이벤트 이력으로, abnormal access / abnormal motion / stock shortage / validity risk / device issue는 Alerts로 표시.
 
 - [ ] picking/placing 같은 일반 이벤트가 Alert로 승격되는 예외 조건
 - [ ] 재고 이벤트의 정확도와 신뢰도 표시 여부
@@ -357,70 +240,344 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 
 ### 2.14 Alert 상세 정책
 
-현재 Alert List는 type, description, location, status, priority, createdAt 중심으로 구성되어 있습니다.
-
 - [ ] 현장 재고 관리자와 재고 운영 관리자의 Alert 처리 권한을 동일하게 둘지
-- [ ] `pending`, `in_process`, `completed`, `cancelled` 상태 전환 규칙
-- [ ] `cancelled` 사용 기준
+- [x] `pending`, `in_process`, `completed`, `cancelled` 상태 전환 규칙 1차 확정 — `pending` → `in_process` → `completed`, 잘못 생성되었거나 처리 불필요로 판단된 경우 `cancelled`
+- [x] `cancelled` 사용 기준 1차 확정 — 오탐, 중복 Alert, 이미 다른 요청으로 처리 중인 항목, 운영자가 조치 불필요로 판정한 항목
 - [ ] Alert 상세에서 snapshot을 필수로 보여줄지
 - [ ] 처리 메모, 담당자, 처리 시간 필드가 필요한지
 
 ### 2.15 Refill / Request MVP 범위
 
-현재 발주 API 연동은 MVP에 포함하지 않고, 버튼과 placeholder 흐름만 둡니다.
+> 현재 발주 API 연동은 MVP에 포함하지 않고, 버튼과 placeholder 흐름만 둡니다.
 
-- [ ] `Request Refill`, `Generate Restock Ticket` 버튼 클릭 시 MVP에서 저장할 데이터가 있는지
+- [x] `Request Refill`, `Generate Restock Ticket` 버튼 클릭 시 MVP에서 저장할 데이터가 있는지 1차 확정 — `Request Refill`은 현장 요청 큐/Field Request 후보로 저장 가능, `Generate Restock Ticket` 또는 Operational Stats의 `발주하기`는 Post-MVP placeholder
 - [ ] 운영 관리자의 Field Requests를 1차 구현에서 실제 데이터로 둘지, 화면 placeholder로 둘지
-- [ ] 추후 발주 API 연동 시 필요한 요청 필드
+- [x] 추후 발주 API 연동 시 필요한 요청 필드 1차 메모 — `orderRequestId`, `skuId`, `requestedQty`, `reason`, `requestedBy`, `requestedAt`, `approvalStatus`, `externalOrderId`, `apiStatus`
 - [ ] 선택박스 기반 다중 요청과 단일 SKU 요청을 모두 지원할지
 
-### 2.16 v2 문서 동기화 잔여 점검
+### 2.16 v2 문서 동기화 잔여
 
-v2 기준 문서들이 서로 같은 골격을 보고 있는지 확인하기 위한 문서 동기화 항목입니다.
+- [ ] `page_data_requirements.md` 필드명 백엔드 합의 후 최종 고정
+- [ ] wireframe overview 산출물 (`AURA_wireframe_flow.pdf`, `aura_wireframe_overview_updated.docx`) v2 기준 재생성 필요 여부 결정
+- [ ] §4 반영 위치 표의 통합 전 파일명(`wireframe_data_specification.md`, `data_specification.md`) 행 단위 갱신은 일괄로 미루고, 신규 항목 추가 시점부터 새 파일명으로 기록
 
-- [x] 화면 표시 용어에서 `baseline` 검수 — 화면 노출 위치는 모두 `Target Qty`, `Below target`, `Capacity`, `Refill needed`로 정리. 내부 계산은 `baselineQty` 유지 (`metric_definitions.md`)
+### 2.17 문서 상호보완성 — 잔여 정합성 점검
+
+- [x] `metric_definitions.md` §3 "화면 표시 용어 추천"을 `Standard Qty / Capacity / Below standard / Low capacity / Refill needed` 중심으로 단순화
+- [x] `metric_definitions.md` 상태값(`normal/watch/warning/critical/out_of_stock`)과 `page_data_requirements.md` 상태값 정렬 — `page_data_requirements.md`의 `below_target/low_stock/empty` 제거
+- [x] Stock status 화면 노출용 vs 내부 판정값 매핑 표 단일화
+
+### 2.18 F-014 입고 등록 — Post-MVP 결정 보류
+
+> MVP 범위 (placeholder 버튼만)는 §3.18로 이동. 아래는 Post-MVP 시점에 다시 결정해야 할 항목.
+
+- [ ] Post-MVP 시점에 입고 등록 화면 형태 다시 결정 (별도 페이지 vs SKU Detail 탭 vs 모달)
+- [ ] Post-MVP 입력 필드 (SKU / 유통기한 / 수량 / `slot_id`) UI 설계
+- [ ] Post-MVP 신규 배치 생성 또는 동일 유통기한 배치 합산 처리 흐름
+- [ ] Post-MVP 플로터 재촬영 검증 연계 (F-030)
+- [ ] Post-MVP 바코드 스캐너 / 모바일 연동 (03번 명세 F-014 Post-MVP 아이디어)
+- [ ] Post-MVP 후면 입고 vs 수동 보정 시각적 구분 (`eventType: inbound_manual` vs `manual_correction`)
+
+### 2.19 차트 라이브러리 합의 (02 명세 ↔ frontend 결정 갈등)
+
+`docs/02_시스템_아키텍처.md` §4와 frontend 결정이 일치하지 않습니다.
+
+| 출처 | 차트 라이브러리 | 근거 |
+|---|---|---|
+| `docs/02_시스템_아키텍처.md` §4 | **D3.js** | "고객사 요구사항" |
+| `frontend/docs/architecture/architecture_plan.md` §15, `frontend/docs/architecture/chart_strategy.md` §4 | **Chart.js 단일 (MVP)** | 멘토 권장, 70KB로 충분, MVP 일정 압박, D3.js는 Post-MVP에서 heatmap/Sunburst 같은 비표준 시각화 필요 시 재검토 |
+
+- [ ] **02 명세를 Chart.js로 갱신**할지 (멘토 권장 + MVP 일정 우선 채택), 아니면 **02 명세 D3.js를 따라 frontend가 D3.js 도입**할지 — 양측 합의
+- [ ] F-017 Zone별 접근 빈도 히트맵을 Chart.js의 matrix 차트 플러그인으로 구현 가능한지 검증
+- [ ] Post-MVP에서 D3.js 또는 ECharts 재검토 시점 (`architecture/chart_strategy.md` §4와 동기화)
+- [ ] 02 명세 검토자(고객사/멘토)에게 `architecture/chart_strategy.md` §6 "Blinking 뱃지 + scopeStatusStore" 패턴이 D3.js 트리 시각화의 MVP 대안임을 공유
+
+영향 범위 (현재 Chart.js로 가능 가정):
+
+- F-005 FEFO 준수율 도넛 / F-018 종합 운영 통계 (꺾은선·Bar·도넛) / F-036 OCR 분포 히스토그램 / F-037 Detection 정확도 — Chart.js로 가능
+- F-017 히트맵 — Chart.js matrix 플러그인 검증 필요. 안 되면 D3.js 또는 ECharts 도입 결정
+
+---
+
+## 3. 확정된 결정 사항 (이력)
+
+이미 결정되어 관련 명세 문서로 반영된 항목입니다. §2와 같은 번호 체계로 매칭됩니다 (해당 주제에 확정 사항이 없으면 번호 건너뜀).
+
+### 3.1 추가 필요 페이지
+
+> v2 페이지 카탈로그(00–11)와 번호 체계 해석은 `README.md`를 단일 기준으로 봅니다. 이 문서에서는 카탈로그 자체를 다시 적지 않습니다.
+
+문서 카탈로그 등재:
+
+- [x] 00 Auth (Login / Password Reset Request / First Login Setup) 페이지 카탈로그 등재
+- [x] 09 Account Profile 페이지 카탈로그 등재
+- [x] 10 User Management (List / Invite / Detail / Permission Assignment) 페이지 카탈로그 등재
+- [x] 11 Company Management (List / Scope Management / Operator Assignment) 페이지 카탈로그 등재
+- [x] 카탈로그가 `page_feature_outline.md`, `page_layout_outline.md`, `page_data_requirements.md`, `role_based_ia.md`, `README.md` 모두에 동일 골격으로 반영됨 (통합 후 5개 문서. 통합 전에는 `wireframe_data_specification.md` / `data_specification.md` 포함 7개)
+
+인증 / 권한 흐름:
+
+- [x] 공개 회원가입 없음. Super Admin 또는 재고 운영 관리자가 초대/생성
+- [x] 로그인 ID는 이메일 기준
+- [x] 로그인 화면은 기존 `src-v1` 구조를 재사용하되 로고/서비스명은 `AURA`
+- [x] MVP 최초 로그인: 운영자가 임시 비밀번호 전달 → 09 Account Profile에서 변경
+- [x] MVP 비밀번호 찾기: 관리자에게 재설정 요청 팝업
+- [x] MVP에서 초대 수락 후 별도 비밀번호 설정 페이지(`00-3 First Login Setup`)는 사용하지 않음 (Post-MVP)
+- [x] Post-MVP: 이메일 기반 비밀번호 재설정 링크
+- [x] 내 정보 / Account Profile 항목: 이름, 이메일, 역할, 접근 Scope, 비밀번호 변경, (Post-MVP) language/theme
+- [x] 계정 초대/권한 부여: Super Admin + 재고 운영 관리자
+- [x] 재고 운영 관리자: 본인 Scope 이하만 권한 부여 가능
+- [x] Super Admin: 현장/운영 관리자 모두 권한 부여 가능
+- [x] Super Admin의 운영 화면 직접 사용은 후순위, `View as Operator` 형태 검토
+
+### 3.2 Heading / 현재 위치
+
+- [x] 노란색 상단 영역의 Heading은 제거
+- [x] breadcrumb는 데이터 Scope 표시와 선택용으로만 사용 (예: `DHL > Singapore > Warehouse 1 > Zone A`)
+- [x] 화면 제목은 노란색 상단 영역 아래 본문 첫 영역에서 굵은 검은색 텍스트로 표시
+
+### 3.3 메뉴 표기명
+
+- [x] 최종 메뉴명 목록 확정 — `Dashboard / Inventory(SKU List, Zone Detail) / Validity Tracking / Operational Stats / Alerts(Alert List, Alert Settings) / AI Monitoring Console / Account Profile / User Management / Company Management` (bk_agent_working.md §4)
+- [x] 좌측 메뉴명과 상단 화면 제목의 관계 확정 — 메뉴명은 사이드바 active로, 본문 첫 영역에 굵은 페이지 제목 표시
+- [x] `Inventory > SKU List`, `Inventory > Zone Detail` 구조로 확정
+- [x] `Expiry Tracking` 대신 `Validity Tracking`으로 최종 명칭 확정
+- [x] 메뉴명은 `Alerts`로 통일하고, 하위 화면은 `Alert List`, `Alert Settings`로 구분
+- [x] V1의 `AI / System Performance` + `System Logs` + `Hardware Telemetry` + `Motion / Detection Monitoring` + `Failure Review`는 v2의 단일 페이지 `AI Monitoring Console`(5 패널 통합)로 합침
+
+### 3.4 SKU / Batch / Slot 데이터 구조
+
+도메인 정의 (`docs/01_요구사항_명세.md` §1, `docs/03_기능_명세.md` F-001):
+
+```
+물리 계층:  Zone > Section > Slot          (Slot = 배치 관리 최소 물리 단위)
+논리 계층:  SKU > Batch                    (Batch = 같은 SKU 내 유통기한이 다른 입고 단위)
+교차:      1 Slot = 1 SKU + N Batches     (예: slot A-3 / SKU-001 / B001 06-01 x5, B002 07-15 x8)
+```
+
+핵심 규칙:
+
+- SKU ID는 상품 식별자. 같은 상품명/규격이면 입고일이 달라도 같은 SKU ID
+- Batch ID는 동일 SKU 내 유통기한이 다른 입고 묶음
+- 유통기한은 SKU 단독 속성이 아니라 Batch에 귀속
+- `[SKU ID + Batch ID]`가 결정되면 유통기한이 하나로 확정
+- FEFO는 SKU ID로 출고 대상을 찾고, 해당 SKU의 Batch 목록 중 임박한 유통기한부터 출고
+- Slot은 Section 내 개별 칸. 한 슬롯에 같은 SKU의 여러 Batch가 유통기한 순서로 적재됨. 한 Batch가 여러 슬롯에 분산될 수도 있음
+
+UI / 데이터 결정:
+
+- [x] SKU Detail에서 단일 `expiryDate`를 확정값처럼 표시하지 않음
+- [x] SKU별 유통기한은 Lot/Batch 단위 목록 또는 Validity Tracking drill-down에서 확인
+- [x] SKU Detail에 `nearestExpiry`, `D-30 수량`, `D-7 수량`, Batch별 유통기한 목록 표시
+- [x] Validity Tracking row 단위 = `SKU + Batch + expiryDate`
+- [x] FEFO 위반 데이터: `expectedLotId`, `pickedLotId`, `expectedExpiryDate`, `pickedExpiryDate`, `violationAt`, `violationType` (data_specification.md §8)
+
+Slot 가시성 정정 (2026-05-04):
+
+> Slot은 Section 관찰을 위한 OCR/재고 파악 최소 단위로 **백엔드 데이터 모델에만 존재하며 프론트 화면에는 직접 노출하지 않는다**. Batch는 백엔드 FEFO 계산용이지만 SKU Detail Validity Summary, Validity Tracking row, FEFO 위반 알림 등에 일부 노출된다. 화면 시각화의 최소 공간 단위는 Section 그대로 유지.
+
+- [x] Slot은 백엔드/데이터 모델 전용으로 확정 — 프론트 화면 시각화 단위 변경 없음
+- [x] 화면 시각화 최소 단위는 Section, Section 내부는 `Quantity visualization only` 유지
+- [x] Batch는 화면 일부 노출 위치 확정 (SKU Detail Validity Summary, Validity Tracking row, FEFO 위반 알림)
+
+SSAFY 연동 PDF 기반 정정 (2026-05-06):
+
+- [x] 백엔드 데이터 모델에 `slotId` 필드 추가 — `scan_items` 테이블의 `item_id 또는 slot_id`로 통일 (외부 공유는 `item_id` 우선, 내부는 `slot_id` 가능). PDF Section 10-5
+- [x] 한 Batch가 여러 슬롯에 분산된 경우 화면 표시 — Batch row 단일(`SKU + Batch + expiryDate`)로 두고 slotId 정보는 백엔드 응답 안에만 유지
+- [x] Lot/Batch 번호 생성 — 분석 서버는 Batch 번호를 별도로 내려주지 않음. SSAFY가 SKU + expiry_date로 자동 생성. 입고 시점 입력 흐름은 Post-MVP F-014에서 결정 (§2.18)
+- [x] OCR / 분석 서버가 SKU ID, Batch 번호, 유통기한 텍스트를 직접 내려주는지 — **분석 서버는 barcode + ocr_text + expiry_date raw만 반환**. SKU는 SSAFY가 `products` 마스터로 매핑. Batch 번호는 미반환
+
+### 3.5 SKU List 페이지네이션
+
+- [x] 한 페이지당 기본 row 수는 10개로 시작
+- [x] `Showing {start} to {end} of {totalCount} results` 표시 방식 (page_layout_outline.md §1)
+- [x] backend API 요청 파라미터 후보 정의 (`page`, `pageSize`, `totalCount`, `sortKey`, `searchQuery`, `statusFilter`) — data_specification.md §6
+
+### 3.7 선택박스 / Bulk Action
+
+- [x] `02-3_refill_request_modal`은 Figma / Stitch 화면 캡처 및 프로토타입 연결 단위로 유지
+  - 독립 메뉴 페이지가 아니라 `02-1_sku_list` 또는 `02-2_sku_detail`에서 `Request Refill` 클릭 시 뜨는 modal state
+  - 프로토타입에서는 별도 화면 번호로 관리하되, IA / 실제 라우팅에서는 독립 페이지로 보지 않음
+  - 선택된 SKU 목록, 요청 수량, 요청 사유, 요청자, 요청 시각, 제출/취소 액션을 포함
+
+### 3.8 Status 값 통일
+
+- [x] SKU 재고 상태값 권장안 확정 — `normal`, `watch`, `warning`, `critical`, `out_of_stock`
+- [x] 화면 표시 문구 권장안 확정 — Normal, Below standard, Low capacity, Refill needed
+- [x] `Urgent refill` 제거 — `critical`과 `out_of_stock` 모두 사용자 조치 문구는 `Refill needed`로 통일. 긴급성은 `priority = critical`, 색상, 정렬 우선순위로 표현
+
+### 3.9 Capacity / Standard Qty
+
+- [x] `critical` 상태와 `Refill needed` 조치 문구의 관계 권장안 반영
+  - 재고 `critical`은 기준 수량의 20% 미만이라는 수량 상태
+  - Alert `priority=critical`은 업무 처리 긴급도
+  - `Refill needed`는 사용자에게 보여주는 조치 문구
+  - `out_of_stock`도 별도 `Urgent refill` 문구를 쓰지 않고 `Refill needed` + `priority=critical`로 표현
+  - `warning`은 기준 수량의 20% 이상 80% 미만, `watch`는 80% 이상 100% 미만
+  - 화면 기준 수량 라벨은 `Target Qty` 대신 `Standard Qty` 또는 `Capacity Standard` 우선
+
+### 3.10 OCR / 분석 서버 — 확정 응답 schema (2026-05-06 SSAFY 연동 PDF 기준)
+
+> 2026-05-06: 기업측이 공유한 "SSAFY 연동용 최종 정리 문서" PDF로 schema가 최종 확정. 기존 `slot_results[]` + `slot_depth[]` 가정은 폐기되고 `items[]` 단일 배열로 통합됨.
+
+**기업측 확정 응답 (overview):**
+
+```json
+{
+  "scan_id": 101,
+  "mode": "overview",
+  "section_id": "A-1",
+  "frame_id": 0,
+  "next_action": "SECTION_FINISH",
+  "next_action_mm": 0,
+  "reason": "section_completed",
+  "target_item_id": null,
+  "retry_target_ids": [],
+  "detected_item_count": 36,
+  "read_success_count": 34,
+  "read_fail_count": 2,
+  "items": [
+    {
+      "item_id": 1,
+      "sku": "SKU-A",
+      "barcode": "8801234567890",
+      "expiry_date": "2026-08-30",
+      "read_success": true,
+      "read_method": "barcode",
+      "quantity": 1
+    },
+    {
+      "item_id": 2,
+      "sku": null,
+      "barcode": null,
+      "expiry_date": null,
+      "read_success": false,
+      "read_method": null,
+      "quantity": 1,
+      "reason": "read_failed"
+    }
+  ]
+}
+```
+
+**retry 응답:**
+
+```json
+{
+  "scan_id": 101,
+  "mode": "retry",
+  "section_id": "A-1",
+  "target_item_id": 2,
+  "next_action": "MOVE_BACK",
+  "next_action_mm": 30,
+  "reason": "retry_completed_return_to_overview",
+  "read_success": true,
+  "item": {
+    "item_id": 2,
+    "sku": "SKU-B",
+    "barcode": "8809876543210",
+    "expiry_date": "2026-09-10",
+    "read_success": true,
+    "read_method": "ocr",
+    "quantity": 1
+  }
+}
+```
+
+확정 결정:
+
+- [x] 응답 schema = `items[]` 단일 배열로 통합 — `slot_results[]` + `slot_depth[]` 분리 가정 폐기
+- [x] item 단위 필드 = `item_id`, `sku`, `barcode`, `expiry_date`, `read_success`, `read_method`, `quantity`, `reason`
+- [x] `target_slot_id` → **`target_item_id`** 표기 통일 (외부 공유용. 분석 서버 내부 `slot_id`는 허용)
+- [x] **SKU 매핑 책임 분리** — 분석 서버는 barcode + ocr_text + expiry_date raw만 반환 (sku는 null 가능). SSAFY 측 백엔드가 `products` 마스터 테이블로 매핑하여 SKU 확정. 매핑 우선순위: barcode → ocr_text → UNKNOWN
+- [x] **수량 산출 방식** — item 단위 `quantity` (기본 1) 직접 반환. 기존 `slot_depth` 기반 부피 delta 계산은 폐기
+- [x] **`read_success` + `sku_identified` 분리 관리** (confidence 임계값 80% pendingReview 큐 대체):
+  - `read_success`: 분석 서버가 barcode/OCR 판독에 성공했는지 (이미지 → 텍스트/숫자 추출)
+  - `sku_identified`: SSAFY가 products 마스터 매칭에 성공했는지
+  - 4가지 조합:
+    - `read_success=true & sku_identified=true` → 정상 SKU (재고 집계 대상)
+    - `read_success=true & sku_identified=false` → **검토 대기 큐** (신규 상품 후보, Post-MVP F-014와 연결)
+    - `read_success=false & sku_identified=false` → UNKNOWN (retry 대상, 계속 실패 시 보류)
+    - `read_success=false & sku_identified=true` → 불가능 조합
+- [x] **`next_action` 9종 확정** — RETRY, MOVE_FRONT, MOVE_BACK, MOVE_LEFT, MOVE_RIGHT, MOVE_UP, MOVE_DOWN, NEXT_AREA, SECTION_FINISH
+- [x] **`next_action_mm` 단위/좌표계** — `/move`는 상대 이동(direction + distance_mm), `/set-position`은 절대 좌표(HOME/SECTION/CUSTOM). `next_action_mm`은 `/move` 상대 이동 거리
+- [x] **장비 제어 API 4개 (SSAFY 측 구현)** — `/move`, `/set-position`, `/get-position`, `/shot-image` (JPEG 바이너리 반환, JSON/base64 아님)
+- [x] **분석 서버 호출 API 2개 (기업측 제공)** — `/analyze/overview`, `/analyze/retry` (SSAFY는 호출만, 직접 구현 X)
+- [x] `target_item_id`와 프론트 Section/Slot 시각화 연결 — Slot은 화면에 노출하지 않음(§3.4). retry 대상 ID는 백엔드/Grafana 영역에서만 사용
+- [x] crop image, requiresReview — 분석 서버 응답에 명시 없음. frontend에서 우선 사용 안 함 (§2.10 보류 항목)
+- [x] slot_depth — 백엔드 내부 처리(Jetson → Cloud FastAPI 직접 전송 가능성). frontend 노출 없음
+
+### 3.20 AI Monitoring Console = Grafana 위임
+
+- [x] **AI Monitoring Console (08)은 Grafana로 위임** — frontend가 직접 5 패널을 설계하지 않음. Camera Status / Scan Progress / Plotter Position / Performance & Telemetry / Detection·Motion Events / System Logs는 모두 Grafana 대시보드에서 노출
+- [x] frontend 직접 구현 범위 축소 — 분석 서버 원본 응답(`scan_id`, `target_item_id`, `items[]`) 노출 패널, OCR 분포 히스토그램, Detection KPI 카드 등은 모두 Grafana
+- [x] 영향 받는 다른 화면은 영향 없음 — 04 Validity Tracking row 상세는 Cloud FastAPI가 가공한 Batch 단위 결과만 노출 (기존 정책 유지)
+
+진입 형태와 권한 게이트는 §2.20에서 추적.
+
+### 3.16 v2 문서 동기화
+
+- [x] 화면 표시 용어에서 `baseline` 검수 — 화면 노출 위치는 `Standard Qty`, `Capacity Standard`, `Below standard`, `Low capacity`, `Capacity`, `Refill needed`로 정리. 내부 계산은 `baselineQty` 유지 (`metric_definitions.md`)
 - [x] 구버전 메뉴명 정리 — `Motion Analysis`, `AI / System Performance`, `System Logs`, `Hardware Telemetry`, `Motion / Detection Monitoring`, `Failure Review`는 v2에서 모두 `08 AI Monitoring Console`(5 패널)로 흡수. 운영자 행동 이벤트는 Alerts / Section Detail로 분리
 - [x] 요구사항 체크리스트의 구버전 명칭 매핑 검토 — `page_data_requirements_checklist.md` §6에 `Comprehensive Stats → Operational Stats`, `KPI Stats → Operational Stats / AI Monitoring Console`, `Area Detail → Zone Detail` 매핑 정리됨
-- [x] `wireframe_data_specification.md`의 "확정 필요 항목"은 이번 v2 리팩터에서 §18 화면 표시 가이드로 압축, 미확정 항목은 본 pending 문서로 이동
-- [x] `implementation_status.md`를 v2 페이지 번호 기준(00–11)으로 갱신
+- [x] 화면 명세 정리 — `wireframe_data_specification.md`의 내용을 `page_layout_outline.md`로 통합 (2026-05-06)
+- [x] 데이터 명세 정리 — `data_specification.md`의 내용을 `page_data_requirements.md`로 통합 (JSON 예시 + API 후보 + 백엔드 확인 항목 흡수, 2026-05-06)
+- [x] `implementation_status.md` 삭제 — 코드 구현 진입 시점에 신규 문서 작성 (README 갱신본 §코드 구현 현황 추적 참고)
 - [x] `role_based_ia.md`의 메뉴 트리 / IA를 v2 카탈로그(00–11)와 동기화 (Account Profile 추가, AI Monitoring Console 단일 페이지)
-- [ ] `page_data_requirements.md`와 `wireframe_data_specification.md`의 필드명 정렬 — 1차 정렬 완료. 백엔드 합의 후 최종 고정 필요
-- [ ] wireframe overview 산출물 (`AURA_wireframe_flow.pdf`, `aura_wireframe_overview_updated.docx`) v2 기준 재생성 필요 여부 결정
-- [ ] `pending_design_decisions.md` §2.x 자체에서 추가로 [x]된 항목을 §3 반영 표에 다시 한 번 정리
 
-### 2.17 문서 상호보완성 점검 결과 (2026-05-03 audit)
+### 3.17 문서 상호보완성 — 해결분 (2026-05-03 audit)
 
-5개 v2 root 문서(`page_feature_outline.md`, `page_layout_outline.md`, `page_data_requirements.md`, `wireframe_data_specification.md`, `data_specification.md`)와 보조 문서(`role_based_ia.md`, `metric_definitions.md`, `README.md`, `pending_design_decisions.md`, `page_data_requirements_checklist.md`, `implementation_status.md`)를 상호 점검한 결과입니다.
-
-해결된 불일치:
+명세 문서 (5개): `role_based_ia.md`, `page_feature_outline.md`, `page_layout_outline.md` (←wireframe_data_specification.md 흡수), `page_data_requirements.md` (←data_specification.md 흡수), `metric_definitions.md`
+보조 문서: `README.md`, `pending_design_decisions.md`, `page_data_requirements_checklist.md`
 
 - [x] `role_based_ia.md`가 V1식 메뉴 트리(`AI / System Performance` + `System Logs` 분리, Account Profile 부재)를 유지하던 문제 → v2 카탈로그(00–11) 기준 메뉴 트리로 갱신, 4 role 모두 Account Profile을 좌측 하단 진입점으로 명시
-- [x] `implementation_status.md`의 페이지 목록이 V1식 명칭(`AI / System Performance`, `System Logs`, `Account / Permission`)이던 문제 → v2 페이지 번호(00–11) 기준으로 12개 행 재구성
-- [x] `pending_design_decisions.md` §2.1에 v2 페이지 번호 체계 코드 블록이 README와 중복 게재되던 문제 → README / wireframe_data_specification 단일 기준으로 references만 유지
-- [x] §3 반영 표에 누락되어 있던 `page_feature_outline.md`, `data_specification.md` 위치를 모든 행에 추가, Auth/Account/User Mgmt/Company Mgmt 등 신규 카탈로그 등재 행 추가
+- [x] `implementation_status.md`의 페이지 목록이 V1식 명칭(`AI / System Performance`, `System Logs`, `Account / Permission`)이던 문제 → v2 페이지 번호(00–11) 기준으로 12개 행 재구성 (현재는 문서 자체가 삭제됨)
+- [x] `pending_design_decisions.md` §2.1에 v2 페이지 번호 체계 코드 블록이 README와 중복 게재되던 문제 → README 단일 기준으로 references만 유지
+- [x] §4 반영 표에 누락되어 있던 `page_feature_outline.md` / 통합 전 `data_specification.md` 위치를 모든 행에 추가, Auth/Account/User Mgmt/Company Mgmt 등 신규 카탈로그 등재 행 추가
+- [x] **2026-05-06 문서 통합**: `wireframe_data_specification.md` → `page_layout_outline.md`, `data_specification.md` → `page_data_requirements.md`. `implementation_status.md` 삭제. v2 root 문서 14 → 11개
 
 문서 역할 재확인 (README §문서 역할 표 기준):
 
 - [x] `role_based_ia.md` ↔ canonical 권한/메뉴 트리 (다른 문서는 이 문서를 참조해야 하며 자체 정의 금지)
-- [x] `metric_definitions.md` ↔ canonical Capacity / Target Qty / 상태 / 알림 기준 (다른 문서는 reference만)
+- [x] `metric_definitions.md` ↔ canonical Capacity / Standard Qty / 상태 / 알림 기준 (다른 문서는 reference만)
 - [x] `page_feature_outline.md` ↔ 페이지 역할 / 기능 / drill-down (UI 블록 / 데이터 필드 깊이 X)
-- [x] `page_layout_outline.md` ↔ 화면 영역 / UI 블록 (F-ID 추적 X, API 필드 표 X)
-- [x] `page_data_requirements.md` ↔ 내부 설계용 데이터 그룹 / 필드 카탈로그 (UI 설명 X)
-- [x] `wireframe_data_specification.md` ↔ Stitch/Figma 작업 기준 화면 목적 + UI 블록 + 화면 이동 파라미터 (백엔드 명세 X)
-- [x] `data_specification.md` ↔ 백엔드 전달용 API 후보 + JSON 예시 (UI 설명 X)
-- [x] `page_data_requirements_checklist.md` ↔ 요구사항명세서 F-ID 흡수 위치 추적 (새 화면 설계 X)
-- [x] `implementation_status.md` ↔ 코드 구현 진척도 (설계 반영 여부와 별도)
-- [x] `pending_design_decisions.md` ↔ 미확정 항목 추적 (catalog 자체 게재 X, 결정만)
+- [x] `page_layout_outline.md` ↔ 화면 영역 / UI 블록 + Stitch/Figma 작업 기준 화면 목적 + 화면 이동 파라미터 (이전 wireframe_data_specification.md 통합)
+- [x] `page_data_requirements.md` ↔ 프론트 UI/UX 시선의 내부 카탈로그 + JSON 예시 + API 후보 (이전 data_specification.md 통합. 백엔드 전달용은 안정화 후 별도 분리 예정)
+- [x] `page_data_requirements_checklist.md` ↔ 요구사항명세서 F-ID 흡수 위치 추적 (기능 명세 기반으로 어떻게 그려낼지 점검)
+- [x] `pending_design_decisions.md` ↔ 미확정 항목 / TODO 추적 (catalog 자체 게재 X, 결정만)
+- [x] v2 페이지 카탈로그를 README 단일 canonical로 정리 (2026-05-06 통합 후, 다른 문서는 reference만 둠)
 
-남은 점검 / 후속 작업:
+### 3.18 F-014 입고 등록 — MVP 범위
 
-- [ ] `metric_definitions.md` §3 "화면 표시 용어 추천" 표에 6가지 후보가 나열되어 있음. 실제 화면에 사용할 단일 표현은 `Below target` 권장으로 굳어졌으므로, 후보 표를 정리하고 `Below target` 단일 권장으로 단순화할지 결정
-- [ ] v2 페이지 카탈로그가 `README.md`, `wireframe_data_specification.md`, `pending_design_decisions.md`에 부분적으로 동시에 정의되어 있음. canonical을 README로 두고 다른 문서는 reference만으로 단순화할지 결정
-- [ ] `metric_definitions.md`의 상태값(`normal/watch/warning/critical/out_of_stock`)과 `data_specification.md`의 상태값(`normal/below_target/low_stock/empty`)이 미세하게 다름. 어느 쪽을 단일 기준으로 둘지 결정 (현재는 metric_definitions가 canonical이므로 data_specification 정렬 필요)
-- [ ] `page_data_requirements.md` §1 공통 데이터의 상태값과 `data_specification.md` §2 공통 상태값이 완전히 동일한지 정렬 점검
-- [ ] Stock status (`normal / below_target / low_stock / empty`)는 화면 노출용이고 `metric_definitions.md` Stock status (`normal / watch / warning / critical / out_of_stock`)는 내부 판정값. 어느 쪽이 실제 표시되는지 / 어느 쪽이 내부값인지 매핑 표 단일화 필요
+> MVP 운영 가정 (§page_data_requirements_checklist.md §0.2): 3개월 단위 전수조사로 baseline 수량이 이미 확보된 상태에서 시작. MVP 핵심 목표는 baseline 대비 변화량(입출고) 파악. 따라서 **신규 입고 등록 흐름 자체는 Post-MVP**로 미루고, MVP는 진입 버튼만 둔다.
 
-## 3. 현재 반영 완료된 항목
+- [x] **MVP 범위: 버튼 placeholder만**. 클릭 시 "Post-MVP 예정" 안내 모달 표시. 실제 입력 필드 / 신규 배치 생성 / 플로터 검증은 구현하지 않음
+- [x] **MVP placeholder 버튼 위치**: 02-2 SKU Detail 헤더 액션 영역 (Request Refill 버튼 옆)에 "신규 입고" 버튼 배치
+- [x] **v2 카탈로그 12개 유지** — 별도 페이지(02-4 Inbound Registration) 추가 안 함. SKU Detail 탭 추가도 안 함
+- [x] F-014 수동 보정 부분만 MVP 범위로 유지 (02-2 SKU Detail 수동 보정 입력 + F-019 감사 이력)
+
+참고: `docs/01_요구사항_명세.md` §F-014는 MVP로 표기되어 있으나, **현실적 구현 범위는 placeholder + Post-MVP**로 frontend에서는 분리 추적합니다. 명세 SoT(01·03번)는 수정하지 않습니다.
+
+### 3.19 재고 용어 / 상태 / 검색 기준 1차 정리 (2026-05-06)
+
+- [x] 화면 기준 수량 라벨은 `Target Qty` 대신 `Standard Qty` 또는 `Capacity Standard`로 잡음. `Target Qty`는 목표 판매량/주문량처럼 오해될 수 있어 1차 화면에서는 사용하지 않음
+- [x] `Capacity`는 물리적 적재율이 아니라 `baselineQty`/`Standard Qty` 대비 현재 재고 상태로 정의
+- [x] 상태 임계값 1차 기준:
+  - `watch`: `0.8 <= capacityRate < 1.0`
+  - `warning`: `0.2 <= capacityRate < 0.8`
+  - `critical`: `0 < capacityRate < 0.2`
+  - `out_of_stock`: `currentQty = 0`
+- [x] 재고 `critical`과 Alert `priority=critical`을 분리. 전자는 수량 상태, 후자는 업무 처리 긴급도
+- [x] `Generate Restock Ticket` / Operational Stats의 `발주하기`는 Post-MVP 기능. MVP에서는 placeholder로 두고 실제 외부 발주 API는 호출하지 않음
+- [x] SKU List 기본 필터에서 `section`은 제외. 기본 필터는 `stockStatus`, zone, category, 검색어 중심. Section은 Zone / Section drill-down과 위치 상세에서 사용
+- [x] Elasticsearch는 MVP 제외, Post-MVP 검색 품질 고도화 후보. 요구사항명세서의 로그/키워드 검색 요구는 MVP에서 MongoDB 텍스트 인덱스 또는 일반 API 검색으로 시작
+- [x] Validity Tracking row 기준은 `SKU + Batch/Lot + Expiry Date`
+- [x] `read_method`는 목록 기본 컬럼이 아니라 row 상세/보조 정보. `UNKNOWN`은 SKU가 확정되지 않은 검토 대기/보류 항목으로 기본 운영 목록에 섞지 않음
+- [x] 반영 문서: `metric_definitions.md`, `page_data_requirements.md`, `page_data_requirements_checklist.md`, `재고 관리 용어.md`
+
+---
+
+## 4. 문서 반영 위치 (요약 표)
 
 | 항목 | 반영된 기준 | 반영 위치 |
 |---|---|---|
@@ -439,11 +596,11 @@ v2 기준 문서들이 서로 같은 골격을 보고 있는지 확인하기 위
 | 09 Account Profile 페이지 카탈로그 등재 | name / email / role / accessScope (읽기 전용) + 비밀번호 변경 + (Post-MVP) language/theme | `page_feature_outline.md` §13, `page_layout_outline.md` §13, `wireframe_data_specification.md` §14, `data_specification.md` §13 |
 | 10 User Management 페이지 카탈로그 등재 | User List / Invite / User Detail / Permission Assignment 4 sub-page, 본인 Scope 이하 권한 부여 규칙 | `page_feature_outline.md` §14, `page_layout_outline.md` §14, `wireframe_data_specification.md` §15, `data_specification.md` §14, `role_based_ia.md` §3.권한부여규칙 |
 | 11 Company Management 페이지 카탈로그 등재 | Company List / Scope Management (Region/Warehouse/Zone/Section) / Operator Assignment 3 sub-page (슈퍼 어드민 전용) | `page_feature_outline.md` §15, `page_layout_outline.md` §15, `wireframe_data_specification.md` §16, `data_specification.md` §15 |
-| Capacity 개념 | 물리적 최대 적재량이 아니라 Target Qty 대비 현재 재고 상태로 정의. UI에는 `Target Qty / Below target / Capacity / Refill needed` 사용, 내부에는 `baselineQty` | `metric_definitions.md` §1–7 |
+| Capacity 개념 | 물리적 최대 적재량이 아니라 Standard Qty 대비 현재 재고 상태로 정의. UI에는 `Standard Qty / Capacity Standard / Below standard / Low capacity / Capacity / Refill needed` 사용, 내부에는 `baselineQty` | `metric_definitions.md` §1–7 |
 | SKU + Lot/Batch + expiryDate 데이터 모델 | SKU 단일 만료일 표시 금지, Lot/Batch 단위 row, FEFO 정렬 기준, SKU Detail Validity Summary 요약 표시 | `page_feature_outline.md` §8, `page_data_requirements.md` §6, `data_specification.md` §8 |
 | 메뉴 표기명 / 명칭 통일 | `Inventory > SKU List`, `Inventory > Zone Detail`, `Validity Tracking`(not Expiry), `Alerts > Alert List / Alert Settings`, `AI Monitoring Console` 단일 | `role_based_ia.md`, 모든 v2 root docs |
 | 인증 / 비밀번호 재설정 MVP 흐름 | 공개 회원가입 없음, 이메일 ID, 관리자 재설정 요청 (이메일 링크는 Post-MVP), 임시 비밀번호 → 09 Account Profile 변경 | `page_feature_outline.md` §4, `page_layout_outline.md` §4, `bk_agent_working.md` §5 |
 | 권한 부여 규칙 (Super Admin / Ops / Field) | Super Admin 전체, Ops 본인 Scope 이하, Field 권한 없음. 현장 재고 관리자는 창고 2개 이상 배정 금지 | `role_based_ia.md` §2.권한부여규칙, `page_feature_outline.md` §14 |
 | List 페이지 공통 패턴 | 기본 pageSize 10, `Showing 1 to 10 of {totalCount} results` 표기, 본문 첫 영역에 굵은 페이지 제목 | `page_layout_outline.md` §1, `data_specification.md` |
-| 화면 ↔ 데이터 분리 (재고 / AI 모니터링) | 운영 화면 데이터(skuId, currentQty, targetQty 등)와 장비 원시 상태 데이터(cameraId, fps, plotter 좌표 등)를 별도 영역으로 정리 | `metric_definitions.md` §8, `page_data_requirements.md` §15, `wireframe_data_specification.md` §18 |
+| 화면 ↔ 데이터 분리 (재고 / AI 모니터링) | 운영 화면 데이터(skuId, currentQty, standardQty 등)와 장비 원시 상태 데이터(cameraId, fps, plotter 좌표 등)를 별도 영역으로 정리 | `metric_definitions.md` §8, `page_data_requirements.md` §15, `wireframe_data_specification.md` §18 |
 | V1 / v2 문서 분리 | V1 폴더 5개 보존본(11장 와이어프레임 기준)과 v2 root 문서를 명확히 분리, 모든 V1 파일은 `*_v1.md`로 통일 | `bk_agent_working.md` §13, `frontend/docs/V1/` |

@@ -2,7 +2,7 @@
 
 > **문서 목적**: 프론트엔드 시각화에 어떤 라이브러리를 쓸지, 멘토님이 회의에서 제안한 두 패턴(단순 통계 / 계층형 드릴다운+Blinking)을 어떻게 우리 아키텍처에 녹일지 한 곳에 정리한다.
 >
-> **연관 문서**: [architecture_plan.md](architecture_plan.md), [bk_agent_working.md](bk_agent_working.md), [role_based_ia.md](role_based_ia.md)
+> **연관 문서**: [architecture_plan.md](architecture_plan.md), [bk_agent_working.md](../bk_agent_working.md), [role_based_ia.md](../role_based_ia.md)
 >
 > **작성일**: 2026-05-03
 
@@ -35,8 +35,8 @@
 | 10 Operational Stats | 재고 소진 라인 차트 | 표준 line | **Chart.js** |
 | 11 AI Monitoring Console | 지연/FPS 시계열 (1~5초 폴링) | 표준 line | **Chart.js** |
 | 11 AI Monitoring Console | OCR 신뢰도 분포 | 표준 histogram (bar로 대체) | **Chart.js** |
-| (Post-MVP 후보) | Zone 혼잡도 Heatmap | 비표준, Chart.js 미지원 | **ECharts** 또는 **D3.js** |
-| (Post-MVP 후보) | 계층형 Zoomable Icicle / Sunburst | 비표준 | **D3.js** (멘토 추천) 또는 **ECharts** sunburst |
+| (Post-MVP 후보) | Zone 혼잡도 Heatmap | 비표준. Chart.js 코어는 미지원이나 `chartjs-chart-matrix` 플러그인으로 대응 가능 | **Chart.js + matrix plugin** / ECharts / D3.js |
+| (Post-MVP 후보) | 계층형 Zoomable Icicle / Sunburst | 비표준. Chart.js로는 사실상 구현 불가 (자세히는 §5.1) | **D3.js** (멘토 추천) 또는 **ECharts** sunburst |
 
 **관찰**: MVP에서 들어갈 모든 차트가 Chart.js의 표준 9종으로 커버된다. 비표준 시각화는 모두 Post-MVP 후보 영역.
 
@@ -60,6 +60,8 @@
    │  (toolkit) │   비용 큼      │                  │
    └────────────┴────────────────┴──────────────────┘
 ```
+
+> **보충**: 위 매트릭스의 Chart.js "❌ 미지원" 칸은 **Sunburst / Zoomable Icicle 한정**. Heatmap은 `chartjs-chart-matrix` 플러그인(~10KB, 활발 유지보수)으로 Chart.js에서도 가능. D3 권장 차트별 정밀 매핑은 [§5.1](#51-d3-권장-시각화-vs-chartjs-플러그인-생태계) 참조.
 
 → MVP에는 Chart.js가 명확한 답. Post-MVP에서 비표준 시각화가 "정말 필요해지면" D3 또는 ECharts 추가.
 
@@ -95,11 +97,46 @@ MVP 끝나고 Post-MVP(2026-05-21 마감) 단계에서 다음을 재검토:
 
 | 후보 시각화 | 필요성 | 라이브러리 후보 | 비고 |
 |---|---|---|---|
-| Zone 혼잡도 Heatmap | Operational Stats 페이지에서 운영자 의사결정에 도움 가능 | ECharts (heatmap series 기본 제공) | Chart.js는 plugin으로도 미지원 |
+| Zone 혼잡도 Heatmap | Operational Stats 페이지에서 운영자 의사결정에 도움 가능 | **Chart.js + `chartjs-chart-matrix`** (1순위) / ECharts heatmap / D3 | Chart.js 코어는 미지원이나 matrix 플러그인(~10KB, 활발 유지보수)으로 충분히 대응 가능 — D3 도입 사유로 보기 어려움 |
 | 계층형 Zoomable Icicle / Sunburst | 멘토 추천. "1창고 > Zone A > Section 1" 구조를 한 화면에 시각화 | D3.js (멘토 추천) 또는 ECharts sunburst | MVP에서는 §6의 CSS Blinking 뱃지로 같은 UX를 사이드바에 녹임 |
 | 카메라 위치 / Zone 평면도 정밀 시각화 | Zone Detail 페이지 강화 | Konva.js (캔버스 인터랙션) 또는 SVG | 별도 검토 |
 
 **의사결정 원칙**: MVP 시연/회고에서 "이 시각화가 정말 의사결정에 도움이 된다"는 피드백이 나온 항목만 추가. 추측으로 미리 의존성 추가하지 않음.
+
+### 5.1 D3 권장 시각화 vs Chart.js 플러그인 생태계
+
+§5에서 거론한 Post-MVP 후보 시각화에 대해 "Chart.js 플러그인으로 대체 가능한가"를 정밀 매핑한 결과:
+
+| D3 권장 차트 | Chart.js 대체 수단 | 평가 |
+|---|---|---|
+| **Zoomable Icicle** | 전용 플러그인 **없음**. `chartjs-plugin-zoom`은 일반 pan/zoom용이라 계층 줌과는 다름 | ❌ **불가** |
+| **Sunburst** | 커뮤니티 `chartjs-chart-sunburst` 존재하나 **Chart.js 2.7.3 시절 코드**, ★1~3, 드릴다운 미지원, 사실상 방치 | ❌ **사실상 불가** |
+| **Heatmap** | `chartjs-chart-matrix` (활발 유지보수, ~10KB) | ✅ **가능** |
+| *(대체) Treemap* | `chartjs-chart-treemap` | ⚠️ Sunburst의 사각 버전 (시각 임팩트 ↓) |
+| *(대체) Tree / Dendrogram* | `chartjs-chart-graph` (내부 d3-hierarchy 사용) | ⚠️ 정적 트리 OK, **줌 애니메이션 ✗** |
+
+**핵심 결론**: 멘토님이 강조하신 **"한 캔버스 안에서 줌 드릴다운"하는 Zoomable Icicle / Sunburst UX는 Chart.js로 동등 구현 불가**. 단 Heatmap은 플러그인으로 충분히 대응 가능.
+
+### 5.2 의사결정 프레임 — D3 도입 여부는 두 개념을 분리해야 함
+
+멘토님 발언에는 두 가지가 묶여 있는데, **분리해서 검토**해야 한다:
+
+| 개념 | 정체 | 라이브러리 의존성 |
+|---|---|---|
+| **(a) "숨은 위험을 깜빡임으로 노출 + 클릭해 파고들기" UX** | 멘토님의 **핵심 의도** (UX 패턴) | 라이브러리 무관 — **CSS만으로 100% 구현 가능** |
+| **(b) Zoomable Icicle / Sunburst** | 위 UX를 한 캔버스에서 줌 애니메이션으로 표현하는 **시각화 기법** | **D3.js 필요** (시각 임팩트 차원) |
+
+→ MVP 단계에서 **(a)는 §6, §7의 CSS Blinking + `scopeStatusStore`로 이미 100% 충족**.
+→ Post-MVP에서 **(b)를 추가할지 여부는 한 가지 질문으로 결정**: *"전체 계층을 한 화면에서 줌으로 둘러보는 별도 오버뷰 페이지가 의사결정에 정말 도움이 되는가?"*
+
+### 5.3 의사결정 분기
+
+| 시나리오 | 결정 |
+|---|---|
+| **(a)만 충족하면 충분** (사이드바 깜빡임 + 기존 페이지 이동으로 OK) | **Chart.js + CSS가 최종 답. D3 영원히 도입하지 않음** |
+| **(a) + (b) 둘 다 필요** (오버뷰 페이지에서 한눈에 보기가 진짜 필요) | **Post-MVP에 별도 "Visual Overview" 페이지 한정으로 D3 추가** ([§9 Pattern C](#9-drill-down-패턴-비교-사용자-질문에-대한-답)) |
+
+**판단 시점**: MVP 시연 회고에서 멘토/사용자 피드백으로 결정. 추측만으로 미리 D3 의존성 추가하지 않음.
 
 ---
 

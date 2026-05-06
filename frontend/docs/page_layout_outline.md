@@ -1,6 +1,8 @@
 # Page Layout Outline (v2)
 
-이 문서는 AURA v2 화면별 1차 레이아웃과 UI 블록을 v2 페이지 번호 체계(00–11) 기준으로 정리합니다. 11장 와이어프레임 기준의 V1 보존본은 `frontend/docs/V1/page_layout_outline_v1.md`에서 확인합니다.
+이 문서는 AURA v2 화면별 1차 레이아웃, UI 블록, 화면 이동 파라미터를 v2 페이지 번호 체계(00–11) 기준으로 정리합니다. **백엔드 / 디자이너에게 화면을 공유할 때의 단일 기준 문서**이며, Stitch / Figma 작업 진입 시 본 문서를 따릅니다.
+
+11장 와이어프레임 기준의 V1 보존본은 `frontend/docs/V1/page_layout_outline_v1.md`와 `frontend/docs/V1/wireframe_data_specification_v1.md`에서 확인합니다. 이전 v2 분리 문서였던 `wireframe_data_specification.md`의 내용은 본 문서로 통합되었습니다.
 
 ## 1. 레이아웃 설계 원칙
 
@@ -19,7 +21,7 @@ App Shell
 │  ├─ AURA logo / service name
 │  ├─ role label
 │  ├─ role-based menu
-│  └─ user profile entry
+│  └─ user profile entry (좌측 하단 클릭 → 09 Account Profile)
 ├─ Top Bar (노란 헤더)
 │  ├─ Scope breadcrumb (예: DHL > Singapore > Warehouse 1 > Zone A)
 │  ├─ Last full scan / Updated 시각
@@ -30,7 +32,7 @@ App Shell
    └─ 페이지별 본문
 ```
 
-상단 Scope breadcrumb는 `고객사 > 지역 > 창고 > Zone` 트리를 드롭다운으로 선택할 수 있습니다. 권한별로 선택 가능한 옵션이 달라집니다 — 현장 재고 관리자는 담당 창고/Zone으로 고정, 재고 운영 관리자는 할당된 Scope 안에서 선택 가능.
+상단 Scope breadcrumb는 `고객사 > 지역 > 창고 > Zone` 트리를 드롭다운으로 선택할 수 있습니다. 권한별로 선택 가능한 옵션이 달라집니다 — 현장 재고 관리자는 담당 창고/Zone으로 고정, 재고 운영 관리자는 할당된 Scope 안에서 선택 가능, 슈퍼 어드민은 고객사부터 선택 가능.
 
 ## 3. 권한별 사이드바
 
@@ -79,7 +81,37 @@ AI Monitoring Console
 ─ Account Profile (좌측 하단)
 ```
 
-## 4. 00 Auth
+09 Account Profile은 모든 역할 공통이며 좌측 하단 사용자 영역 클릭으로 진입합니다.
+
+## 4. v2 페이지 카탈로그
+
+| 번호 | 페이지 | 주 사용자 | 상태 |
+|---|---|---|---|
+| 00-1 | Login | 공통 | v2 설계 필요 |
+| 00-2 | Password Reset Request Modal | 공통 | v2 설계 필요 |
+| 00-3 | First Login Setup | 공통 | Post-MVP 후보 |
+| 01-1 | Dashboard - Field Manager | 현장 재고 관리자 | 재설계 필요 |
+| 01-2 | Dashboard - Ops Manager | 재고 운영 관리자 | 재설계 필요 |
+| 02-1 | SKU List | 현장 / 운영 | 재설계 필요 |
+| 02-2 | SKU Detail | 현장 / 운영 | 재설계 필요 |
+| 02-3 | Refill Request Modal | 현장 / 운영 | 재설계 필요 |
+| 03-1 | Zone Overview - All Zones | 운영 중심 | 재설계 필요 |
+| 03-2 | Zone Detail - Selected Zone | 현장 / 운영 | 재설계 필요 |
+| 03-3 | Section Detail | 현장 / 운영 | 재설계 필요 |
+| 04 | Validity Tracking | 현장 / 운영 | 재설계 필요 |
+| 05 | Alert List | 현장 / 운영 | 재설계 필요 |
+| 06 | Alert Settings | 현장 / 운영 | 재설계 필요 |
+| 07 | Operational Stats | 운영 | 재설계 필요 |
+| 08 | AI Monitoring Console | 모니터링 담당자 | **Grafana 위임** (`pending §3.20`). frontend 진입점만 책임 |
+| 09 | Account Profile | 공통 (4 role 모두) | 신규 설계 필요 |
+| 10 | User Management | 운영 / 슈퍼 어드민 | 신규 설계 필요 |
+| 11 | Company Management | 슈퍼 어드민 | 신규 설계 필요 |
+
+## 5. 00 Auth
+
+### 5.1 화면 목적
+
+회원가입 없이 초대된 계정으로 로그인하고, 비밀번호를 잊은 경우 관리자 재설정 요청을 보내는 진입 화면.
 
 ### 00-1 Login
 
@@ -109,7 +141,21 @@ MVP에서는 이메일 재설정 링크가 아니라 관리자 재설정 요청 
 
 MVP에서는 사용하지 않습니다. 운영자가 임시 비밀번호를 전달하면 사용자는 로그인 후 `09 Account Profile`의 비밀번호 변경으로 처리합니다.
 
-## 5. 01 Dashboard
+### 화면 이동
+
+| 클릭 영역 | 이동 화면 | 필요 파라미터 |
+|---|---|---|
+| Login button (성공) | 역할별 첫 화면 (운영/현장 → 01 Dashboard, AI 모니터링 → 08 AI Console, 슈퍼 어드민 → 10 User Management) | `accessToken`, `user`, `accessScope` |
+| 관리자에게 재설정 요청 link | 00-2 Password Reset Request Modal | — |
+| Modal 제출 | Login으로 돌아감 | `requestId`, `status` |
+
+## 6. 01 Dashboard
+
+### 6.1 화면 목적
+
+각 업무 페이지로 진입하는 요약 허브. 현재 Scope의 입출고 / 유통기한 위험 / Capacity 미달을 빠르게 확인하고 상세 페이지로 이동.
+
+### 레이아웃
 
 ```text
 Dashboard
@@ -121,7 +167,7 @@ Dashboard
 │  ├─ Inbound (caseCount, unitQty, deltaRate)
 │  ├─ Outbound (caseCount, unitQty, deltaRate)
 │  ├─ Validity (riskItemCount, withinDays, deltaCount)
-│  └─ Capacity (belowTargetSkuCount, totalShortageQty, targetCoverage)
+│  └─ Capacity (belowStandardSkuCount, totalShortageQty, standardCoverage)
 ├─ 하단 좌측: Inbound / Outbound Top 5 → SKU List
 ├─ 하단 중앙: Validity Top List → Validity Tracking
 ├─ 하단 우측: Stock Watchlist
@@ -145,19 +191,34 @@ Date filter 선택 상태는 검정 강조 대신 부드러운 회색 배경을 
 
 ### Capacity / Stock Watchlist 배치
 
-Capacity, Target Qty, 상태 판정 공식은 `metric_definitions.md`를 단일 기준으로 봅니다. 이 문서에서는 카드 위치만 정의합니다.
+> Capacity, Standard Qty, 상태 판정 공식은 `metric_definitions.md`를 단일 기준으로 봅니다. 이 문서에서는 카드 위치만 정의합니다.
 
 ```text
 Stock Watchlist
-├─ Aspirin 500mg          32 below target
-├─ Tylenol ER             18 below target
-├─ Cefixime 100mg         38 below target
-└─ Metformin 500mg        14 below target
+├─ Aspirin 500mg          32 below standard
+├─ Tylenol ER             18 below standard
+├─ Cefixime 100mg         38 below standard
+└─ Metformin 500mg        14 below standard
 ```
 
-Stock Watchlist는 Validity 위험을 다시 다루지 않습니다. Validity는 중앙 Validity Top List에서, Stock Watchlist는 Target Qty 미달, 부족 수량 큰 SKU, 반복 부족 SKU, 보충 검토가 필요한 SKU를 우선합니다.
+Stock Watchlist는 Validity 위험을 다시 다루지 않습니다. Validity는 중앙 Validity Top List에서, Stock Watchlist는 Standard Qty 미달, 부족 수량 큰 SKU, 반복 부족 SKU, 보충 검토가 필요한 SKU를 우선합니다.
 
-## 6. 02 Inventory - SKU
+### 화면 이동
+
+| 클릭 영역 | 이동 화면 | 필요 파라미터 |
+|---|---|---|
+| Inbound / Outbound Top | 02-1 SKU List | `scope`, `period`, `movementType` |
+| Validity Top List / Validity 카드 View more | 04 Validity Tracking | `scope`, `period`, `baseDays` |
+| Stock Watchlist row | 02-2 SKU Detail | `skuId`, `scope` |
+| Capacity 카드 / 기준 미달 항목 | 02-1 SKU List (Capacity 상태 필터) 또는 Stock Watchlist | `scope`, `capacityStatus` |
+| Zone Summary 카드 | 03-2 Zone Detail | `warehouseId`, `zoneId` |
+| 반복 위험 카드 | 07 Operational Stats | `scope`, `period` |
+
+## 7. 02 Inventory - SKU
+
+### 7.1 화면 목적
+
+SKU 기준 재고 목록 / SKU 상세 / 보충 요청. Zone별 공간 구조는 03 Zone에서 다루고, 여기는 SKU 단위 흐름.
 
 ### 02-1 SKU List
 
@@ -165,18 +226,20 @@ Stock Watchlist는 Validity 위험을 다시 다루지 않습니다. Validity는
 SKU List
 ├─ 상단: Scope / 검색 / status 필터 / sort
 ├─ bulk checkbox
-├─ Request Refill button (선택 시 활성화)
+├─ Request Refill button (선택 시 활성화. overstock SKU는 선택 불가)
 ├─ table
-│  ├─ checkbox
+│  ├─ checkbox  (overstock SKU는 비활성화)
 │  ├─ SKU ID
 │  ├─ Product Name
 │  ├─ Qty
 │  ├─ Location (예: A Zone / Sec-1)
-│  └─ Status (normal / below_target / low_stock / empty)
+│  └─ Status (normal / watch / warning / critical / out_of_stock / overstock)
 └─ pagination (Showing 1 to 10 of {totalCount} results)
 ```
 
 `Last Updated`와 `Actions` 컬럼은 목록에서 제거하고 SKU Detail에서 보여줍니다. row click → SKU Detail. checkbox 선택 후 Request Refill 버튼 활성화 → 02-3 Modal.
+
+`overstock` 상태 SKU는 보충 대상이 아니므로 **checkbox / Request Refill 버튼이 비활성화**됩니다 (`metric_definitions.md` §6, `pending §3.8`). 운영자가 잘못된 보충 요청을 차단하는 MVP 안전장치입니다.
 
 ### 02-2 SKU Detail
 
@@ -184,10 +247,10 @@ SKU List
 SKU Detail
 ├─ Back to SKU List
 ├─ SKU 헤더 (SKU ID / Product Name / Location / Status)
-├─ Request Refill 버튼
+├─ 액션 버튼: Request Refill (overstock 상태면 비활성화) / 신규 입고 (Post-MVP placeholder)
 ├─ 요약 카드
 │  ├─ Current Qty
-│  ├─ Target 상태 (below target / shortage 표시)
+│  ├─ Standard 상태 (below standard / above standard / shortage / excess 표시)
 │  ├─ Location (Zone / Section)
 │  └─ Last Updated
 ├─ Stock Trend chart (date × qty)
@@ -197,6 +260,8 @@ SKU Detail
 ```
 
 SKU 단일 만료일을 확정값처럼 보여주지 않습니다. 유통기한은 Lot/Batch 단위이며 04 Validity Tracking에서 관리합니다.
+
+`신규 입고` 버튼은 MVP에서는 placeholder입니다. 클릭 시 "Post-MVP 예정" 안내 모달만 표시하며 실제 입력 흐름은 Post-MVP에서 구현합니다 (`pending §2.18` 참고).
 
 ### 02-3 Refill Request Modal
 
@@ -210,9 +275,23 @@ Refill Request Modal
 
 MVP에서는 요청 생성 / 큐잉만 처리하며 실제 발주 API 호출은 후순위입니다.
 
-## 7. 03 Inventory - Zone / Section
+### 화면 이동
 
-Zone 화면은 3개로 분리합니다.
+| 클릭 영역 | 이동 화면 | 필요 파라미터 |
+|---|---|---|
+| SKU row click | 02-2 SKU Detail | `skuId` |
+| checkbox + Request Refill 버튼 | 02-3 Refill Request Modal | `selectedSkuIds[]` |
+| Modal Submit | 02-1 SKU List 복귀 + 토스트 | `requestId`, `status` |
+| 신규 입고 버튼 (MVP) | "Post-MVP 예정" 안내 모달 | — |
+| Validity Summary row click | 04 Validity Tracking (해당 SKU 필터) | `skuId`, `lotId/batchId` |
+
+## 8. 03 Inventory - Zone / Section
+
+### 8.1 화면 목적
+
+공간 기반 재고 상태와 현장 이벤트 확인. Section이 화면 시각화의 최소 공간 단위 (Slot은 백엔드 데이터 모델 전용).
+
+### 화면 분리
 
 ```text
 Zone Overview - All Zones
@@ -239,7 +318,7 @@ Section Detail - Selected Section
 Zone Overview
 ├─ 상단: Scope All Zones / Last full scan / Updated
 ├─ Zone 카드 그리드
-│  ├─ Zone A: sectionCount, status, belowTargetSkuCount, lowStockSectionCount
+│  ├─ Zone A: sectionCount, status, belowStandardSkuCount, lowStockSectionCount
 │  ├─ Zone B: ...
 │  ├─ Zone C: ...
 │  └─ Zone D: ...
@@ -268,7 +347,7 @@ Zone Detail
 
 #### 2D Layout 기준
 
-1차 구현은 3D가 아니라 2D 렌더링입니다. 가장 작은 클릭 단위는 Section이며, Section은 화면 좌표 `x`, `y`, `width`, `height`를 가질 수 있습니다. Section 내부 하위 좌표는 현재 데이터 기준에서 확정하지 않습니다.
+1차 구현은 3D가 아니라 2D 렌더링입니다. 가장 작은 클릭 단위는 Section이며, Section은 화면 좌표 `x`, `y`, `width`, `height`를 가질 수 있습니다. Section 내부 하위 좌표(Slot 좌표)는 화면에서 사용하지 않습니다.
 
 ### 03-3 Section Detail
 
@@ -287,7 +366,24 @@ Section Detail
 
 Section 안의 칸은 실제 위치, 선반, 하위 구획을 의미하지 않습니다. 화면 문구로 `Quantity visualization only`를 표시합니다.
 
-## 8. 04 Validity Tracking
+### 화면 이동
+
+| 클릭 영역 | 이동 화면 | 필요 파라미터 |
+|---|---|---|
+| Zone card (03-1) | 03-2 Zone Detail | `warehouseId`, `zoneId` |
+| Cross-Zone Watchlist row (03-1) | 03-3 Section Detail 또는 02-2 SKU Detail | `zoneId`, `sectionId`, `skuId` |
+| Section card (03-2) | 03-3 Section Detail | `zoneId`, `sectionId` |
+| Recent Section Event row | Snapshot 상세 | `eventId`, `snapshotUrl` |
+| Section SKU row (03-3) | 02-2 SKU Detail | `skuId` |
+| Related Alerts row (03-3) | 05 Alert List 상세 | `alertId` |
+
+## 9. 04 Validity Tracking
+
+### 9.1 화면 목적
+
+`SKU + Lot/Batch + expiryDate` 단위 임박 재고 확인 + FEFO 우선순위.
+
+### 레이아웃
 
 ```text
 Validity Tracking
@@ -305,20 +401,33 @@ Validity Tracking
    ├─ SKU ID / Lot ID / Batch ID
    ├─ 유통기한 / D-day
    ├─ 위치 요약
-   ├─ 원본 이미지 후보 / crop 이미지 후보
-   ├─ OCR 결과 후보
-   ├─ scan_id / mode / read_success_count / read_fail_count
-   ├─ next_action / next_action_mm / target_slot_id
-   └─ 수동 보정
+   ├─ 원본 이미지 후보 / crop 이미지 후보 (분석 서버 응답 확정 시)
+   ├─ OCR 결과 후보 (확정 시)
+   └─ 수동 보정 (F-014 보정 부분)
 ```
 
-같은 SKU라도 Lot/Batch가 다르면 서로 다른 row로 표시됩니다. 유통기한은 `SKU + Lot/Batch + expiryDate` 단위로 봅니다.
+같은 SKU라도 Lot/Batch가 다르면 서로 다른 row로 표시됩니다.
 
-장비 FastAPI는 촬영 JPEG를 제공하고, 분석 서버 응답은 이미지 업로드 후 스캔 진행 상태와 다음 이동 지시값을 반환합니다. SKU ID, 날짜, 수량, crop image, confidence는 분석 서버 응답이 확정된 뒤 화면 반영 범위를 정합니다.
+분석 서버 outer envelope(`scan_id`, `target_item_id`, `retry_target_ids`, `detected_item_count`)은 본 화면에 노출되지 않으며, **08 AI Monitoring Console (Grafana)** 에서만 노출됩니다. 본 화면은 Cloud FastAPI가 `items[]`을 Batch 단위로 가공한 결과만 표시합니다 (`SKU + Batch + expiryDate` row). `read_method` (barcode / ocr)는 기본 목록 컬럼이 아니라 row 상세/보조 정보로 표시합니다.
 
 선택 checkbox의 용도(일괄 조치 등)는 향후 확정 대상입니다.
 
-## 9. 05 Alert List
+### 화면 이동
+
+| 클릭 영역 | 이동 화면 | 필요 파라미터 |
+|---|---|---|
+| row click | Lot/Batch 상세 (모달 또는 별도 화면) | `validityItemId` (`skuId + batchId + expiryDate`) |
+| 위치 link | 03-3 Section Detail | `zoneId`, `sectionId` |
+| SKU link | 02-2 SKU Detail | `skuId` |
+| 수동 보정 제출 | 본 화면 복귀 + 토스트 | `expiryId`, `newExpiryDate`, `reason` |
+
+## 10. 05 Alert List
+
+### 10.1 화면 목적
+
+사용자의 확인 또는 조치가 필요한 이벤트만 모아 처리.
+
+### 레이아웃
 
 ```text
 Alert List
@@ -346,7 +455,23 @@ Alert List
 
 표시 문구는 화면에서 `미확인`, `처리중`, `해결완료`, `취소됨` 한국어를 함께 사용할 수 있습니다.
 
-## 10. 06 Alert Settings
+### 화면 이동
+
+| 클릭 영역 | 이동 화면 | 필요 파라미터 |
+|---|---|---|
+| Alert row click | Alert 상세 (모달 또는 별도 화면) | `alertId` |
+| 관련 SKU link | 02-2 SKU Detail | `skuId` |
+| 위치 link | 03-3 Section Detail | `zoneId`, `sectionId` |
+| Snapshot link | Snapshot 상세 | `eventId`, `snapshotUrl` |
+| 처리 상태 액션 | 본 화면 복귀 + 토스트 | `alertId`, `nextStatus`, `comment` |
+
+## 11. 06 Alert Settings
+
+### 11.1 화면 목적
+
+SKU별 Standard Qty / 안전 재고 + Alert Rule on/off 설정.
+
+### 레이아웃
 
 ```text
 Alert Settings
@@ -355,7 +480,7 @@ Alert Settings
 │  ├─ SKU ID
 │  ├─ Product Name
 │  ├─ Current Qty
-│  ├─ Target Qty
+│  ├─ Standard Qty
 │  └─ Alert When 조건
 ├─ Alert Rules
 │  ├─ Validity Risk toggle (warningDays / criticalDays)
@@ -365,9 +490,22 @@ Alert Settings
 └─ Save / Reset
 ```
 
-SKU별 목표 수량은 `Target Qty`로 표시합니다. 내부 계산에서 `baselineQty`를 유지하더라도 화면에는 baseline이라는 단어를 가급적 노출하지 않습니다. 부족 재고의 1차 기준은 SKU별 기준이며 Section 점유율은 보조 시각화로만 둡니다.
+SKU별 기준 수량은 `Standard Qty` 또는 `Capacity Standard`로 표시합니다. 내부 계산에서 `baselineQty`를 유지하더라도 화면에는 baseline이라는 단어를 노출하지 않습니다. 부족 재고의 1차 기준은 SKU별 기준이며 Section 점유율은 보조 시각화로만 둡니다.
 
-## 11. 07 Operational Stats
+### 화면 이동
+
+| 클릭 영역 | 이동 화면 | 필요 파라미터 |
+|---|---|---|
+| Save | 본 화면 복귀 + 토스트 | rule payload |
+| Reset | 본 화면 (변경 전 값으로 복원) | — |
+
+## 12. 07 Operational Stats
+
+### 12.1 화면 목적
+
+재고 운영 관리자 전용 분석 화면. 반복 부족 / 빠른 소진 / 출고 흐름 / 현장 요청 → 보충·발주 판단.
+
+### 레이아웃
 
 ```text
 Operational Stats
@@ -395,27 +533,57 @@ Operational Stats
 
 `발주 신청`과 `발주하기` 버튼은 MVP에서 외부 발주 API를 호출하지 않는 placeholder입니다. 1차 구현은 시계열 예측이 아니라 rule-based 수치와 후보 표시입니다.
 
-## 12. 08 AI Monitoring Console
+### 화면 이동
 
-V1의 `AI / System Performance` + `System Logs`를 단일 페이지의 5개 패널로 통합합니다.
+| 클릭 영역 | 이동 화면 | 필요 파라미터 |
+|---|---|---|
+| Inbound / Outbound / Shortage Top 3 row | 02-2 SKU Detail | `skuId` |
+| Field Requests row | Request 상세 | `requestId` |
+| Decision Candidate row | 02-2 SKU Detail 또는 별도 후보 상세 | `skuId`, `signal` |
+| 발주 신청 버튼 | 발주 품목 sub-page | `scope`, `period` |
+| 발주하기 (MVP) | "Post-MVP 예정" 안내 모달 | — |
+| Generate Report | Report draft / 다운로드 | `reportId` |
+
+## 13. 08 AI Monitoring Console — Grafana 위임
+
+### 13.1 화면 목적
+
+AI / 시스템 모니터링 담당자 독립 콘솔. **2026-05-06 결정: Grafana로 위임** (`pending §3.20`). frontend는 5 패널을 직접 설계하지 않고 진입점만 책임집니다.
+
+### 레이아웃
 
 ```text
-AI Monitoring Console
-├─ 상단: 장비 / 모델 / 기간 필터
-├─ Camera / Device Status (cameraId, streamStatus, lastHeartbeat, fps, latencyMs, deviceTelemetry)
-├─ Scan Progress (scan_id, mode, scan_status, target_slot_id, read_success_count, read_fail_count)
-├─ Plotter Position (xMm, yMm, zMm, currentSectionId, nextAction, nextActionMm, reason)
-├─ Performance & Telemetry (FPS, latency, CPU/GPU, MQTT 상태)
-├─ Detection / Motion Events (event_type, detected_action, confidence, snapshot, action_required)
-└─ System Logs
-   ├─ 검색 / category / severity / 기간
-   ├─ 로그 리스트 (timestamp, category, eventName, message, severity)
-   └─ 로그 row 클릭 → 로그 상세 (requestId, deviceId, cameraId, modelVersion, stackTrace)
+08 AI Monitoring Console (frontend 책임 범위)
+└─ 진입점 (외부 링크 / iframe / redirect 중 결정 — pending §2.20)
+   └─ Grafana 대시보드 (5 패널 모두 Grafana에서 제공)
+      ├─ Camera / Device Status
+      ├─ Scan Progress (scan_id, mode, target_item_id, read_success_count, read_fail_count, items[])
+      ├─ Plotter Position
+      ├─ Performance & Telemetry
+      ├─ Detection / Motion Events
+      └─ System Logs
 ```
 
-이 화면은 재고 관리자 업무 화면이 아니라 AI / 시스템 모니터링 담당자의 독립 콘솔입니다. 운영 관리자의 Alerts와 같은 사건이 파생될 수 있지만 직접 연결을 필수로 두지 않습니다.
+frontend가 직접 구현해야 할 항목은 다음 중 하나입니다 (`pending §2.20`):
 
-## 13. 09 Account Profile
+- AI / 시스템 모니터링 담당자만 접근 가능하도록 라우터 가드 + 진입 버튼/링크
+- iframe 임베딩(권한·CORS 정책 필요) 또는 별도 탭 redirect
+
+분석 서버 응답 outer envelope(`scan_id`, `target_item_id`, `retry_target_ids`)과 item 단위 raw 데이터(`items[]`)는 모두 Grafana에서만 노출됩니다. 04 Validity Tracking 등 운영 화면은 Cloud FastAPI가 가공한 Batch 결과만 표시합니다.
+
+### 화면 이동
+
+| 클릭 영역 | 이동 화면 | 필요 파라미터 |
+|---|---|---|
+| 좌측 메뉴 `AI Monitoring Console` | Grafana 대시보드 (외부 링크 또는 iframe) | — (Grafana 자체 인증 또는 SSO) |
+
+## 14. 09 Account Profile
+
+### 14.1 화면 목적
+
+모든 역할의 공통 계정 화면. 좌측 하단 사용자 영역 클릭으로 진입. 이름 / 이메일 / 역할 / 접근 Scope 확인 + 비밀번호 변경.
+
+### 레이아웃
 
 ```text
 Account Profile
@@ -431,9 +599,22 @@ Account Profile
    └─ theme
 ```
 
-좌측 하단 사용자 영역 클릭으로 진입합니다. 역할과 접근 Scope는 사용자가 직접 수정하지 않습니다.
+역할과 접근 Scope는 사용자가 직접 수정하지 않습니다. 권한 변경은 10 User Management에서 처리합니다.
 
-## 14. 10 User Management
+### 화면 이동
+
+| 클릭 영역 | 이동 화면 | 필요 파라미터 |
+|---|---|---|
+| 비밀번호 변경 button | 비밀번호 변경 모달 | `currentPassword`, `newPassword` |
+| 변경 완료 | 본 화면 복귀 + 토스트 | — |
+
+## 15. 10 User Management
+
+### 15.1 화면 목적
+
+운영 관리자(본인 Scope 이하)와 슈퍼 어드민(전체 Scope)의 사용자 초대 + 권한 부여.
+
+### 레이아웃
 
 ```text
 10-1 User List
@@ -469,9 +650,22 @@ Account Profile
 
 운영 관리자는 본인 Scope 이하의 현장 관리자만 초대/권한 부여 가능. 슈퍼 어드민은 전체 Scope를 다룹니다. 현장 재고 관리자는 창고 2개 이상을 배정받지 않습니다.
 
-## 15. 11 Company Management
+### 화면 이동
 
-슈퍼 어드민 전용입니다.
+| 클릭 영역 | 이동 화면 | 필요 파라미터 |
+|---|---|---|
+| User row | 10-3 User Detail | `userId` |
+| Invite button | 10-2 Invite User Modal | — |
+| Edit Permissions | 10-4 Permission Assignment | `targetUserId` |
+| Disable | 확인 모달 + 본 화면 복귀 | `userId` |
+
+## 16. 11 Company Management
+
+### 16.1 화면 목적
+
+슈퍼 어드민 전용. 고객사 / 지점 / 창고 / Zone / Section 트리와 운영 관리자 배정 관리.
+
+### 레이아웃
 
 ```text
 11-1 Company List
@@ -490,26 +684,69 @@ Account Profile
 └─ Save
 ```
 
-고객사 / 지점 / 창고 / Zone / Section 트리와 운영 관리자 배정을 관리합니다.
+### 화면 이동
 
-## 16. 화면 표시 가이드 보완
+| 클릭 영역 | 이동 화면 | 필요 파라미터 |
+|---|---|---|
+| Company row | 11-2 Company Scope Management | `companyId` |
+| Add Company | Company 등록 모달 | — |
+| Operator Assignment | 11-3 | `companyId` |
 
-### Capacity / Target Qty
+## 17. 다음 v2 Wireframe 생성 순서
 
-> Capacity, Target Qty, 상태 판정 공식은 `metric_definitions.md`를 단일 기준으로 봅니다. 이 문서에서는 화면 표시 위치와 UI 블록만 관리합니다.
+Stitch / Figma 작업 진입 시 권장 순서:
 
-`Target Qty`는 SKU별 목표/기준 재고입니다. 내부 계산에서 `baselineQty`를 유지하더라도 화면에는 `Target Qty`, `below target`, `shortage`, `critical` 같은 조치 중심 용어를 사용합니다.
+1. 공통 사이드바 / Top Bar 프레임 확정 (§2 + §3)
+2. 00 Auth (Login + Password Reset Request Modal)
+3. 01 Dashboard (Field Manager / Ops Manager 분기는 Scope만 차이로 처리할지 결정 — `pending §2.1` 참고)
+4. 02 SKU List / SKU Detail / Refill Request Modal
+5. 03 Zone Overview / Zone Detail / Section Detail
+6. 04 Validity Tracking
+7. 05 Alert List
+8. 06 Alert Settings
+9. 07 Operational Stats
+10. 08 AI Monitoring Console (Grafana 위임 — frontend는 진입점만)
+11. 09 Account Profile
+12. 10 User Management (4 sub-page)
+13. 11 Company Management (3 sub-page)
+
+## 18. 화면 표시 가이드 보완
+
+### Capacity / Standard Qty / Safety Stock
+
+> Capacity, Standard Qty, Safety Stock, 상태 판정 공식은 `metric_definitions.md`를 단일 기준으로 봅니다. 이 문서에서는 화면 표시 위치와 UI 블록만 관리합니다.
+
+화면 표시:
+
+- `Standard Qty` / `Capacity Standard`: SKU별 기준 재고
+- `Below standard`, `Low capacity`, `Shortage`, `Refill needed`: 조치 중심 용어
+- `baselineQty`: 내부 계산 필드명. 화면에는 노출하지 않음
+- `Safety Stock` ↔ `Capacity`는 06 Alert Settings에서 별도 입력 필드로 분리 (`pending §2.17`, `checklist §0.2` 참고)
 
 ### Section 내부 시각화
 
-Section 내부의 칸은 실제 위치 좌표가 아닙니다. 화면 문구는 항상 `Quantity visualization only`로 표시합니다.
+Section 내부의 칸은 실제 위치 좌표가 아닙니다. 화면 문구는 항상 `Quantity visualization only`로 표시합니다. Slot 단위는 백엔드 데이터 모델 전용이며 frontend 화면에서는 사용하지 않습니다 (08 AI Monitoring Console은 Grafana 위임이므로 frontend 화면 예외 없음).
 
 ### Alert Settings 두 영역 구조
 
 ```text
 Alert Settings
-├─ Stock Thresholds (SKU별 Target Qty 설정)
+├─ Stock Thresholds (SKU별 Standard Qty / Safety Stock 설정)
 └─ Alert Rules (Validity / Device / Abnormal Access on/off + 기준값)
 ```
 
 이 두 영역을 별도 카드/섹션으로 구분합니다.
+
+### 분석 서버 원본 응답 노출 정책 (2026-05-06 SSAFY 연동 PDF 기준)
+
+| 화면 | 분석 서버 원본 필드 노출 |
+|---|---|
+| 04 Validity Tracking row 상세 | ❌ Cloud FastAPI가 `items[]`을 Batch 단위로 가공한 결과만. SKU 매칭 실패(`sku_identified=false`) 항목 표시 정책은 `pending §2.10` |
+| 08 AI Monitoring Console (Grafana) | ✅ outer envelope (`scan_id`, `mode`, `target_item_id`, `retry_target_ids`, `detected_item_count`, `read_success_count`, `read_fail_count`) + `items[]` raw 모두 |
+| 그 외 화면 | ❌ |
+
+판독 성공 / SKU 매칭 두 단계는 `read_success` + `sku_identified`로 분리 관리합니다 (`pending §3.10`).
+
+### 신규 입고 버튼 (F-014 입고 부분)
+
+02-2 SKU Detail 헤더 액션 영역에 "신규 입고" 버튼을 placeholder로 배치합니다. 클릭 시 "Post-MVP 예정" 안내 모달만 표시하며 실제 입력 흐름은 Post-MVP에서 구현합니다 (§0.2 MVP 운영 가정 + `pending §2.18`).

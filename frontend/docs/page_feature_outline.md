@@ -24,7 +24,7 @@
 | 05 | Alert List | 현장 / 운영 | 조치가 필요한 알림 처리 |
 | 06 | Alert Settings | 현장 / 운영 | SKU별 목표 수량과 알림 기준 설정 |
 | 07 | Operational Stats | 운영 | 운영 판단, 현장 요청, 보충 후보, 보고서 |
-| 08 | AI Monitoring Console | 모니터링 담당자 | 장비, 카메라, 분석 서버, 시스템 로그 확인 |
+| 08 | AI Monitoring Console | 모니터링 담당자 | 장비, 카메라, 분석 서버, 시스템 로그 확인 (**Grafana 위임** — `pending §3.20`. frontend는 진입점만) |
 | 09 | Account Profile | 전체 | 내 정보, 역할, 접근 Scope, 비밀번호 변경 |
 | 10 | User Management | 운영 / 슈퍼 어드민 | 계정 초대와 권한 부여 |
 | 11 | Company Management | 슈퍼 어드민 | 고객사, 창고, Zone/Section 구조 관리 |
@@ -72,7 +72,7 @@ AI Monitoring Console
 Account Profile
 ```
 
-모니터링 담당자는 재고 업무 메뉴가 아니라 독립 콘솔에서 장비 상태와 시스템 로그를 봅니다.
+모니터링 담당자는 재고 업무 메뉴가 아니라 독립 콘솔(Grafana 위임 — `pending §3.20`)에서 장비 상태와 시스템 로그를 봅니다.
 
 ### 슈퍼 어드민
 
@@ -135,8 +135,8 @@ Dashboard
 | Validity 카드 / Top List | 04 Validity Tracking | Lot/Batch 기준 임박 재고와 FEFO 우선순위 확인 |
 | Inbound Top 5 | 02-1 SKU List | 선택 기간 입고량 상위 SKU 확인 |
 | Outbound Top 5 | 02-1 SKU List | 선택 기간 출고량 상위 SKU 확인 |
-| Capacity 카드 | 02-1 SKU List 또는 Stock Watchlist | Target Qty 미달 SKU와 부족 수량 확인 |
-| Stock Watchlist | 02-1 SKU List 또는 02-2 SKU Detail | Target Qty 미달, 반복 부족 등 운영자 확인이 필요한 SKU 확인 |
+| Capacity 카드 | 02-1 SKU List 또는 Stock Watchlist | Standard Qty 미달 SKU와 부족 수량 확인 |
+| Stock Watchlist | 02-1 SKU List 또는 02-2 SKU Detail | Standard Qty 미달, 반복 부족 등 운영자 확인이 필요한 SKU 확인 |
 | Zone Summary 카드 | 03-2 Zone Detail | 특정 Zone의 배치, 수량, 최근 이벤트 확인 |
 | 반복 위험 / 운영 흐름 | 07 Operational Stats | 반복 부족, 빠른 소진, 발주 검토 근거 확인 |
 
@@ -204,7 +204,7 @@ Zone 화면은 SKU 수량 목록이 아니라 공간 기반 재고 상태와 현
 ### 03-1 Zone Overview - All Zones
 
 - 운영 관리자가 여러 Zone을 한 번에 비교하는 통합 보기.
-- Zone 카드: zoneName, sectionCount, status, belowTargetSkuCount, lowStockSectionCount.
+- Zone 카드: zoneName, sectionCount, status, belowStandardSkuCount, lowStockSectionCount.
 - Cross-Zone Stock Watchlist: 여러 Zone에 걸친 부족/확인 필요 항목.
 - Zone Risk Summary로 위험도 요약.
 
@@ -266,9 +266,11 @@ Section Detail
 - FEFO는 SKU 기준으로 출고 대상을 찾고 해당 SKU의 Lot/Batch 중 유통기한이 가장 빠른 묶음부터 처리합니다.
 - SKU Detail의 Validity Summary는 단일 만료일이 아니라 nearest expiry, D-30/D-7 수량, Lot/Batch별 목록으로 요약합니다.
 
-### 분석 서버 응답 후보
+### 분석 서버 응답 (2026-05-06 SSAFY 연동 PDF 기준)
 
-현재 장비 FastAPI는 촬영 JPEG를 제공하고, 업체 공유 분석 서버 응답은 이미지 업로드 후 `scan_id`, `mode`, `next_action`, `next_action_mm`, `reason`, `target_slot_id`, `read_success_count`, `read_fail_count` 같은 스캔 진행 상태와 다음 이동 지시값을 반환합니다. SKU ID, 유통기한 텍스트, 수량은 응답으로 직접 내려오는지 추가 확인이 필요하며, confidence/crop image도 분석 서버 응답이 확정된 뒤 반영합니다.
+장비 FastAPI(`/shot-image`)는 촬영 JPEG 바이너리를 반환하고, 분석 서버(`/analyze/overview`, `/analyze/retry`)는 outer envelope(`scan_id`, `mode`, `section_id`, `frame_id`, `next_action`, `next_action_mm`, `reason`, `target_item_id`, `retry_target_ids`, `detected_item_count`, `read_success_count`, `read_fail_count`)과 item 단위 결과 배열(`items[]`)을 반환합니다. 각 item은 `item_id`, `sku`, `barcode`, `expiry_date`, `read_success`, `read_method`, `quantity`, `reason` 필드를 가집니다.
+
+분석 서버는 `sku`를 확정하지 않습니다 — barcode + ocr_text + expiry_date raw만 반환하고, SSAFY 측이 `products` 마스터 테이블로 매핑합니다. `read_success` (판독)와 `sku_identified` (마스터 매칭)는 분리 관리합니다 (`pending §3.10`). confidence / crop image / requiresReview는 분석 서버 응답에 명시되지 않으므로 frontend에서 우선 사용하지 않습니다.
 
 ### Drill-down
 
@@ -332,9 +334,9 @@ Alert Settings는 SKU별 기준 재고와 주요 Alert Rule을 설정하는 화�
 
 ```text
 Alert Settings
-├─ Stock Thresholds (SKU별 Target Qty)
+├─ Stock Thresholds (SKU별 Standard Qty)
 │  ├─ SKU ID / Product Name
-│  ├─ Current Qty / Target Qty
+│  ├─ Current Qty / Standard Qty
 │  └─ Alert When 조건
 └─ Alert Rules (유형별 on/off + 기준값)
    ├─ Validity Risk (warningDays, criticalDays)
@@ -342,9 +344,9 @@ Alert Settings
    └─ Abnormal Access (detectionRule, actionRequired)
 ```
 
-부족 재고 기준은 `0개 도달`만으로 보지 않습니다. SKU마다 보관 방식과 필요 재고가 다르므로 1차 기준은 SKU별 Target Qty / 안전 재고 / 위험 재고를 우선합니다. Section 점유율은 Zone Detail에서 공간 상태를 보조적으로 보여주는 값이며 부족 Alert의 기본 판정 기준은 아닙니다.
+부족 재고 기준은 `0개 도달`만으로 보지 않습니다. SKU마다 보관 방식과 필요 재고가 다르므로 1차 기준은 SKU별 Standard Qty / 안전 재고 / 위험 재고를 우선합니다. Section 점유율은 Zone Detail에서 공간 상태를 보조적으로 보여주는 값이며 부족 Alert의 기본 판정 기준은 아닙니다.
 
-`baselineQty`는 내부 계산 필드로 유지할 수 있지만, UI에는 `Target Qty`, `below target`, `shortage`, `critical`처럼 조치 중심 용어를 우선합니다.
+`baselineQty`는 내부 계산 필드로 유지할 수 있지만, UI에는 `Standard Qty`, `Below standard`, `Low capacity`, `Refill needed`처럼 조치 중심 용어를 우선합니다.
 
 ## 11. 07 Operational Stats
 
@@ -374,21 +376,25 @@ Operational Stats
 └─ Generate Report → Report draft / 다운로드 후보
 ```
 
-## 12. 08 AI Monitoring Console
+## 12. 08 AI Monitoring Console — Grafana 위임
 
-AI Monitoring Console은 AI / 시스템 모니터링 담당자의 독립 콘솔입니다. 재고 업무 화면과 분리되며, 단일 페이지에 5개 패널로 통합됩니다(V1의 `AI / System Performance` + `System Logs`를 합친 형태).
+AI Monitoring Console은 AI / 시스템 모니터링 담당자의 독립 콘솔입니다. **2026-05-06 결정: Grafana로 위임** (`pending §3.20`). frontend는 5 패널을 직접 설계하지 않고 진입점만 책임집니다.
+
+Grafana에서 노출하는 패널 (백엔드/SRE 협업 항목, frontend 직접 설계 X):
 
 ```text
-AI Monitoring Console
-├─ Camera / Device Status (cameraId, streamStatus, lastHeartbeat, fps, latencyMs)
-├─ Scan Progress (scanId, mode, target_slot_id, read_success_count, read_fail_count)
-├─ Plotter Position (xMm, yMm, zMm, currentSectionId, nextAction, nextActionMm, reason)
+Grafana 대시보드 (08 페이지에서 진입)
+├─ Camera / Device Status
+├─ Scan Progress (scan_id, mode, target_item_id, read_success_count, read_fail_count, items[])
+├─ Plotter Position
 ├─ Performance & Telemetry (FPS, latency, CPU/GPU, MQTT 상태)
-├─ Detection / Motion Events (event_type, detected_action, confidence, snapshot)
-└─ System Logs (timestamp, category, message, severity, stackTrace 후보)
+├─ Detection / Motion Events
+└─ System Logs
 ```
 
-운영 관리자가 보는 Alerts와 같은 사건에서 파생될 수 있지만, 모니터링 담당자는 원시 장비 상태와 시스템 로그를 봅니다. OCR 실패, 저신뢰도 판독, 장애 재현용 원본 데이터 검토도 이 콘솔에서 처리합니다.
+운영 관리자가 보는 Alerts와 같은 사건에서 파생될 수 있지만, 모니터링 담당자는 원시 장비 상태와 시스템 로그를 Grafana에서 봅니다. OCR 실패, SKU 매칭 실패, 장애 재현용 원본 데이터 검토도 모두 Grafana에서 처리합니다.
+
+frontend 진입 형태(외부 링크 / iframe / redirect)와 권한 게이트 위치는 `pending §2.20`에서 추적합니다.
 
 ## 13. 09 Account Profile
 

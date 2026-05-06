@@ -282,6 +282,7 @@ tmp/
 
 ### Claude Code ###
 .claude/
+CLAUDE.local.md
 backend/venv/
 
 # Local agent working notes
