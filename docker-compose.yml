@@ -72,6 +72,8 @@ services:
   mysql:
     image: mysql:8
     container_name: mysql
+    ports:
+    - "127.0.0.1:3306:3306"
     env_file:
       - /home/ubuntu/app/.env
     volumes:
