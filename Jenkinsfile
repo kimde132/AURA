@@ -46,8 +46,8 @@ pipeline {
                     mkdir -p /home/ubuntu/app/nginx
                     cp ${WORKSPACE}/infra/mosquitto/mosquitto.conf /home/ubuntu/app/mosquitto/mosquitto.conf
                     cp ${WORKSPACE}/infra/nginx/default.conf /home/ubuntu/app/nginx/default.conf
-                    docker compose -f ${WORKSPACE}/docker-compose.yml up -d --force-recreate nginx mosquitto
-        '''
+                    docker compose -f ${WORKSPACE}/docker-compose.yml up -d
+                '''
             }
         }
     }
