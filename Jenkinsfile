@@ -38,6 +38,7 @@ pipeline {
                 anyOf {
                     changeset "infra/**"
                     changeset "docker-compose.yml"
+                    triggeredBy 'UserIdCause'
                 }
             }
             steps {
