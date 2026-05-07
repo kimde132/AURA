@@ -256,7 +256,7 @@ async def check_stock_alerts(app: FastAPI) -> None:
                 if not sku_id or not slot_id:
                     continue
                 qty = int(doc.get("total_qty", 0) or 0)
-                standard_qty = cap_map.get((sku_id, slot_id))
+                standard_qty = cap_map.get((sku_id, slot_id)) or cap_map.get((sku_id, None))
 
                 new_status = _classify_stock(qty, standard_qty)
 
