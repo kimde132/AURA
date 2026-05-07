@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_mongo_db, get_mysql_session
 from app.models.common import SuccessResponse
+from app.models.internal import ScanResultRequest
 from app.repositories.inventory_repo import InventoryRepository
 from app.repositories.scan_repo import ScanRepository
 from app.services.internal_service import InternalService
@@ -33,11 +34,11 @@ def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> InternalService
     status_code=status.HTTP_201_CREATED,
 )
 async def post_scan_result(
-    payload: dict[str, Any],
+    payload: ScanResultRequest,
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
     session: AsyncSession = Depends(get_mysql_session),
 ):
-    data = await _service(db, session).process_scan_result(payload)
+    data = await _service(db, session).process_scan_result(payload.model_dump())
     return SuccessResponse(data=data)
 
 
