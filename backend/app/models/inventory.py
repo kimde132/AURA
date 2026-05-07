@@ -149,6 +149,19 @@ class BatchesResponse(BaseModel):
 
 # ---------- GET /inventory/events ----------
 
+class BatchAffected(BaseModel):
+    """inventory_events.batches_affected 항목.
+
+    expiry_date asc 정렬 — expiry_service의 _first_batch_expiry/_last_batch_expiry가
+    affected[0]/affected[-1]을 expected/actual 비교에 사용한다.
+    """
+    batch_id: str
+    expiry_date: date
+    qty_before: int
+    qty_after: int
+    qty_delta: int
+
+
 class InventoryEvent(BaseModel):
     event_id: str
     event_type: Literal["picking", "replenishment"]
@@ -162,6 +175,7 @@ class InventoryEvent(BaseModel):
     fefo_compliant: bool
     detected_by: str
     created_at: datetime
+    batches_affected: list[BatchAffected] | None = None
 
 
 class InventoryEventsResponse(BaseModel):

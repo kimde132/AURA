@@ -4,10 +4,14 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 
+from app.models.internal import ScanResultResponse
+
 
 class InternalServiceInterface(ABC):
     @abstractmethod
-    async def process_scan_result(self, payload: dict[str, Any]) -> dict[str, Any]: ...
+    async def process_scan_result(
+        self, payload: dict[str, Any]
+    ) -> ScanResultResponse: ...
 
     @abstractmethod
     async def update_scan_item(self, payload: dict[str, Any]) -> dict[str, Any]: ...

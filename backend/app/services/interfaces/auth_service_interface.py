@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from datetime import datetime
 from typing import Any
 
 
@@ -10,7 +11,12 @@ class AuthServiceInterface(ABC):
     async def login(self, username: str, password: str) -> dict[str, Any]: ...
 
     @abstractmethod
-    async def logout(self, user_id: str) -> None: ...
+    async def logout(
+        self,
+        user_id: str,
+        jti: str | None = None,
+        exp: datetime | None = None,
+    ) -> None: ...
 
     @abstractmethod
     async def change_password(

@@ -1,7 +1,10 @@
 """인증 서비스 - 로그인·로그아웃·비밀번호 변경."""
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
+
+from redis.asyncio import Redis
 
 from app.core.config import settings
 from app.core.security import (
@@ -14,8 +17,9 @@ from app.services.interfaces.auth_service_interface import AuthServiceInterface
 
 
 class AuthService(AuthServiceInterface):
-    def __init__(self, repo: AdminRepositoryInterface):
+    def __init__(self, repo: AdminRepositoryInterface, redis: Redis):
         self.repo = repo
+        self.redis = redis
 
     async def login(self, username: str, password: str) -> dict[str, Any]:
         user = await self.repo.get_user_by_username(username)
@@ -24,7 +28,7 @@ class AuthService(AuthServiceInterface):
         if not verify_password(password, user["password_hash"]):
             raise ValueError("아이디 또는 비밀번호가 올바르지 않습니다.")
 
-        token = create_access_token({
+        tokeninfo = create_access_token({
             "sub": user["user_id"],
             "site_id": user["site_id"],
             "role": user["role"],
@@ -33,15 +37,29 @@ class AuthService(AuthServiceInterface):
         await self.repo.session.commit()
 
         return {
-            "access_token": token,
+            "access_token": tokeninfo["access_token"],
             "token_type": "bearer",
             "expires_in": settings.JWT_EXPIRE,
             "is_first_login": bool(user.get("is_first_login")),
         }
 
-    async def logout(self, user_id: str) -> None:
-        """현재 무상태 JWT 사용 - blacklist 미구현. 추후 Redis로 무효화 추가."""
-        return None
+    async def logout(
+        self,
+        user_id: str,
+        jti: str | None = None,
+        exp: datetime | None = None,
+    ) -> None:
+        """JWT를 Redis blacklist에 등록하여 무효화.
+
+        jti 또는 exp가 없으면(구토큰) 스킵 — 하위 호환.
+        TTL은 토큰 만료 시점까지로 잡아 자연 정리되도록 한다.
+        """
+        if not jti or exp is None:
+            return None
+        ttl = int((exp - datetime.now(timezone.utc)).total_seconds())
+        if ttl <= 0:
+            return None
+        await self.redis.setex(f"jwt:blacklist:{jti}", ttl, "1")
 
     async def change_password(
         self, user_id: str, current_password: str, new_password: str
