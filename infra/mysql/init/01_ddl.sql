@@ -29,7 +29,6 @@ CREATE TABLE IF NOT EXISTS zones (
   zone_name    VARCHAR(100) NOT NULL,
   description  VARCHAR(255),
 
-  -- 플로터 축 범위 (실제 물리 세계 mm 단위, HW 팀 측정 후 입력)
   x_max_mm     INT,
   y_max_mm     INT,
   z_min_mm     INT,
@@ -72,7 +71,6 @@ CREATE TABLE IF NOT EXISTS slots (
   position_x         INT,
   position_y         INT,
 
-  -- 플로터 이동 기준 좌표 (HW 팀 측정 후 입력)
   start_x_mm         INT,
   start_y_mm         INT,
   start_z_mm         INT,
@@ -88,17 +86,17 @@ CREATE TABLE IF NOT EXISTS slots (
 );
 
 -- ============================================================
--- 5. skus — SKU 마스터 (상품 정보 + Depth 계산용 사이즈)
+-- 5. skus — SKU 마스터
 -- ============================================================
 CREATE TABLE IF NOT EXISTS skus (
   sku_id       VARCHAR(36)   PRIMARY KEY,
   site_id      VARCHAR(36)   NOT NULL,
   sku_code     VARCHAR(100)  NOT NULL,
   sku_name     VARCHAR(200)  NOT NULL,
+  sku_name_en  VARCHAR(200)  NULL,              -- 다국어 영문명 (Accept-Language: en)
   category     VARCHAR(100),
   unit         VARCHAR(50),
 
-  -- Depth 기반 수량 산출용 사이즈 마스터
   width_mm     DECIMAL(8,2),
   depth_mm     DECIMAL(8,2),
   height_mm    DECIMAL(8,2),
@@ -148,17 +146,17 @@ CREATE TABLE IF NOT EXISTS zone_permissions (
 );
 
 -- ============================================================
--- 8. capacity_settings — SKU별 Capacity 설정
+-- 8. capacity_settings — SKU별 기준 수량 설정
 -- ============================================================
 CREATE TABLE IF NOT EXISTS capacity_settings (
-  id         BIGINT      AUTO_INCREMENT PRIMARY KEY,
-  site_id    VARCHAR(36) NOT NULL,
-  sku_id     VARCHAR(36) NOT NULL,
-  slot_id    VARCHAR(36),
-  capacity   INT         NOT NULL,
-  updated_by VARCHAR(36) NOT NULL,
-  updated_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  created_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  id           BIGINT      AUTO_INCREMENT PRIMARY KEY,
+  site_id      VARCHAR(36) NOT NULL,
+  sku_id       VARCHAR(36) NOT NULL,
+  slot_id      VARCHAR(36),
+  standard_qty INT         NOT NULL,            -- capacity → standard_qty로 변경
+  updated_by   VARCHAR(36) NOT NULL,
+  updated_at   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  created_at   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
   UNIQUE KEY uq_site_sku_slot (site_id, sku_id, slot_id),
   FOREIGN KEY (site_id) REFERENCES sites(site_id),

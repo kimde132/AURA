@@ -16,17 +16,11 @@ FefoStatus = Literal["compliant", "violated", "unknown"]
 
 # ---------- /dashboard/inbound, /dashboard/outbound ----------
 
-class SparklinePoint(BaseModel):
-    date: date
-    units: int
-
-
 class FlowKpiResponse(BaseModel):
-    """Inbound/Outbound KPI 카드 공통 스키마."""
+    """Inbound/Outbound KPI 카드 공통 스키마. change_rate는 0~1 범위."""
     cases: int
     units: int
     change_rate: float
-    sparkline: list[SparklinePoint]
 
 
 # ---------- /dashboard/validity ----------
@@ -35,68 +29,76 @@ class ValidityKpiResponse(BaseModel):
     total_risk_count: int
     critical_count: int
     warning_count: int
-    new_since_yesterday: int
+    delta_count: int
+    base_days: int
 
 
 # ---------- /dashboard/capacity ----------
 
-class CapacityItem(BaseModel):
+StockStatus = Literal[
+    "out_of_stock", "critical", "warning", "watch", "normal", "overstock"
+]
+
+
+class CapacityScopeSummary(BaseModel):
+    standard_coverage: float       # sum(min(qty, std_qty)) / sum(std_qty), 0~1
+    below_baseline_count: int      # standard_qty 미달 SKU 수
+    total_shortage_qty: int        # 부족 수량 합계
+
+
+class CapacityAlertSummary(BaseModel):
+    urgent_count: int              # out_of_stock + critical 합
+
+
+class TopAttentionItem(BaseModel):
     sku_id: str
-    sku_name: str
+    display_name: str              # lang에 따라 sku_name_en or sku_name
+    stock_status: StockStatus
     current_qty: int
-    capacity: int
-    utilized_pct: float
-    status: Literal["normal", "excess", "shortage"]
+    standard_qty: int
+    capacity_rate: float           # current_qty / standard_qty, 0~1+
+    section_id: str
+    section_name: str
+    zone_id: str
+    zone_name: str
 
 
 class CapacityKpiResponse(BaseModel):
-    utilized_pct: float
-    below_baseline_count: int
-    items: list[CapacityItem]
+    scope_summary: CapacityScopeSummary
+    alert_summary: CapacityAlertSummary
+    top_attention_list: list[TopAttentionItem]
 
 
 # ---------- /dashboard/top-items ----------
 
 class TopItem(BaseModel):
     sku_id: str
-    sku_name: str
+    display_name: str
     quantity: int
     rank: int
 
 
 class TopItemsResponse(BaseModel):
-    type: Literal["inbound", "outbound"]
-    items: list[TopItem]
+    inbound: list[TopItem]
+    outbound: list[TopItem]
 
 
 # ---------- /dashboard/validity-list ----------
 
 class ValidityListItem(BaseModel):
     sku_id: str
-    sku_name: str
-    slot_id: str
+    display_name: str
+    section_id: str
+    section_name: str
     zone_id: str
-    days_remaining: int
-    qty: int
+    zone_name: str
+    days_remaining: int            # 음수는 0으로 클램프 — 만료는 status로 표현
+    batch_qty: int
     status: Literal["normal", "warning", "critical", "expired"]
 
 
 class ValidityListResponse(BaseModel):
     items: list[ValidityListItem]
-
-
-# ---------- /dashboard/watchlist ----------
-
-class WatchlistItem(BaseModel):
-    sku_id: str
-    sku_name: str
-    status_type: Literal["stock_low", "capacity_excess", "capacity_shortage"]
-    description: str
-    occurred_at: datetime
-
-
-class WatchlistResponse(BaseModel):
-    items: list[WatchlistItem]
 
 
 # ---------- GET /inventory/stock ----------

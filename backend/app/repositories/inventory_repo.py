@@ -274,7 +274,7 @@ class InventoryRepository(InventoryRepositoryInterface):
     async def find_capacity_settings(
         self, site_id: str, sku_id: str | None = None, slot_id: str | None = None
     ) -> list[dict[str, Any]]:
-        sql = "SELECT sku_id, slot_id, capacity, updated_at FROM capacity_settings WHERE site_id = :site_id"
+        sql = "SELECT sku_id, slot_id, standard_qty, updated_at FROM capacity_settings WHERE site_id = :site_id"
         params: dict[str, Any] = {"site_id": site_id}
         if sku_id:
             sql += " AND sku_id = :sku_id"
@@ -290,7 +290,7 @@ class InventoryRepository(InventoryRepositoryInterface):
     async def get_sku(self, sku_id: str) -> dict[str, Any] | None:
         result = await self.session.execute(
             text("""
-                SELECT sku_id, sku_code, sku_name, category, unit,
+                SELECT sku_id, sku_code, sku_name, sku_name_en, category, unit,
                        width_mm, depth_mm, height_mm, safety_stock, is_active
                 FROM skus WHERE sku_id = :sku_id
             """),
@@ -303,7 +303,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         if not sku_ids:
             return []
         stmt = text("""
-            SELECT sku_id, sku_code, sku_name, category, unit,
+            SELECT sku_id, sku_code, sku_name, sku_name_en, category, unit,
                    width_mm, depth_mm, height_mm, safety_stock
             FROM skus WHERE sku_id IN :sku_ids
         """).bindparams(bindparam("sku_ids", expanding=True))
@@ -313,13 +313,29 @@ class InventoryRepository(InventoryRepositoryInterface):
     async def get_sku_by_code(self, site_id: str, sku_code: str) -> dict[str, Any] | None:
         result = await self.session.execute(
             text("""
-                SELECT sku_id, sku_code, sku_name, safety_stock, width_mm, depth_mm, height_mm
+                SELECT sku_id, sku_code, sku_name, sku_name_en,
+                       safety_stock, width_mm, depth_mm, height_mm
                 FROM skus WHERE site_id = :site_id AND sku_code = :sku_code
             """),
             {"site_id": site_id, "sku_code": sku_code},
         )
         row = result.mappings().first()
         return dict(row) if row else None
+
+    # ===== MySQL: zones =====
+
+    async def find_zones(self, site_id: str) -> list[dict[str, Any]]:
+        """zones 테이블 활성 항목 조회."""
+        result = await self.session.execute(
+            text("""
+                SELECT zone_id, zone_name
+                FROM zones
+                WHERE site_id = :site_id AND is_active = TRUE
+                ORDER BY zone_name
+            """),
+            {"site_id": site_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
 
     # ===== helpers =====
 

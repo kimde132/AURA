@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import AsyncIterator
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from redis.asyncio import Redis
@@ -69,6 +69,13 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(h
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
     return payload
+
+
+def get_language(accept_language: str = Header(default="ko")) -> str:
+    """Accept-Language 헤더로 언어 결정. en 포함 시 영어, 기본 한국어."""
+    if accept_language and "en" in accept_language.lower():
+        return "en"
+    return "ko"
 
 
 def require_roles(*roles: str):

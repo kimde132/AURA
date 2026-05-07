@@ -15,36 +15,36 @@ class DashboardServiceInterface(ABC):
 
     @abstractmethod
     async def get_validity(
-        self, site_id: str, zone_id: str | None = None
+        self,
+        site_id: str,
+        zone_id: str | None = None,
+        compare_to: str | None = None,
     ) -> dict[str, Any]: ...
 
     @abstractmethod
     async def get_capacity(
-        self, site_id: str, zone_id: str | None = None
+        self,
+        site_id: str,
+        zone_id: str | None = None,
+        lang: str = "ko",
     ) -> dict[str, Any]: ...
 
     @abstractmethod
     async def get_top_items(
         self,
         site_id: str,
-        type: str,
         zone_id: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
         limit: int = 5,
+        lang: str = "ko",
     ) -> dict[str, Any]: ...
 
     @abstractmethod
     async def get_validity_list(
-        self, site_id: str, zone_id: str | None = None, limit: int = 5
-    ) -> dict[str, Any]: ...
-
-    @abstractmethod
-    async def get_watchlist(
         self,
         site_id: str,
         zone_id: str | None = None,
-        start_date: datetime | None = None,
-        end_date: datetime | None = None,
         limit: int = 5,
+        lang: str = "ko",
     ) -> dict[str, Any]: ...

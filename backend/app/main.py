@@ -8,13 +8,16 @@
 import logging
 from contextlib import asynccontextmanager
 
+import socketio as _sio_lib
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 
 from app.api.v1.router import api_router
 from app.core import database
+from app.core.changestream import start_change_streams
 from app.core.config import settings
+from app.core.socketio import sio
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +35,21 @@ async def lifespan(app: FastAPI):
         except Exception as exc:  # noqa: BLE001 - 부팅 단계에서는 모든 예외를 흡수
             logger.warning("%s 연결 실패 (앱은 계속 기동): %s", name, exc)
 
+    # Change Stream 구독 시작 - MongoDB 연결 실패 시 스킵
+    cs_tasks: list = []
+    mongo_client = getattr(app.state, "mongo_client", None)
+    if mongo_client is not None:
+        try:
+            db = mongo_client[settings.MONGODB_DATABASE]
+            cs_tasks = await start_change_streams(db, sio)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Change Stream 시작 실패 (앱은 계속 기동): %s", exc)
+
     yield
+
+    # Change Stream 종료
+    for task in cs_tasks:
+        task.cancel()
 
     for name, disconnector in (
         ("MongoDB", database.disconnect_mongo),
@@ -91,3 +108,8 @@ app.include_router(api_router, prefix="/api/v1")
 async def health_check() -> dict[str, str]:
     """서비스 기동 여부 확인용 헬스체크."""
     return {"status": "ok", "service": settings.APP_NAME}
+
+
+# Socket.io ASGI 앱 마운트 - uvicorn은 socket_app을 실행해야 함
+# (Dockerfile CMD: uvicorn app.main:socket_app)
+socket_app = _sio_lib.ASGIApp(sio, other_asgi_app=app)

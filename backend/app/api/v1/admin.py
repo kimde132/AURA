@@ -157,7 +157,7 @@ async def update_capacity_setting(
 ):
     await _service(session).update_capacity(
         site_id=user["site_id"],
-        sku_id=req.sku_id, slot_id=req.slot_id, capacity=req.capacity,
+        sku_id=req.sku_id, slot_id=req.slot_id, standard_qty=req.standard_qty,
         updated_by=user["sub"],
     )
     return SuccessResponse(data=None)

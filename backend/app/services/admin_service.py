@@ -120,8 +120,8 @@ class AdminService(AdminServiceInterface):
         site_id: str,
         sku_id: str,
         slot_id: str | None,
-        capacity: int,
+        standard_qty: int,
         updated_by: str,
     ) -> None:
-        await self.repo.upsert_capacity(site_id, sku_id, slot_id, capacity, updated_by)
+        await self.repo.upsert_capacity(site_id, sku_id, slot_id, standard_qty, updated_by)
         await self.repo.session.commit()
