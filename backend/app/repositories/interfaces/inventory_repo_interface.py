@@ -148,3 +148,8 @@ class InventoryRepositoryInterface(ABC):
 
     @abstractmethod
     async def get_sku_by_code(self, site_id: str, sku_code: str) -> dict[str, Any] | None: ...
+
+    # ===== MySQL: zones =====
+
+    @abstractmethod
+    async def find_zones(self, site_id: str) -> list[dict[str, Any]]: ...

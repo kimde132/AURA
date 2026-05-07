@@ -259,8 +259,12 @@ class InventoryService(InventoryServiceInterface):
 
 
 def _index_capacity(rows: list[dict[str, Any]]) -> dict[tuple[str, str | None], int]:
-    """(sku_id, slot_id) → capacity. slot_id=None이면 SKU 전체 기준 행."""
+    """(sku_id, slot_id) → standard_qty. slot_id=None이면 SKU 전체 기준 행.
+
+    DB 컬럼은 capacity_settings.standard_qty이며, /inventory/stock 응답은
+    하위호환을 위해 'capacity' 키로 노출한다.
+    """
     out: dict[tuple[str, str | None], int] = {}
     for r in rows:
-        out[(r["sku_id"], r.get("slot_id"))] = int(r.get("capacity") or 0)
+        out[(r["sku_id"], r.get("slot_id"))] = int(r.get("standard_qty") or 0)
     return out
