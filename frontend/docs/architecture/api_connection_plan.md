@@ -56,7 +56,7 @@
 
 ### 1.2 Inventory (`/inventory/*`, `/dashboard/*`)
 
-> **2026-05-07 갱신**: backend feedback ([backend_feedback_01_dashboard.md](backend_feedback_01_dashboard.md)) 반영:
+> **2026-05-07 갱신**: backend 합의 결과 ([backend_dashboard_agreements.md](backend_dashboard_agreements.md)) 반영:
 > - `/dashboard/watchlist` 폐기 → `/dashboard/capacity` 단일 호출에 흡수 (Capacity 카드 + Stock Watchlist 카드 모두 채움)
 > - `/dashboard/top-items`는 단일 호출에 inbound + outbound 통합 (백엔드 응답 변경 요청)
 > - Zone Summary는 `/dashboard/capacity`에 흡수하지 않고 글로벌 endpoint `/scope/zones`로 분리
@@ -280,7 +280,7 @@ function deriveStockStatus({ currentQty, baselineQty }) {
 
 ### 3.8 M1 — 응답 받은 시각 자체 기록 (envelope meta 대체)
 
-**배경**: backend가 envelope meta (`last_full_scan_at`, `updated_at`) 거부 ([backend_api_feedback_reply.md §1.1](backend_api_feedback_reply.md)). 사유: "API 호출 시각은 backend가 줄 수 있는 값(DB 갱신 시각)과 다름. 프론트가 자체 기록하는 게 정확함".
+**배경**: backend가 envelope meta (`last_full_scan_at`, `updated_at`) 거부 합의 ([backend_dashboard_agreements.md §1](backend_dashboard_agreements.md)). "API 호출 시각은 backend가 줄 수 있는 값(DB 갱신 시각)과 다름. 프론트가 자체 기록하는 게 정확함".
 
 **대응**: 모든 API 함수가 응답을 받자마자 `Date.now()` 박아서 store에 함께 전달. UI 헤더는 store의 `lastUpdate` 시각을 표시.
 
@@ -346,8 +346,8 @@ Phase 7 (실 API 전환) 진입 시 본 문서의 매핑대로 다음 파일들�
 | 2026-05-06 | A5 Dashboard 합성을 프론트 책임으로 확정. `page_data_requirements.md §4`의 단일 `GET /dashboard/summary` 후보는 폐기 예정 | `dashboardApi.fetchSummary` Promise.all 합성 |
 | 2026-05-06 | A6 재고 상태 분류는 프론트가 `metric_definitions.md` §5 기준으로 계산. 백엔드 응답 `status` 무시 | `inventoryApi`, `validityApi`에 `deriveStockStatus` 적용 |
 | 2026-05-06 | 08 AI Monitoring Console Grafana 위임 → `monitoringApi.js` 미작성 (진입점 URL만) | 프론트 4계층에서 monitoring 도메인 제외 |
-| 2026-05-07 | Dashboard 01 backend feedback 작성 ([backend_feedback_01_dashboard.md](backend_feedback_01_dashboard.md)). 주요 결정: (1) `/dashboard/watchlist` 폐기 → `/dashboard/capacity` 흡수, (2) `/dashboard/top-items` 단일 응답 통합 (호출 7→6회), (3) Zone Summary 글로벌 endpoint `/scope/zones` 분리, (4) Scan Summary는 응답 envelope `meta`에서 글로벌 제공, (5) Capacity Alert 카드 단순화 (overstock 카운트 제거, urgent_count만), (6) Validity status 단어 충돌은 백엔드와 함께 결정. 프론트 문서 갱신: page_data_requirements §4 / metric_definitions §6 / pending §2.23 (validity 시간 단위) | 모든 영역 |
-| 2026-05-07 | **Backend 회신 완료** ([backend_api_feedback_reply.md](backend_api_feedback_reply.md)). 17 수용 + 2 거부. 거부 항목 양측 합의 처리: (1) §1.1 envelope meta — frontend `Date.now()` 자체 기록, (2) §2.3.5 is_stock_low — frontend 자체 derive (metric_definitions §11). 모든 dashboard endpoint Swagger 배포 완료 (https://k14s302.p.ssafy.io/api/v1/docs). Dashboard 행 상태 🔴 → 🟢 일괄 변경 | Dashboard 01 |
+| 2026-05-07 | Dashboard 01 backend feedback 작성 (구 `backend_feedback_01_dashboard.md` — 2026-05-07 단일 합의서로 압축됨). 주요 결정: (1) `/dashboard/watchlist` 폐기 → `/dashboard/capacity` 흡수, (2) `/dashboard/top-items` 단일 응답 통합 (호출 7→6회), (3) Zone Summary 글로벌 endpoint `/scope/zones` 분리, (4) Scan Summary는 응답 envelope `meta`에서 글로벌 제공, (5) Capacity Alert 카드 단순화 (overstock 카운트 제거, urgent_count만), (6) Validity status 단어 충돌은 백엔드와 함께 결정 | 모든 영역 |
+| 2026-05-07 | **Backend 회신 완료** + 두 feedback 문서를 단일 합의서 [backend_dashboard_agreements.md](backend_dashboard_agreements.md)로 압축. 19 합의 / 2 폐기 (envelope meta + is_stock_low — frontend 자체 처리). Swagger 배포 완료. Dashboard 행 상태 🔴 → 🟢 일괄 변경 | Dashboard 01 |
 
 ---
 

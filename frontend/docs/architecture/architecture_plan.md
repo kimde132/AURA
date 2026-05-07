@@ -201,9 +201,12 @@ frontend/src/
 ├── index.css                     # Bootstrap import + 테마 변수
 ├── core/                         # 프레임워크 비종속 인프라
 │   ├── router.js                 # ★v2 신설★ 해시 라우터 + RBAC 가드 (V1 패턴 참고, 시그니처 재설계)
-│   ├── i18n.js                   # ★V1 이식★ ko/en 사전 (영어만 채움, MVP 한국어 deferred)
-│   ├── http.js                   # ★신규★ fetch 래퍼 (baseURL / Authorization / 공통 envelope unwrap)
-│   ├── socket.js                 # ★신규★ Socket.io 클라이언트 래퍼 (MVP는 stub)
+│   ├── i18n/                     # ★폴더 응집형★ 언어별 사전 분리 (V1 단일 파일 잔재 정리)
+│   │   ├── index.js              # 엔진 — lang 상태, t(), setLang(), notify
+│   │   ├── en.js                 # 영어 사전 — MVP 채움
+│   │   └── ko.js                 # 한국어 사전 — MVP 빈 객체 (Post-MVP 채움)
+│   ├── http.js                   # ★신규★ fetch 래퍼 (baseURL / Authorization / 공통 envelope unwrap + M1 Date.now)
+│   ├── socket.js                 # ★신규★ Socket.io 클라이언트 래퍼 (MVP는 stub, [socket_io_guide.md](socket_io_guide.md))
 │   ├── createStore.js            # ★신규★ Pub/Sub 스토어 팩토리
 │   └── normalize.js              # ★신규★ snake_case → camelCase 정규화 ([api_connection_plan §3.1](api_connection_plan.md))
 ├── mocks/                        # ★신규 계층★ 백엔드 미완 동안 가짜 데이터 (api/*.js만 import)
@@ -248,18 +251,24 @@ frontend/src/
 │   └── scopeStatusStore.js       # ★derived★ alerts/zone/inventory 합산 (Blinking 뱃지용)
 ├── components/
 │   ├── common/
-│   │   ├── Layout.js             # 공통 셸 (Sidebar + TopBar + view-root)
-│   │   ├── Sidebar.js            # role별 메뉴 트리 (role_based_ia §3 기준)
-│   │   ├── TopBar.js
-│   │   ├── ScopeSelector.js      # customer / region / warehouse / zone
-│   │   ├── NotificationBell.js
+│   │   ├── Layout/                  # ★공통 레이아웃 분리★ (모든 페이지 공통, view-root 바깥에 위치)
+│   │   │   ├── AppShell.js          # 최상위 셸. <aside> Sidebar + <header> TopBar + <main id="view-root">
+│   │   │   ├── Sidebar.js           # role별 메뉴 트리 (page_layout_outline §3, role_based_ia §3 기준)
+│   │   │   ├── SidebarMenuItem.js   # 메뉴 아이템 1개 (active 상태, blinking 뱃지 지점)
+│   │   │   ├── TopBar.js            # 노란 헤더. Scope breadcrumb + Updated 시각 + 우측 유틸
+│   │   │   ├── ScopeBreadcrumb.js   # customer > region > warehouse > zone 드롭다운
+│   │   │   ├── ScopeSelector.js     # /scope/zones API 사용. zoneStore 캐시
+│   │   │   ├── NotificationBell.js  # 알림 벨 + 뱃지
+│   │   │   ├── LangThemeToggle.js   # 우측 유틸리티 (lang / theme 토글)
+│   │   │   └── UserProfileEntry.js  # 좌측 하단 — 클릭 시 09 Account Profile
+│   │   ├── TempNav.js               # ★Phase 1 한정★ 22 라우트 임시 nav 링크. Phase 2 Sidebar 도입 후 삭제
 │   │   ├── DataTable.js
 │   │   ├── EmptyState.js
 │   │   ├── LoadingSpinner.js
-│   │   ├── Modal.js              # Bootstrap Modal 래퍼
-│   │   ├── ChartCanvas.js        # Chart.js 인스턴스 lifecycle 래퍼
-│   │   ├── ForbiddenPage.js      # ★신규★ 403 화면 (RBAC 가드 reject 시)
-│   │   └── NotFoundPage.js       # ★신규★ 404 화면
+│   │   ├── Modal.js                 # Bootstrap Modal 래퍼
+│   │   ├── ChartCanvas.js           # Chart.js 인스턴스 lifecycle 래퍼
+│   │   ├── ForbiddenPage.js         # 403 화면 (RBAC 가드 reject 시)
+│   │   └── NotFoundPage.js          # 404 화면
 │   ├── auth/                     # 00 Auth
 │   │   ├── LoginPage.js
 │   │   └── PasswordResetPage.js
@@ -387,16 +396,65 @@ export function createStore(initialState) {
 }
 ```
 
-### 5.3 `core/socket.js` — 실시간 push (스텁)
+### 5.3 `core/socket.js` — Socket.io 클라이언트
+
+> 백엔드 가이드 출처: [`socket_io_guide.md`](socket_io_guide.md)
+> - Endpoint: `https://k14s302.p.ssafy.io`, path `/socket.io/`
+> - Auth: `{ site_id }` — 사용자 site_id로 자동 room join
+> - 이벤트: `inventory_update` (type: `inventory_event` | `batches`), `alert` (alert_type: `expiry_warning` | `expiry_critical` | `stock_low` | `stock_shortage` | `stock_empty` | `fefo_violation`)
+
+**MVP (Phase 1~5)**: `initSocket()` 호출 안 함 → 실제 연결 비활성. mock 데이터로 화면 동작.
+
+**Phase 6 (활성화)**: `main.js`의 `boot()` 안에서 로그인 후 `initSocket()` 호출 → push 자동 갱신.
 
 ```js
-// 현재는 stub. 실제 Socket.io 연결 시 주석 해제만 하면 된다.
-export const socket = {
-  on: (_event, _handler) => {/* TODO: io().on(event, handler) */},
-  off: (_event, _handler) => {},
-  emit: (_event, _payload) => {},
-};
+import { io } from 'socket.io-client';
+import { authStore } from '../store/authStore.js';
+
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'https://k14s302.p.ssafy.io';
+
+let socket = null;
+
+export function initSocket() {
+  if (socket) return socket;
+
+  const user = authStore.getState().user;
+  if (!user?.siteId) return null;   // 로그인 전에는 연결 X
+
+  socket = io(SOCKET_URL, {
+    auth: { site_id: user.siteId },
+    path: '/socket.io/',
+    transports: ['polling', 'websocket'],
+  });
+
+  socket.on('connect',       () => console.log('[socket] connected:', socket.id));
+  socket.on('disconnect',    (reason) => console.log('[socket] disconnected:', reason));
+  socket.on('connect_error', (err)    => console.error('[socket] error:', err.message));
+
+  return socket;
+}
+
+export function getSocket()       { return socket; }
+export function disconnectSocket() { socket?.disconnect(); socket = null; }
 ```
+
+**도메인 store가 구독하는 패턴** (Phase 6):
+
+```js
+// store/inventoryStore.js (Phase 6 활성 시)
+import { getSocket } from '../core/socket.js';
+
+function subscribeRealtime() {
+  const sock = getSocket();
+  if (!sock) return;
+  sock.on('inventory_update', (data) => {
+    if (data.type === 'inventory_event') refreshDashboardKpi(data.data);
+    if (data.type === 'batches')         refreshSkuList(data.data);
+  });
+}
+```
+
+**`alert` 이벤트는 `notificationStore`가 단일 구독 → 다른 store로 fan-out** ([architecture_plan §3.2](architecture_plan.md) `notification` 도메인).
 
 ### 5.4 `components/common/ChartCanvas.js` — Chart.js lifecycle 래퍼
 
@@ -432,12 +490,15 @@ export function mountChart(canvasId, config) {
 // V1 router의 hashchange 패턴은 차용하되, routes 정의 / 가드 / 마운트 시그니처는 v2용 신설.
 // - 동적 import로 라우트별 코드 분할 (정적 import 금지: 16+ 라우트의 초기 번들 비대 방지)
 // - requiresRoles로 RBAC, requiresScope는 plug-in 자리 (MVP 미검사 → Post-MVP 활성화)
+// - currentView 변수로 직전 컴포넌트 보관 → destroy() 호출 보장 (메모리 누수 / 좀비 store 구독 방지)
+//
+// index.html에 <div id="view-root"></div>가 반드시 있어야 함 (렌더링 타겟).
 
 import { routes } from '../constants/routes.js';
 import { authStore } from '../store/authStore.js';
 
 const ROOT_ID = 'view-root';
-let currentDestroy = null;          // 직전 페이지의 unmount 핸들러
+let currentView = null;   // 직전 페이지 컴포넌트 인스턴스 { html, mount?, destroy? }
 
 function parseHash() {
   const raw = window.location.hash.replace(/^#\/?/, '') || 'login';
@@ -476,17 +537,24 @@ async function handleRoute() {
     return;
   }
 
-  // 직전 페이지 unmount
-  currentDestroy?.();
-  currentDestroy = null;
+  // ★ 핵심: 새 화면을 그리기 전에 반드시 직전 컴포넌트의 destroy()를 호출
+  //   (store 구독 해제, Chart.js 인스턴스 destroy, 이벤트 리스너 정리)
+  currentView?.destroy?.();
+  currentView = null;
 
   // 동적 import로 페이지 컴포넌트 lazy load
   const mod = await route.component();
   const root = document.getElementById(ROOT_ID);
-  const result = mod.default({ params, user });   // { html, mount?, destroy? }
-  root.innerHTML = result.html;
-  result.mount?.();
-  currentDestroy = result.destroy ?? null;
+  if (!root) {
+    console.error(`[router] Root element #${ROOT_ID} not found in DOM. Check index.html.`);
+    return;
+  }
+
+  // 컴포넌트 인스턴스 생성 → DOM에 html 삽입 → mount() 호출
+  const view = mod.default({ params, user });   // { html, mount?, destroy? }
+  root.innerHTML = view.html;
+  view.mount?.();
+  currentView = view;
 }
 
 export const router = {
@@ -501,23 +569,35 @@ export const router = {
 
 > **마운트 시그니처 통일**: 모든 페이지 컴포넌트는 `default({ params, user })` 형태로 export하고, `{ html, mount?, destroy? }`를 반환한다. `mount`에서 store 구독 / DOM 이벤트 바인딩, `destroy`에서 unsubscribe / Chart.js destroy. V1의 `render` 함수 + `init` 부속 함수 혼합 패턴을 단일 시그니처로 정리.
 
+> **destroy() 호출 보장**: `currentView` 변수에 직전 컴포넌트 인스턴스를 보관해서 새 화면 그리기 직전에 `destroy()`를 호출. 이게 없으면 store 구독자가 누적되어 페이지 전환 시 "좀비 리스너"가 메모리/CPU를 점유한다.
+
+> **렌더링 타겟**: `index.html`에 `<div id="view-root"></div>`가 반드시 있어야 함. router는 이 element의 `innerHTML`에 컴포넌트의 `html`을 삽입한다. 공통 레이아웃(Sidebar / TopBar)은 `view-root` 바깥에 둔다 (페이지 전환 시 다시 그리지 않음).
+
 ### 5.6 `main.js` — 진입점 부팅 흐름
 
 ```js
 import 'bootstrap/dist/css/bootstrap.min.css';
+import 'bootstrap/dist/js/bootstrap.bundle.min.js';   // dropdown / modal / tooltip
 import './index.css';
 
 import { router } from './core/router.js';
+import { appStore } from './store/appStore.js';
 import { authStore } from './store/authStore.js';
+import { renderTempNav } from './components/common/TempNav.js';   // Phase 1 한정
 
 function boot() {
-  // 1. URL 쿼리에서 dev 시점 role 토글 (?role=ops_manager 등). MVP에서만 활성.
-  authStore.hydrateFromUrl();
+  // 부팅 체인 (순서가 중요)
+  // 1. appStore: 테마 / 언어 복원 (i18n이 즉시 동작 가능)
+  appStore.init();
 
-  // 2. localStorage에서 토큰 복구 (Phase 7 실 API 전환 시 활용)
+  // 2. authStore: URL 쿼리(?role=) 또는 localStorage 토큰 복원
+  authStore.hydrateFromUrl();
   authStore.hydrateFromStorage();
 
-  // 3. 라우터 시작
+  // 3. 임시 네비게이션 (Phase 1 검증 한정. Phase 2 Sidebar 도입 후 제거)
+  renderTempNav();
+
+  // 4. 라우터 시작 → handleRoute 즉시 1회 실행
   router.init();
 }
 
@@ -527,6 +607,12 @@ if (document.readyState === 'loading') {
   boot();
 }
 ```
+
+> **부팅 순서 보장**: `appStore.init()` 가 먼저 — i18n 사전 / 테마가 라우터 첫 렌더 전에 준비되어야 placeholder 페이지 텍스트가 깨지지 않는다. `authStore` 다음 — 라우터 가드가 `user.role`을 읽기 때문. `router.init()`이 마지막.
+
+> **임시 nav 링크 (Phase 1만)**: `components/common/TempNav.js`가 22 라우트 링크를 `<nav id="temp-nav">`로 렌더 (`#view-root` 바깥). Phase 1 검증을 빠르게 하기 위함이며, **Phase 2에서 Sidebar 도입과 함께 제거**.
+
+> **`bootstrap.bundle.min.js`**: dropdown, modal, tooltip 같은 JS 컴포넌트가 동작하려면 필요. CSS만 import하면 정적 스타일만 적용되고 인터랙션 안 됨.
 
 ### 5.7 `constants/routes.js` — v2 페이지 ↔ 컴포넌트 매핑
 
@@ -547,19 +633,22 @@ export const routes = {
   '/dashboard':                  { component: () => import('../components/dashboard/DashboardPage.js'),
                                    requiresAuth: true,  requiresRoles: [ROLE.FIELD_MANAGER, ROLE.OPS_MANAGER], requiresScope: null, layout: 'app' },
 
-  // 02 Inventory - SKU
+  // 02 Inventory - SKU (path 파라미터 대신 query string. parseHash가 그대로 처리)
   '/inventory/skus':             { component: () => import('../components/inventory/SkuListPage.js'),
                                    requiresAuth: true,  requiresRoles: [ROLE.FIELD_MANAGER, ROLE.OPS_MANAGER], requiresScope: null, layout: 'app' },
-  '/inventory/skus/:skuId':      { component: () => import('../components/inventory/SkuDetailPage.js'),
+  '/inventory/sku-detail':       { component: () => import('../components/inventory/SkuDetailPage.js'),
                                    requiresAuth: true,  requiresRoles: [ROLE.FIELD_MANAGER, ROLE.OPS_MANAGER], requiresScope: null, layout: 'app' },
+                                   // 사용 형태: #/inventory/sku-detail?id=SKU-001 → params.id 로 접근
 
   // 03 Zone / Section
   '/zone':                       { component: () => import('../components/zone/ZoneOverviewPage.js'),
                                    requiresAuth: true,  requiresRoles: [ROLE.FIELD_MANAGER, ROLE.OPS_MANAGER], requiresScope: null, layout: 'app' },
-  '/zone/:zoneId':               { component: () => import('../components/zone/ZoneDetailPage.js'),
+  '/zone/detail':                { component: () => import('../components/zone/ZoneDetailPage.js'),
                                    requiresAuth: true,  requiresRoles: [ROLE.FIELD_MANAGER, ROLE.OPS_MANAGER], requiresScope: null, layout: 'app' },
-  '/zone/:zoneId/sections/:sectionId': { component: () => import('../components/zone/SectionDetailPage.js'),
+                                   // 사용 형태: #/zone/detail?id=zone-A
+  '/zone/section':               { component: () => import('../components/zone/SectionDetailPage.js'),
                                    requiresAuth: true,  requiresRoles: [ROLE.FIELD_MANAGER, ROLE.OPS_MANAGER], requiresScope: null, layout: 'app' },
+                                   // 사용 형태: #/zone/section?zone=zone-A&id=sec-A1
 
   // 04 Validity / 05 Alerts / 06 Alert Settings
   '/validity':                   { component: () => import('../components/validity/ValidityListPage.js'),
@@ -586,18 +675,22 @@ export const routes = {
                                    requiresAuth: true,  requiresRoles: [ROLE.OPS_MANAGER, ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app' },
   '/users/invite':               { component: () => import('../components/users/InviteUserPage.js'),
                                    requiresAuth: true,  requiresRoles: [ROLE.OPS_MANAGER, ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app' },
-  '/users/:userId':              { component: () => import('../components/users/UserDetailPage.js'),
+  '/users/detail':               { component: () => import('../components/users/UserDetailPage.js'),
                                    requiresAuth: true,  requiresRoles: [ROLE.OPS_MANAGER, ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app' },
-  '/users/:userId/permissions':  { component: () => import('../components/users/PermissionAssignmentPage.js'),
+                                   // 사용 형태: #/users/detail?id=user-001
+  '/users/permissions':          { component: () => import('../components/users/PermissionAssignmentPage.js'),
                                    requiresAuth: true,  requiresRoles: [ROLE.OPS_MANAGER, ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app' },
+                                   // 사용 형태: #/users/permissions?id=user-001
 
   // 11 Company Management — super_admin 전용
   '/companies':                  { component: () => import('../components/companies/CompanyListPage.js'),
                                    requiresAuth: true,  requiresRoles: [ROLE.SUPER_ADMIN],             requiresScope: null, layout: 'app' },
-  '/companies/:companyId/scopes': { component: () => import('../components/companies/CompanyScopePage.js'),
+  '/companies/scopes':           { component: () => import('../components/companies/CompanyScopePage.js'),
                                    requiresAuth: true,  requiresRoles: [ROLE.SUPER_ADMIN],             requiresScope: null, layout: 'app' },
-  '/companies/:companyId/operators': { component: () => import('../components/companies/OperatorAssignmentPage.js'),
+                                   // 사용 형태: #/companies/scopes?id=company-001
+  '/companies/operators':        { component: () => import('../components/companies/OperatorAssignmentPage.js'),
                                    requiresAuth: true,  requiresRoles: [ROLE.SUPER_ADMIN],             requiresScope: null, layout: 'app' },
+                                   // 사용 형태: #/companies/operators?id=company-001
 
   // 시스템
   '/403':                        { component: () => import('../components/common/ForbiddenPage.js'),
@@ -617,7 +710,9 @@ export const ROLE = Object.freeze({
 });
 ```
 
-> **`/users/:userId` 같은 path 파라미터**: `parseHash`를 정규식 매칭으로 확장하거나, 단순화를 위해 MVP는 hash를 `#/users/detail?userId=xxx` 형태로 두고 routes.js에는 정적 키만 두는 방안이 가벼움. 첫 도메인(02 SKU Detail) 작업 시점에 결정.
+> **path 파라미터 정책 (확정)**: 5일 스프린트에서 정규식 매칭 라우터 신설은 오버엔지니어링이라 **query string 방식 채택**. `#/inventory/sku-detail?id=SKU-001` 형태. parseHash가 `URLSearchParams`로 자동 처리 → §5.5 router.js 코드 1줄도 안 고치고 그대로 동작. 페이지 컴포넌트는 `params.id`로 접근.
+>
+> **링크 생성 헬퍼** (선택): `utils/link.js`에 `skuDetailHref(skuId) => "#/inventory/sku-detail?id=" + skuId` 같은 헬퍼 두면 컴포넌트에서 일관성 보장.
 
 ### 5.8 `store/authStore.js` — Phase 1 mock + URL 쿼리 role 토글
 
@@ -1022,15 +1117,15 @@ export default function SkuListPage({ params, user }) {
 
 | Phase | 범위 | 산출물 | 예상 소요 |
 |---|---|---|---|
-| **0. 의존성 정리** | package.json에서 `tailwindcss`, `@tailwindcss/vite` 제거. `bootstrap`, `@popperjs/core`, `chart.js`, `socket.io-client` 추가. `index.css`에서 Tailwind import 제거 → Bootstrap import | 깨끗한 package.json + Bootstrap 활성 | 10분 |
+| **0. 의존성 정리** | package.json **8 제거 + 4 추가** + `index.css` 신규: <br>**제거**: `tailwindcss`, `@tailwindcss/vite`, `tailwind-merge`, `@google/genai` (미사용), `puppeteer`, `dotenv`, `express`, `@types/express` (V1 도구 의존) <br>**추가**: `bootstrap@5.3`, `@popperjs/core@2.11`, `chart.js@4`, `socket.io-client@4` <br>**참고**: `capture.cjs` / `test_theme.cjs` 파일은 보존 (실행 안 하므로 영향 없음. [pending §2.25](../pending_design_decisions.md))<br>**index.css**: Tailwind import 제거 → Bootstrap import + DHL 팔레트 + 6단계 stockStatus 색상 변수 + 임시 nav 스타일 | 깨끗한 package.json + Bootstrap 활성 + DHL 팔레트 적용 | 15분 |
 | **1. 인프라 셸** | (1) `core/createStore.js`, `core/http.js`, `core/socket.js` (stub), `core/i18n.js` (V1 이식, 영어만), `core/normalize.js` (2) **`core/router.js` (v2 신설, RBAC 가드 + 동적 import)** (3) `constants/routes.js` (16+ 페이지 매핑), `constants/roles.js` (4 role 코드) (4) `store/authStore.js` (URL 쿼리 ?role= 토글 헬퍼 포함) (5) `main.js` (부팅 흐름) | dev 서버 기동 → 16+ 라우트가 모두 placeholder 페이지로 응답 + 4 role 가드 동작 (`?role=field_manager` 등으로 토글) | 2~3시간 |
 | **2. 공통 레이아웃** | `components/common/Layout.js`, `Sidebar.js` (role별 메뉴 트리, [role_based_ia §3](../role_based_ia.md)), `TopBar.js`, `ScopeSelector.js`, `appStore.js` (theme/lang) | 사이드바·탑바·테마 토글·role별 메뉴 노출 동작 | 2~3시간 |
-| **3. Inventory 1도메인 완주** | mock → api → store → page 4파일 + 라우팅 연결 (본 §6 코드 그대로) | 첫 화면 mock 데이터로 동작 (6단계 stockStatus 색상 검증 포함) | 1~2시간 |
-| **4. 도메인 확장** | 같은 패턴으로 dashboard, zone, validity, alerts, alertSettings, operationalStats, account, users, companies 순차 추가 | 도메인당 4파일씩 추가. 08 AI Monitoring은 `AiMonitoringEntry.js` 1개만 (Grafana redirect/iframe) | 도메인당 2~4시간 |
-| **5. 차트 도입 + Blinking 뱃지** | `components/common/ChartCanvas.js` (Chart.js 래퍼) + `store/scopeStatusStore.js` 활성화 + Sidebar Blinking 뱃지 통합 + Dashboard/OperationalStats 차트 적용 | 시각화 + 신호등 검증 | 4~5시간 |
-| **6. 실시간 연동 준비** | `core/socket.js` Socket.io 활성화, notificationStore에서 alerts/qty/scan push 구독 | 실시간 업데이트 검증 | 2시간 |
-| **7. 실 API 전환** | 도메인별로 `api/*.js`의 [REAL]/[MOCK] 블록 토글 + `authStore` mock 제거 + `core/normalize.js` 정규화 활성 | 실서버 연동 완료 | 도메인당 5분 |
-| **Post-MVP** | `requiresScope` 가드 핸들러 활성화 ([§5.5 router.js](../architecture/architecture_plan.md) 주석 처리된 블록) — 라우터 엔진 안 건드리고 검사 로직만 추가 | 페이지 진입 전 scope 검증 (현재는 백엔드 403 응답으로 처리) | 변동 |
+| **3. Dashboard 1도메인 end-to-end 완주** ⭐ (변경: 2026-05-08) | Dashboard 도메인을 **mock → api(실 API 연결) → store → 컴포넌트**까지 단일 도메인 파이프라인 완주. Backend Swagger 배포 완료([backend_dashboard_agreements.md](backend_dashboard_agreements.md))라 실 API 연결도 같이 진행. **6 endpoint 합성** (`fetchSummary` Promise.all) + Capacity 카드 + Stock Watchlist 카드 + Top 5 + Validity Top + Recent Alerts | Dashboard가 실 API로 동작 (mock 토글 가능) — 4계층 아키텍처 + M1(`Date.now`) + N1(snake/camel) + D1(stockStatus derive) 실증 | 1.5~2일 |
+| **4. 도메인 확장 (mock 단계까지)** | 다른 도메인 (auth / inventory / zone / validity / alerts / alertSettings / operationalStats / account / users / companies)을 같은 패턴으로 추가. **단 mock 단계까지만** — 실 API 연결은 Phase 7 일괄. 08 AI Monitoring은 `AiMonitoringEntry.js` 1개만 (Grafana redirect/iframe). API 명세 미합의 부분은 mock 작성 중 발견 시 backend feedback 작성 | 22 페이지 모두 mock 동작 + 라우트 가드 / 마운트 / 데이터 바인딩 검증. **🚨 Phase 4 종료 시점 체크리스트**: ① `src-v1/` 폐기 ([pending §2.25](../pending_design_decisions.md)) ② `capture.cjs` / `test_theme.cjs` 폐기 검토 ③ V1/screens_v1 PNG 정리 검토 | 도메인당 2~4시간 |
+| **5. 차트 도입 + Blinking 뱃지** | (a) Phase 3 Dashboard 한정 차트 먼저 — Top 5 막대 / FEFO 도넛. KPI 카드 sparkline은 backend 거부로 미사용 (b) 다른 도메인 차트 (Operational Stats Trend / Validity Tracking)는 도메인 본격 진입 시 (c) `components/common/ChartCanvas.js` (Chart.js lifecycle 래퍼) + `store/scopeStatusStore.js` (derived) + Sidebar Blinking 뱃지 통합 | 시각화 + 신호등 검증 | 4~5시간 |
+| **6. 실시간 연동 준비** | (a) Phase 3 Dashboard 한정 socket 활성 먼저 — `inventory_update` 구독 → Capacity 카드 / Top 5 자동 갱신, `alert` 구독 → Recent Alerts 자동 push (b) 다른 도메인 push 활성은 Phase 7과 묶음. `core/socket.js` `initSocket(siteId)` 호출 활성, `notificationStore`가 `alert` 단일 구독 후 fan-out | Dashboard 실시간 push 검증 (Date.now 갱신 흐름 그대로 유지) | 2~3시간 |
+| **7. 실 API 전환 (Dashboard 외 도메인)** | Dashboard는 Phase 3에서 이미 실 API 연결. **다른 도메인 일괄 전환**: `api/*.js`의 [REAL]/[MOCK] 블록 토글 + `authStore` mock 제거 + `core/normalize.js` 활성 + 도메인별 socket 구독 | 모든 도메인 실서버 연동 완료 | 도메인당 5~10분 |
+| **Post-MVP** | (a) `requiresScope` 가드 핸들러 활성화 ([§5.5 router.js](../architecture/architecture_plan.md) 주석 처리된 블록) — 라우터 엔진 안 건드리고 검사 로직만 추가. (b) 한국어 i18n 사전 채움. (c) overstock alert 흐름 / F-002 stock_low 정식 도입 / 시간 단위 validity 등 ([pending](../pending_design_decisions.md)) | 페이지 진입 전 scope 검증 + 다국어 + 도메인 정책 확장 | 변동 |
 
 ---
 
@@ -1057,7 +1152,7 @@ export default function SkuListPage({ params, user }) {
 | 17 | **Mock 지연시간** | 🟡 임시 | 200ms 일괄 (제안값). UX 위화감 시 조정 |
 | 18 | **Post-MVP 시각화 라이브러리** | ❓ 미확정 | D3.js vs ECharts. 비표준 시각화 실수요 확인 후 결정 |
 | 19 | **로드맵 우선순위** | 🟡 제안 | Phase 0~3 순서대로 (사용자 확인 필요) |
-| 20 | **path 파라미터 처리** | 🟡 임시 | MVP는 hash query string (`#/users/detail?userId=xxx`) 대신 정적 키(`/users/:userId`)를 쓰되 `parseHash` 정규식 매칭 추가. 첫 :param 라우트(02-2 SKU Detail) 진입 시점에 확정 |
+| 20 | **path 파라미터 처리** | ✅ 확정 (2026-05-07) | **query string 방식** — `#/inventory/sku-detail?id=SKU-001`. routes.js에 정적 키만 두고 `parseHash`의 `URLSearchParams`가 자동 처리. 정규식 매처 신설 X (5일 스프린트 오버엔지니어링 회피) |
 
 ---
 
@@ -1079,3 +1174,4 @@ export default function SkuListPage({ params, user }) {
 | 2026-05-03 | 기술 스택 확정 (Vanilla JS / Bootstrap / ECharts 단일), 도메인 분할을 11 와이어프레임 페이지 기준으로 재정렬, AI Monitoring Console 통합(`aiPerformance` + `systemLogs` → `aiMonitoring`), `ChartCanvas` 추가, v2 prefix 제거 | Claude (assistant) |
 | 2026-05-03 (오후) | **차트 라이브러리 ECharts → Chart.js 변경** (멘토 권장 + 번들 7배 절감 + MVP 차트 요구사항 100% 커버. 자세한 근거는 [chart_strategy.md](chart_strategy.md)), **Blinking 뱃지 패턴 + `scopeStatusStore` 추가** (멘토 핵심 아이디어를 D3.js 없이 구현, Post-MVP 업그레이드 시 store 재사용), **i18n 결정** (모듈 유지 + 영어만 채움, 한국어 deferred), **테마 결정** (DHL 단일, 변형 deferred), **expiry → validity 명명 통일** (모든 계층), `ChartCanvas`를 Chart.js 버전으로 교체, §9 결정 표 정리 | Claude (assistant) |
 | 2026-05-07 | **Phase 1 진입 전 v2 정합성 패치** — (1) §1 라우팅 결정에 RBAC + scope plug-in 항목 추가, (2) §3.1을 V1 11장 표 → v2 페이지 카탈로그 16+개로 확장 (auth/account/users/companies 분리, role 컬럼 추가), (3) §3.2 `account` 단일 도메인 → `account / users / companies` 3개로 분할, (4) §4 폴더 트리 갱신 (auth/users/companies/ 신설, aiMonitoring 5패널 → entry 1개로 축소, constants/roles.js stockStatusEnums.js 추가), (5) §5에 §5.5 `core/router.js` (RBAC 가드 + 동적 import + scope plug-in 자리), §5.6 `main.js` 부팅, §5.7 `constants/routes.js` (16+ 라우트 + ROLE 상수), §5.8 `store/authStore.js` (URL 쿼리 ?role= 토글 헬퍼) 코드 스케치 신규 작성, (6) §6.1 mock 스키마를 6단계 stockStatus + 캐노니컬 필드명(`displayName / standardQty / baselineQty / safetyStockQty / capacityRate / shortageQty`)으로 갱신, (7) §6.4 `InventoryListPage` → `SkuListPage`로 이름 변경 + 마운트 시그니처를 `default({ params, user }) → { html, mount, destroy }` 단일로 정리 + 6단계 status 배지, (8) §8 로드맵에 Phase 1 v2 RBAC 범위 + Post-MVP 행 추가, (9) §9 결정 표에 #11~#15·#20 (URL slug, RBAC 정책, dev role 토글, AI 위임, stockStatus 6단계 사용자 확인, path 파라미터) 신규 추가 | Claude (assistant) |
+| 2026-05-08 | **Phase 1.B 인프라 완성 + 로드맵 재편** — (1) `core/{createStore,normalize,http,socket,router}.js` + `core/i18n/{index,en,ko}.js` 8 파일 생성 완료. M1(`Date.now` 자체 기록), N1(snake/camel), RBAC 가드, currentView destroy 보장, Accept-Language 헤더 모두 인프라 레벨 반영. (2) §8 로드맵 재편 — **Phase 3 = Dashboard 1도메인 end-to-end 완주** (Inventory 1도메인에서 변경. backend Swagger 배포 완료라 mock → api 연결까지 한 번에 가능. 파이프라인 검증 모델). Phase 4는 다른 도메인 mock 단계까지만 + **종료 시 src-v1 / V1 폐기 체크리스트** 박힘. Phase 5/6도 Dashboard 한정 먼저 진행. Phase 7은 Dashboard 외 도메인 일괄 전환. (3) Backend 합의서 단일화 — `backend_feedback_01_dashboard.md` + `backend_api_feedback_reply.md` → `backend_dashboard_agreements.md` 합쳐서 압축 (협업 이력은 git log 추적) | Claude (assistant) |

@@ -197,7 +197,7 @@ MVP에서는 사용하지 않습니다. 운영자가 임시 비밀번호를 전�
 
 ### 6.1 화면 목적
 
-각 업무 페이지로 진입하는 요약 허브. 현재 Scope의 입출고 / 유통기한 위험 / Capacity 미달을 빠르게 확인하고 상세 페이지로 이동.
+각 업무 페이지로 진입하는 요약 허브. 현재 Scope의 입출고 / 유통기한 위험 / Standard Qty 대비 부족 재고 / 최근 알림을 빠르게 확인하고 상세 페이지로 이동.
 
 ### 레이아웃
 
@@ -210,14 +210,14 @@ Dashboard
 ├─ 주요 지표 카드 (4개)
 │  ├─ Inbound (caseCount, unitQty, deltaRate)
 │  ├─ Outbound (caseCount, unitQty, deltaRate)
-│  ├─ Validity (riskItemCount, withinDays, deltaCount)
-│  └─ Capacity (belowStandardSkuCount, aboveStandardSkuCount, totalShortageQty, totalExcessQty, standardCoverage)
-├─ 하단 좌측: Inbound / Outbound Top 5 → SKU List
-├─ 하단 중앙: Validity Top List → Validity Tracking
-├─ 하단 우측: Capacity Alert 카드 → Alert List (alertType=stock_shortage 필터 자동 적용)
-└─ 보조 영역: Zone Summary / 반복 위험 요약
-   ├─ Zone Summary → Zone Detail
-   └─ 반복 위험 → Operational Stats
+│  ├─ Validity (riskItemCount, baseDays, deltaCount)
+│  └─ Capacity (standardCoverage, belowBaselineCount, totalShortageQty)
+├─ 본문 Grid
+│  ├─ Inbound Top 5 / Outbound Top 5 → SKU List
+│  ├─ Validity Top List → Validity Tracking
+│  ├─ Stock Watchlist → Alert List (alertType=stock_shortage 필터 자동 적용)
+│  └─ Recent Alerts → Alert List
+└─ Zone Summary는 Dashboard 전용 카드가 아니라 TopBar ScopeSelector / zoneStore에서 사용
 ```
 
 ### 데이터 표시 / 비교 기준
@@ -233,20 +233,42 @@ Dashboard 기본은 `Today` 상태입니다. 실시간 카운터 화면이 아�
 
 Date filter 선택 상태는 검정 강조 대신 부드러운 회색 배경을 사용합니다.
 
-### Capacity Alert 카드 배치
+### Dashboard 카드 / 리스트 표시 기준
 
 > Capacity, Standard Qty, 상태 판정 공식은 `metric_definitions.md`를 단일 기준으로 봅니다. 이 문서에서는 카드 위치만 정의합니다.
 
-`Capacity Alert` 카드는 SKU 재고 관련 알림 요약입니다. 본질적으로 Watchlist 역할이지만 명확한 이름과 좁은 범위(SKU 재고만)로 재정의합니다. 기기 이상 / 이상 행동 / 유통기한 위험은 본 카드에 포함하지 않습니다 (Alert List, Validity Top List에서 확인).
+`GET /dashboard/summary` backend endpoint는 없습니다. frontend `dashboardApi.fetchSummary()`가 `/dashboard/inbound`, `/dashboard/outbound`, `/dashboard/validity`, `/dashboard/capacity`, `/dashboard/top-items`, `/dashboard/validity-list`, `/alerts?status=pending&limit=5`를 합성합니다.
+
+| UI 블록 | 표시값 | API 출처 |
+|---|---|---|
+| Inbound 카드 | `caseCount`, `unitCount`, `deltaRate` | `/dashboard/inbound` |
+| Outbound 카드 | `caseCount`, `unitCount`, `deltaRate` | `/dashboard/outbound` |
+| Validity 카드 | `riskItemCount`, `baseDays`, `deltaCount` | `/dashboard/validity` |
+| Capacity 카드 | `standardCoverage`, `belowBaselineCount`, `totalShortageQty` | `/dashboard/capacity.scopeSummary` |
+| Inbound / Outbound Top 5 | `topInboundSkuList[]`, `topOutboundSkuList[]` | `/dashboard/top-items` |
+| Validity Top List | `validityTopList[]` | `/dashboard/validity-list` |
+| Stock Watchlist | `urgentCount`, `topAttentionList[]` | `/dashboard/capacity.alertSummary`, `/dashboard/capacity.topAttentionList` |
+| Recent Alerts | `recentAlerts[]` | `/alerts?status=pending&limit=5` |
+
+Capacity KPI 카드는 다음 문구를 기준으로 디자인합니다.
 
 ```text
-Capacity Alert
-├─ 8 SKUs need attention
-│  ├─ Out of stock: 1
-│  ├─ Critical: 2
-│  ├─ Warning: 3
-│  └─ Watch: 2
-├─ 2 SKUs above standard (overstock)
+Capacity
+76% vs standard
+8 SKUs below standard
+124 units short
+```
+
+`standardCoverage`는 큰 숫자 KPI로 표시하고, `belowBaselineCount`와 `totalShortageQty`는 보조 문장으로 표시합니다. `overstock` 카운트는 MVP Dashboard Capacity 카드와 Stock Watchlist에 직접 표시하지 않고, SKU List의 `stockStatus=overstock` 필터 또는 Post-MVP overstock 흐름에서 다룹니다.
+
+```text
+Stock Watchlist
+├─ 3 urgent SKUs
+├─ 8 SKUs below standard
+├─ Top attention rows
+│  ├─ SKU name / location / currentQty vs standardQty
+│  ├─ stockStatus badge (out_of_stock / critical / warning / watch)
+│  └─ shortageQty or capacityRate
 └─ [View All →]
 ```
 
@@ -255,9 +277,10 @@ Capacity Alert
 1. `out_of_stock` / `critical` — 빨강 강조
 2. `warning` — 주황
 3. `watch` — 약한 주황 / 보조 강조
-4. `overstock` — 주황 (별도 영역 또는 후순위)
 
-> ⚠️ Stock Watchlist 카드는 MVP에서 삭제되었습니다. 그 자리를 `Capacity Alert` 카드가 대체합니다. Alert List(05)의 효과적 분류 / Watchlist 형태 통합은 Post-MVP (`pending §2.x`).
+`overstock` SKU는 MVP Stock Watchlist에 포함하지 않습니다. 기준 초과는 Capacity 카드 또는 SKU List `stockStatus=overstock` 필터에서 확인하고, Post-MVP에서 overstock alert / 원인 검토 흐름을 별도로 정의합니다.
+
+Zone Summary는 `/scope/zones`로 분리된 글로벌 Scope 데이터입니다. Dashboard 본문에 독립 카드로 고정하지 않고, TopBar ScopeSelector 또는 필요 시 Zone 진입 보조 UI에서 사용합니다.
 
 ### 화면 이동
 
@@ -265,12 +288,12 @@ Capacity Alert
 |---|---|---|
 | Inbound / Outbound Top | 02-1 SKU List | `scope`, `period`, `movementType` |
 | Validity Top List / Validity 카드 View more | 04 Validity Tracking | `scope`, `period`, `baseDays` |
-| Capacity Alert 카드 / View All | 05 Alert List | `scope`, `alertType=stock_shortage` (필터 자동 적용) |
-| Capacity Alert 카드 row 클릭 (선택) | 02-2 SKU Detail | `skuId`, `scope` |
-| Capacity 카드 / 기준 미달 항목 | 02-1 SKU List (`stockStatus` 필터) | `scope`, `stockStatus` |
+| Stock Watchlist / View All | 05 Alert List | `scope`, `alertType=stock_shortage` (필터 자동 적용) |
+| Stock Watchlist row 클릭 (선택) | 02-2 SKU Detail | `skuId`, `scope` |
+| Capacity 카드 / 기준 미달 항목 | 02-1 SKU List (`stockStatus=critical|warning|watch|out_of_stock` 필터) | `scope`, `stockStatus` |
 | Capacity 카드 / 기준 초과 항목 | 02-1 SKU List (`stockStatus=overstock` 필터) | `scope`, `stockStatus=overstock` |
-| Zone Summary 카드 | 03-2 Zone Detail | `warehouseId`, `zoneId` |
-| 반복 위험 카드 | 07 Operational Stats | `scope`, `period` |
+| Recent Alerts row | 05 Alert List 또는 Alert Detail | `alertId`, `scope` |
+| Zone breadcrumb / ScopeSelector | 03-2 Zone Detail | `warehouseId`, `zoneId` |
 
 ## 7. 02 Inventory - SKU
 

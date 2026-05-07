@@ -73,7 +73,7 @@ Capacity
 
 | 위치 | 추천 표현 |
 |---|---|
-| Dashboard Capacity 카드 | `Capacity`, `76% vs standard`, `8 SKUs below standard`, `2 SKUs above standard` |
+| Dashboard Capacity 카드 | `Capacity`, `76% vs standard`, `8 SKUs below standard`, `124 units short` |
 | Stock Watchlist (Dashboard 카드) | `Capacity 76% vs standard`, `⚠ 3 SKUs urgent` (critical + out_of_stock만 강조). overstock 카운트는 본 카드 표시 X. [View All →]은 alertType=stock_shortage 필터로 05 진입 |
 | SKU Detail 상태 배지 | `Below standard`, `Low capacity`, `Refill needed`, `Above standard`, `Normal` |
 | Alert List Type | `Stock Shortage` (MVP). `Overstock`은 Post-MVP |
@@ -136,7 +136,7 @@ Capacity
 └─ totalExcessQty
 ```
 
-`capacityCoverage`는 기준 수량보다 초과된 재고도 반영합니다. 따라서 100%를 초과할 수 있습니다. 부족과 초과 양방향을 모두 화면에 표시합니다.
+`capacityCoverage`는 기준 수량보다 초과된 재고도 반영합니다. 따라서 100%를 초과할 수 있습니다. 다만 MVP Dashboard Capacity 카드는 부족 측 KPI를 우선 표시하고, 초과 측은 SKU List의 `stockStatus=overstock` 필터 또는 Post-MVP overstock 검토 흐름에서 다룹니다.
 
 ```text
 부족 측: 76% vs standard
@@ -146,6 +146,15 @@ Capacity
 초과 측: 112% vs standard
         2 SKUs above standard
         240 units above standard
+```
+
+Dashboard MVP 표시:
+
+```text
+Capacity
+76% vs standard
+8 SKUs below standard
+124 units short
 ```
 
 ## 5. 상태 판정 기준
@@ -349,7 +358,7 @@ Capacity는 재고 운영 화면의 데이터입니다. OAK-D, Plotter, camera h
 
 ## 10. Validity Status — 유통기한 상태 정의
 
-> 2026-05-07 결정: `/expiry/batches` API의 4단계 enum (`normal | warning | critical | expired`)을 그대로 채택. 단어 충돌 검토 결과 Pharma WMS 도메인 표준 정합 + UI 분리로 처리. 자세한 채택 근거는 [backend_feedback_01_dashboard.md §2.2.1](architecture/backend_feedback_01_dashboard.md) 참조.
+> 2026-05-07 결정: `/expiry/batches` API의 4단계 enum (`normal | warning | critical | expired`)을 그대로 채택. 단어 충돌 검토 결과 Pharma WMS 도메인 표준 정합 + UI 분리로 처리. 자세한 채택 근거는 [backend_dashboard_agreements.md §1 "함께 결정한 정책"](architecture/backend_dashboard_agreements.md) 참조.
 
 Validity status는 SKU별 가장 임박한 batch의 `days_remaining`을 기준으로 분류합니다. 같은 SKU가 여러 batch를 가질 때 **가장 가까운 만료의 batch가 SKU의 worst status**를 결정합니다.
 

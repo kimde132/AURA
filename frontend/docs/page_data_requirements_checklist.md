@@ -143,7 +143,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | F-010 | 구역별 배치 현황 조회 + 시각화 | 운영, 현장 | MVP | 03-2 Zone Detail (Section 카드), 02-1 SKU List Location | wireframe_data_spec §8 | 부분 반영 | `Ctrl+F` 품목 검색 단축키, Zone/Section 필터 |
 | F-011 | 재고 변화 시각화 (전후 수량) | 운영, 현장 | MVP | 02-1 SKU List 변화량 컬럼, 03-3 Section Detail | wireframe_data_spec §7-8 | 부분 반영 | "3 → 2" 형태 표기, 변화 없는 섹션 생략 표시 |
 | F-012 | 재고 변화 이력 조회 (최대 3개월) | 운영, 현장 | MVP | 02-2 SKU Detail Stock Trend chart | data_spec §6 | 반영 | 일/주/월 단위 필터, 발주 비교 평가 지표 |
-| F-013 | 재고 부족 경고 알림 (안전 재고 기준) | 운영, 현장 | MVP | 05 Alert List (`stock_shortage`), 01 Dashboard Capacity Alert | metric_definitions §6, wireframe_data_spec §10 | 반영 | 재고 상태 임계값은 `metric_definitions.md` 기준(`warning` 20~70%, `watch` 70~95%, `critical` 20% 미만). `priority=critical`은 업무 긴급도 |
+| F-013 | 재고 부족 경고 알림 (안전 재고 기준) | 운영, 현장 | MVP | 05 Alert List (`stock_shortage`), 01 Dashboard Stock Watchlist | metric_definitions §6, wireframe_data_spec §10 | 반영 | 재고 상태 임계값은 `metric_definitions.md` 기준(`warning` 20~70%, `watch` 70~95%, `critical` 20% 미만). `priority=critical`은 업무 긴급도 |
 | F-014 (보정) | 수동 재고 보정 | 운영, 현장 | **MVP** | 02-2 SKU Detail 수동 보정 입력 | wireframe_data_spec §7 | 부분 반영 | 보정 UI 입력란 + 감사 이력 표기 (`eventType: manual_correction`, F-019 연계) |
 | F-014 (입고) | 신규 입고 등록 | 운영, 현장 | **Post-MVP**<br>(MVP는 placeholder) | 02-2 SKU Detail "신규 입고" 버튼 (MVP placeholder) → Post-MVP 모달/페이지 구현 | §0.2 MVP 운영 가정 | **신규 / placeholder만 MVP** | **MVP 운영 가정상 baseline은 이미 보유**(3개월 전수조사). 신규 입고는 진입 버튼만 두고 "Post-MVP 예정" 안내. 실제 입력 필드(SKU·유통기한·수량·slot_id)·신규 배치 생성·플로터 검증(F-030 연계)은 Post-MVP에서 구현 |
 

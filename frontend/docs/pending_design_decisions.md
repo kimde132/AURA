@@ -113,11 +113,11 @@
   - Alert status: `pending`, `in_process`, `completed`, `cancelled`
   - Stock status: `normal`, `watch`, `warning`, `critical`, `out_of_stock`, `overstock` (MVP 6단계, 2026-05-07 갱신)
 - [x] **Overstock 도입 결정 (2026-05-06)** — 클라이언트 PoC 협의 인용("스페이스가 돈", "넘친다라는 걸 알려줘야지", "0이 되는 게 제일 좋잖아요") 기반. Pharma WMS 표준 ±5% (`capacityRate > 1.05`)를 MVP 기본값으로 채택. `normal` 구간은 `0.95 ~ 1.05`로 좁아짐
-- [x] **MVP overstock 처리 = 시각 + 액션 차단**: SKU List / Detail에 Orange 배지 + `Above standard +N` 텍스트, Request Refill 버튼·checkbox 비활성화로 잘못된 보충 요청 차단. 별도 Alert 생성 안 함, Capacity Alert 카드의 별도 영역에 카운트로만 노출 (02-1 SKU List 필터로 상세 확인)
+- [x] **MVP overstock 처리 = 시각 + 액션 차단**: SKU List / Detail에 Orange 배지 + `Above standard +N` 텍스트, Request Refill 버튼·checkbox 비활성화로 잘못된 보충 요청 차단. 별도 Alert 생성 안 함. Dashboard에서는 Capacity 카드 / SKU List `stockStatus=overstock` 필터로 확인하고 Stock Watchlist에는 포함하지 않음
 - [x] **Overstock Alert 도입은 Post-MVP**: 알림은 그 자체로 의미가 아니라 "알림 → 운영 액션" 흐름이 필요. 운영자가 overstock 상황에서 취할 수 있는 행동(반품 / 폐기 / 이송 / 가격 조정 등)은 외부 시스템 연동 또는 별도 워크플로우 필요 → Post-MVP 시점에 알림 흐름과 운영 액션을 함께 재고
 - [x] **임계값 운영 설정 조정도 Post-MVP**: SKU별 / 카테고리별 임계값(±2% ~ ±15%) 조정 UI는 Alert Settings 확장으로 Post-MVP 도입
 - [x] **`watch` 재도입 결정 (2026-05-07)** — MVP에서 `watch`를 `0.7 <= capacityRate < 0.95` 구간으로 사용. `warning`이 0.2~0.95 전체를 흡수하면 범위가 너무 넓어지므로, `watch`는 즉시 보충보다 관찰 / 추이 확인 단계로 분리
-- [x] **Stock Watchlist 카드 제거 / Capacity Alert 카드로 대체 (2026-05-06)** — 기존 Dashboard `Stock Watchlist` 카드 제거. 대신 `Capacity Alert` 카드가 같은 자리에서 SKU 재고 관련(부족 + 초과) 알림 요약 역할. 기기 이상 / 이상 행동 / 유통기한 위험은 본 카드에 포함하지 않음 (각각 Alert List, Validity Top List에서 확인). 카드 클릭 시 05 Alert List(`alertType=stock_shortage` 필터 자동 적용)로 이동
+- [x] **Dashboard Stock Watchlist 유지, API는 `/dashboard/capacity`로 통합 (2026-05-07)** — UI 카드명은 `Stock Watchlist`로 두고, 별도 `/dashboard/watchlist` endpoint는 폐기. `/dashboard/capacity`의 `alertSummary` + `topAttentionList`로 구성. 본 카드는 SKU 재고 부족만 다루며 기기 이상 / 이상 행동 / 유통기한 위험은 Recent Alerts 또는 Validity Top List에서 확인. 카드 클릭 시 05 Alert List(`alertType=stock_shortage` 필터 자동 적용)로 이동
 - [x] **watch는 MVP enum으로 확정** — Post-MVP에서는 watch 도입 여부가 아니라 Alert List 안에서 watch 항목을 Watchlist 형태로 그룹핑할지 검토
 - [x] Alert List 표시/보관 정책 1차 확정
   - Dashboard / Stock Watchlist / SKU Detail의 `Refill needed` 문구는 조치가 필요한 현재 항목을 보여주는 표시 문구
@@ -154,8 +154,8 @@
 - [x] `baseline` 단어가 wireframe / layout 문서 / 데이터 명세에 남아 있는지 재점검 — 내부 계산 필드 `baselineQty`만 허용
 - [x] 화면에서는 `baseline` 대신 `Standard Qty / Capacity Standard / Below standard / Low capacity / Refill needed` 사용 검수
 - [x] Dashboard Capacity 카드 표시값 확정 — `76% vs standard`, `8 SKUs below standard`, `124 units short`
-- [x] Capacity가 낮을 때 Alert 또는 Capacity Alert 카드에 어떻게 노출되는지 정의 — Dashboard `Capacity Alert` 카드에 우선 노출(요약), `critical/out_of_stock`은 Alert priority `critical`로 승격. 카드 클릭 시 05 Alert List로 이동 (구 `Stock Watchlist`는 본 카드로 대체됨)
-- [ ] **`inventory_snapshots` 기반 "이전 scan 대비 SKU별 변화량" Dashboard 표시 위치** — SSAFY 연동 PDF Section 22 권장 표시값(전체 변화량, SKU별 증가/감소량) 참고. Capacity Alert 카드 / Inbound·Outbound 카드 / 별도 영역 중 어디에 둘지 결정
+- [x] Capacity가 낮을 때 Stock Watchlist에 어떻게 노출되는지 정의 — Dashboard `Stock Watchlist` 카드에 `urgentCount` + `topAttentionList`로 노출. `critical/out_of_stock`은 Alert priority `critical`로 승격. 카드 클릭 시 05 Alert List로 이동
+- [ ] **`inventory_snapshots` 기반 "이전 scan 대비 SKU별 변화량" Dashboard 표시 위치** — SSAFY 연동 PDF Section 22 권장 표시값(전체 변화량, SKU별 증가/감소량) 참고. Capacity 카드 / Stock Watchlist / Inbound·Outbound 카드 / 별도 영역 중 어디에 둘지 결정
 
 권장 방향:
 
@@ -217,13 +217,13 @@
 
 ### 2.22 Post-MVP Alert List Watchlist 통합 + Overstock 후속
 
-> 2026-05-07 결정: MVP에서 Stock Watchlist 카드 제거, Capacity Alert 카드로 대체. `watch` enum은 MVP 6단계로 재도입하되, 별도 Watchlist UI 그룹핑은 Post-MVP 시점에 다시 결정.
+> 2026-05-07 결정: MVP Dashboard의 UI 카드명은 `Stock Watchlist`로 유지하되, 별도 `/dashboard/watchlist` API는 폐기하고 `/dashboard/capacity` 응답에 통합합니다. `watch` enum은 MVP 6단계로 재도입하되, Alert List 안에서 별도 Watchlist 그룹핑을 둘지는 Post-MVP 시점에 다시 결정합니다.
 
-- [ ] **Alert List(05)에 Watchlist 형태 통합** — 현재 MVP는 list+filter 형식. Post-MVP에서 `alertType` 필터 외에 "Watchlist 카테고리" 또는 "그룹핑" 도입 검토. Capacity Alert 카드 진입과 자연스럽게 연결되는 UX 설계
+- [ ] **Alert List(05)에 Watchlist 형태 통합** — 현재 MVP는 list+filter 형식. Post-MVP에서 `alertType` 필터 외에 "Watchlist 카테고리" 또는 "그룹핑" 도입 검토. Dashboard Stock Watchlist 진입과 자연스럽게 연결되는 UX 설계
 - [ ] **watch 항목의 Watchlist 그룹핑 검토** — MVP에서는 `watch`를 상태값으로만 사용. Post-MVP에서 Alert List에 "관찰 대상" 그룹 또는 Watchlist 카테고리로 묶을지 검토
 - [ ] **Overstock Alert 흐름 + 운영 액션 정의** — 알림은 그 자체로 의미가 아니라 "알림 → 운영 액션" 흐름이 필요. overstock 상황에서 운영자가 취할 수 있는 행동(반품 / 폐기 / 다른 매장 이송 / 가격 조정 등)은 외부 시스템 연동 또는 별도 워크플로우 필요. Alert List에 `overstock` alertType 추가는 이 흐름 정의 후 진행. Post-MVP에서는 `overstockReviewStatus`, `overstockReasonCode`, `operatorComment`, `reviewedBy`, `reviewedAt` 같은 코멘트 / 검토 필드로 원인을 축적하는 방식도 함께 검토
 - [ ] **임계값 운영 설정 UI** — SKU별 / 카테고리별 capacityRate 임계값(±2% ~ ±15%) 조정 UI를 06 Alert Settings 확장으로 도입. Pharma WMS 표준은 ±5%지만 SKU 특성에 따라 조정 필요
-- [ ] **Capacity Alert 카드 강화** — MVP는 단순 카운트 + Alert List 진입. Post-MVP에서 Top N SKU 리스트, 클릭 시 SKU Detail 직접 진입, 추세 정보 등 추가 검토
+- [ ] **Stock Watchlist 카드 강화** — MVP는 단순 카운트 + Alert List 진입. Post-MVP에서 Top N SKU 리스트, 클릭 시 SKU Detail 직접 진입, 추세 정보 등 추가 검토
 
 ### 2.23 Validity 시간 단위 표현 (Post-MVP)
 
@@ -232,6 +232,69 @@
 - [ ] **시간 단위 도입 시점 결정** — 식품 / 의약품에서 유통기한이 시(時) 단위까지 의미 있는 batch 도입 시점 (예: 냉장 의약품 `2026-06-01T18:00:00`까지 유효). MVP는 day 단위 정밀도로 충분하다고 판단
 - [ ] **시간 단위 도입 시 영향 범위 정리** — `expiry_date` 필드 ISO8601 시간 표현, `days_remaining` → `time_remaining` 또는 `hours_remaining` 별도 필드 필요 여부, 04 Validity Tracking row의 D-day 표기 → "D-3 / 18h" 같은 hybrid 표현 검토
 - [ ] **status enum 영향** — §2.22 / metric_definitions §7 (validity status) 결정과 연동. 시간 단위 도입 시 `urgent` 임계값을 시간 기반으로 조정 가능 (예: ≤24h)
+
+### 2.25 V1 잔재 정리 (capture.cjs / test_theme.cjs / src-v1) — Post-MVP 클린업
+
+> 2026-05-07 결정: Phase 0 의존성 정리 시점에 V1 도구의 의존성(`puppeteer`, `express`, `dotenv`, `@types/express`)은 제거했지만, **파일 자체는 보존**. src-v1/ 폴더도 동결 상태 유지.
+
+**현재 상태**:
+
+| 파일 | 상태 | 영향 |
+|---|---|---|
+| `frontend/capture.cjs` | 보존 (실행 안 함) | V1 11페이지 자동 스크린샷 도구. v2 22 라우트 + RBAC 가드와 호환 안 됨 → 실행 시 깨짐 |
+| `frontend/test_theme.cjs` | 보존 | V1 시점 테마 토글 테스트. 동일 이유로 실행 시 깨짐 |
+| `frontend/src-v1/` | 보존 | V1 동결 코드. router.js / i18n.js / V1 컴포넌트 구조 참고용 |
+| `frontend/docs/V1/` | 보존 | V1 와이어프레임 11장 + 보존 문서 |
+
+**고민 항목 (Post-MVP 클린업 시 결정)**:
+
+- [ ] **`capture.cjs` / `test_theme.cjs` 파일 제거 또는 v2로 갱신 결정** — v2 22 라우트 + `?role=` 쿼리 + RBAC 가드 반영해서 살릴지, 아예 제거할지. 캡처 도구 필요 시점(데모/제출)에 결정
+- [ ] **`src-v1/` 폐기 시점** — Phase 4~5 단계에서 22 페이지 컴포넌트 모두 v2로 작성 완료된 후 src-v1 통째 제거 검토. 단 i18n 사전 / 라우터 패턴 등 참고 필요한 동안은 보존
+- [ ] **`V1/screens_v1/` 11장 PNG 이미지** — V0 디자인 자료. v2 와이어프레임 / 디자인 작업 시 색상/레이아웃 참고 후 폐기 검토 (또는 보존본으로 V1 README에 정리)
+- [ ] **`V1/page_*_v1.md` 5종** — V1 시점 명세 보존본. v2 docs 안정화 후 README에서 V1 참조 링크 제거 검토
+
+**정리 기준**: **Phase 4 종료 시점에 일괄 점검** ([architecture_plan §8](architecture/architecture_plan.md) 로드맵 Phase 4 행 끝에 체크리스트 박힘). Phase 4가 끝나면 v2 22 페이지가 모두 자체 컴포넌트로 mock 동작 → src-v1 / V1 도구는 참고할 이유 사라짐.
+
+**Phase 4 종료 시 체크리스트 (트리거 작업)**:
+
+- [ ] `frontend/src-v1/` 통째 폐기 검토 — i18n 사전 / 라우터 패턴이 v2에서 모두 재구현됐는지 확인 후 삭제
+- [ ] `frontend/capture.cjs` / `frontend/test_theme.cjs` 폐기 — V1 라우트 기반이라 v2 환경에서 동작 안 함. 의존성은 이미 Phase 0에 제거됨
+- [ ] `frontend/docs/V1/screens_v1/*.png` (11장) 정리 — 디자인 참고 끝났으면 폐기 또는 별도 보존 위치로 이동
+- [ ] `frontend/docs/V1/page_*_v1.md` (5종) 정리 — README v2 참조에서 제거
+- [ ] `frontend/docs/V1/` 폴더 자체 폐기 검토
+
+→ Phase 4 진입 시 architecture_plan §8 로드맵에 명시된 체크리스트 다시 확인.
+
+### 2.24 F-002 stock_low 처리 — 의약품 도메인 사전 경고 의미
+
+> 2026-05-07 결정 이력: 백엔드 협의로 응답 필드 `is_stock_low` boolean은 제거 ([backend_dashboard_agreements.md §3.2](architecture/backend_dashboard_agreements.md)). 그러나 socket.io alert_type에는 `stock_low`가 살아있음 ([socket_io_guide.md](architecture/socket_io_guide.md) "재고 1~2개 이하"). 즉 **응답 필드는 빠지고 alert로만 처리**되는 형태.
+
+**기능명세 출처**: [03_기능_명세.md F-002 line 63, F-013 line 250-252](../../docs/03_기능_명세.md):
+> "잔여 수량이 1~2개 이하인 SKU는 유통기한과 무관하게 `stock_low` 경고 뱃지를 별도 표시한다"
+> "잔여 수량 2개: stock_low warning / 잔여 수량 1개: stock_low critical"
+
+**의약품 도메인에서 의미 있는 시나리오**:
+
+| 시나리오 | 일반 retail | 의약품 도메인 |
+|---|---|---|
+| `standard_qty=1, current_qty=1` (capacityRate=1.0) | 정상 (100% 충족) → 6단계로는 `normal` 분류 | "다음 1번 처방 / 출고 시 0" — 사전 경고 필요 |
+| `standard_qty=2, current_qty=1` (capacityRate=0.5) | warning | "다음 1번이면 0이 됨" — 처방 우선순위 영향 가능 |
+| `standard_qty=20, current_qty=1` (capacityRate=0.05) | critical (자동) | 동일 |
+
+→ 의약품 도메인은 **환자에게 약 못 줌 = 의료 사고**. 절대량 1~2개 임계는 capacityRate 비율과 별개로 의미 있는 사전 경고.
+
+**고민 항목 (추후 결정 필요)**:
+
+- [ ] **경고 뱃지 명명** — 6단계 stockStatus의 `critical`과 단어 충돌. 가능 옵션:
+  - `Stock Low` (기능명세 그대로) — 6단계와 별개 축으로 명시
+  - `Reserve Low` (예비 부족) — 단어 충돌 zero
+  - `Low Quantity` 또는 `Critical Reserve` — 의약품 도메인 정합
+- [ ] **표시 위치** — SKU List row 보조 뱃지 / SKU Detail 헤더 / Dashboard Stock Watchlist row 중 어디에?
+- [ ] **alert로 받는 vs frontend derive** — socket alert(`stock_low`)가 들어왔을 때 즉시 alert 표시 vs 응답 데이터로 frontend가 직접 derive — 둘 다 동작하면 중복? 충돌 회피 정책 필요
+- [ ] **임계값 의약품별 운영 조정 가능성** — 1~2개 fixed가 아니라 SKU별 안전 마진 조정 (예: 처방 빈도가 높은 SKU는 5개 이하)
+- [ ] **Post-MVP 정식 도입 검토** — MVP에는 응답 필드만 폐기, alert는 유지. 정식 UI 뱃지 도입은 의약품 PoC 협의 후 결정
+
+→ 의약품 도메인 정합 측면에서 **F-002는 의미 있음**. 단 metric_definitions의 6단계 stockStatus와 별개 축으로 명확히 분리해야 사용자 혼란 방지.
 
 ### 2.11 이미지 / Snapshot 저장 방식
 
@@ -297,7 +360,7 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 **검증된 동기화 (4개 영역, 모두 일치):**
 
 - [x] stockStatus enum 5단계: metric §5 ↔ data_req §1 line 21 ↔ pending §3.8 매핑 표 — 3곳 동일
-- [x] Capacity Alert 카드: metric §6 ↔ page_layout 01 Dashboard ↔ data_req capacityAlert ↔ page_feature 01 — 4곳 동일
+- [x] Dashboard Stock Watchlist 카드: page_layout 01 Dashboard ↔ data_req §4 ↔ page_feature 01 ↔ api_connection_plan §1.2 — 4곳 동일 (`/dashboard/capacity` 통합)
 - [x] SKU List 정렬(`capacityRate` asc): pending §3.5 ↔ page_layout 02-1 ↔ data_req §5 ↔ metric §7 — 4곳 동일
 - [x] 분석 서버 응답 schema(`items[]`): data_req §7 ↔ pending §3.10 ↔ checklist §5.4 ↔ page_layout 04 — 4곳 동일
 
@@ -630,7 +693,7 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 | 사용자별 접근 구조 (4-role) | 현장 재고 관리자, 재고 운영 관리자, AI/시스템 모니터링 담당자, 슈퍼 어드민으로 분리 | `role_based_ia.md`, `page_feature_outline.md`, `page_layout_outline.md`, `wireframe_data_specification.md` |
 | v2 페이지 카탈로그 (00–11) | `00_auth`부터 `11_company_management`까지 전체 권한 화면 목록 반영 | `README.md`, `role_based_ia.md`, `page_feature_outline.md`, `page_layout_outline.md`, `page_data_requirements.md`, `wireframe_data_specification.md`, `data_specification.md`, `implementation_status.md` |
 | 00 Auth 페이지 카탈로그 등재 | Login / Password Reset Request / First Login Setup 정의, 관리자 재설정 요청 흐름 | `page_feature_outline.md` §4, `page_layout_outline.md` §4, `wireframe_data_specification.md` §5, `data_specification.md` §4 |
-| 01 Dashboard | Today / 1W / 1M / Custom 기간, 어제 마감 / 직전 동일 기간 비교, Inbound / Outbound / Validity / Capacity / Stock Watchlist 카드 반영 | `page_feature_outline.md` §5, `page_layout_outline.md` §5, `wireframe_data_specification.md` §6, `metric_definitions.md` |
+| 01 Dashboard | Today / 1W / 1M / Custom 기간, Updated 시각(frontend 수신 시각), Inbound / Outbound / Validity / Capacity / Stock Watchlist / Recent Alerts 반영. `/dashboard/watchlist` 폐기, `/dashboard/capacity` 통합 | `page_feature_outline.md` §5, `page_layout_outline.md` §6, `page_data_requirements.md` §4, `api_connection_plan.md` §1.2, `metric_definitions.md` |
 | 02 Inventory SKU (List / Detail / Refill Modal) | SKU 리스트, row 클릭 후 SKU 상세, trend chart, Validity Summary, 최근 이벤트, 보충 요청 모달 | `page_feature_outline.md` §6, `page_layout_outline.md` §6, `page_data_requirements.md` §4, `wireframe_data_specification.md` §7, `data_specification.md` §6 |
 | 03 Zone 접근 구조 (Overview / Zone Detail / Section Detail) | All Zones overview, selected Zone detail (2D Layout), selected Section detail 3단계 분리 | `page_feature_outline.md` §7, `page_layout_outline.md` §7, `wireframe_data_specification.md` §8, `data_specification.md` §7 |
 | Section 최소 단위 | Shelf / Bin / shelfCode 제거, Section이 최소 공간 단위 | `page_layout_outline.md`, `page_data_requirements.md`, `wireframe_data_specification.md`, `data_specification.md` |

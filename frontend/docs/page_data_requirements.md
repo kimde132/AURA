@@ -29,7 +29,7 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
 | v2 페이지 | 데이터 목적 | 주요 API 후보 |
 |---|---|---|
 | 00 Auth | 로그인, 관리자 비밀번호 재설정 요청 | `POST /auth/login`, `POST /auth/password-reset-requests` |
-| 01 Dashboard | 운영 상태 요약, drill-down 진입 | `GET /dashboard/summary` |
+| 01 Dashboard | 운영 상태 요약, drill-down 진입 | frontend `dashboardApi.fetchSummary()` 합성 (`/dashboard/inbound`, `/dashboard/outbound`, `/dashboard/validity`, `/dashboard/capacity`, `/dashboard/top-items`, `/dashboard/validity-list`, `/alerts`) |
 | 02 Inventory SKU | SKU 목록 / 상세 / 보충 요청 | `GET /inventory/skus`, `GET /inventory/skus/{skuId}`, `POST /refill-requests` |
 | 03 Zone / Section | Zone / Section 공간 상태 | `GET /inventory/zones`, `GET /inventory/zones/{zoneId}`, `GET /inventory/sections/{sectionId}` |
 | 04 Validity Tracking | Lot/Batch 기반 유통기한 / FEFO | `GET /validity/items`, `GET /validity/items/{validityItemId}` |
@@ -54,11 +54,11 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
 
 ## 4. 01 Dashboard
 
-> **2026-05-07 정합성 갱신**: backend feedback 반영 ([backend_feedback_01_dashboard.md](architecture/backend_feedback_01_dashboard.md)).
+> **2026-05-07 정합성 갱신**: backend 합의 결과 반영 ([backend_dashboard_agreements.md](architecture/backend_dashboard_agreements.md)).
 > - **Scan Summary 영역 제거** — `lastFullScanAt`은 정책 데이터라 운영자 UI에 표시 가치 적음. `updatedAt`/`dataAsOf`는 Phase 6 socket push 이벤트 timestamp가 자동 처리하므로 backend 응답 필드 미요청. MVP 단계에서는 frontend `Date.now()`로 자체 표시
 > - Zone Summary는 별도 endpoint `/scope/zones`에서 글로벌 제공 (모든 페이지 ScopeSelector 공통)
 > - 갱신 모델: **MVP는 페이지 mount 1회 + 새로고침 버튼 / Phase 6 socket 활성 후 push 자동 갱신 (새로고침 버튼 제거)**
-> - Capacity Alert 카드는 단순화 — `urgent_count` (critical + out_of_stock) + below count + top_attention_list. above_baseline_count / total_excess_qty 등 overstock 카운트는 본 카드에서 제거 (overstock SKU는 alert로 들어가야 확인, [metric_definitions §6](metric_definitions.md))
+> - Stock Watchlist 카드는 단순화 — `urgent_count` (critical + out_of_stock) + below count + top_attention_list. above_baseline_count / total_excess_qty 등 overstock 카운트는 본 카드에서 제거 (overstock SKU는 Capacity 카드 / SKU List 필터에서 확인, [metric_definitions §6](metric_definitions.md))
 > - 명명 통일: `inboundTopItems` → `topInboundSkuList`, `increasedCount` → `deltaCount`, `withinDays` → `baseDays`
 
 | 그룹 | 필드 | 설명 |
@@ -78,6 +78,22 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
 > **Scan Summary 영역 제거** — `lastFullScanAt` (정기 스캔 시각)은 정책 데이터로 운영자 UI에 표시 안 함. 데이터 신선도는 Phase 6 socket push 이벤트 timestamp로 표시 (MVP는 frontend `Date.now()`).
 >
 > **Zone Summary**는 글로벌 endpoint `/scope/zones`로 분리되어 모든 페이지의 ScopeSelector가 사용. Dashboard 전용 데이터 그룹 아님.
+
+### Dashboard API 합성 기준
+
+`01 Dashboard`에는 실제 backend 단일 endpoint `GET /dashboard/summary`가 없습니다. frontend의 `dashboardApi.fetchSummary()`가 아래 호출을 `Promise.all`로 합성해 `dashboardStore`에 넣습니다.
+
+| 호출 | 채우는 UI |
+|---|---|
+| `GET /dashboard/inbound` | Inbound 카드 |
+| `GET /dashboard/outbound` | Outbound 카드 |
+| `GET /dashboard/validity` | Validity 카드 |
+| `GET /dashboard/capacity` | Capacity 카드 + Stock Watchlist 카드 |
+| `GET /dashboard/top-items` | Inbound Top 5 + Outbound Top 5 |
+| `GET /dashboard/validity-list` | Validity Top List |
+| `GET /alerts?status=pending&limit=5` | Recent Alerts |
+
+`GET /dashboard/watchlist`는 사용하지 않습니다. Stock Watchlist는 `/dashboard/capacity`의 `alertSummary`와 `topAttentionList`로 구성합니다.
 
 ### 예시 응답 (`/dashboard/capacity` — Capacity 카드 + Stock Watchlist 카드 통합 호출)
 
