@@ -418,11 +418,11 @@ let socket = null;
 export function initSocket() {
   if (socket) return socket;
 
-  const user = authStore.getState().user;
-  if (!user?.siteId) return null;   // 로그인 전에는 연결 X
+  const { user, accessScope } = authStore.getState();
+  if (!user || !accessScope?.siteId) return null;   // 로그인 전에는 연결 X
 
   socket = io(SOCKET_URL, {
-    auth: { site_id: user.siteId },
+    auth: { site_id: accessScope.siteId },
     path: '/socket.io/',
     transports: ['polling', 'websocket'],
   });
@@ -529,7 +529,7 @@ function canAccess(route, user) {
 async function handleRoute() {
   const { path, params } = parseHash();
   const route = routes[path] ?? routes['/404'];
-  const user = authStore.getState().user;
+  const { user, accessScope } = authStore.getState();
 
   const access = canAccess(route, user);
   if (!access.ok) {
@@ -551,7 +551,7 @@ async function handleRoute() {
   }
 
   // 컴포넌트 인스턴스 생성 → DOM에 html 삽입 → mount() 호출
-  const view = mod.default({ params, user });   // { html, mount?, destroy? }
+  const view = mod.default({ params, user, accessScope });   // { html, mount?, destroy? }
   root.innerHTML = view.html;
   view.mount?.();
   currentView = view;

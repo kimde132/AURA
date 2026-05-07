@@ -26,6 +26,8 @@ let socket = null;
 /**
  * Socket 연결 시작 — Phase 6에서 main.js가 호출.
  * MVP 단계에서는 호출되지 않음.
+ *
+ * 호출자 책임으로 site_id 인자 전달. authStore의 accessScope.siteId 사용 권장.
  */
 export function initSocket(siteId) {
   if (socket) return socket;
