@@ -38,6 +38,7 @@
 | `D2` | 응답 `severity / status` 단순값을 v2 워크플로우 (`priority`, `status`)로 어댑팅 |
 | `C1` | 여러 백엔드 호출을 Promise.all로 묶어 **단일 store 객체로 합성** |
 | `S1` | outer envelope과 items[]를 **분리해서 다른 store/페이지에 라우팅** |
+| `M1` | **응답 받은 시각 자체 기록** (`Date.now()`). envelope meta 거부 대응 (모든 응답 자동 적용) |
 | `–` | 가공 불필요 (있는 그대로 store에 전달) |
 
 ---
@@ -55,17 +56,24 @@
 
 ### 1.2 Inventory (`/inventory/*`, `/dashboard/*`)
 
-> 백엔드는 Dashboard 카드를 7개로 분리 + 재고 테이블/배치/이벤트 별도. 프론트는 페이지 단위로 묶어 호출.
+> **2026-05-07 갱신**: backend feedback ([backend_feedback_01_dashboard.md](backend_feedback_01_dashboard.md)) 반영:
+> - `/dashboard/watchlist` 폐기 → `/dashboard/capacity` 단일 호출에 흡수 (Capacity 카드 + Stock Watchlist 카드 모두 채움)
+> - `/dashboard/top-items`는 단일 호출에 inbound + outbound 통합 (백엔드 응답 변경 요청)
+> - Zone Summary는 `/dashboard/capacity`에 흡수하지 않고 글로벌 endpoint `/scope/zones`로 분리
+> - Recent Alerts (`recentAlerts[]`)는 `/alerts?status=pending&limit=5` 합성
+> - **Scan Summary 영역 제거** — `lastFullScanAt`은 정책 데이터로 운영자 UI 미표시. 데이터 신선도는 MVP frontend `Date.now()` / Phase 6 socket push 이벤트 timestamp로 처리. backend envelope `meta` 필드 미요청
 
 | Backend | 사용 페이지 | 프론트 api 함수 | 가공 | 상태 |
 |---|---|---|---|---|
-| `GET /dashboard/inbound` | 01 | `dashboardApi.fetchSummary` (합성) | `N1`, `C1` | 🟡 |
-| `GET /dashboard/outbound` | 01 | `dashboardApi.fetchSummary` (합성) | `N1`, `C1` | 🟡 |
-| `GET /dashboard/validity` | 01 | `dashboardApi.fetchSummary` (합성) | `N1`, `N2`, `C1` | 🟡 |
-| `GET /dashboard/capacity` | 01 | `dashboardApi.fetchSummary` (합성) | `N1`, `N3`, `D1`, `C1` | 🟡 |
-| `GET /dashboard/top-items` | 01 | `dashboardApi.fetchSummary` (합성, type 분기) | `N1`, `C1` | 🟡 |
-| `GET /dashboard/validity-list` | 01 | `dashboardApi.fetchSummary` (합성) | `N1`, `N2`, `D1`, `C1` | 🟡 |
-| `GET /dashboard/watchlist` | 01 | `dashboardApi.fetchSummary` (합성) | `N1`, `C1` | 🟡 |
+| `GET /dashboard/inbound` | 01 | `dashboardApi.fetchSummary` (합성) | `N1`, `C1` | 🟢 백엔드 구현 완료 |
+| `GET /dashboard/outbound` | 01 | `dashboardApi.fetchSummary` (합성) | `N1`, `C1` | 🟢 |
+| `GET /dashboard/validity` | 01 | `dashboardApi.fetchSummary` (합성) | `N1`, `N2`, `C1` | 🟢 |
+| `GET /dashboard/capacity` | 01 | `dashboardApi.fetchSummary` (합성, Stock Watchlist 카드도 본 호출에 통합) | `N1`, `N3`, `D1`, `C1` | 🟢 |
+| `GET /dashboard/top-items` | 01 | `dashboardApi.fetchSummary` (합성, 단일 호출 inbound+outbound) | `N1`, `C1` | 🟢 |
+| `GET /dashboard/validity-list` | 01 | `dashboardApi.fetchSummary` (합성) | `N1`, `N2`, `D1`, `C1` | 🟢 |
+| ~~`GET /dashboard/watchlist`~~ | ~~01~~ | ~~폐기~~ | ~~–~~ | ✅ 폐기 완료 (404) |
+| **`GET /scope/zones`** | 모든 페이지 (TopBar ScopeSelector) | `zoneApi.fetchScopeZones` | `N1` | 🟢 백엔드 신규 endpoint 배포 완료 |
+| `GET /alerts?limit=5` | 01 (Recent Alerts) | `dashboardApi.fetchSummary` 안에서 합성 | `N1`, `D2` | 🟡 |
 | `GET /inventory/stock` | 02-1 | `inventoryApi.fetchSkuList` | `N1`, `N3`, `D1` | 🟡 |
 | `GET /inventory/batches` | 02-2, 04 | `inventoryApi.fetchBatches` | `N1`, `N2` | 🟢 |
 | `GET /inventory/events` | 02-2, 03-3 | `inventoryApi.fetchEvents` | `N1` | 🟢 |
@@ -74,26 +82,28 @@
 | **(부재) `POST /refill-requests`** | 02-3 | `inventoryApi.requestRefill` | – | 🔴 백엔드에 추가 요청 |
 | **(부재) `GET /refill-requests`** | 07 Field Requests | `operationalStatsApi.fetchFieldRequests` | – | 🔴 백엔드에 추가 요청 |
 
-#### Dashboard 합성 결정 (A5)
+#### Dashboard 합성 결정 (갱신 — 2026-05-07)
 
-`dashboardApi.fetchSummary`는 내부적으로 7개 endpoint를 `Promise.all`로 묶어 단일 객체로 반환한다. **백엔드 분리 유지**가 빠른 카드부터 점진 렌더링에 유리하므로 합성은 프론트 책임 (`page_data_requirements.md §4`의 단일 `GET /dashboard/summary` 후보 표기는 본 결정으로 폐기 — 갱신 필요).
+`dashboardApi.fetchSummary`는 내부적으로 6개 endpoint를 `Promise.all`로 묶어 단일 객체로 반환한다. backend feedback 반영으로 호출 수가 7 → 6으로 줄어듦 (watchlist 폐기, top-items 통합).
 
 ```js
-// api/dashboardApi.js (계획)
+// api/dashboardApi.js (계획, 2026-05-07 갱신)
 export async function fetchSummary({ scope, period }) {
-  const [inbound, outbound, validity, capacity, topItems, validityList, watchlist] =
+  const [inbound, outbound, validity, capacity, topItems, validityList, recentAlerts] =
     await Promise.all([
-      http.get('/dashboard/inbound', { ... }),
-      http.get('/dashboard/outbound', { ... }),
-      http.get('/dashboard/validity', { ... }),
-      http.get('/dashboard/capacity', { ... }),
-      http.get('/dashboard/top-items', { type: 'outbound', ... }),
-      http.get('/dashboard/validity-list', { ... }),
-      http.get('/dashboard/watchlist', { ... }),
+      http.get('/dashboard/inbound', { ...scope, ...period }),
+      http.get('/dashboard/outbound', { ...scope, ...period }),
+      http.get('/dashboard/validity', { ...scope }),
+      http.get('/dashboard/capacity', { ...scope }),       // Capacity 카드 + Stock Watchlist 카드 통합 응답
+      http.get('/dashboard/top-items', { ...scope, ...period, limit: 5 }),  // inbound + outbound 단일 응답
+      http.get('/dashboard/validity-list', { ...scope, limit: 5 }),
+      http.get('/alerts', { status: 'pending', limit: 5 }), // Recent Alerts 합성
     ]);
-  return normalizeDashboardSummary({ inbound, outbound, validity, capacity, topItems, validityList, watchlist });
+  return normalizeDashboardSummary({ inbound, outbound, validity, capacity, topItems, validityList, recentAlerts });
 }
 ```
+
+→ Zone Summary는 본 합성에 포함하지 않음. `zoneApi.fetchScopeZones()`가 페이지 mount 시 별도 호출 (TopBar ScopeSelector가 사용, `zoneStore` 캐시).
 
 ### 1.3 Expiry / Validity (`/expiry/*`)
 
@@ -268,6 +278,44 @@ function deriveStockStatus({ currentQty, baselineQty }) {
 
 분석 서버 응답(outer envelope + items[])을 받았을 때 outer는 08 Grafana로, items[]는 04 Validity Tracking row로 분리. 프론트에서는 04 화면이 직접 outer를 보지 않도록 `validityApi`가 items[]만 추출해 `validityStore`에 전달.
 
+### 3.8 M1 — 응답 받은 시각 자체 기록 (envelope meta 대체)
+
+**배경**: backend가 envelope meta (`last_full_scan_at`, `updated_at`) 거부 ([backend_api_feedback_reply.md §1.1](backend_api_feedback_reply.md)). 사유: "API 호출 시각은 backend가 줄 수 있는 값(DB 갱신 시각)과 다름. 프론트가 자체 기록하는 게 정확함".
+
+**대응**: 모든 API 함수가 응답을 받자마자 `Date.now()` 박아서 store에 함께 전달. UI 헤더는 store의 `lastUpdate` 시각을 표시.
+
+**구현 패턴**:
+
+```js
+// core/http.js (계획)
+async function request(path, options) {
+  const res = await fetch(path, options);
+  const json = await res.json();
+  return {
+    ...json,                    // { success, data, message }
+    receivedAt: Date.now(),     // ← 자체 기록 (envelope meta 대체)
+  };
+}
+
+// store/dashboardStore.js
+async function loadList() {
+  const result = await fetchSummary(params);
+  store.setState({
+    ...result.data,
+    lastUpdate: result.receivedAt,  // ← UI 표시용
+  });
+}
+
+// components/common/TopBar.js
+<span>Updated ${formatRelative(state.lastUpdate)}</span>  // "14:23 (방금)" 등
+```
+
+**적용 범위**: 모든 페이지 (Dashboard / SKU List / Zone / Validity / Alerts ...). `core/http.js`에서 한 번만 박으면 모든 store가 자동으로 받음.
+
+**Phase 6 (socket 활성) 고려사항**: socket push 이벤트가 들어오면 push 이벤트의 frontend 수신 시각으로 `lastUpdate` 갱신. backend가 push event payload에 timestamp 포함하면 그걸로 대체 가능 (Phase 6 진입 시 별도 결정).
+
+분석 서버 응답(outer envelope + items[])을 받았을 때 outer는 08 Grafana로, items[]는 04 Validity Tracking row로 분리. 프론트에서는 04 화면이 직접 outer를 보지 않도록 `validityApi`가 items[]만 추출해 `validityStore`에 전달.
+
 ---
 
 ## 4. 파일 단위 작업 체크리스트
@@ -298,6 +346,8 @@ Phase 7 (실 API 전환) 진입 시 본 문서의 매핑대로 다음 파일들�
 | 2026-05-06 | A5 Dashboard 합성을 프론트 책임으로 확정. `page_data_requirements.md §4`의 단일 `GET /dashboard/summary` 후보는 폐기 예정 | `dashboardApi.fetchSummary` Promise.all 합성 |
 | 2026-05-06 | A6 재고 상태 분류는 프론트가 `metric_definitions.md` §5 기준으로 계산. 백엔드 응답 `status` 무시 | `inventoryApi`, `validityApi`에 `deriveStockStatus` 적용 |
 | 2026-05-06 | 08 AI Monitoring Console Grafana 위임 → `monitoringApi.js` 미작성 (진입점 URL만) | 프론트 4계층에서 monitoring 도메인 제외 |
+| 2026-05-07 | Dashboard 01 backend feedback 작성 ([backend_feedback_01_dashboard.md](backend_feedback_01_dashboard.md)). 주요 결정: (1) `/dashboard/watchlist` 폐기 → `/dashboard/capacity` 흡수, (2) `/dashboard/top-items` 단일 응답 통합 (호출 7→6회), (3) Zone Summary 글로벌 endpoint `/scope/zones` 분리, (4) Scan Summary는 응답 envelope `meta`에서 글로벌 제공, (5) Capacity Alert 카드 단순화 (overstock 카운트 제거, urgent_count만), (6) Validity status 단어 충돌은 백엔드와 함께 결정. 프론트 문서 갱신: page_data_requirements §4 / metric_definitions §6 / pending §2.23 (validity 시간 단위) | 모든 영역 |
+| 2026-05-07 | **Backend 회신 완료** ([backend_api_feedback_reply.md](backend_api_feedback_reply.md)). 17 수용 + 2 거부. 거부 항목 양측 합의 처리: (1) §1.1 envelope meta — frontend `Date.now()` 자체 기록, (2) §2.3.5 is_stock_low — frontend 자체 derive (metric_definitions §11). 모든 dashboard endpoint Swagger 배포 완료 (https://k14s302.p.ssafy.io/api/v1/docs). Dashboard 행 상태 🔴 → 🟢 일괄 변경 | Dashboard 01 |
 
 ---
 

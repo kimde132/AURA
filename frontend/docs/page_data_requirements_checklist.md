@@ -143,7 +143,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | F-010 | 구역별 배치 현황 조회 + 시각화 | 운영, 현장 | MVP | 03-2 Zone Detail (Section 카드), 02-1 SKU List Location | wireframe_data_spec §8 | 부분 반영 | `Ctrl+F` 품목 검색 단축키, Zone/Section 필터 |
 | F-011 | 재고 변화 시각화 (전후 수량) | 운영, 현장 | MVP | 02-1 SKU List 변화량 컬럼, 03-3 Section Detail | wireframe_data_spec §7-8 | 부분 반영 | "3 → 2" 형태 표기, 변화 없는 섹션 생략 표시 |
 | F-012 | 재고 변화 이력 조회 (최대 3개월) | 운영, 현장 | MVP | 02-2 SKU Detail Stock Trend chart | data_spec §6 | 반영 | 일/주/월 단위 필터, 발주 비교 평가 지표 |
-| F-013 | 재고 부족 경고 알림 (안전 재고 기준) | 운영, 현장 | MVP | 05 Alert List (`stock_shortage`), 01 Dashboard Stock Watchlist, 06 Alert Settings | metric_definitions §6, wireframe_data_spec §10 | 반영 | 재고 상태 임계값은 `metric_definitions.md` 기준(`warning` 20~80%, `critical` 20% 미만). `priority=critical`은 업무 긴급도 |
+| F-013 | 재고 부족 경고 알림 (안전 재고 기준) | 운영, 현장 | MVP | 05 Alert List (`stock_shortage`), 01 Dashboard Capacity Alert | metric_definitions §6, wireframe_data_spec §10 | 반영 | 재고 상태 임계값은 `metric_definitions.md` 기준(`warning` 20~70%, `watch` 70~95%, `critical` 20% 미만). `priority=critical`은 업무 긴급도 |
 | F-014 (보정) | 수동 재고 보정 | 운영, 현장 | **MVP** | 02-2 SKU Detail 수동 보정 입력 | wireframe_data_spec §7 | 부분 반영 | 보정 UI 입력란 + 감사 이력 표기 (`eventType: manual_correction`, F-019 연계) |
 | F-014 (입고) | 신규 입고 등록 | 운영, 현장 | **Post-MVP**<br>(MVP는 placeholder) | 02-2 SKU Detail "신규 입고" 버튼 (MVP placeholder) → Post-MVP 모달/페이지 구현 | §0.2 MVP 운영 가정 | **신규 / placeholder만 MVP** | **MVP 운영 가정상 baseline은 이미 보유**(3개월 전수조사). 신규 입고는 진입 버튼만 두고 "Post-MVP 예정" 안내. 실제 입력 필드(SKU·유통기한·수량·slot_id)·신규 배치 생성·플로터 검증(F-030 연계)은 Post-MVP에서 구현 |
 
@@ -202,7 +202,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 |---|---|---|---|---|---|---|---|
 | F-041 | 계정 생성 + 수정/비활성화 | 슈퍼어드민, 운영 | MVP | 10-1 User List, 10-2 Invite User, 10-3 User Detail | wireframe_data_spec §15, role_based_ia §3 권한 부여 규칙 | 반영 | 비활성화 후 이력 보존 정책 |
 | F-042 | 구역 권한 설정 | 슈퍼어드민, 운영 | MVP | 10-4 Permission Assignment, 11-3 Operator Assignment | wireframe_data_spec §15-16 | 반영 | 운영 관리자는 본인 Scope 이하만, 권한 변경 audit 로그 |
-| F-043 | 로그인 + 비밀번호 관리 (JWT) | 전체 | MVP | 00-1 Login, 00-2 Password Reset Request, 09 Account Profile 비밀번호 변경 | wireframe_data_spec §5, §14 | 부분 반영 | **최초 로그인 비밀번호 강제 변경** 흐름 — 현재 v2 docs는 09 Account Profile에서 변경하는 방향이나 강제 차단 로직 미반영. 결정 필요 |
+| F-043 | 로그인 + 비밀번호 관리 (JWT) | 전체 | MVP | 00-1 Login, 00-2 Password Reset Request, 09 Account Profile 비밀번호 변경 | wireframe_data_spec §5, §14 | 반영 | 00-1은 중앙 로그인 패널 확정. DHL yellow Sign In, 이메일+비밀번호 입력 완료 전 disabled, 비밀번호 보기 토글, 실패 시 공통 에러 메시지. 최초 로그인 강제 비밀번호 변경 / 자동 로그인은 MVP 제외 |
 
 ## 4. 비기능 요구사항 매핑 (NF-001 ~ NF-018)
 
@@ -222,7 +222,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | NF-012 | JWT 토큰 인증 | 00-1 Login, F-043 | 부분 반영 | 토큰 만료 → 재로그인 흐름 UI |
 | NF-013 | Role 기반 기능 접근 제어 | role_based_ia, 10 User Management | 반영 | 메뉴 표시 + API 권한 동기화 |
 | NF-014 | 구역 권한 제한 | role_based_ia, 10-4 Permission Assignment | 반영 | 현장 관리자 1개 창고 이하 제한 |
-| NF-015 | 비밀번호 최초 강제 변경 | 09 Account Profile | 부분 반영 | **MVP 흐름**: 임시 비밀번호 발급 → 첫 로그인 시 09 페이지 강제 진입 — UI 결정 필요 |
+| NF-015 | 비밀번호 최초 강제 변경 | 09 Account Profile | 제외 | MVP에서는 임시 비밀번호 로그인 후 강제 변경 화면으로 이동하지 않음. 사용자가 필요 시 09 Account Profile에서 직접 변경 |
 | NF-016 | AI 오인식 수동 보정 가능 | 02-2 SKU Detail F-014 | 부분 반영 | 보정 UI + 감사 이력 표시 |
 | NF-017 | 수동 보정 이력 자동 인식과 구분 | 03-3 Section Events, F-019 | 부분 반영 | `eventType: manual_correction` 추가 |
 | NF-018 | 이벤트 로그 검색 (카테고리/기간/키워드) | 05 Alert List, 08 AI Console System Logs | 부분 반영 | MongoDB 텍스트 인덱스 기반 (02 §5 ADR), Elasticsearch는 Post-MVP |
@@ -364,7 +364,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | MongoDB Change Stream + Socket.io | 02 아키텍처 명시, 프론트 Phase 6 예정 | architecture_plan §16 Phase 6 실행 |
 | F-004 격리/출고 차단 UI | 미반영 | 04 Validity Tracking row 격리 표시, 출고 차단 플래그 |
 | F-017 Zone 히트맵 | 미반영 | Chart.js 호환 여부 architecture/chart_strategy.md 확인 |
-| NF-015 최초 비밀번호 강제 변경 | 부분 반영 | 첫 로그인 시 09 Account Profile 강제 진입 흐름 |
+| NF-015 최초 비밀번호 강제 변경 | MVP 제외 | 임시 비밀번호 로그인 후 강제 이동 없음. 09 Account Profile에서 선택 변경 |
 | MVP/Post-MVP 데드라인 | 명세에 없음 | 01번 §0 또는 §7에 날짜 추가 (현재는 bk_agent_working.md Track 2에만 추정치) |
 
 ## 7. 다음 작업
@@ -376,5 +376,5 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
    - `page_layout_outline.md` (화면 UI 블록) — `batchId`, `capacityQty`, `safetyStockQty` 표기. slotId는 노출 안 함
 4. `page_layout_outline.md` 06 Alert Settings에 Stock Thresholds 컬럼을 Capacity 입력 + Safety Stock 입력으로 분리
 5. F-014 입고 등록 화면 결정 후 v2 카탈로그(00–11) 갱신 (A 채택 시 12개 → 13개로 02-4 추가)
-6. F-004 격리/출고 차단, F-017 히트맵, NF-015 최초 로그인 강제 변경 UI 후속 점검
+6. F-004 격리/출고 차단, F-017 히트맵 후속 점검
 7. ~~08 AI Monitoring Console에 분석 서버 원본 응답 패널 추가~~ → **Grafana 위임으로 폐기** (`pending §3.20`). frontend 진입점만 책임. 진입 형태/권한 게이트는 `pending §2.20`에서 추적

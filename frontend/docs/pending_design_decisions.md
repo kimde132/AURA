@@ -29,7 +29,7 @@
 
 실제 와이어프레임 (Stitch / Figma) 생성:
 
-- [ ] 00-1 Login 와이어프레임
+- [x] 00-1 Login 와이어프레임 — 중앙 카드형 로그인 패널 확정
 - [ ] 00-2 Password Reset Request Modal 와이어프레임
 - [ ] 09 Account Profile 와이어프레임 (좌측 하단 사용자 영역 진입)
 - [ ] 10-1 User List, 10-2 Invite User, 10-3 User Detail, 10-4 Permission Assignment 와이어프레임
@@ -81,7 +81,7 @@
 - [x] SKU List 필터 기준 확정 — `stockStatus`, `zone`, `category`, 검색어 중심. `section`은 기본 필터에서 제외하고 Zone / Section drill-down 또는 위치 상세에서 사용
 - [x] Validity List 필터 기준 확정 — D-7, D-30, expired, zone, SKU. 필요 시 row 상세에서 section 확인
 - [x] Alert List 필터 기준 확정 — type, alertStatus, priority, location, createdAt
-- [x] 정렬 기준 1차 확정 — **SKU List 기본 정렬 = `capacityRate` 작은순(asc)** (위험도 높은 순: out_of_stock → critical → warning → normal → overstock 순으로 자연 정렬). 보조 정렬: SKU ID / product name / currentQty / updatedAt. 95%에 가까운 warning 항목은 자연스럽게 뒤로 밀려 watch 제거에 따른 운영 부담을 분산 (`pending §3.8` watch 제거 결정과 연결). Alert List: `priority` + createdAt 우선
+- [x] 정렬 기준 1차 확정 — **SKU List 기본 정렬 = `capacityRate` 작은순(asc)** (위험도 높은 순: out_of_stock → critical → warning → watch → normal, overstock은 별도/후순위). 보조 정렬: SKU ID / product name / currentQty / updatedAt. Alert List: `priority` + createdAt 우선
 - [x] 검색 자동완성 범위 1차 확정 — SKU ID, product name, display name, location. MVP는 일반 API 검색으로 시작
 - [x] Elastic Search 도입 범위 / MVP 포함 여부 결정 — MVP 제외, Post-MVP 검색 품질 고도화 후보
 
@@ -108,23 +108,23 @@
 
 ### 2.8 Status 값 통일 잔여
 
-- [x] Zone/Section 상태값이 SKU 상태값을 어떻게 집계하는지 정의 — 포함 SKU 중 가장 높은 위험 상태를 대표 상태로 사용 (`out_of_stock` > `critical` > `warning` > `normal`). Overstock은 별도 축으로 분리해서 카운트
+- [x] Zone/Section 상태값이 SKU 상태값을 어떻게 집계하는지 정의 — 포함 SKU 중 가장 높은 위험 상태를 대표 상태로 사용 (`out_of_stock` > `critical` > `warning` > `watch` > `normal`). Overstock은 별도 축으로 분리해서 카운트
 - [x] Alert status와 stock status를 분리해서 정의
   - Alert status: `pending`, `in_process`, `completed`, `cancelled`
-  - Stock status: `normal`, `warning`, `critical`, `out_of_stock`, `overstock` (MVP 5단계, 2026-05-06 갱신)
+  - Stock status: `normal`, `watch`, `warning`, `critical`, `out_of_stock`, `overstock` (MVP 6단계, 2026-05-07 갱신)
 - [x] **Overstock 도입 결정 (2026-05-06)** — 클라이언트 PoC 협의 인용("스페이스가 돈", "넘친다라는 걸 알려줘야지", "0이 되는 게 제일 좋잖아요") 기반. Pharma WMS 표준 ±5% (`capacityRate > 1.05`)를 MVP 기본값으로 채택. `normal` 구간은 `0.95 ~ 1.05`로 좁아짐
-- [x] **MVP overstock 처리 = 시각 + 액션 차단**: SKU List / Detail에 Purple 배지 + `Above standard +N` 텍스트, Request Refill 버튼·checkbox 비활성화로 잘못된 보충 요청 차단. 별도 Alert 생성 안 함, Capacity Alert 카드의 별도 영역에 카운트로만 노출 (02-1 SKU List 필터로 상세 확인)
+- [x] **MVP overstock 처리 = 시각 + 액션 차단**: SKU List / Detail에 Orange 배지 + `Above standard +N` 텍스트, Request Refill 버튼·checkbox 비활성화로 잘못된 보충 요청 차단. 별도 Alert 생성 안 함, Capacity Alert 카드의 별도 영역에 카운트로만 노출 (02-1 SKU List 필터로 상세 확인)
 - [x] **Overstock Alert 도입은 Post-MVP**: 알림은 그 자체로 의미가 아니라 "알림 → 운영 액션" 흐름이 필요. 운영자가 overstock 상황에서 취할 수 있는 행동(반품 / 폐기 / 이송 / 가격 조정 등)은 외부 시스템 연동 또는 별도 워크플로우 필요 → Post-MVP 시점에 알림 흐름과 운영 액션을 함께 재고
 - [x] **임계값 운영 설정 조정도 Post-MVP**: SKU별 / 카테고리별 임계값(±2% ~ ±15%) 조정 UI는 Alert Settings 확장으로 Post-MVP 도입
-- [x] **`watch` 제거 결정 (2026-05-06)** — MVP에서 `watch` (0.8~0.95)를 제거하고 `warning`이 0.2~0.95 전체를 흡수. 이유: ① 운영자 관점에서 watch(관찰)는 행동 트리거 없는 noise, ② Pharma WMS 통상 3-tier 체계, ③ Stock Watchlist 제거(아래)와 함께 watch 표시 위치도 사라지므로 일관된 simplification. 완화책: SKU List 기본 정렬 = `capacityRate` 작은순 → 95%에 가까운 warning 항목은 자연스럽게 뒤로 밀려 운영 부담 분산
+- [x] **`watch` 재도입 결정 (2026-05-07)** — MVP에서 `watch`를 `0.7 <= capacityRate < 0.95` 구간으로 사용. `warning`이 0.2~0.95 전체를 흡수하면 범위가 너무 넓어지므로, `watch`는 즉시 보충보다 관찰 / 추이 확인 단계로 분리
 - [x] **Stock Watchlist 카드 제거 / Capacity Alert 카드로 대체 (2026-05-06)** — 기존 Dashboard `Stock Watchlist` 카드 제거. 대신 `Capacity Alert` 카드가 같은 자리에서 SKU 재고 관련(부족 + 초과) 알림 요약 역할. 기기 이상 / 이상 행동 / 유통기한 위험은 본 카드에 포함하지 않음 (각각 Alert List, Validity Top List에서 확인). 카드 클릭 시 05 Alert List(`alertType=stock_shortage` 필터 자동 적용)로 이동
-- [x] **Post-MVP에서 `watch` enum 재도입 옵션 등록** (`pending §2.x` Post-MVP Alert List Watchlist 통합과 함께) — 운영 데이터 축적 후 "관찰 단계"가 정말 필요한지 재검토
+- [x] **watch는 MVP enum으로 확정** — Post-MVP에서는 watch 도입 여부가 아니라 Alert List 안에서 watch 항목을 Watchlist 형태로 그룹핑할지 검토
 - [x] Alert List 표시/보관 정책 1차 확정
   - Dashboard / Stock Watchlist / SKU Detail의 `Refill needed` 문구는 조치가 필요한 현재 항목을 보여주는 표시 문구
   - 사용자가 확인하거나 처리하면 해당 화면의 현재 조치 목록에서는 사라지거나 상태가 변경될 수 있음
   - 단, Alert List에는 이력이 남아야 하며 `alertStatus`가 `completed` 또는 `cancelled`로 변경되어 조회 가능해야 함
   - 즉 "화면에서 사라짐"은 삭제가 아니라 현재 미처리 목록에서 제외되는 의미
-- [x] 색상 기준 통일 — `normal` green, `warning` orange, `critical/out_of_stock` red, `overstock` purple. Alert `priority=critical`도 red 계열 강조 (watch 제거에 따라 blue/gray는 MVP에서 미사용)
+- [x] 색상 기준 통일 — `normal` green, `watch` muted orange/yellow, `warning` orange, `critical/out_of_stock` red, `overstock` orange. Alert `priority=critical`도 red 계열 강조
 - [x] 필터에서 사용하는 값과 화면 표시 문구 매핑 표 작성
 
 권장 방향:
@@ -138,13 +138,14 @@
 |---|---|---|---|
 | 재고 상태 | `out_of_stock` | Refill needed | 현재 수량 0 |
 | 재고 상태 | `critical` | Refill needed | 기준 대비 20% 미만 |
-| 재고 상태 | `warning` | Low capacity | 기준 대비 20% 이상 95% 미만 (watch 흡수) |
+| 재고 상태 | `warning` | Low capacity | 기준 대비 20% 이상 70% 미만 |
+| 재고 상태 | `watch` | Watch | 기준 대비 70% 이상 95% 미만. 관찰 / 추이 확인 |
 | 재고 상태 | `normal` | Normal | 기준 수량 ±5% 이내 (95%~105%) |
 | 재고 상태 | `overstock` | Above standard | 기준 초과 (105% 초과). MVP는 Refill 비활성화, Alert는 Post-MVP |
 | Alert 처리 상태 | `pending`, `in_process`, `completed`, `cancelled` | Pending / In process / Completed / Cancelled | 알림 처리 흐름 |
 | Alert 우선순위 | `low`, `medium`, `high`, `critical` | Low / Medium / High / Critical | 업무 처리 긴급도 |
 
-> Post-MVP enum 재도입 후보: `watch` (0.8~0.95). 운영 데이터로 "관찰 단계" 필요성이 검증되면 다시 분리.
+> 2026-05-07 기준 `watch`는 MVP enum입니다. Post-MVP에서는 Alert List에서 watch 항목을 별도 Watchlist 그룹으로 보여줄지 여부만 재검토합니다.
 
 ### 2.9 Capacity / Standard Qty 표시 기준
 
@@ -214,15 +215,23 @@
 - 정의되면 `[x]`로 표시하고 인라인 정의 위치를 함께 기록
 - metric에 들어갈지 (도메인 공통) data_req에 들어갈지 (페이지 specific)는 enum의 사용 범위에 따라 결정. metric 후보: 여러 페이지에서 공통 사용. data_req 후보: 특정 페이지·필드에서만 사용
 
-### 2.22 Post-MVP Alert List Watchlist 통합 + watch enum 재도입 후속
+### 2.22 Post-MVP Alert List Watchlist 통합 + Overstock 후속
 
-> 2026-05-06 결정: MVP에서 Stock Watchlist 카드 제거, Capacity Alert 카드로 대체. `watch` enum 제거하고 warning이 0.2~0.95 흡수. 다음 항목들은 Post-MVP 시점에 다시 결정.
+> 2026-05-07 결정: MVP에서 Stock Watchlist 카드 제거, Capacity Alert 카드로 대체. `watch` enum은 MVP 6단계로 재도입하되, 별도 Watchlist UI 그룹핑은 Post-MVP 시점에 다시 결정.
 
 - [ ] **Alert List(05)에 Watchlist 형태 통합** — 현재 MVP는 list+filter 형식. Post-MVP에서 `alertType` 필터 외에 "Watchlist 카테고리" 또는 "그룹핑" 도입 검토. Capacity Alert 카드 진입과 자연스럽게 연결되는 UX 설계
-- [ ] **`watch` enum 재도입 검토** — 운영 데이터 축적 후 0.8~0.95 구간을 별도 "관찰" 단계로 분리할 가치가 있는지 판단. 분리 시 SKU List 색상 / 정렬 / 필터에 어떻게 반영할지 함께 결정
-- [ ] **Overstock Alert 흐름 + 운영 액션 정의** — 알림은 그 자체로 의미가 아니라 "알림 → 운영 액션" 흐름이 필요. overstock 상황에서 운영자가 취할 수 있는 행동(반품 / 폐기 / 다른 매장 이송 / 가격 조정 등)은 외부 시스템 연동 또는 별도 워크플로우 필요. Alert List에 `overstock` alertType 추가는 이 흐름 정의 후 진행
+- [ ] **watch 항목의 Watchlist 그룹핑 검토** — MVP에서는 `watch`를 상태값으로만 사용. Post-MVP에서 Alert List에 "관찰 대상" 그룹 또는 Watchlist 카테고리로 묶을지 검토
+- [ ] **Overstock Alert 흐름 + 운영 액션 정의** — 알림은 그 자체로 의미가 아니라 "알림 → 운영 액션" 흐름이 필요. overstock 상황에서 운영자가 취할 수 있는 행동(반품 / 폐기 / 다른 매장 이송 / 가격 조정 등)은 외부 시스템 연동 또는 별도 워크플로우 필요. Alert List에 `overstock` alertType 추가는 이 흐름 정의 후 진행. Post-MVP에서는 `overstockReviewStatus`, `overstockReasonCode`, `operatorComment`, `reviewedBy`, `reviewedAt` 같은 코멘트 / 검토 필드로 원인을 축적하는 방식도 함께 검토
 - [ ] **임계값 운영 설정 UI** — SKU별 / 카테고리별 capacityRate 임계값(±2% ~ ±15%) 조정 UI를 06 Alert Settings 확장으로 도입. Pharma WMS 표준은 ±5%지만 SKU 특성에 따라 조정 필요
 - [ ] **Capacity Alert 카드 강화** — MVP는 단순 카운트 + Alert List 진입. Post-MVP에서 Top N SKU 리스트, 클릭 시 SKU Detail 직접 진입, 추세 정보 등 추가 검토
+
+### 2.23 Validity 시간 단위 표현 (Post-MVP)
+
+> 2026-05-07 결정: MVP는 **day 단위만** (`days_remaining: 5`, `expiry_date: "2026-06-01"`). 식품 / 의약 batch 도메인 본격화 시점에 시간 단위 도입 검토.
+
+- [ ] **시간 단위 도입 시점 결정** — 식품 / 의약품에서 유통기한이 시(時) 단위까지 의미 있는 batch 도입 시점 (예: 냉장 의약품 `2026-06-01T18:00:00`까지 유효). MVP는 day 단위 정밀도로 충분하다고 판단
+- [ ] **시간 단위 도입 시 영향 범위 정리** — `expiry_date` 필드 ISO8601 시간 표현, `days_remaining` → `time_remaining` 또는 `hours_remaining` 별도 필드 필요 여부, 04 Validity Tracking row의 D-day 표기 → "D-3 / 18h" 같은 hybrid 표현 검토
+- [ ] **status enum 영향** — §2.22 / metric_definitions §7 (validity status) 결정과 연동. 시간 단위 도입 시 `urgent` 임계값을 시간 기반으로 조정 가능 (예: ≤24h)
 
 ### 2.11 이미지 / Snapshot 저장 방식
 
@@ -352,8 +361,10 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 
 - [x] 공개 회원가입 없음. Super Admin 또는 재고 운영 관리자가 초대/생성
 - [x] 로그인 ID는 이메일 기준
-- [x] 로그인 화면은 기존 `src-v1` 구조를 재사용하되 로고/서비스명은 `AURA`
-- [x] MVP 최초 로그인: 운영자가 임시 비밀번호 전달 → 09 Account Profile에서 변경
+- [x] 로그인 화면은 중앙 카드형 패널로 구성. AURA 서비스명, `Login to system`, 이메일 입력, 비밀번호 입력, 비밀번호 보기 토글, DHL yellow Sign In 버튼, `Request password reset` 링크를 배치
+- [x] 로그인 버튼 활성화 기준 — 이메일과 비밀번호가 모두 입력되기 전까지 disabled. 자동 로그인 / remember me는 MVP 제외
+- [x] 로그인 실패 에러 — 어떤 값이 틀렸는지 구분하지 않는 공통 메시지(`이메일 또는 비밀번호가 올바르지 않습니다.`)
+- [x] MVP 최초 로그인: 운영자가 임시 비밀번호 전달. 최초 로그인 강제 변경은 하지 않고, 사용자가 필요 시 09 Account Profile에서 변경
 - [x] MVP 비밀번호 찾기: 관리자에게 재설정 요청 팝업
 - [x] MVP에서 초대 수락 후 별도 비밀번호 설정 페이지(`00-3 First Login Setup`)는 사용하지 않음 (Post-MVP)
 - [x] Post-MVP: 이메일 기반 비밀번호 재설정 링크
@@ -435,7 +446,7 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 
 ### 3.8 Status 값 통일
 
-- [x] SKU 재고 상태값 권장안 확정 — `normal`, `watch`, `warning`, `critical`, `out_of_stock`
+- [x] SKU 재고 상태값 권장안 확정 — `normal`, `watch`, `warning`, `critical`, `out_of_stock`, `overstock`
 - [x] 화면 표시 문구 권장안 확정 — Normal, Below standard, Low capacity, Refill needed
 - [x] `Urgent refill` 제거 — `critical`과 `out_of_stock` 모두 사용자 조치 문구는 `Refill needed`로 통일. 긴급성은 `priority = critical`, 색상, 정렬 우선순위로 표현
 
@@ -446,7 +457,7 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
   - Alert `priority=critical`은 업무 처리 긴급도
   - `Refill needed`는 사용자에게 보여주는 조치 문구
   - `out_of_stock`도 별도 `Urgent refill` 문구를 쓰지 않고 `Refill needed` + `priority=critical`로 표현
-  - `warning`은 기준 수량의 20% 이상 80% 미만, `watch`는 80% 이상 100% 미만
+  - `warning`은 기준 수량의 20% 이상 70% 미만, `watch`는 70% 이상 95% 미만
   - 화면 기준 수량 라벨은 `Target Qty` 대신 `Standard Qty` 또는 `Capacity Standard` 우선
 
 ### 3.10 OCR / 분석 서버 — 확정 응답 schema (2026-05-06 SSAFY 연동 PDF 기준)
@@ -596,10 +607,12 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] 화면 기준 수량 라벨은 `Target Qty` 대신 `Standard Qty` 또는 `Capacity Standard`로 잡음. `Target Qty`는 목표 판매량/주문량처럼 오해될 수 있어 1차 화면에서는 사용하지 않음
 - [x] `Capacity`는 물리적 적재율이 아니라 `baselineQty`/`Standard Qty` 대비 현재 재고 상태로 정의
 - [x] 상태 임계값 1차 기준:
-  - `watch`: `0.8 <= capacityRate < 1.0`
-  - `warning`: `0.2 <= capacityRate < 0.8`
+  - `watch`: `0.7 <= capacityRate < 0.95`
+  - `warning`: `0.2 <= capacityRate < 0.7`
   - `critical`: `0 < capacityRate < 0.2`
   - `out_of_stock`: `currentQty = 0`
+  - `normal`: `0.95 <= capacityRate <= 1.05`
+  - `overstock`: `capacityRate > 1.05`
 - [x] 재고 `critical`과 Alert `priority=critical`을 분리. 전자는 수량 상태, 후자는 업무 처리 긴급도
 - [x] `Generate Restock Ticket` / Operational Stats의 `발주하기`는 Post-MVP 기능. MVP에서는 placeholder로 두고 실제 외부 발주 API는 호출하지 않음
 - [x] SKU List 기본 필터에서 `section`은 제외. 기본 필터는 `stockStatus`, zone, category, 검색어 중심. Section은 Zone / Section drill-down과 위치 상세에서 사용

@@ -98,7 +98,7 @@ Account Profile
 
 공개 회원가입은 제공하지 않습니다. 계정 생성과 권한 부여는 `User Management`에서 처리하고, 사용자는 이메일 기반 계정으로 로그인합니다.
 
-MVP의 비밀번호 찾기는 이메일 기반 재설정 링크가 아니라 관리자 재설정 요청으로 처리합니다. 사용자가 로그인 화면에서 `관리자에게 재설정 요청`을 누르면 이메일 입력 팝업이 열리고, 요청 이후 임시 비밀번호 발급 또는 초기화는 관리자가 처리합니다. 사용자는 임시 비밀번호로 로그인한 뒤 `09_account_profile`에서 비밀번호를 변경합니다. 이메일 기반 비밀번호 재설정 링크는 Post-MVP 확장으로 둡니다.
+MVP의 비밀번호 찾기는 이메일 기반 재설정 링크가 아니라 관리자 재설정 요청으로 처리합니다. 사용자가 로그인 화면에서 `관리자에게 재설정 요청`을 누르면 이메일 입력 팝업이 열리고, 요청 이후 임시 비밀번호 발급 또는 초기화는 관리자가 처리합니다. 임시 비밀번호로 로그인하더라도 최초 로그인 강제 변경은 하지 않으며, 사용자는 필요할 때 `09_account_profile`에서 비밀번호를 변경합니다. 이메일 기반 비밀번호 재설정 링크는 Post-MVP 확장으로 둡니다.
 
 ## 5. 01 Dashboard
 
@@ -109,7 +109,7 @@ Dashboard는 각 업무 페이지로 진입하는 요약 허브입니다. 현재
 - 기간 선택: Today / 1 Week / 1 Month / Custom. 기본값 Today.
 - Inbound / Outbound / Validity / Capacity 카드로 현재 Scope 상태 요약.
 - Inbound Top 5 / Outbound Top 5 / Validity Top List / **Capacity Alert** 카드로 상세 확인.
-- 마지막 정기 스캔 시각(`Last full scan`)과 화면 데이터 갱신 시각(`Updated`)을 함께 표시합니다.
+- 화면 데이터 갱신 시각(`Updated`)을 표시합니다. MVP는 frontend `Date.now()`로 자체 박고, Phase 6 socket 활성 후 push 이벤트 timestamp 사용. `Last full scan`(정기 스캔 시각)은 정책 데이터로 운영자 UI에 표시하지 않습니다.
 - 데이터는 실시간 카운터가 아니라 정기 스캔 + 이벤트 갱신 기준 상태 화면으로 봅니다.
 
 `Capacity Alert` 카드는 SKU 재고 관련(부족 + 초과) 알림 요약입니다. 본질은 Watchlist 역할이지만 명확한 이름과 좁은 범위로 재정의했습니다. 기기 이상 / 이상 행동 / 유통기한 위험은 본 카드에 포함하지 않으며 각각 Alert List와 Validity Top List에서 확인합니다.
@@ -463,7 +463,7 @@ Super Admin
 - 예측 기반 재고 판단 / 자동 발주 추천
 - 실제 발주 API 호출 (Operational Stats 발주 신청 버튼)
 - 이메일 기반 비밀번호 재설정 링크 (현재 MVP는 관리자 재설정 요청)
-- `00-3 First Login Setup` (현재 MVP는 09 Account Profile 비밀번호 변경으로 처리)
+- `00-3 First Login Setup` (현재 MVP는 사용하지 않음. 임시 비밀번호도 강제 변경하지 않고 09 Account Profile에서 선택적으로 변경)
 - Super Admin의 `View as Operator`
 - OCR이 SKU / 수량 / 유통기한 텍스트를 직접 반환하는 구조 (분석 서버 응답 확정 전까지 보류)
 - Section 내부 실제 좌표 / Bin / Shelf 단위 표현

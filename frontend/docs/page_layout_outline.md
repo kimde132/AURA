@@ -24,7 +24,7 @@ App Shell
 │  └─ user profile entry (좌측 하단 클릭 → 09 Account Profile)
 ├─ Top Bar (노란 헤더)
 │  ├─ Scope breadcrumb (예: DHL > Singapore > Warehouse 1 > Zone A)
-│  ├─ Last full scan / Updated 시각
+│  ├─ Updated 시각 + [↻ Refresh] (MVP 한정. Phase 6 socket 활성 후 새로고침 버튼 제거)
 │  └─ 언어 / 테마 / 알림 등 우측 유틸리티
 └─ Content
    ├─ 굵은 페이지명 (검정)
@@ -87,7 +87,7 @@ AI Monitoring Console
 
 | 번호 | 페이지 | 주 사용자 | 상태 |
 |---|---|---|---|
-| 00-1 | Login | 공통 | v2 설계 필요 |
+| 00-1 | Login | 공통 | 확정 |
 | 00-2 | Password Reset Request Modal | 공통 | v2 설계 필요 |
 | 00-3 | First Login Setup | 공통 | Post-MVP 후보 |
 | 01-1 | Dashboard - Field Manager | 현장 재고 관리자 | 재설계 필요 |
@@ -117,14 +117,36 @@ AI Monitoring Console
 
 ```text
 Login
-├─ AURA logo / service name
-├─ login id (email) input
-├─ password input
-├─ login button
-└─ 관리자에게 재설정 요청 link
+├─ full viewport off-white background
+├─ centered login panel (실제 구현에서는 viewport 중앙 정렬)
+│  ├─ AURA logo
+│  ├─ title: AURA Inventory
+│  ├─ subtitle: Login to system
+│  ├─ email input
+│  │  ├─ mail icon
+│  │  └─ placeholder: admin@system.com
+│  ├─ password input
+│  │  ├─ lock icon
+│  │  ├─ placeholder: Enter your password
+│  │  └─ show/hide password icon button
+│  ├─ inline error area
+│  ├─ Sign In button (DHL yellow, email + password 입력 완료 전 disabled)
+│  └─ Request password reset link
+└─ no remember me / no auto login
 ```
 
-회원가입 버튼은 두지 않습니다. 계정은 운영 관리자 또는 슈퍼 어드민이 초대/생성합니다. 로그인 ID는 이메일 기준입니다.
+회원가입 버튼은 두지 않습니다. 계정은 운영 관리자 또는 슈퍼 어드민이 초대/생성합니다. 로그인 ID는 이메일 기준입니다. 자동 로그인 / remember me는 MVP에 넣지 않습니다. 색상은 기존 Dashboard Shell의 DHL yellow 계열을 따릅니다. 카드와 입력창은 흰색 / neutral gray border 중심으로 두고, 오류 상태에서만 red를 사용합니다.
+
+필수값 validation은 사용자가 로그인 시도 전에 이메일과 비밀번호를 모두 입력했는지 확인하는 UI 규칙입니다. MVP에서는 두 필드가 모두 입력되기 전까지 Sign in 버튼을 disabled 상태로 둡니다.
+
+로그인 실패 시에는 보안을 위해 어떤 값이 틀렸는지 구분하지 않고, 패널 내부 inline error로 `Email or password is incorrect.` 또는 한국어 화면 기준 `이메일 또는 비밀번호가 올바르지 않습니다.`를 표시합니다.
+
+상태는 두 가지를 기준으로 제작합니다.
+
+| 상태 | 설명 |
+|---|---|
+| Default | 오류 메시지 없음. 입력창 neutral border. 이메일과 비밀번호가 모두 입력되면 Sign In 버튼 활성화 |
+| Error | 이메일 / 비밀번호 입력값은 유지. Password 아래 inline error 표시. 입력창 border와 error text만 red 계열 |
 
 ### 00-2 Password Reset Request Modal
 
@@ -139,7 +161,7 @@ MVP에서는 이메일 재설정 링크가 아니라 관리자 재설정 요청 
 
 ### 00-3 First Login Setup
 
-MVP에서는 사용하지 않습니다. 운영자가 임시 비밀번호를 전달하면 사용자는 로그인 후 `09 Account Profile`의 비밀번호 변경으로 처리합니다.
+MVP에서는 사용하지 않습니다. 운영자가 임시 비밀번호를 전달하더라도 첫 로그인 시 강제 비밀번호 변경 화면으로 이동시키지 않습니다. 사용자는 필요할 때 `09 Account Profile`에서 직접 비밀번호를 변경합니다.
 
 ### 화면 이동
 
@@ -162,7 +184,7 @@ Dashboard
 ├─ 상단: Scope / 기간 선택
 │  ├─ Scope breadcrumb (Top Bar 영역)
 │  └─ Today / 1 Week / 1 Month / Custom (Today 기본 선택)
-├─ Last full scan 08:00 · Updated 14:23
+├─ Updated 14:23 · [↻ Refresh]   ← MVP는 frontend Date.now() / Phase 6 socket push timestamp. 새로고침 버튼은 MVP 한정
 ├─ 주요 지표 카드 (4개)
 │  ├─ Inbound (caseCount, unitQty, deltaRate)
 │  ├─ Outbound (caseCount, unitQty, deltaRate)
@@ -200,7 +222,8 @@ Capacity Alert
 ├─ 8 SKUs need attention
 │  ├─ Out of stock: 1
 │  ├─ Critical: 2
-│  └─ Warning: 5
+│  ├─ Warning: 3
+│  └─ Watch: 2
 ├─ 2 SKUs above standard (overstock)
 └─ [View All →]
 ```
@@ -209,7 +232,8 @@ Capacity Alert
 
 1. `out_of_stock` / `critical` — 빨강 강조
 2. `warning` — 주황
-3. `overstock` — 보라 (별도 영역 또는 후순위)
+3. `watch` — 약한 주황 / 보조 강조
+4. `overstock` — 주황 (별도 영역 또는 후순위)
 
 > ⚠️ Stock Watchlist 카드는 MVP에서 삭제되었습니다. 그 자리를 `Capacity Alert` 카드가 대체합니다. Alert List(05)의 효과적 분류 / Watchlist 형태 통합은 Post-MVP (`pending §2.x`).
 
@@ -245,13 +269,13 @@ SKU List
 │  ├─ Product Name
 │  ├─ Qty
 │  ├─ Location (예: A Zone / Sec-1)
-│  └─ Status (normal / warning / critical / out_of_stock / overstock)
+│  └─ Status (normal / watch / warning / critical / out_of_stock / overstock)
 └─ pagination (Showing 1 to 10 of {totalCount} results)
 ```
 
 `Last Updated`와 `Actions` 컬럼은 목록에서 제거하고 SKU Detail에서 보여줍니다. row click → SKU Detail. checkbox 선택 후 Request Refill 버튼 활성화 → 02-3 Modal.
 
-**기본 정렬은 `capacityRate` 작은순(asc)**입니다 — `out_of_stock` (0%) → `critical` (~20%) → `warning` (20~95%) 순으로 위험도가 높은 SKU가 상단에 노출됩니다. 95%에 가까운 warning 항목은 자연스럽게 뒤로 밀려 운영 부담이 분산됩니다 (watch 제거 결정의 완화책, `pending §3.8`).
+**기본 정렬은 `capacityRate` 작은순(asc)**입니다 — `out_of_stock` (0%) → `critical` (~20%) → `warning` (20~70%) → `watch` (70~95%) 순으로 위험도가 높은 SKU가 상단에 노출됩니다. `watch`는 즉시 보충보다 관찰 / 추이 확인이 필요한 항목입니다.
 
 `overstock` 상태 SKU는 보충 대상이 아니므로 **checkbox / Request Refill 버튼이 비활성화**됩니다 (`metric_definitions.md` §6, `pending §3.8`). 운영자가 잘못된 보충 요청을 차단하는 MVP 안전장치입니다.
 
@@ -330,7 +354,7 @@ Section Detail - Selected Section
 
 ```text
 Zone Overview
-├─ 상단: Scope All Zones / Last full scan / Updated
+├─ 상단: Scope All Zones / Updated 시각 + [↻ Refresh]
 ├─ Zone 카드 그리드
 │  ├─ Zone A: sectionCount, status, belowStandardSkuCount, lowStockSectionCount
 │  ├─ Zone B: ...
@@ -371,7 +395,7 @@ Section Detail
 ├─ 요약 카드 (Current Qty, Capacity / Target 상태, Main SKU, Last Updated)
 ├─ Section Stock Overview
 │  └─ Quantity visualization only (실제 위치가 아닌 수량 도식)
-├─ Section Information (창고/Zone/Section/대표 SKU/상태/Last full scan/Updated)
+├─ Section Information (창고/Zone/Section/대표 SKU/상태/Updated 시각)
 ├─ Section SKU List (skuId, productName, currentQty, status)
 ├─ Related Alerts (alertId, type, description, priority, status)
 └─ Recent Section Events

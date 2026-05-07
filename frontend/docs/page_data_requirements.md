@@ -17,8 +17,8 @@
 | Current Scope | `selectedCompanyId`, `selectedRegionId`, `selectedWarehouseId`, `selectedZoneId`, `selectedSectionId` | 화면에서 선택된 조회 범위 |
 | Permission | `canInviteUser`, `canAssignPermission`, `canManageCompany`, `canRequestRefill`, `canHandleAlert` | UI 액션 권한 |
 | 기간 | `preset` (today / 1w / 1m / custom), `from`, `to`, `comparisonRange` | 기간 선택과 비교 기간 |
-| Header Status | `lastFullScanAt`, `updatedAt`, `dataAsOf` | 정기 스캔 / 화면 갱신 / 데이터 기준 시각 |
-| 상태값 공통 | 재고: `normal`, `warning`, `critical`, `out_of_stock`, `overstock` (MVP 5단계, watch는 Post-MVP 재도입 후보) / Alert 처리: `pending`, `in_process`, `completed`, `cancelled` / Alert 우선순위: `low`, `medium`, `high`, `critical` / 행동: `picking`, `placing`, `abnormal` / 장비: `online`, `offline`, `degraded`, `error` | 공통 상태. 재고 `critical`은 수량 상태이고 `priority=critical`은 업무 긴급도. 임계값과 의미는 `metric_definitions.md` §5 단일 기준 |
+| Header Status | `lastUpdate` (frontend 자체 박음 — Phase 6 socket 활성 후 push 이벤트 timestamp 사용) | "Updated 14:23" 표시용. backend 응답 필드 미요청 |
+| 상태값 공통 | 재고: `normal`, `watch`, `warning`, `critical`, `out_of_stock`, `overstock` (MVP 6단계) / Alert 처리: `pending`, `in_process`, `completed`, `cancelled` / Alert 우선순위: `low`, `medium`, `high`, `critical` / 행동: `picking`, `placing`, `abnormal` / 장비: `online`, `offline`, `degraded`, `error` | 공통 상태. 재고 `critical`은 수량 상태이고 `priority=critical`은 업무 긴급도. 임계값과 의미는 `metric_definitions.md` §5 단일 기준 |
 | 이미지/파일 | `imageUrl`, `thumbnailUrl`, `downloadUrl`, `snapshotUrl` | 원본 이미지, 썸네일, 다운로드 |
 | 이벤트 공통 | `eventId`, `eventType`, `occurredAt`, `beforeQty`, `afterQty`, `qtyDelta`, `snapshotUrl` | 이벤트 / Alert 공통 |
 
@@ -47,71 +47,76 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
 |---|---|---|
 | Login Request | `loginId 또는 email`, `password` | 로그인 입력 (회원가입 없음) |
 | Login Response | `accessToken`, `refreshToken`, `user`, `accessScope`, `permissions` | 로그인 성공 결과 |
+| Login UI State | `email`, `password`, `isPasswordVisible`, `isSubmitEnabled`, `isLoading`, `errorMessage` | 이메일 + 비밀번호 모두 입력 시에만 Sign in 활성화. 비밀번호 보기 토글 포함. 로그인 실패 시 공통 에러 메시지 |
 | Reset Request | `email`, `requestedAt` | 관리자에게 비밀번호 재설정 요청 |
 | Reset Status | `requestId`, `status`, `message` | 요청 접수 여부 (실제 임시 비밀번호 발급은 관리자 처리) |
 
 ## 4. 01 Dashboard
 
+> **2026-05-07 정합성 갱신**: backend feedback 반영 ([backend_feedback_01_dashboard.md](architecture/backend_feedback_01_dashboard.md)).
+> - **Scan Summary 영역 제거** — `lastFullScanAt`은 정책 데이터라 운영자 UI에 표시 가치 적음. `updatedAt`/`dataAsOf`는 Phase 6 socket push 이벤트 timestamp가 자동 처리하므로 backend 응답 필드 미요청. MVP 단계에서는 frontend `Date.now()`로 자체 표시
+> - Zone Summary는 별도 endpoint `/scope/zones`에서 글로벌 제공 (모든 페이지 ScopeSelector 공통)
+> - 갱신 모델: **MVP는 페이지 mount 1회 + 새로고침 버튼 / Phase 6 socket 활성 후 push 자동 갱신 (새로고침 버튼 제거)**
+> - Capacity Alert 카드는 단순화 — `urgent_count` (critical + out_of_stock) + below count + top_attention_list. above_baseline_count / total_excess_qty 등 overstock 카운트는 본 카드에서 제거 (overstock SKU는 alert로 들어가야 확인, [metric_definitions §6](metric_definitions.md))
+> - 명명 통일: `inboundTopItems` → `topInboundSkuList`, `increasedCount` → `deltaCount`, `withinDays` → `baseDays`
+
 | 그룹 | 필드 | 설명 |
 |---|---|---|
-| Period | `periodType`, `startDate`, `endDate`, `compareStartDate`, `compareEndDate` | 기간 및 비교 기간 |
-| Scan Summary | `lastFullScanAt`, `updatedAt`, `comparePeriodType` | 마지막 정기 스캔 / 화면 갱신 |
-| Inbound 카드 | `inboundCaseCount`, `inboundUnitCount`, `inboundDeltaRate`, `inboundTopItems[]` | 선택 기간 입고 |
-| Outbound 카드 | `outboundCaseCount`, `outboundUnitCount`, `outboundDeltaRate`, `outboundTopItems[]` | 선택 기간 출고 |
-| Validity 카드 | `riskItemCount`, `withinDays`, `increasedCount`, `validityTopList[]` | 임박/위험 |
-| Capacity 카드 | `standardCoverage`, `belowStandardSkuCount`, `aboveStandardSkuCount`, `totalShortageQty`, `totalExcessQty` | Standard Qty 대비 충족 (양방향 표시) |
-| Capacity Alert 카드 | `needAttentionCount`, `outOfStockCount`, `criticalCount`, `warningCount`, `overstockCount`, `topAttentionList[]` | SKU 재고 관련 알림 요약. 클릭 시 05 Alert List(`alertType=stock_shortage` 필터)로 이동. **본 카드는 SKU 재고만 다루며, 기기/이상행동/유통기한은 Alert List 또는 Validity Top List에서 확인** |
-| Zone Summary | `zoneId`, `zoneName`, `status`, `belowStandardSkuCount` | 보조 영역 |
-| Alert Summary | `actionableAlertCount`, `criticalAlertCount`, `recentAlerts[]` | 조치 필요 알림 |
+| Period | `periodType`, `startDate`, `endDate`, `compareStartDate`, `compareEndDate`, `comparisonType` (`prev_period | none`) | 기간 및 비교 기간 |
+| Inbound 카드 | `caseCount`, `unitCount`, `deltaRate` (비율 0~1+) | 선택 기간 입고 |
+| Outbound 카드 | `caseCount`, `unitCount`, `deltaRate` | 선택 기간 출고 |
+| Validity 카드 | `riskItemCount`, `baseDays`, `deltaCount`, status별 sub-카운트 (validity status enum 결정 후 확정) | 임박/위험 |
+| Capacity 카드 | `standardCoverage` (비율 0~1+), `belowBaselineCount`, `totalShortageQty` | Standard Qty 대비 충족 (부족 측만 표시) |
+| Stock Watchlist 카드 | `urgentCount` (critical + out_of_stock), `topAttentionList[]` | 즉시 조치 필요 SKU 요약. 클릭 시 05 Alert List(`alertType=stock_shortage` 필터)로 이동. UI 카드명은 `Stock Watchlist`이지만 API는 `/dashboard/capacity` 단일 호출에 통합 |
+| Top 5 영역 | `topInboundSkuList[]`, `topOutboundSkuList[]` | 입고/출고 상위 SKU |
+| Validity Top List | `validityTopList[]` | 유통기한 임박 batch row |
+| Recent Alerts | `recentAlerts[]` | `/alerts?status=pending&limit=5` 호출 결과 합성 |
 
-> Capacity / 상태 판정은 `metric_definitions.md` 단일 기준을 따릅니다.
+> Capacity / 상태 판정은 [metric_definitions.md](metric_definitions.md) 단일 기준을 따릅니다.
+>
+> **Scan Summary 영역 제거** — `lastFullScanAt` (정기 스캔 시각)은 정책 데이터로 운영자 UI에 표시 안 함. 데이터 신선도는 Phase 6 socket push 이벤트 timestamp로 표시 (MVP는 frontend `Date.now()`).
+>
+> **Zone Summary**는 글로벌 endpoint `/scope/zones`로 분리되어 모든 페이지의 ScopeSelector가 사용. Dashboard 전용 데이터 그룹 아님.
 
-### 예시 응답
+### 예시 응답 (`/dashboard/capacity` — Capacity 카드 + Stock Watchlist 카드 통합 호출)
 
 ```json
 {
-  "scope": {
-    "customerName": "DHL",
-    "regionName": "Singapore",
-    "warehouseName": "Warehouse 1",
-    "zoneName": "Zone A"
-  },
-  "lastFullScanAt": "08:00",
-  "updatedAt": "14:23",
-  "period": "today",
-  "comparisonRange": "yesterday_close",
-  "inbound": { "caseCount": 247, "unitQty": 1832, "deltaRate": 12 },
-  "outbound": { "caseCount": 183, "unitQty": 904, "deltaRate": -3 },
-  "validity": { "riskItemCount": 12, "baseDays": 30, "deltaCount": 3 },
-  "capacity": {
-    "belowStandardSkuCount": 8,
-    "aboveStandardSkuCount": 2,
-    "totalShortageQty": 124,
-    "totalExcessQty": 32,
-    "standardCoverage": 0.76
-  },
-  "capacityAlert": {
-    "needAttentionCount": 8,
-    "outOfStockCount": 1,
-    "criticalCount": 2,
-    "warningCount": 5,
-    "overstockCount": 2,
+  "success": true,
+  "data": {
+    "scopeSummary": {
+      "standardCoverage": 0.764,
+      "belowBaselineCount": 8,
+      "totalShortageQty": 124
+    },
+    "alertSummary": {
+      "urgentCount": 3
+    },
     "topAttentionList": [
-      { "skuId": "SKU-001", "displayName": "Aspirin 500mg", "stockStatus": "critical", "currentQty": 50, "standardQty": 500 }
+      {
+        "skuId": "SKU-002",
+        "displayName": "Tylenol 500mg",
+        "stockStatus": "critical",
+        "currentQty": 50,
+        "standardQty": 500,
+        "sectionId": "sec_A3",
+        "sectionName": "Sec-3",
+        "zoneId": "zone_A",
+        "zoneName": "A Zone"
+      }
     ]
-  },
-  "topInboundSkuList": [{ "skuId": "SKU-001", "displayName": "Aspirin", "unitQty": 412 }],
-  "validityTopList": [
-    { "skuId": "SKU-001", "displayName": "Aspirin 500mg", "zoneName": "A Zone", "sectionName": "Sec-1", "dDay": -3 }
-  ]
+  }
 }
 ```
 
+> envelope에 `meta` 필드 없음 — backend 추가 작업 X. Frontend는 응답 받은 시각을 `Date.now()`로 자체 박아 "Updated 14:23" 표시. Phase 6 socket 활성 시 push 이벤트 timestamp로 대체.
+
 ```text
-capacityAlert.topAttentionList 정렬 (MVP):
-  1) stockStatus 위험도 (out_of_stock > critical > warning > overstock)
+topAttentionList 정렬 (MVP):
+  1) stockStatus 위험도 (out_of_stock > critical > warning > watch)
   2) capacityRate 작은순 (= shortageQty 큰 순) — 위험도 동일 시 더 부족한 SKU 우선
-  3) overstock은 별도 영역으로 묶거나 리스트 후순위에 노출 (UI 결정은 layout 문서)
+※ overstock SKU는 본 리스트에 포함하지 않음 (MVP 정책 — alert에 들어가야 확인)
+※ F-002 stock_low 처리는 frontend 자체 derive (`current_qty <= 2`) — backend 별도 필드 미요청 (metric_definitions.md §11)
 ※ 카드 클릭 시 05 Alert List로 이동하며 `alertType=stock_shortage` 필터를 자동 적용합니다.
 ※ Alert List의 효과적 분류 / Watchlist 통합은 Post-MVP (`pending §2.x`).
 ```
@@ -360,7 +365,7 @@ priority:  low / medium / high / critical
 | 설정 Scope | `customerId`, `branchId`, `warehouseId`, `zoneId`, `sectionId`, `skuId` | 기준 적용 범위 |
 | Stock Threshold (UI 표시) | `skuId`, `productName`, `currentQty`, `standardQty`, `safetyStockQty`, `alertWhen` | SKU별 기준 수량 + 안전 재고 |
 | Stock Threshold (내부) | `skuId`, `baselineQty`, `criticalQty`, `defaultSafeQty` | 내부 계산 필드 (UI 노출 자제) |
-| Stock Standard Rule | `skuId`, `standardQty`, `warningRatio`, `criticalRatio`, `enabled` | 임계비 |
+| Stock Standard Rule | `skuId`, `standardQty`, `watchRatio`, `warningRatio`, `criticalRatio`, `enabled` | 임계비 |
 | 공간 보조 표시 | `sectionId`, `sectionFilledPercent` | Zone Detail 보조값 (부족 Alert 기본 기준 아님) |
 | Validity Rule | `enabled`, `warningDays`, `criticalDays` | 유통기한 알림 기준 |
 | Device Rule | `enabled`, `heartbeatTimeoutSec`, `streamTimeoutSec`, `collectionDelayMin` | 장비 알림 기준 |
