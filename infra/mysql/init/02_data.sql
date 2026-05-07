@@ -60,14 +60,14 @@ VALUES
 -- ============================================================
 -- 5. skus — 가상 약품 마스터 6종
 -- ============================================================
-INSERT INTO skus (sku_id, site_id, sku_code, sku_name, category, unit, width_mm, depth_mm, height_mm, safety_stock, is_active)
+INSERT INTO skus (sku_id, site_id, sku_code, sku_name, sku_name_en, category, unit, width_mm, depth_mm, height_mm, safety_stock, is_active)
 VALUES
-  ('sku-001', 'site-001', '8801234567001', '아스피린 500mg',     '해열진통제', '정', 60.0, 40.0, 20.0, 5,  TRUE),
-  ('sku-002', 'site-001', '8801234567002', '타이레놀 500mg',     '해열진통제', '정', 55.0, 38.0, 18.0, 5,  TRUE),
-  ('sku-003', 'site-001', '8801234567003', '이부프로펜 200mg',   '소염진통제', '정', 58.0, 42.0, 22.0, 5,  TRUE),
-  ('sku-004', 'site-001', '8801234567004', '아목시실린 250mg',   '항생제',     '캡슐', 50.0, 35.0, 25.0, 3, TRUE),
-  ('sku-005', 'site-001', '8801234567005', '오메프라졸 20mg',    '위장약',     '캡슐', 52.0, 36.0, 24.0, 3, TRUE),
-  ('sku-006', 'site-001', '8801234567006', '세티리진 10mg',      '항히스타민', '정', 48.0, 32.0, 16.0, 5,  TRUE);
+  ('sku-001', 'site-001', '8801234567001', '아스피린 500mg',   'Aspirin 500mg',      '해열진통제', '정',  60.0, 40.0, 20.0, 5, TRUE),
+  ('sku-002', 'site-001', '8801234567002', '타이레놀 500mg',   'Tylenol 500mg',      '해열진통제', '정',  55.0, 38.0, 18.0, 5, TRUE),
+  ('sku-003', 'site-001', '8801234567003', '이부프로펜 200mg', 'Ibuprofen 200mg',    '소염진통제', '정',  58.0, 42.0, 22.0, 5, TRUE),
+  ('sku-004', 'site-001', '8801234567004', '아목시실린 250mg', 'Amoxicillin 250mg',  '항생제',     '캡슐', 50.0, 35.0, 25.0, 3, TRUE),
+  ('sku-005', 'site-001', '8801234567005', '오메프라졸 20mg',  'Omeprazole 20mg',    '위장약',     '캡슐', 52.0, 36.0, 24.0, 3, TRUE),
+  ('sku-006', 'site-001', '8801234567006', '세티리진 10mg',    'Cetirizine 10mg',    '항히스타민', '정',  48.0, 32.0, 16.0, 5, TRUE);
 
 -- ============================================================
 -- 6. users — 슈퍼어드민 계정
@@ -88,19 +88,34 @@ VALUES (
 -- ============================================================
 -- 7. alert_settings — 기본 알림 임계값
 -- ============================================================
+-- 유통기한 알림: 날짜 기반, 라벨로 표시 (expiry_warning → "유통기한 주의")
+-- 재고 알림: capacityRate 기반 6단계
+--   capacityRate = currentQty / capacity
+--   out_of_stock: qty = 0
+--   stock_critical: capacityRate < 0.20 (20% 미만)
+--   stock_warning: 0.20 <= capacityRate < 0.70
+--   stock_watch: 0.70 <= capacityRate < 0.95
+--   stock_normal: 0.95 <= capacityRate <= 1.05 (알림 없음)
+--   stock_overstock: capacityRate > 1.05
 INSERT INTO alert_settings (site_id, alert_type, threshold_value, threshold_unit, is_active, updated_by)
 VALUES
+  -- 유통기한
   ('site-001', 'expiry_warning',   30, 'days',    TRUE, 'user-001'),
   ('site-001', 'expiry_critical',   7, 'days',    TRUE, 'user-001'),
-  ('site-001', 'stock_shortage',    0, 'qty',     TRUE, 'user-001'),
-  ('site-001', 'stock_low',         2, 'qty',     TRUE, 'user-001'),
+  -- 재고 상태 6단계 (capacityRate percent 기준)
+  ('site-001', 'stock_overstock',  105, 'percent', TRUE, 'user-001'),
+  ('site-001', 'stock_watch',       95, 'percent', TRUE, 'user-001'),
+  ('site-001', 'stock_warning',     70, 'percent', TRUE, 'user-001'),
+  ('site-001', 'stock_critical',    20, 'percent', TRUE, 'user-001'),
+  ('site-001', 'out_of_stock',       0, 'qty',     TRUE, 'user-001'),
+  -- AI 모니터링
   ('site-001', 'fps_low',          25, 'fps',     TRUE, 'user-001'),
   ('site-001', 'ocr_accuracy_low', 80, 'percent', TRUE, 'user-001');
 
 -- ============================================================
 -- 8. capacity_settings — 기본 Capacity 설정
 -- ============================================================
-INSERT INTO capacity_settings (site_id, sku_id, slot_id, capacity, updated_by)
+INSERT INTO capacity_settings (site_id, sku_id, slot_id, standard_qty, updated_by)
 VALUES
   ('site-001', 'sku-001', NULL, 20, 'user-001'),
   ('site-001', 'sku-002', NULL, 20, 'user-001'),
