@@ -18,7 +18,7 @@
 | Permission | `canInviteUser`, `canAssignPermission`, `canManageCompany`, `canRequestRefill`, `canHandleAlert` | UI 액션 권한 |
 | 기간 | `preset` (today / 1w / 1m / custom), `from`, `to`, `comparisonRange` | 기간 선택과 비교 기간 |
 | Header Status | `lastFullScanAt`, `updatedAt`, `dataAsOf` | 정기 스캔 / 화면 갱신 / 데이터 기준 시각 |
-| 상태값 공통 | 재고: `normal`, `watch`, `warning`, `critical`, `out_of_stock`, `overstock` / Alert 처리: `pending`, `in_process`, `completed`, `cancelled` / Alert 우선순위: `low`, `medium`, `high`, `critical` / 행동: `picking`, `placing`, `abnormal` / 장비: `online`, `offline`, `degraded`, `error` | 공통 상태. 재고 `critical`은 수량 상태이고 `priority=critical`은 업무 긴급도. 임계값과 의미는 `metric_definitions.md` §5 단일 기준 |
+| 상태값 공통 | 재고: `normal`, `warning`, `critical`, `out_of_stock`, `overstock` (MVP 5단계, watch는 Post-MVP 재도입 후보) / Alert 처리: `pending`, `in_process`, `completed`, `cancelled` / Alert 우선순위: `low`, `medium`, `high`, `critical` / 행동: `picking`, `placing`, `abnormal` / 장비: `online`, `offline`, `degraded`, `error` | 공통 상태. 재고 `critical`은 수량 상태이고 `priority=critical`은 업무 긴급도. 임계값과 의미는 `metric_definitions.md` §5 단일 기준 |
 | 이미지/파일 | `imageUrl`, `thumbnailUrl`, `downloadUrl`, `snapshotUrl` | 원본 이미지, 썸네일, 다운로드 |
 | 이벤트 공통 | `eventId`, `eventType`, `occurredAt`, `beforeQty`, `afterQty`, `qtyDelta`, `snapshotUrl` | 이벤트 / Alert 공통 |
 
@@ -59,8 +59,8 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
 | Inbound 카드 | `inboundCaseCount`, `inboundUnitCount`, `inboundDeltaRate`, `inboundTopItems[]` | 선택 기간 입고 |
 | Outbound 카드 | `outboundCaseCount`, `outboundUnitCount`, `outboundDeltaRate`, `outboundTopItems[]` | 선택 기간 출고 |
 | Validity 카드 | `riskItemCount`, `withinDays`, `increasedCount`, `validityTopList[]` | 임박/위험 |
-| Capacity 카드 | `standardCoverage`, `belowStandardSkuCount`, `totalShortageQty`, `capacityRiskTopList[]` | Standard Qty 대비 충족 |
-| Stock Watchlist | `skuId`, `displayName`, `location`, `currentQty`, `standardQty`, `shortageQty`, `stockStatus`, `reasonCode`, `updatedAt` | 확인 필요 SKU |
+| Capacity 카드 | `standardCoverage`, `belowStandardSkuCount`, `aboveStandardSkuCount`, `totalShortageQty`, `totalExcessQty` | Standard Qty 대비 충족 (양방향 표시) |
+| Capacity Alert 카드 | `needAttentionCount`, `outOfStockCount`, `criticalCount`, `warningCount`, `overstockCount`, `topAttentionList[]` | SKU 재고 관련 알림 요약. 클릭 시 05 Alert List(`alertType=stock_shortage` 필터)로 이동. **본 카드는 SKU 재고만 다루며, 기기/이상행동/유통기한은 Alert List 또는 Validity Top List에서 확인** |
 | Zone Summary | `zoneId`, `zoneName`, `status`, `belowStandardSkuCount` | 보조 영역 |
 | Alert Summary | `actionableAlertCount`, `criticalAlertCount`, `recentAlerts[]` | 조치 필요 알림 |
 
@@ -85,25 +85,35 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
   "validity": { "riskItemCount": 12, "baseDays": 30, "deltaCount": 3 },
   "capacity": {
     "belowStandardSkuCount": 8,
+    "aboveStandardSkuCount": 2,
     "totalShortageQty": 124,
+    "totalExcessQty": 32,
     "standardCoverage": 0.76
+  },
+  "capacityAlert": {
+    "needAttentionCount": 8,
+    "outOfStockCount": 1,
+    "criticalCount": 2,
+    "warningCount": 5,
+    "overstockCount": 2,
+    "topAttentionList": [
+      { "skuId": "SKU-001", "displayName": "Aspirin 500mg", "stockStatus": "critical", "currentQty": 50, "standardQty": 500 }
+    ]
   },
   "topInboundSkuList": [{ "skuId": "SKU-001", "displayName": "Aspirin", "unitQty": 412 }],
   "validityTopList": [
     { "skuId": "SKU-001", "displayName": "Aspirin 500mg", "zoneName": "A Zone", "sectionName": "Sec-1", "dDay": -3 }
-  ],
-  "stockWatchlist": [
-    { "skuId": "SKU-001", "displayName": "Aspirin 500mg", "shortageQty": 32, "reason": "below_standard" }
   ]
 }
 ```
 
 ```text
-stockWatchlist[].reason 값 (MVP):
-  below_standard       — currentQty < baselineQty (모든 부족 상태 포함)
-  repeated_shortage    — 반복 부족 SKU (Operational Stats 후보)
-  near_critical        — capacityRate < 0.2 임박
-※ overstock 항목은 MVP에서 Watchlist에 노출하지 않습니다 (02-1 SKU List 필터로 확인). 기타 카테고리 enum 정리는 `pending §2.21` 참고.
+capacityAlert.topAttentionList 정렬 (MVP):
+  1) stockStatus 위험도 (out_of_stock > critical > warning > overstock)
+  2) capacityRate 작은순 (= shortageQty 큰 순) — 위험도 동일 시 더 부족한 SKU 우선
+  3) overstock은 별도 영역으로 묶거나 리스트 후순위에 노출 (UI 결정은 layout 문서)
+※ 카드 클릭 시 05 Alert List로 이동하며 `alertType=stock_shortage` 필터를 자동 적용합니다.
+※ Alert List의 효과적 분류 / Watchlist 통합은 Post-MVP (`pending §2.x`).
 ```
 
 ## 5. 02 Inventory - SKU
@@ -112,7 +122,7 @@ stockWatchlist[].reason 값 (MVP):
 
 | 그룹 | 필드 | 설명 |
 |---|---|---|
-| 조회 조건 | `scope`, `warehouseIds`, `zoneIds`, `searchQuery`, `statusFilter`, `sortKey`, `page`, `pageSize` | 권한별 조회, 검색, 정렬, 페이지네이션 (기본 pageSize 10). SKU List 기본 필터는 `stockStatus`, `zoneIds`, `category`, `searchQuery` 중심이며 `sectionId`는 상세 위치/Zone drill-down에서 사용 |
+| 조회 조건 | `scope`, `warehouseIds`, `zoneIds`, `searchQuery`, `statusFilter`, `sortKey`, `sortOrder`, `page`, `pageSize` | 권한별 조회, 검색, 정렬, 페이지네이션 (기본 pageSize 10). SKU List 기본 필터는 `stockStatus`, `zoneIds`, `category`, `searchQuery` 중심이며 `sectionId`는 상세 위치/Zone drill-down에서 사용. **기본 정렬은 `capacityRate` 작은순(asc)** — 위험도 높은 SKU 우선. 95%에 가까운 warning 항목은 자연스럽게 뒤로 밀려 운영 부담 분산 |
 | Pagination | `totalCount`, `page`, `pageSize` | 페이지 처리 |
 | SKU Row | `skuId`, `displayName`, `currentQty`, `locationLabel`, `status` | 목록 row |
 | 위치 요약 | `skuId`, `zoneId`, `zoneName`, `sectionId`, `sectionName` | 표시용 위치 |
@@ -126,7 +136,7 @@ stockWatchlist[].reason 값 (MVP):
   "displayName": "Aspirin 500mg",
   "currentQty": 118,
   "locationLabel": "A Zone / Sec-1",
-  "status": "watch"
+  "status": "warning"
 }
 ```
 
@@ -151,8 +161,8 @@ stockWatchlist[].reason 값 (MVP):
   "currentQty": 118,
   "standardQty": 150,
   "shortageQty": 32,
-  "stockStatus": "watch",
-  "actionLabel": "monitor",
+  "stockStatus": "warning",
+  "actionLabel": "needs_review",
   "locationLabel": "A Zone / Sec-1",
   "lastUpdatedAt": "14:20",
   "qtySeries": [
@@ -215,7 +225,7 @@ Zone status는 포함 SKU 중 가장 높은 위험 상태를 대표 상태로 �
   "sectionId": "sec-1",
   "sectionName": "Sec-1",
   "x": 0, "y": 0, "width": 1, "height": 1,
-  "status": "watch",
+  "status": "warning",
   "mainSkuId": "SKU-001",
   "mainSkuName": "Aspirin 500mg",
   "currentQty": 118,

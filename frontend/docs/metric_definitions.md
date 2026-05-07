@@ -74,7 +74,7 @@ Capacity
 | 위치 | 추천 표현 |
 |---|---|
 | Dashboard Capacity 카드 | `Capacity`, `76% vs standard`, `8 SKUs below standard`, `2 SKUs above standard` |
-| Stock Watchlist | `32 below standard`, `Low capacity`, `Refill needed` (MVP는 부족 항목만. overstock은 SKU List 필터로 확인) |
+| Capacity Alert (Dashboard 카드) | `8 SKUs need attention`, `2 SKUs above standard`, [View All →]. Top N 표시는 Post-MVP |
 | SKU Detail 상태 배지 | `Below standard`, `Low capacity`, `Refill needed`, `Above standard`, `Normal` |
 | Alert List Type | `Stock Shortage` (MVP). `Overstock`은 Post-MVP |
 | Alert Settings 컬럼 | `Standard Qty` 또는 `Capacity Standard` |
@@ -107,7 +107,7 @@ excessQty   = max(currentQty - baselineQty, 0)
 | Aspirin 500mg | 500 | 600 | 120% | +100 | Overstock |
 | Vitamin C 1g | 500 | 510 | 102% | +10 | Normal |
 | Acetaminophen | 500 | 490 | 98% | -10 | Normal |
-| Tylenol ER | 500 | 400 | 80% | -100 | Watch |
+| Tylenol ER | 500 | 400 | 80% | -100 | Warning |
 | Cefixime 100mg | 500 | 250 | 50% | -250 | Warning |
 | Metformin 500mg | 500 | 50 | 10% | -450 | Critical |
 | Syringe 5ml | 500 | 0 | 0% | -500 | Out of Stock |
@@ -119,7 +119,7 @@ Dashboard처럼 여러 SKU를 묶어서 보여줄 때는 Scope 전체 기준으�
 ```text
 capacityCoverage = sum(currentQty) / sum(baselineQty)
 standardCoverage = sum(min(currentQty, baselineQty)) / sum(baselineQty)
-belowStandardSkuCount = count(sku where stockStatus in {watch, warning, critical, out_of_stock})
+belowStandardSkuCount = count(sku where stockStatus in {warning, critical, out_of_stock})
 aboveStandardSkuCount = count(sku where stockStatus = overstock)
 totalShortageQty = sum(max(baselineQty - currentQty, 0))
 totalExcessQty   = sum(max(currentQty - baselineQty, 0))
@@ -156,16 +156,20 @@ Capacity
 |---|---|---|---|
 | Out of Stock | `currentQty = 0` | 재고 없음 | Red 강조 |
 | Critical | `0 < capacityRate < 0.2` | 기준 대비 심각한 부족. 우선 조치 필요 | Red |
-| Warning | `0.2 <= capacityRate < 0.8` | 기준 대비 부족. 보충 검토 필요 | Orange |
-| Watch | `0.8 <= capacityRate < 0.95` | 기준보다 조금 부족 (관찰) | Blue/Gray |
+| Warning | `0.2 <= capacityRate < 0.95` | 기준 대비 부족. 보충 검토 필요 | Orange |
 | Normal | `0.95 <= capacityRate <= 1.05` | 기준 수량 ±5% 이내 (운영 허용 범위, 최적) | Green |
 | Overstock | `capacityRate > 1.05` | 기준 초과. 스페이스 비용 / 의약품 expiry risk 신호 | Purple |
 
-### 임계값 근거 (`overstock` / `normal` 구간)
+### 임계값 근거 (`warning` / `normal` / `overstock` 구간)
 
 - **`overstock` 임계값 1.05 (5%)** — Pharma WMS 도메인의 재고 정확도 KPI 표준 임계값. 의약품처럼 유통기한이 민감한 품목은 5% 초과부터 expiry risk를 동반하므로 조기 감지가 필요합니다. 일반 소매(FMCG)는 보통 10% (1.10)을 쓰지만, AURA 고객사 도메인이 의약품 중심이라 더 보수적인 5%를 채택합니다.
 - **`normal` 구간 `0.95 ~ 1.05`** — 카메라 인식 오차 + 물류센터 운영 현실(정확히 baseline 100% 유지가 어려움)을 고려한 ±5% 허용 범위. capacityDelta = 0이 이상적이지만, 운영에서는 이 범위 내면 "정상"으로 봅니다.
-- **`watch` 상한 0.95** — 기존 1.0이었으나, normal 구간이 좁아진 만큼 watch 상한도 0.95로 정렬. `warning` 범위(0.2 ~ 0.8)는 변동 없습니다.
+- **`warning` 상한 0.95 (watch 통합)** — 기존에는 `watch (0.8~0.95)` + `warning (0.2~0.8)` 두 단계로 분리되어 있었으나, **MVP에서 `watch` 제거**하고 warning이 0.2~0.95 전체를 흡수합니다. 이유:
+  - 운영자 관점에서 watch (관찰)는 행동 트리거 없는 noise. 재고 채우는 입장에서 warning부터가 행동 단계
+  - Pharma WMS 통상 3-tier 체계(Green / Yellow / Red) 사용. watch 별도 분리 안 함
+  - Stock Watchlist 제거 결정과 함께 watch의 표시 위치도 사라지므로 일관된 simplification
+  - 80~95% 구간이 Orange(warning)로 표시되어 다소 강한 경고처럼 보일 수 있으나, **SKU List 기본 정렬을 `capacityRate` 작은순(= 위험도 높은 순)으로 두면 95%에 가까운 항목은 자연스럽게 뒤로 밀려 운영 부담이 분산됩니다**
+  - **Post-MVP에서 운영 데이터 축적 후 `watch` 재도입 검토** (`pending §2.x`)
 - **`Overstock Alert` 도입은 Post-MVP** — MVP에서는 시각 표시(badge / 색상)와 Request Refill 버튼 비활성화로 처리합니다 (§6 참고).
 
 ### Industry Standard 참고
@@ -186,7 +190,7 @@ baselineQty = 500
 currentQty = 400
 capacityRate = 80%
 capacityDelta = -100
-status = Watch
+status = Warning
 ```
 
 ```text
@@ -230,21 +234,35 @@ Capacity 기반 알림은 재고 운영 화면에서 관리자가 확인해야 �
 
 MVP에서는 **별도 Alert를 생성하지 않고** 다음 두 가지로 처리합니다:
 
-1. **시각 표시**: SKU List / SKU Detail / Dashboard Capacity 카드에 `Above standard +N` 배지 + Purple 색상
+1. **시각 표시**: SKU List / SKU Detail / Dashboard Capacity Alert 카드에 `Above standard +N` 배지 + Purple 색상
 2. **Request Refill 버튼 비활성화**: SKU의 `stockStatus = overstock`이면 Refill 요청을 막아 **운영자의 잘못된 보충 요청을 차단**
 
 ### Post-MVP 재고 검토 필요 항목
 
 > ⚠️ Overstock Alert를 Post-MVP에 도입한다고 해도, 알림은 그 자체로 의미가 있는 것이 아니라 **알림 → 운영 액션** 흐름이 정의되어야 합니다. 현재 운영자가 overstock 상황에서 취할 수 있는 행동(반품, 폐기, 다른 매장 이송, 가격 조정 등)은 외부 시스템 연동 또는 별도 워크플로우가 필요하므로, **Post-MVP 시점에 알림 흐름과 운영 액션을 함께 재고**합니다.
 
-Stock Watchlist 정렬 권장 (MVP):
+### Dashboard `Capacity Alert` 카드 (MVP 진입점)
 
-1. Critical 또는 Out of Stock
-2. `shortageQty`가 큰 SKU
-3. `capacityRate`가 낮은 SKU
-4. 반복적으로 기준 미달이 발생한 SKU
+Dashboard (01)의 `Capacity Alert` 카드는 **결과성 알림 요약**입니다. SKU 재고 관련(`stock_shortage` + overstock)만 노출하고, 기기 이상 / 이상 행동 / 유통기한 위험은 각각 Alert List와 Validity Top List에서 확인합니다.
 
-> Stock Watchlist는 **Dashboard 01 카드**입니다(Alert 화면 아님). MVP는 부족 항목만 노출하고, overstock 항목은 **02-1 SKU List에서 `stockStatus = overstock` 필터로 확인**합니다. Watchlist 통합 / 별도 sub-list 노출 방식은 Post-MVP에서 결정합니다.
+표시 권장 형식:
+
+```text
+Capacity Alert
+├─ N SKUs need attention
+│  ├─ Out of stock: a
+│  ├─ Critical: b
+│  └─ Warning: c
+├─ M SKUs above standard (overstock)
+└─ [View All →]   ← 클릭 시 05 Alert List로 이동 (alertType=stock_shortage 필터 자동 적용)
+```
+
+본질적으로 Stock Watchlist 역할이지만, 명확한 이름과 좁은 범위(SKU 재고만)로 재정의합니다.
+
+Alert List(05)의 효과적 분류 / Watchlist 형태 통합은 **Post-MVP** (`pending §2.x`):
+
+- MVP Alert List: list + filter 형식 (`alertType` 4종 필터로 테마별 확인)
+- Post-MVP: Alert List에 Watchlist 카테고리 / 그룹핑 추가
 
 ## 7. 상태값과 조치 문구의 관계
 
@@ -253,7 +271,8 @@ Stock Watchlist 정렬 권장 (MVP):
 즉, `Critical` 하나로 모든 의미를 통일하지 않습니다. 사용자가 화면에서 바로 이해해야 하는 조치 문구는 `Refill needed`로 통일하고, 긴급성은 `priority`, 색상, 정렬 순서로 표현합니다.
 
 ```text
-stockStatus = normal | watch | warning | critical | out_of_stock | overstock
+stockStatus = normal | warning | critical | out_of_stock | overstock
+              (※ MVP 5단계. watch는 Post-MVP에서 enum 재도입 검토 — pending §2.x)
 actionLabel = monitor | needs_review | refill_needed
               (※ overstock 전용 actionLabel 분화는 Post-MVP. MVP는 monitor 사용)
 alertType = stock_shortage | refill_candidate | validity_risk | device_issue | abnormal_access
@@ -267,14 +286,13 @@ priority = low | medium | high | critical
 |---|---|---|---|---|
 | `currentQty = 0` | `out_of_stock` | Refill needed | 재고가 없어 즉시 보충 필요 | Critical 필터 최상단 |
 | `0 < capacityRate < 0.2` | `critical` | Refill needed | 기준 대비 매우 부족하여 보충이 필요함 | Critical 필터에서 우선 확인 |
-| `0.2 <= capacityRate < 0.8` | `warning` | Low capacity | 보충 검토가 필요함 | Alert List에서 High 또는 Medium |
-| `0.8 <= capacityRate < 0.95` | `watch` | Below standard | 기준보다 조금 부족하므로 관찰 필요 | Stock Watchlist 낮은 우선순위 |
+| `0.2 <= capacityRate < 0.95` | `warning` | Low capacity | 보충 검토가 필요함 | Alert List에서 High 또는 Medium. SKU List 정렬은 capacityRate 작은순으로 (위험도 높은 순) |
 | `0.95 <= capacityRate <= 1.05` | `normal` | Normal | 기준 수량 ±5% 이내 (운영 허용 범위) | 기본 알림 제외 |
 | `capacityRate > 1.05` | `overstock` | Above standard | 기준 초과. 스페이스 비용 / expiry risk | **MVP**: Request Refill 비활성화 + Purple 배지. **Post-MVP**: Overstock Alert |
 
 따라서 운영자는 Alert List에서 `priority = critical` 또는 재고 상태 `critical/out_of_stock`만 필터링하여 보충 또는 Post-MVP 발주 검토가 시급한 항목을 빠르게 확인할 수 있습니다. 재고 상태는 재고량 축이고, Alert 우선순위는 업무 처리 순서 축입니다.
 
-Dashboard의 Stock Watchlist는 이 중 재고 기준과 직접 연결된 항목만 요약합니다. Validity Risk, Device Issue, Abnormal Access는 Alerts에는 포함되지만 Stock Watchlist의 핵심 항목에서는 제외합니다.
+Dashboard의 `Capacity Alert` 카드는 이 중 재고 기준과 직접 연결된 항목만 요약합니다. Validity Risk, Device Issue, Abnormal Access는 Alert List에는 포함되지만 `Capacity Alert` 카드에는 포함하지 않습니다 (Validity는 Validity Top List에서, 기기/이상행동은 Alert List에서 확인).
 
 ## 8. 재고 데이터와 모니터링 데이터 분리
 

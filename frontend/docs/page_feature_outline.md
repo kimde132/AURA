@@ -108,9 +108,11 @@ Dashboard는 각 업무 페이지로 진입하는 요약 허브입니다. 현재
 
 - 기간 선택: Today / 1 Week / 1 Month / Custom. 기본값 Today.
 - Inbound / Outbound / Validity / Capacity 카드로 현재 Scope 상태 요약.
-- Inbound Top 5 / Outbound Top 5 / Validity Top List / Stock Watchlist 리스트로 상세 확인.
+- Inbound Top 5 / Outbound Top 5 / Validity Top List / **Capacity Alert** 카드로 상세 확인.
 - 마지막 정기 스캔 시각(`Last full scan`)과 화면 데이터 갱신 시각(`Updated`)을 함께 표시합니다.
 - 데이터는 실시간 카운터가 아니라 정기 스캔 + 이벤트 갱신 기준 상태 화면으로 봅니다.
+
+`Capacity Alert` 카드는 SKU 재고 관련(부족 + 초과) 알림 요약입니다. 본질은 Watchlist 역할이지만 명확한 이름과 좁은 범위로 재정의했습니다. 기기 이상 / 이상 행동 / 유통기한 위험은 본 카드에 포함하지 않으며 각각 Alert List와 Validity Top List에서 확인합니다.
 
 ### Drill-down
 
@@ -121,9 +123,11 @@ Dashboard
 ├─ Inbound Top 5 / Outbound Top 5
 │  └─ 02-1_sku_list 또는 02-2_sku_detail
 ├─ Capacity 카드 / 기준 대비 부족 항목 클릭
-│  └─ 02-1_sku_list (capacity 상태 필터) 또는 Stock Watchlist
-├─ Stock Watchlist 항목 클릭
-│  └─ 02-1_sku_list 또는 02-2_sku_detail
+│  └─ 02-1_sku_list (stockStatus 필터)
+├─ Capacity Alert 카드 (View All)
+│  └─ 05_alert_list (alertType=stock_shortage 필터 자동 적용)
+├─ Capacity Alert row 클릭 (선택)
+│  └─ 02-2_sku_detail
 ├─ 특정 Zone 카드 클릭
 │  └─ 03-2_zone_detail_selected_zone
 └─ 반복 위험 / 운영 흐름 카드
@@ -135,8 +139,9 @@ Dashboard
 | Validity 카드 / Top List | 04 Validity Tracking | Lot/Batch 기준 임박 재고와 FEFO 우선순위 확인 |
 | Inbound Top 5 | 02-1 SKU List | 선택 기간 입고량 상위 SKU 확인 |
 | Outbound Top 5 | 02-1 SKU List | 선택 기간 출고량 상위 SKU 확인 |
-| Capacity 카드 | 02-1 SKU List 또는 Stock Watchlist | Standard Qty 미달 SKU와 부족 수량 확인 |
-| Stock Watchlist | 02-1 SKU List 또는 02-2 SKU Detail | Standard Qty 미달, 반복 부족 등 운영자 확인이 필요한 SKU 확인 |
+| Capacity 카드 | 02-1 SKU List (stockStatus 필터) | Standard Qty 미달/초과 SKU 양방향 확인 |
+| Capacity Alert 카드 / View All | 05 Alert List (`alertType=stock_shortage`) | 재고 부족 알림 전체 확인 |
+| Capacity Alert row 클릭 | 02-2 SKU Detail | 개별 SKU 상세 |
 | Zone Summary 카드 | 03-2 Zone Detail | 특정 Zone의 배치, 수량, 최근 이벤트 확인 |
 | 반복 위험 / 운영 흐름 | 07 Operational Stats | 반복 부족, 빠른 소진, 발주 검토 근거 확인 |
 

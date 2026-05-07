@@ -167,10 +167,10 @@ Dashboard
 │  ├─ Inbound (caseCount, unitQty, deltaRate)
 │  ├─ Outbound (caseCount, unitQty, deltaRate)
 │  ├─ Validity (riskItemCount, withinDays, deltaCount)
-│  └─ Capacity (belowStandardSkuCount, totalShortageQty, standardCoverage)
+│  └─ Capacity (belowStandardSkuCount, aboveStandardSkuCount, totalShortageQty, totalExcessQty, standardCoverage)
 ├─ 하단 좌측: Inbound / Outbound Top 5 → SKU List
 ├─ 하단 중앙: Validity Top List → Validity Tracking
-├─ 하단 우측: Stock Watchlist
+├─ 하단 우측: Capacity Alert 카드 → Alert List (alertType=stock_shortage 필터 자동 적용)
 └─ 보조 영역: Zone Summary / 반복 위험 요약
    ├─ Zone Summary → Zone Detail
    └─ 반복 위험 → Operational Stats
@@ -189,19 +189,29 @@ Dashboard 기본은 `Today` 상태입니다. 실시간 카운터 화면이 아�
 
 Date filter 선택 상태는 검정 강조 대신 부드러운 회색 배경을 사용합니다.
 
-### Capacity / Stock Watchlist 배치
+### Capacity Alert 카드 배치
 
 > Capacity, Standard Qty, 상태 판정 공식은 `metric_definitions.md`를 단일 기준으로 봅니다. 이 문서에서는 카드 위치만 정의합니다.
 
+`Capacity Alert` 카드는 SKU 재고 관련 알림 요약입니다. 본질적으로 Watchlist 역할이지만 명확한 이름과 좁은 범위(SKU 재고만)로 재정의합니다. 기기 이상 / 이상 행동 / 유통기한 위험은 본 카드에 포함하지 않습니다 (Alert List, Validity Top List에서 확인).
+
 ```text
-Stock Watchlist
-├─ Aspirin 500mg          32 below standard
-├─ Tylenol ER             18 below standard
-├─ Cefixime 100mg         38 below standard
-└─ Metformin 500mg        14 below standard
+Capacity Alert
+├─ 8 SKUs need attention
+│  ├─ Out of stock: 1
+│  ├─ Critical: 2
+│  └─ Warning: 5
+├─ 2 SKUs above standard (overstock)
+└─ [View All →]
 ```
 
-Stock Watchlist는 Validity 위험을 다시 다루지 않습니다. Validity는 중앙 Validity Top List에서, Stock Watchlist는 Standard Qty 미달, 부족 수량 큰 SKU, 반복 부족 SKU, 보충 검토가 필요한 SKU를 우선합니다.
+표시 우선순위:
+
+1. `out_of_stock` / `critical` — 빨강 강조
+2. `warning` — 주황
+3. `overstock` — 보라 (별도 영역 또는 후순위)
+
+> ⚠️ Stock Watchlist 카드는 MVP에서 삭제되었습니다. 그 자리를 `Capacity Alert` 카드가 대체합니다. Alert List(05)의 효과적 분류 / Watchlist 형태 통합은 Post-MVP (`pending §2.x`).
 
 ### 화면 이동
 
@@ -209,8 +219,10 @@ Stock Watchlist는 Validity 위험을 다시 다루지 않습니다. Validity는
 |---|---|---|
 | Inbound / Outbound Top | 02-1 SKU List | `scope`, `period`, `movementType` |
 | Validity Top List / Validity 카드 View more | 04 Validity Tracking | `scope`, `period`, `baseDays` |
-| Stock Watchlist row | 02-2 SKU Detail | `skuId`, `scope` |
-| Capacity 카드 / 기준 미달 항목 | 02-1 SKU List (Capacity 상태 필터) 또는 Stock Watchlist | `scope`, `capacityStatus` |
+| Capacity Alert 카드 / View All | 05 Alert List | `scope`, `alertType=stock_shortage` (필터 자동 적용) |
+| Capacity Alert 카드 row 클릭 (선택) | 02-2 SKU Detail | `skuId`, `scope` |
+| Capacity 카드 / 기준 미달 항목 | 02-1 SKU List (`stockStatus` 필터) | `scope`, `stockStatus` |
+| Capacity 카드 / 기준 초과 항목 | 02-1 SKU List (`stockStatus=overstock` 필터) | `scope`, `stockStatus=overstock` |
 | Zone Summary 카드 | 03-2 Zone Detail | `warehouseId`, `zoneId` |
 | 반복 위험 카드 | 07 Operational Stats | `scope`, `period` |
 
@@ -227,17 +239,19 @@ SKU List
 ├─ 상단: Scope / 검색 / status 필터 / sort
 ├─ bulk checkbox
 ├─ Request Refill button (선택 시 활성화. overstock SKU는 선택 불가)
-├─ table
+├─ table  ← 기본 정렬: capacityRate 작은순(asc) — 위험도 높은 SKU 우선
 │  ├─ checkbox  (overstock SKU는 비활성화)
 │  ├─ SKU ID
 │  ├─ Product Name
 │  ├─ Qty
 │  ├─ Location (예: A Zone / Sec-1)
-│  └─ Status (normal / watch / warning / critical / out_of_stock / overstock)
+│  └─ Status (normal / warning / critical / out_of_stock / overstock)
 └─ pagination (Showing 1 to 10 of {totalCount} results)
 ```
 
 `Last Updated`와 `Actions` 컬럼은 목록에서 제거하고 SKU Detail에서 보여줍니다. row click → SKU Detail. checkbox 선택 후 Request Refill 버튼 활성화 → 02-3 Modal.
+
+**기본 정렬은 `capacityRate` 작은순(asc)**입니다 — `out_of_stock` (0%) → `critical` (~20%) → `warning` (20~95%) 순으로 위험도가 높은 SKU가 상단에 노출됩니다. 95%에 가까운 warning 항목은 자연스럽게 뒤로 밀려 운영 부담이 분산됩니다 (watch 제거 결정의 완화책, `pending §3.8`).
 
 `overstock` 상태 SKU는 보충 대상이 아니므로 **checkbox / Request Refill 버튼이 비활성화**됩니다 (`metric_definitions.md` §6, `pending §3.8`). 운영자가 잘못된 보충 요청을 차단하는 MVP 안전장치입니다.
 
