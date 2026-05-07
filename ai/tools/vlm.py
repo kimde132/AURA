@@ -14,6 +14,10 @@ from transformers import Qwen3VLForConditionalGeneration, AutoProcessor
 from qwen_vl_utils import process_vision_info
 import sys
 
+
+MAX_FRAMES = 16
+MAX_NEW_TOKENS = 512
+
 # NVIDIA Cosmos-Reason2-2B 범용 동영상 분석 테스트 스크립트
 
 def setup_model():
@@ -34,10 +38,60 @@ def setup_model():
     processor = AutoProcessor.from_pretrained(model_id)
     return model, processor
 
+
+def _sample_frame_indices(total_frames: int, max_frames: int) -> set[int]:
+    if total_frames <= 0 or max_frames <= 0:
+        return set()
+
+    if total_frames <= max_frames:
+        return set(range(total_frames))
+
+    if max_frames == 1:
+        return {total_frames // 2}
+
+    return {
+        round(index * (total_frames - 1) / (max_frames - 1))
+        for index in range(max_frames)
+    }
+
+
+def _metadata_frame_count(container) -> int:
+    stream = container.streams.video[0]
+    frame_count = int(stream.frames or 0)
+    return frame_count if frame_count > 0 else 0
+
+
+def _count_frames(video_path: str) -> int:
+    container = av.open(video_path)
+    try:
+        return sum(1 for _ in container.decode(video=0))
+    finally:
+        container.close()
+
+
+def _load_sampled_frames(video_path: str, sample_indices: set[int]) -> list:
+    if not sample_indices:
+        return []
+
+    video_frames = []
+    last_sample_index = max(sample_indices)
+    container = av.open(video_path)
+    try:
+        for frame_index, frame in enumerate(container.decode(video=0)):
+            if frame_index in sample_indices:
+                video_frames.append(frame.to_image())
+
+            if frame_index >= last_sample_index:
+                break
+    finally:
+        container.close()
+
+    return video_frames
+
 def analyze_video(model, processor, video_path):
     """
     비디오 분석 수행
-    제약 사항: fps=4, max_new_tokens=4096
+    제약 사항: sampled frames, max_new_tokens limit
     """
     # [FIX] 경로 정규화 및 abs_path 정의 추가
     import os
@@ -47,13 +101,21 @@ def analyze_video(model, processor, video_path):
     video_frames = []
     try:
         container = av.open(abs_path)
-        for frame in container.decode(video=0):
-            # PIL 이미지로 변환하여 리스트에 추가
-            video_frames.append(frame.to_image())
+        total_frames = _metadata_frame_count(container)
         container.close()
+
+        if total_frames <= 0:
+            total_frames = _count_frames(abs_path)
+
+        sample_indices = _sample_frame_indices(total_frames, MAX_FRAMES)
+        video_frames = _load_sampled_frames(abs_path, sample_indices)
     except Exception as e:
         print(f"[VLM] Video loading error with PyAV: {e}")
         return "Error: Could not load video frames."
+
+    print(f"[VLM] Total frames: {total_frames}")
+    print(f"[VLM] Sampled frames: {len(video_frames)}")
+    print(f"[VLM] max_new_tokens: {MAX_NEW_TOKENS}")
 
     if not video_frames:
         return "Error: No frames extracted from video."
@@ -96,10 +158,10 @@ def analyze_video(model, processor, video_path):
         return_tensors="pt",
     ).to(model.device)
 
-    # 텍스트 생성 (max_new_tokens=4096)
+    # 텍스트 생성 
     print(f"[*] 분석 수행 중 (Video: {video_path})...")
     with torch.no_grad():
-        generated_ids = model.generate(**inputs, max_new_tokens=4096)
+        generated_ids = model.generate(**inputs, max_new_tokens=MAX_NEW_TOKENS)
     
     # 출력 디코딩
     generated_ids_trimmed = [
@@ -162,3 +224,4 @@ if __name__ == "__main__":
         print_parsed_output(result)
     except Exception as e:
         print(f"[!] Error: {e}")
+
