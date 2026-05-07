@@ -1,0 +1,127 @@
+"""관리자 서비스 - 사용자·SKU·권한·Capacity 관리."""
+from __future__ import annotations
+
+import secrets
+import uuid
+from typing import Any
+
+from app.core.security import hash_password
+from app.repositories.interfaces.admin_repo_interface import AdminRepositoryInterface
+from app.services.interfaces.admin_service_interface import AdminServiceInterface
+
+
+class AdminService(AdminServiceInterface):
+    def __init__(self, repo: AdminRepositoryInterface):
+        self.repo = repo
+
+    # ===== users =====
+
+    async def list_users(self, site_id: str) -> dict[str, Any]:
+        items = await self.repo.find_users(site_id)
+        return {"items": items}
+
+    async def create_user(
+        self,
+        username: str,
+        email: str,
+        role: str,
+        site_id: str,
+        created_by: str,
+    ) -> dict[str, Any]:
+        existing = await self.repo.get_user_by_username(username)
+        if existing:
+            raise ValueError("이미 존재하는 사용자명입니다.")
+
+        temp_password = secrets.token_urlsafe(8)
+        user_id = str(uuid.uuid4())
+        await self.repo.insert_user({
+            "user_id": user_id,
+            "site_id": site_id,
+            "username": username,
+            "email": email,
+            "password_hash": hash_password(temp_password),
+            "role": role,
+            "is_active": True,
+            "is_first_login": True,
+            "created_by": created_by,
+        })
+        await self.repo.session.commit()
+        return {
+            "user_id": user_id,
+            "username": username,
+            "temporary_password": temp_password,
+        }
+
+    async def update_user(self, user_id: str, fields: dict[str, Any]) -> None:
+        clean = {k: v for k, v in fields.items() if v is not None}
+        if not clean:
+            return
+        rows = await self.repo.update_user(user_id, clean)
+        await self.repo.session.commit()
+        if rows == 0:
+            raise ValueError("사용자를 찾을 수 없습니다.")
+
+    # ===== zone_permissions =====
+
+    async def get_user_permissions(self, user_id: str) -> dict[str, Any]:
+        zones = await self.repo.find_user_zone_permissions(user_id)
+        return {"user_id": user_id, "zone_permissions": zones}
+
+    async def grant_zone_permissions(
+        self, user_id: str, zone_ids: list[str], granted_by: str
+    ) -> None:
+        for zone_id in zone_ids:
+            await self.repo.insert_zone_permission(user_id, zone_id, granted_by)
+        await self.repo.session.commit()
+
+    async def revoke_zone_permission(self, user_id: str, zone_id: str) -> None:
+        rows = await self.repo.delete_zone_permission(user_id, zone_id)
+        await self.repo.session.commit()
+        if rows == 0:
+            raise ValueError("권한을 찾을 수 없습니다.")
+
+    # ===== skus =====
+
+    async def list_skus(
+        self, site_id: str, keyword: str | None = None, page: int = 1, limit: int = 20
+    ) -> dict[str, Any]:
+        skip = max(page - 1, 0) * limit
+        items = await self.repo.find_skus(site_id, keyword=keyword, skip=skip, limit=limit)
+        total = await self.repo.count_skus(site_id, keyword=keyword)
+        return {"items": items, "total_count": total}
+
+    async def create_sku(self, site_id: str, sku_data: dict[str, Any]) -> dict[str, Any]:
+        sku_id = str(uuid.uuid4())
+        await self.repo.insert_sku({
+            "sku_id": sku_id,
+            "site_id": site_id,
+            "sku_code": sku_data["sku_code"],
+            "sku_name": sku_data["sku_name"],
+            "category": sku_data.get("category"),
+            "unit": sku_data.get("unit"),
+            "width_mm": sku_data.get("width_mm"),
+            "depth_mm": sku_data.get("depth_mm"),
+            "height_mm": sku_data.get("height_mm"),
+            "safety_stock": sku_data.get("safety_stock", 0),
+        })
+        await self.repo.session.commit()
+        return {"sku_id": sku_id, "sku_name": sku_data["sku_name"]}
+
+    # ===== capacity =====
+
+    async def list_capacity_settings(
+        self, site_id: str, sku_id: str | None = None
+    ) -> dict[str, Any]:
+        items = await self.repo.find_capacity_settings(site_id, sku_id=sku_id)
+        return {"items": items}
+
+    async def update_capacity(
+        self,
+        site_id: str,
+        sku_id: str,
+        slot_id: str | None,
+        capacity: int,
+        updated_by: str,
+    ) -> None:
+        await self.repo.upsert_capacity(site_id, sku_id, slot_id, capacity, updated_by)
+        await self.repo.session.commit()

@@ -1,0 +1,59 @@
+"""운영 통계 서비스 인터페이스."""
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from datetime import date, datetime
+from typing import Any
+
+
+class AnalyticsServiceInterface(ABC):
+    @abstractmethod
+    async def get_consumption(
+        self,
+        site_id: str,
+        year: int,
+        sku_id: str | None = None,
+        month: int | None = None,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_outbound_frequency(
+        self,
+        site_id: str,
+        start_date: datetime,
+        end_date: datetime,
+        zone_id: str | None = None,
+        limit: int = 10,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_zone_access(
+        self,
+        site_id: str,
+        start_date: datetime,
+        end_date: datetime,
+        zone_id: str | None = None,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_stats(
+        self, site_id: str, start_date: datetime, end_date: datetime
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_events(
+        self,
+        site_id: str,
+        category: str | None = None,
+        keyword: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        zone_id: str | None = None,
+        page: int = 1,
+        limit: int = 20,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_kpi(
+        self, site_id: str, start_date: date, end_date: date
+    ) -> dict[str, Any]: ...

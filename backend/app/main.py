@@ -10,10 +10,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.openapi.utils import get_openapi
 
 from app.api.v1.router import api_router
+from app.core import database
 from app.core.config import settings
-from app.infrastructure.database import mongodb, mysql, redis
 
 logger = logging.getLogger(__name__)
 
@@ -22,24 +23,24 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI):
     # 인프라 연결 - 개별 실패가 앱 부팅을 막지 않도록 각각 격리
     for name, connector in (
-        ("MongoDB", mongodb.connect),
-        ("MySQL", mysql.connect),
-        ("Redis", redis.connect),
+        ("MongoDB", database.connect_mongo),
+        ("MySQL", database.connect_mysql),
+        ("Redis", database.connect_redis),
     ):
         try:
-            await connector()
+            await connector(app)
         except Exception as exc:  # noqa: BLE001 - 부팅 단계에서는 모든 예외를 흡수
             logger.warning("%s 연결 실패 (앱은 계속 기동): %s", name, exc)
 
     yield
 
     for name, disconnector in (
-        ("MongoDB", mongodb.disconnect),
-        ("MySQL", mysql.disconnect),
-        ("Redis", redis.disconnect),
+        ("MongoDB", database.disconnect_mongo),
+        ("MySQL", database.disconnect_mysql),
+        ("Redis", database.disconnect_redis),
     ):
         try:
-            await disconnector()
+            await disconnector(app)
         except Exception as exc:  # noqa: BLE001
             logger.warning("%s 연결 해제 실패: %s", name, exc)
 
@@ -50,7 +51,29 @@ app = FastAPI(
     version="0.1.0",
     debug=settings.DEBUG,
     lifespan=lifespan,
+    docs_url="/api/v1/docs",
+    redoc_url="/api/v1/redoc",
+    openapi_url="/api/v1/openapi.json",
 )
+
+def custom_openapi():
+    if app.openapi_schema:
+        return app.openapi_schema
+    openapi_schema = get_openapi(
+        title=settings.APP_NAME,
+        version="0.1.0",
+        description="AI 비전 기반 지능형 재고 자율 운영 시스템 백엔드 API",
+        routes=app.routes,
+    )
+    openapi_schema["components"]["securitySchemes"]["BearerAuth"] = {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+    }
+    app.openapi_schema = openapi_schema
+    return app.openapi_schema
+
+app.openapi = custom_openapi
 
 # 개발 환경 CORS - 운영 배포 시 화이트리스트로 제한 필요
 app.add_middleware(

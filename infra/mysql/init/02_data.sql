@@ -79,7 +79,7 @@ VALUES (
   'site-001',
   'admin',
   'admin@aura.com',
-  '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj4J/HS.iK8S',
+  '$2b$12$8Y6FlmX7x0ViMnlY.FnHJ..LgVEOTP3lX5D4uZVgvlQGcRly5zQGq',
   'super_admin',
   TRUE,
   TRUE
