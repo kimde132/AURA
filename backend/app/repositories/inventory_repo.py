@@ -337,6 +337,52 @@ class InventoryRepository(InventoryRepositoryInterface):
         )
         return [dict(r) for r in result.mappings().all()]
 
+    # ===== Scheduler 전용 =====
+
+    async def find_all_batch_documents(self, site_id: str) -> list[dict[str, Any]]:
+        """스케줄러용 전체 batches 조회."""
+        cursor = self.db.batches.find({"site_id": site_id})
+        return await cursor.to_list(length=None)
+
+    async def find_skus_with_expiry_settings(
+        self, site_id: str, sku_ids: list[str]
+    ) -> list[dict[str, Any]]:
+        """warning_days, critical_days 포함 SKU 조회."""
+        if not sku_ids:
+            return []
+        stmt = text("""
+            SELECT sku_id, sku_name, warning_days, critical_days
+            FROM skus
+            WHERE site_id = :site_id AND sku_id IN :sku_ids
+        """).bindparams(bindparam("sku_ids", expanding=True))
+        result = await self.session.execute(
+            stmt, {"site_id": site_id, "sku_ids": list(sku_ids)}
+        )
+        return [dict(r) for r in result.mappings().all()]
+
+    async def find_all_sites(self) -> list[dict[str, Any]]:
+        """전체 활성 sites 조회 (timezone 포함)."""
+        result = await self.session.execute(
+            text("""
+                SELECT site_id, site_name, timezone
+                FROM sites
+                WHERE is_active = TRUE
+            """)
+        )
+        return [dict(r) for r in result.mappings().all()]
+
+    async def find_alert_settings(self, site_id: str) -> list[dict[str, Any]]:
+        """site의 활성 alert_settings 조회."""
+        result = await self.session.execute(
+            text("""
+                SELECT alert_type, threshold_value
+                FROM alert_settings
+                WHERE site_id = :site_id AND is_active = TRUE
+            """),
+            {"site_id": site_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
     # ===== helpers =====
 
     @staticmethod

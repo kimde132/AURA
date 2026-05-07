@@ -30,6 +30,10 @@ paho-mqtt>=2.0
 # Socket.io
 python-socketio[asyncio]==5.11.4
 
+# Scheduler
+APScheduler==3.10.4
+pytz>=2024.1
+
 # AWS
 boto3>=1.35
 
