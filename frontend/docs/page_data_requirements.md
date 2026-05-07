@@ -50,6 +50,7 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
 | Login UI State | `email`, `password`, `isPasswordVisible`, `isSubmitEnabled`, `isLoading`, `errorMessage` | 이메일 + 비밀번호 모두 입력 시에만 Sign in 활성화. 비밀번호 보기 토글 포함. 로그인 실패 시 공통 에러 메시지 |
 | Reset Request | `email`, `requestedAt` | 관리자에게 비밀번호 재설정 요청 |
 | Reset Status | `requestId`, `status`, `message` | 요청 접수 여부 (실제 임시 비밀번호 발급은 관리자 처리) |
+| Reset Modal UI State | `email`, `isSubmitEnabled`, `isLoading`, `errorMessage`, `submitted` | 00-2 모달 상태. request state에서는 이메일 입력 후 제출, submitted state에서는 접수 완료와 Back to login 표시 |
 
 ## 4. 01 Dashboard
 

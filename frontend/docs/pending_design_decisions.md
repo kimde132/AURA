@@ -30,7 +30,7 @@
 실제 와이어프레임 (Stitch / Figma) 생성:
 
 - [x] 00-1 Login 와이어프레임 — 중앙 카드형 로그인 패널 확정
-- [ ] 00-2 Password Reset Request Modal 와이어프레임
+- [x] 00-2 Password Reset Request Modal 와이어프레임 — 이메일 입력 request state + submitted state 확정
 - [ ] 09 Account Profile 와이어프레임 (좌측 하단 사용자 영역 진입)
 - [ ] 10-1 User List, 10-2 Invite User, 10-3 User Detail, 10-4 Permission Assignment 와이어프레임
 - [ ] 11-1 Company List, 11-2 Scope Management, 11-3 Operator Assignment 와이어프레임
@@ -365,7 +365,7 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - [x] 로그인 버튼 활성화 기준 — 이메일과 비밀번호가 모두 입력되기 전까지 disabled. 자동 로그인 / remember me는 MVP 제외
 - [x] 로그인 실패 에러 — 어떤 값이 틀렸는지 구분하지 않는 공통 메시지(`이메일 또는 비밀번호가 올바르지 않습니다.`)
 - [x] MVP 최초 로그인: 운영자가 임시 비밀번호 전달. 최초 로그인 강제 변경은 하지 않고, 사용자가 필요 시 09 Account Profile에서 변경
-- [x] MVP 비밀번호 찾기: 관리자에게 재설정 요청 팝업
+- [x] MVP 비밀번호 찾기: `Request password reset` 클릭 → 이메일 입력 모달 → 요청 접수 완료 모달. 실제 임시 비밀번호 발급 / 전달은 관리자 처리
 - [x] MVP에서 초대 수락 후 별도 비밀번호 설정 페이지(`00-3 First Login Setup`)는 사용하지 않음 (Post-MVP)
 - [x] Post-MVP: 이메일 기반 비밀번호 재설정 링크
 - [x] 내 정보 / Account Profile 항목: 이름, 이메일, 역할, 접근 Scope, 비밀번호 변경, (Post-MVP) language/theme

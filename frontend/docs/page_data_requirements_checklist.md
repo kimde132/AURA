@@ -202,7 +202,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 |---|---|---|---|---|---|---|---|
 | F-041 | 계정 생성 + 수정/비활성화 | 슈퍼어드민, 운영 | MVP | 10-1 User List, 10-2 Invite User, 10-3 User Detail | wireframe_data_spec §15, role_based_ia §3 권한 부여 규칙 | 반영 | 비활성화 후 이력 보존 정책 |
 | F-042 | 구역 권한 설정 | 슈퍼어드민, 운영 | MVP | 10-4 Permission Assignment, 11-3 Operator Assignment | wireframe_data_spec §15-16 | 반영 | 운영 관리자는 본인 Scope 이하만, 권한 변경 audit 로그 |
-| F-043 | 로그인 + 비밀번호 관리 (JWT) | 전체 | MVP | 00-1 Login, 00-2 Password Reset Request, 09 Account Profile 비밀번호 변경 | wireframe_data_spec §5, §14 | 반영 | 00-1은 중앙 로그인 패널 확정. DHL yellow Sign In, 이메일+비밀번호 입력 완료 전 disabled, 비밀번호 보기 토글, 실패 시 공통 에러 메시지. 최초 로그인 강제 비밀번호 변경 / 자동 로그인은 MVP 제외 |
+| F-043 | 로그인 + 비밀번호 관리 (JWT) | 전체 | MVP | 00-1 Login, 00-2 Password Reset Request, 09 Account Profile 비밀번호 변경 | wireframe_data_spec §5, §14 | 반영 | 00-1 중앙 로그인 패널 + 00-2 reset request 모달 확정. 이메일+비밀번호 입력 완료 전 Sign In disabled, 비밀번호 보기 토글, 실패 시 공통 에러. Reset은 이메일 입력 request state → submitted state. 최초 로그인 강제 비밀번호 변경 / 자동 로그인은 MVP 제외 |
 
 ## 4. 비기능 요구사항 매핑 (NF-001 ~ NF-018)
 

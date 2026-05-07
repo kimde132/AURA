@@ -88,7 +88,7 @@ AI Monitoring Console
 | 번호 | 페이지 | 주 사용자 | 상태 |
 |---|---|---|---|
 | 00-1 | Login | 공통 | 확정 |
-| 00-2 | Password Reset Request Modal | 공통 | v2 설계 필요 |
+| 00-2 | Password Reset Request Modal | 공통 | 확정 |
 | 00-3 | First Login Setup | 공통 | Post-MVP 후보 |
 | 01-1 | Dashboard - Field Manager | 현장 재고 관리자 | 재설계 필요 |
 | 01-2 | Dashboard - Ops Manager | 재고 운영 관리자 | 재설계 필요 |
@@ -152,12 +152,34 @@ Login
 
 ```text
 Password Reset Request Modal
-├─ email input
-├─ 관리자에게 재설정 요청 button
-└─ 안내 문구 (관리자가 임시 비밀번호 발급 후 이메일/오프라인 안내)
+├─ overlay: Login 화면 위 neutral gray dim + blur
+├─ centered modal card
+│  ├─ close X
+│  ├─ title: Request password reset
+│  ├─ description
+│  │  └─ Enter your email address. An administrator will review the request and provide a temporary password.
+│  ├─ email input
+│  │  ├─ mail icon
+│  │  └─ placeholder: admin@system.com
+│  ├─ Submit request button (DHL yellow, email 입력 전 disabled)
+│  └─ Cancel text button
+└─ submitted state
+   ├─ success check icon
+   ├─ title: Password reset request submitted.
+   ├─ description: Please contact your administrator for the temporary password.
+   └─ Back to login button
 ```
 
-MVP에서는 이메일 재설정 링크가 아니라 관리자 재설정 요청 흐름으로 둡니다. Post-MVP에서 이메일 기반 재설정 링크 발송으로 확장 가능.
+MVP에서는 이메일 재설정 링크가 아니라 관리자 재설정 요청 흐름으로 둡니다. 사용자는 이메일을 입력해 reset request를 생성하고, 실제 임시 비밀번호 발급 / 전달은 관리자가 처리합니다. Post-MVP에서 이메일 기반 재설정 링크 발송으로 확장 가능.
+
+배경 overlay는 강한 yellow tint를 쓰지 않고 neutral gray dim + blur만 사용합니다. 로그인 화면은 뒤에 인지 가능해야 하며, 모달만 선명하게 떠야 합니다.
+
+상태는 두 가지를 기준으로 제작합니다.
+
+| 상태 | 설명 |
+|---|---|
+| Request | 이메일 입력, Submit request, Cancel, close X 표시. 이메일 입력 전 Submit disabled |
+| Submitted | 요청 접수 완료 메시지와 Back to login 버튼 표시. 새 비밀번호 입력 필드는 없음 |
 
 ### 00-3 First Login Setup
 
