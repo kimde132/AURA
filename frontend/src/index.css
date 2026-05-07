@@ -1,0 +1,118 @@
+/**
+ * AURA Frontend Global Styles
+ * ─────────────────────────────────────────────────────────────
+ * Bootstrap 5 + DHL 테마 (단일, 변형은 Post-MVP)
+ *
+ * 색상 팔레트 출처: V1 src-v1/index.css 의 .theme-dhl 블록
+ * 자세한 결정 사항: frontend/docs/architecture/architecture_plan.md
+ *                   frontend/docs/metric_definitions.md §5 (6단계 stockStatus)
+ */
+
+@import 'bootstrap/dist/css/bootstrap.min.css';
+
+/* ─── DHL 브랜드 컬러 ─────────────────────────────────────── */
+:root {
+  /* Brand */
+  --aura-dhl-red: #d40511;          /* Primary action / 강조 */
+  --aura-dhl-red-soft: rgba(212, 5, 17, 0.10);
+  --aura-dhl-yellow: #ffcc00;       /* TopBar 배경 / Primary container */
+  --aura-dhl-yellow-soft: rgba(255, 204, 0, 0.95);
+
+  /* Surfaces (V1 DHL 테마 기준) */
+  --aura-surface-low: #fbfbfb;      /* 페이지 배경 */
+  --aura-surface-high: #f4f4f4;     /* 카드 배경 */
+  --aura-surface-highest: #eaeaea;  /* 강조 카드 / Hover */
+
+  /* Text */
+  --aura-text: #191c1e;
+  --aura-text-variant: #40484c;
+  --aura-text-muted: rgba(25, 28, 30, 0.6);
+  --aura-outline: rgba(25, 28, 30, 0.15);
+
+  /* ─── 6단계 stockStatus 색상 (metric_definitions §5) ────── */
+  --status-out-of-stock: #d40511;   /* DHL Red 강조 */
+  --status-critical:     #ef4444;   /* Red */
+  --status-warning:      #f59e0b;   /* Orange */
+  --status-watch:        #fbbf24;   /* Light orange / yellow */
+  --status-normal:       #22c55e;   /* Green */
+  --status-overstock:    #6f42c1;   /* Purple (Bootstrap 기본 외) */
+
+  /* ─── Validity status 색상 (metric_definitions §10) ────── */
+  /* word 충돌 회피용 — Inventory critical보다 약한 hue */
+  --validity-expired:  #6b7280;     /* Gray = 폐기 / 정지 */
+  --validity-critical: #f97316;     /* Orange (Inventory red 와 분리) */
+  --validity-warning:  #fbbf24;     /* Yellow */
+  --validity-normal:   #22c55e;     /* Green */
+}
+
+body {
+  background-color: var(--aura-surface-low);
+  color: var(--aura-text);
+  font-family: 'Inter', 'Noto Sans KR', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Manrope', 'Inter', sans-serif;
+  font-weight: 700;
+}
+
+code, pre {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+/* ─── DHL TopBar (노란 헤더) ───────────────────────────── */
+.aura-topbar {
+  background-color: var(--aura-dhl-yellow-soft);
+  border-bottom: 3px solid var(--aura-dhl-red);
+  color: var(--aura-dhl-red);
+  font-weight: 700;
+}
+
+.aura-topbar button:hover {
+  background-color: var(--aura-dhl-red-soft);
+}
+
+/* ─── 6단계 stockStatus 배지 (Bootstrap utility class 확장) ── */
+.bg-status-out-of-stock { background-color: var(--status-out-of-stock) !important; color: #fff; }
+.bg-status-critical     { background-color: var(--status-critical) !important; color: #fff; }
+.bg-status-warning      { background-color: var(--status-warning) !important; color: #fff; }
+.bg-status-watch        { background-color: var(--status-watch) !important; color: #1f2937; }
+.bg-status-normal       { background-color: var(--status-normal) !important; color: #fff; }
+.bg-status-overstock    { background-color: var(--status-overstock) !important; color: #fff; }
+
+/* Bootstrap 기본 .bg-purple alias (overstock 표기 호환) */
+.bg-purple { background-color: var(--status-overstock) !important; color: #fff; }
+
+/* ─── Validity status 배지 ─────────────────────────────── */
+.bg-validity-expired  { background-color: var(--validity-expired) !important; color: #fff; }
+.bg-validity-critical { background-color: var(--validity-critical) !important; color: #fff; }
+.bg-validity-warning  { background-color: var(--validity-warning) !important; color: #1f2937; }
+.bg-validity-normal   { background-color: var(--validity-normal) !important; color: #fff; }
+
+/* ─── Stock Watchlist row hover (Phase 3 도입 시 활성화) ── */
+.row-watchlist:hover {
+  background-color: rgba(255, 204, 0, 0.06);
+}
+
+/* ─── Phase 1 임시 nav (Phase 2 Sidebar 도입 후 제거) ───── */
+#temp-nav {
+  background: var(--aura-surface-highest);
+  padding: 0.5rem 1rem;
+  border-bottom: 1px dashed var(--aura-outline);
+  font-size: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#temp-nav a {
+  color: var(--aura-dhl-red);
+  text-decoration: none;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.25rem;
+}
+
+#temp-nav a:hover {
+  background-color: var(--aura-dhl-red-soft);
+}
