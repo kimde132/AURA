@@ -9,14 +9,17 @@ import logging
 from contextlib import asynccontextmanager
 
 import socketio as _sio_lib
+from apscheduler.triggers.cron import CronTrigger
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 
 from app.api.v1.router import api_router
 from app.core import database
+from app.core.alert_jobs import check_expiry_alerts, check_stock_alerts
 from app.core.changestream import start_change_streams
 from app.core.config import settings
+from app.core.scheduler import scheduler
 from app.core.socketio import sio
 
 logger = logging.getLogger(__name__)
@@ -45,7 +48,35 @@ async def lifespan(app: FastAPI):
         except Exception as exc:  # noqa: BLE001
             logger.warning("Change Stream 시작 실패 (앱은 계속 기동): %s", exc)
 
+    # 알림 스케줄러 시작 - UTC 자정에 트리거 후 잡 내부에서 site별 timezone 처리
+    try:
+        scheduler.add_job(
+            check_expiry_alerts,
+            CronTrigger(hour=0, minute=0, timezone="UTC"),
+            args=[app],
+            id="expiry_alerts",
+            replace_existing=True,
+        )
+        scheduler.add_job(
+            check_stock_alerts,
+            CronTrigger(hour=0, minute=5, timezone="UTC"),
+            args=[app],
+            id="stock_alerts",
+            replace_existing=True,
+        )
+        scheduler.start()
+        logger.info("알림 스케줄러 시작 (expiry_alerts, stock_alerts)")
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("스케줄러 시작 실패 (앱은 계속 기동): %s", exc)
+
     yield
+
+    # 스케줄러 종료
+    try:
+        if scheduler.running:
+            scheduler.shutdown(wait=False)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("스케줄러 종료 실패: %s", exc)
 
     # Change Stream 종료
     for task in cs_tasks:
