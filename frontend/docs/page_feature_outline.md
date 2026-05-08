@@ -102,17 +102,17 @@ MVP의 비밀번호 찾기는 이메일 기반 재설정 링크가 아니라 관
 
 ## 5. 01 Dashboard
 
-Dashboard는 각 업무 페이지로 진입하는 요약 허브입니다. 현재 Scope의 재고 흐름, 유통기한 위험, 기준 재고 미달 품목, 최근 미처리 알림을 빠르게 확인하고 상세 업무 화면으로 이동합니다.
+Dashboard는 각 업무 페이지로 진입하는 요약 허브입니다. 현재 Scope의 재고 흐름, 유통기한 위험, 기준 재고 미달 품목, 즉시 조치가 필요한 SKU를 빠르게 확인하고 상세 업무 화면으로 이동합니다.
 
 ### 주요 기능
 
 - 기간 선택: Today / 1 Week / 1 Month / Custom. 기본값 Today.
 - Inbound / Outbound / Validity / Capacity 카드로 현재 Scope 상태 요약.
-- Inbound Top 5 / Outbound Top 5 / Validity Top List / **Stock Watchlist** / Recent Alerts로 상세 확인.
-- 화면 데이터 갱신 시각(`Updated`)을 표시합니다. MVP는 frontend `Date.now()`로 자체 박고, Phase 6 socket 활성 후 push 이벤트 timestamp 사용. `Last full scan`(정기 스캔 시각)은 정책 데이터로 운영자 UI에 표시하지 않습니다.
+- Inbound Top 5 / Outbound Top 5 / Validity Top List / **Stock Watchlist** 3개 본문 카드로 상세 확인.
+- 화면 데이터 갱신 시각(`Updated`)을 표시합니다. Socket.io push 기준 최신 수신 시각을 사용하고, MVP mock 단계에서는 frontend `Date.now()`로 자체 기록합니다. 우측 상단 새로고침 버튼은 두지 않습니다. `Last full scan`(정기 스캔 시각)은 정책 데이터로 운영자 UI에 표시하지 않습니다.
 - 데이터는 실시간 카운터가 아니라 정기 스캔 + 이벤트 갱신 기준 상태 화면으로 봅니다.
 
-`Stock Watchlist` 카드는 SKU 재고 부족 관련 요약입니다. API는 별도 `/dashboard/watchlist`를 쓰지 않고 `/dashboard/capacity` 응답의 `alertSummary`와 `topAttentionList`를 사용합니다. 기기 이상 / 이상 행동 / 유통기한 위험은 본 카드에 포함하지 않으며 각각 Recent Alerts 또는 Validity Top List에서 확인합니다. `overstock`은 MVP Watchlist에 포함하지 않고 Capacity 카드 / SKU List 필터에서 확인합니다.
+`Stock Watchlist` 카드는 SKU 재고 부족 중 조치 우선순위가 높은 항목 요약입니다. API는 별도 `/dashboard/watchlist`를 쓰지 않고 `/dashboard/capacity` 응답의 `alertSummary`와 `topAttentionList`를 사용합니다. Dashboard row 후보는 `stockStatus=out_of_stock|critical|warning`이며, `out_of_stock → critical → warning` 순으로 최대 5개 정도만 보여줍니다. `watch`는 관찰 단계로 첫 화면 Stock Watchlist에는 표시하지 않고 SKU List 또는 Alert List 상세 필터에서 확인합니다. 기기 이상 / 이상 행동 / 유통기한 위험은 본 카드에 포함하지 않으며 각각 05 Alert List 또는 Validity Top List에서 확인합니다. `overstock`은 MVP Watchlist에 포함하지 않고 Capacity 카드 / SKU List 필터에서 확인합니다.
 
 ### Drill-down
 
@@ -128,8 +128,6 @@ Dashboard
 │  └─ 05_alert_list (alertType=stock_shortage 필터 자동 적용)
 ├─ Stock Watchlist row 클릭 (선택)
 │  └─ 02-2_sku_detail
-├─ Recent Alerts row 클릭
-│  └─ 05_alert_list
 └─ Zone breadcrumb / ScopeSelector
    └─ 03-2_zone_detail_selected_zone
 ```
@@ -140,9 +138,8 @@ Dashboard
 | Inbound Top 5 | 02-1 SKU List | 선택 기간 입고량 상위 SKU 확인 |
 | Outbound Top 5 | 02-1 SKU List | 선택 기간 출고량 상위 SKU 확인 |
 | Capacity 카드 | 02-1 SKU List (stockStatus 필터) | Standard Qty 미달/초과 SKU 양방향 확인 |
-| Stock Watchlist / View All | 05 Alert List (`alertType=stock_shortage`) | 재고 부족 알림 전체 확인 |
+| Stock Watchlist / View All | 05 Alert List (`alertType=stock_shortage`, stockStatus=out_of_stock/critical/warning) | Dashboard 기준 기준 미달 재고 항목을 긴급도순으로 확인 |
 | Stock Watchlist row 클릭 | 02-2 SKU Detail | 개별 SKU 상세 |
-| Recent Alerts row 클릭 | 05 Alert List | 최근 미처리 알림 확인 |
 | Zone breadcrumb / ScopeSelector | 03-2 Zone Detail | 특정 Zone의 배치, 수량, 최근 이벤트 확인 |
 
 ### 권한별 차이
@@ -167,6 +164,7 @@ Inventory SKU는 SKU 기준 재고 목록 화면입니다. Zone별 공간 구조
 ### 02-2 SKU Detail 주요 기능
 
 - SKU 헤더(SKU ID, Product Name, Location, Status), Request Refill 진입점.
+- `신규 입고` 진입점. MVP에서 SKU, 유통기한, 입고 수량, 위치를 직접 입력해 신규 배치 생성 또는 동일 유통기한 배치 합산을 처리합니다.
 - 요약 카드: Current Qty, Target 상태, Location, Last Updated.
 - Stock Trend chart (수량 변화 추이).
 - SKU Information (카테고리, 공급사, 단위 등 상품 메타).
@@ -186,6 +184,7 @@ SKU List
 ├─ row click → SKU Detail
 │  ├─ Stock Trend chart
 │  ├─ Recent Stock Events
+│  ├─ 신규 입고 → Inbound Registration Modal
 │  └─ 관련 Alert 후보
 └─ checkbox select → Request Refill 버튼 → Refill Request Modal
    └─ 운영 관리자 검토 큐로 전송
@@ -197,8 +196,8 @@ SKU List
 
 | 사용자 | 데이터 범위 | 주요 행동 |
 |---|---|---|
-| 현장 재고 관리자 | 담당 창고 안에서 접근 가능한 Zone의 SKU | SKU 확인, 수량 추이 확인, 보충/발주 요청 |
-| 재고 운영 관리자 | 여러 창고 또는 선택 창고/Zone의 SKU | 전체 SKU 확인, 요청 검토, 운영 판단 |
+| 현장 재고 관리자 | 담당 창고 안에서 접근 가능한 Zone의 SKU | SKU 확인, 수량 추이 확인, 보충/발주 요청, 신규 입고 등록 |
+| 재고 운영 관리자 | 여러 창고 또는 선택 창고/Zone의 SKU | 전체 SKU 확인, 요청 검토, 신규 입고 등록, 운영 판단 |
 
 SKU 소진 속도나 반복 부족 판단은 Inventory에서 결론을 내기보다 `07 Operational Stats`에서 다룹니다. Inventory는 SKU 목록과 개별 SKU 확인 화면에 가깝습니다.
 

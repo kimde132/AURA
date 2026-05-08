@@ -17,7 +17,7 @@
 | Current Scope | `selectedCompanyId`, `selectedRegionId`, `selectedWarehouseId`, `selectedZoneId`, `selectedSectionId` | 화면에서 선택된 조회 범위 |
 | Permission | `canInviteUser`, `canAssignPermission`, `canManageCompany`, `canRequestRefill`, `canHandleAlert` | UI 액션 권한 |
 | 기간 | `preset` (today / 1w / 1m / custom), `from`, `to`, `comparisonRange` | 기간 선택과 비교 기간 |
-| Header Status | `lastUpdate` (frontend 자체 박음 — Phase 6 socket 활성 후 push 이벤트 timestamp 사용) | "Updated 14:23" 표시용. backend 응답 필드 미요청 |
+| Header Status | `lastUpdate` (Socket.io push 기준 최신 수신 시각. MVP mock에서는 frontend 자체 박음) | "Updated 14:23" 표시용. backend 응답 필드 미요청. 새로고침 버튼 없음 |
 | 상태값 공통 | 재고: `normal`, `watch`, `warning`, `critical`, `out_of_stock`, `overstock` (MVP 6단계) / Alert 처리: `pending`, `in_process`, `completed`, `cancelled` / Alert 우선순위: `low`, `medium`, `high`, `critical` / 행동: `picking`, `placing`, `abnormal` / 장비: `online`, `offline`, `degraded`, `error` | 공통 상태. 재고 `critical`은 수량 상태이고 `priority=critical`은 업무 긴급도. 임계값과 의미는 `metric_definitions.md` §5 단일 기준 |
 | 이미지/파일 | `imageUrl`, `thumbnailUrl`, `downloadUrl`, `snapshotUrl` | 원본 이미지, 썸네일, 다운로드 |
 | 이벤트 공통 | `eventId`, `eventType`, `occurredAt`, `beforeQty`, `afterQty`, `qtyDelta`, `snapshotUrl` | 이벤트 / Alert 공통 |
@@ -29,8 +29,8 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
 | v2 페이지 | 데이터 목적 | 주요 API 후보 |
 |---|---|---|
 | 00 Auth | 로그인, 관리자 비밀번호 재설정 요청 | `POST /auth/login`, `POST /auth/password-reset-requests` |
-| 01 Dashboard | 운영 상태 요약, drill-down 진입 | frontend `dashboardApi.fetchSummary()` 합성 (`/dashboard/inbound`, `/dashboard/outbound`, `/dashboard/validity`, `/dashboard/capacity`, `/dashboard/top-items`, `/dashboard/validity-list`, `/alerts`) |
-| 02 Inventory SKU | SKU 목록 / 상세 / 보충 요청 | `GET /inventory/skus`, `GET /inventory/skus/{skuId}`, `POST /refill-requests` |
+| 01 Dashboard | 운영 상태 요약, drill-down 진입 | frontend `dashboardApi.fetchSummary()` 합성 (`/dashboard/inbound`, `/dashboard/outbound`, `/dashboard/validity`, `/dashboard/capacity`, `/dashboard/top-items`, `/dashboard/validity-list`) |
+| 02 Inventory SKU | SKU 목록 / 상세 / 보충 요청 / 입고 등록 | `GET /inventory/stock`, `GET /inventory/batches`, `GET /inventory/events`, `POST /refill-requests`, `POST /inventory/inbound` |
 | 03 Zone / Section | Zone / Section 공간 상태 | `GET /inventory/zones`, `GET /inventory/zones/{zoneId}`, `GET /inventory/sections/{sectionId}` |
 | 04 Validity Tracking | Lot/Batch 기반 유통기한 / FEFO | `GET /validity/items`, `GET /validity/items/{validityItemId}` |
 | 05 Alert List | 조치 필요 알림 조회 / 처리 | `GET /alerts`, `PATCH /alerts/{alertId}` |
@@ -57,9 +57,10 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
 > **2026-05-07 정합성 갱신**: backend 합의 결과 반영 ([backend_dashboard_agreements.md](architecture/backend_dashboard_agreements.md)).
 > - **Scan Summary 영역 제거** — `lastFullScanAt`은 정책 데이터라 운영자 UI에 표시 가치 적음. `updatedAt`/`dataAsOf`는 Phase 6 socket push 이벤트 timestamp가 자동 처리하므로 backend 응답 필드 미요청. MVP 단계에서는 frontend `Date.now()`로 자체 표시
 > - Zone Summary는 별도 endpoint `/scope/zones`에서 글로벌 제공 (모든 페이지 ScopeSelector 공통)
-> - 갱신 모델: **MVP는 페이지 mount 1회 + 새로고침 버튼 / Phase 6 socket 활성 후 push 자동 갱신 (새로고침 버튼 제거)**
-> - Stock Watchlist 카드는 단순화 — `urgent_count` (critical + out_of_stock) + below count + top_attention_list. above_baseline_count / total_excess_qty 등 overstock 카운트는 본 카드에서 제거 (overstock SKU는 Capacity 카드 / SKU List 필터에서 확인, [metric_definitions §6](metric_definitions.md))
+> - 갱신 모델: **Socket.io push 기준 최신 수신 시각 표시**. MVP mock 단계에서는 페이지 mount 시각을 frontend `Date.now()`로 자체 기록. Dashboard 우측 상단 새로고침 버튼은 두지 않음
+> - Stock Watchlist 카드는 단순화 — `urgent_count` (critical + out_of_stock) + below count + top_attention_list. Dashboard row 후보는 `stockStatus in {out_of_stock, critical, warning}`이며 긴급도순으로 최대 5개 정도만 노출. `watch`는 관찰 단계로 첫 화면 Stock Watchlist에는 표시하지 않고 SKU List / Alert List 상세 필터에서 확인. above_baseline_count / total_excess_qty 등 overstock 카운트는 본 카드에서 제거 (overstock SKU는 Capacity 카드 / SKU List 필터에서 확인, [metric_definitions §6](metric_definitions.md))
 > - 명명 통일: `inboundTopItems` → `topInboundSkuList`, `increasedCount` → `deltaCount`, `withinDays` → `baseDays`
+> - **2026-05-08 레이아웃 재확정**: Dashboard 첫 화면 본문은 Inbound/Outbound Top 5, Validity Top List, Stock Watchlist 3개 카드로 고정. `Recent Alerts` 별도 카드는 제외하고 05 Alert List에서 처리
 
 | 그룹 | 필드 | 설명 |
 |---|---|---|
@@ -68,14 +69,13 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
 | Outbound 카드 | `caseCount`, `unitCount`, `deltaRate` | 선택 기간 출고 |
 | Validity 카드 | `riskItemCount`, `baseDays`, `deltaCount`, status별 sub-카운트 (validity status enum 결정 후 확정) | 임박/위험 |
 | Capacity 카드 | `standardCoverage` (비율 0~1+), `belowBaselineCount` | Standard Qty 대비 충족. 첫 화면 KPI는 `76% vs standard`, `8 SKUs below standard`까지만 표시 |
-| Stock Watchlist 카드 | `urgentCount` (critical + out_of_stock), `topAttentionList[]` | 즉시 조치 필요 SKU 요약. 클릭 시 05 Alert List(`alertType=stock_shortage` 필터)로 이동. UI 카드명은 `Stock Watchlist`이지만 API는 `/dashboard/capacity` 단일 호출에 통합 |
+| Stock Watchlist 카드 | `urgentCount` (critical + out_of_stock), `belowStandardCount` (critical + out_of_stock + warning), `topAttentionList[]` | 즉시 조치 필요 SKU 요약. Dashboard row는 `out_of_stock → critical → warning` 긴급도순으로 제한 노출. `watch`는 첫 화면 제외. 클릭 시 05 Alert List(`alertType=stock_shortage` + stockStatus 필터/정렬)로 이동. UI 카드명은 `Stock Watchlist`이지만 API는 `/dashboard/capacity` 단일 호출에 통합 |
 | Top 5 영역 | `topInboundSkuList[]`, `topOutboundSkuList[]` | 입고/출고 상위 SKU |
 | Validity Top List | `validityTopList[]` | 유통기한 임박 batch row |
-| Recent Alerts | `recentAlerts[]` | `/alerts?status=pending&limit=5` 호출 결과 합성 |
 
 > Capacity / 상태 판정은 [metric_definitions.md](metric_definitions.md) 단일 기준을 따릅니다.
 >
-> **Scan Summary 영역 제거** — `lastFullScanAt` (정기 스캔 시각)은 정책 데이터로 운영자 UI에 표시 안 함. 데이터 신선도는 Phase 6 socket push 이벤트 timestamp로 표시 (MVP는 frontend `Date.now()`).
+> **Scan Summary 영역 제거** — `lastFullScanAt` (정기 스캔 시각)은 정책 데이터로 운영자 UI에 표시 안 함. 데이터 신선도는 Socket.io push 기준 최신 수신 시각으로 표시 (MVP mock은 frontend `Date.now()`).
 >
 > **Zone Summary**는 글로벌 endpoint `/scope/zones`로 분리되어 모든 페이지의 ScopeSelector가 사용. Dashboard 전용 데이터 그룹 아님.
 
@@ -91,9 +91,8 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
 | `GET /dashboard/capacity` | Capacity 카드 + Stock Watchlist 카드 |
 | `GET /dashboard/top-items` | Inbound Top 5 + Outbound Top 5 |
 | `GET /dashboard/validity-list` | Validity Top List |
-| `GET /alerts?status=pending&limit=5` | Recent Alerts |
 
-`GET /dashboard/watchlist`는 사용하지 않습니다. Stock Watchlist는 `/dashboard/capacity`의 `alertSummary`와 `topAttentionList`로 구성합니다.
+`GET /dashboard/watchlist`는 사용하지 않습니다. Stock Watchlist는 `/dashboard/capacity`의 `alertSummary`와 `topAttentionList`로 구성합니다. 이는 `/alerts` 목록 전체를 Dashboard에 복제하는 구조가 아니라, 재고 상태가 긴급한 SKU를 Dashboard 진입점에서 요약하는 구조입니다.
 
 ### 예시 응답 (`/dashboard/capacity` — Capacity 카드 + Stock Watchlist 카드 통합 호출)
 
@@ -125,17 +124,21 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
 }
 ```
 
-Dashboard Capacity KPI는 `scopeSummary.standardCoverage`와 `scopeSummary.belowBaselineCount`만 사용합니다. Stock Watchlist row의 부족량 문구는 `standardQty - currentQty`로 프론트에서 산출해 `450 short`처럼 표시합니다. backend가 `shortageQty`를 추가 제공하더라도 Capacity KPI 기본 문구에는 노출하지 않습니다.
+Dashboard Capacity KPI는 `scopeSummary.standardCoverage`와 Dashboard 기준 `belowStandardCount`만 사용합니다. 표시 줄 구성은 `Capacity` 라벨, 큰 숫자 `76%` + 인라인 `vs standard`, 작은 보조 문장 `8 SKUs below standard`입니다. Dashboard의 `below standard`는 `stockStatus in {out_of_stock, critical, warning}`이며 `watch`는 포함하지 않습니다. Stock Watchlist row의 부족량 문구는 `standardQty - currentQty`로 프론트에서 산출해 `450 short`처럼 표시합니다. backend가 `shortageQty`를 추가 제공하더라도 Capacity KPI 기본 문구에는 노출하지 않습니다.
 
-> envelope에 `meta` 필드 없음 — backend 추가 작업 X. Frontend는 응답 받은 시각을 `Date.now()`로 자체 박아 "Updated 14:23" 표시. Phase 6 socket 활성 시 push 이벤트 timestamp로 대체.
+> **API display compatibility (2026-05-08)**: backend wire field가 `scopeSummary.belowBaselineCount` / `scope_summary.below_baseline_count`여도 Dashboard에서는 이를 `dashboardBelowStandardCount` 의미로만 사용합니다. 즉 화면의 `8 SKUs below standard`는 `warning + critical + out_of_stock`이며 `watch`를 포함하지 않습니다. 만약 backend의 `below_baseline_count`가 watch까지 포함한 광의의 below-baseline 값이면, frontend는 Dashboard Capacity KPI / Stock Watchlist summary에 이 값을 직접 쓰지 말고 status별 count 또는 `topAttentionList` 후보에서 `dashboardBelowStandardCount`로 정규화해야 합니다.
+
+> envelope에 `meta` 필드 없음 — backend 추가 작업 X. Frontend는 Socket.io push 기준 최신 수신 시각으로 "Updated 14:23"을 표시합니다. MVP mock 단계에서는 응답 받은 시각을 `Date.now()`로 자체 기록합니다.
 
 ```text
 topAttentionList 정렬 (MVP):
-  1) stockStatus 위험도 (out_of_stock > critical > warning > watch)
+  1) stockStatus 위험도 (out_of_stock > critical > warning)
   2) capacityRate 작은순 (= shortageQty 큰 순) — 위험도 동일 시 더 부족한 SKU 우선
+  3) row limit 적용 (권장 5개)
+※ `watch`는 Dashboard 첫 화면 Stock Watchlist에서는 제외하고 SKU List / Alert List 상세 필터에서 확인합니다.
 ※ overstock SKU는 본 리스트에 포함하지 않음 (MVP 정책 — alert에 들어가야 확인)
 ※ F-002 stock_low 처리는 frontend 자체 derive (`current_qty <= 2`) — backend 별도 필드 미요청 (metric_definitions.md §11)
-※ 카드 클릭 시 05 Alert List로 이동하며 `alertType=stock_shortage` 필터를 자동 적용합니다.
+※ 카드 클릭 시 05 Alert List로 이동하며 `alertType=stock_shortage`와 stockStatus 필터/정렬을 자동 적용합니다. 백엔드가 `stockStatus` 필터를 제공하지 않으면 frontend-side filter로 대체합니다.
 ※ Alert List의 효과적 분류 / Watchlist 통합은 Post-MVP (`pending §2.x`).
 ```
 
@@ -174,6 +177,7 @@ topAttentionList 정렬 (MVP):
 | Recent Stock Events | `eventId`, `eventType`, `occurredAt`, `qtyDelta`, `resultQty`, `snapshotUrl`, `changedBy` | 최근 이벤트 |
 | Validity Summary | `nearestExpiryDate`, `lotCount`, `d30Qty`, `d7Qty`, `validityItems[]` | Lot/Batch 기반 유통기한 요약 |
 | 관련 Alert | `alertId`, `alertType`, `severity`, `status` | SKU 관련 조치 필요 알림 |
+| 신규 입고 등록 (F-014) | `skuId`, `expiryDate`, `inboundQty`, `zoneId`, `sectionId`, `slotId 또는 locationMemo`, `registeredBy`, `registeredAt` | MVP 직접 입력. 신규 배치 생성 또는 동일 유통기한 배치 수량 합산 |
 
 #### 예시
 
@@ -204,7 +208,15 @@ topAttentionList 정렬 (MVP):
 |---|---|---|
 | Refill Request | `requestId`, `skuIds[]`, `requestedQty`, `reason`, `requestedBy`, `requestedAt`, `status` | 현장 → 운영 관리자 보충 요청 |
 
-> 02-2 SKU Detail의 "신규 입고" 버튼은 MVP placeholder. 클릭 시 "Post-MVP 예정" 안내 모달만 표시 (`pending §2.18`, `checklist §0.2`).
+### 02-4 Inbound Registration Modal (화면 번호는 별도 카탈로그로 추가하지 않음)
+
+| 그룹 | 필드 | 설명 |
+|---|---|---|
+| Inbound Registration Request | `skuId`, `expiryDate`, `inboundQty`, `warehouseId`, `zoneId`, `sectionId`, `slotId`, `locationMemo`, `registeredBy`, `reason` | F-014 MVP 직접 입력. `slotId` 직접 입력 여부는 백엔드 모델과 합의 필요 |
+| Inbound Registration Response | `inboundEventId`, `batchId`, `mergedBatchId`, `resultQty`, `eventType`, `occurredAt` | 신규 배치 생성 또는 동일 유통기한 배치 합산 결과. F-019 이벤트 로그와 연결 |
+| Validation | `skuRequired`, `expiryDateRequired`, `qtyMin`, `locationRequired`, `duplicateBatchPolicy` | 필수값 / 수량 / 동일 유통기한 배치 합산 정책 |
+
+> 02-2 SKU Detail의 "신규 입고" 버튼은 MVP에서 실제 입력 모달/패널을 엽니다. 저장 시 F-019 로그를 남기고 F-009 재고 현황을 즉시 갱신합니다. 수동 입력 직후 플로터 재촬영은 하지 않으며, 정합성 검증은 H-003 정기 순찰(Post-MVP)과 연결합니다 (`checklist §0.2`, `checklist §5.3`).
 
 ## 6. 03 Inventory - Zone / Section
 
@@ -283,7 +295,7 @@ Shelf, shelfCode, Bin 필드는 사용하지 않습니다. Section 내부 하위
 | 촬영 원본 이미지 | `imageId`, `originalImageUrl`, `thumbnailUrl` | 장비 `shot-image` |
 | 분석 서버 응답 outer (08 Grafana에서만 노출) | `scan_id`, `mode`, `section_id`, `frame_id`, `next_action`, `next_action_mm`, `reason`, `target_item_id`, `retry_target_ids`, `detected_item_count`, `read_success_count`, `read_fail_count` | 이미지 업로드 후 반환 |
 | 분석 서버 응답 items[] (Cloud FastAPI 가공 후 04 row에 반영) | `item_id`, `sku`, `barcode`, `expiry_date`, `read_success`, `read_method`, `quantity`, `reason` | item 단위 판독 결과. SKU 매핑은 SSAFY 측 `products` 테이블에서 처리 |
-| 검토 대기 큐 (`read_success=true & sku_identified=false`) | `scanId`, `itemId`, `barcode`, `ocrText`, `expiryDate` | 신규 상품 후보 (Post-MVP F-014 등록 흐름과 연결) |
+| 검토 대기 큐 (`read_success=true & sku_identified=false`) | `scanId`, `itemId`, `barcode`, `ocrText`, `expiryDate` | 신규 상품 / 마스터 매칭 실패 후보 (F-014 입고 등록 또는 관리자 보조 흐름과 연결) |
 | 수동 보정 | `expiryId`, `newExpiryDate`, `reason`, `updatedBy`, `updatedAt` | 유통기한 수동 수정 |
 
 ### 분석 서버 응답 예시 (2026-05-06 SSAFY 연동 PDF 기준)
@@ -502,7 +514,7 @@ UI에는 `Standard Qty`, `Capacity Standard`, `Safety Stock`, `Below standard`, 
 | 발주 API 연동 | MVP placeholder | Post-MVP 외부 발주 API 연동 시점 확정 |
 | 임시 비밀번호 발급 흐름 | 관리자 수동 처리 (MVP) | 이메일 자동 발송은 Post-MVP |
 | 재고 변화 실시간 푸시 | MongoDB Change Stream + Socket.io 명시 | architecture_plan §16 Phase 6 진입 시 활성화 |
-| F-014 입고 등록 | MVP placeholder, Post-MVP 실 구현 | `pending §2.18`, `checklist §0.2` |
+| F-014 입고 등록 | MVP 직접 입력 | SKU Detail에서 입고 등록 모달/패널 진입. `POST /inventory/inbound` 후보. `slotId` 직접 입력 방식은 백엔드와 합의 필요 (`pending §2.18`, `checklist §0.2`) |
 
 ## 16. Post-MVP / 보류 후보 데이터
 
@@ -515,7 +527,7 @@ UI에는 `Standard Qty`, `Capacity Standard`, `Safety Stock`, `Below standard`, 
 | 예측 데이터 | `skuId`, `predictedDepletionDate`, `recommendedRefillQty`, `modelVersion` | 예측 모델 도입 시 |
 | OCR 확장 | `cropImageUrl`, `correctionStatus` | crop image / requiresReview는 분석 서버 응답에 미명시 (`pending §2.10`). confidence는 도입 보류 — `read_success` + `sku_identified`로 대체 (`pending §3.10`) |
 | 이메일 기반 비밀번호 재설정 | `resetToken`, `expiresAt`, `email` | Post-MVP |
-| F-014 입고 등록 | `slotId`, `expiryDate`, `qty`, `inboundType` | Post-MVP 실 구현 |
+| F-014 입고 확장 | `barcodeScanPayload`, `mobileScanId`, `inboundApprovalStatus` | Post-MVP 바코드 스캐너 / 모바일 연동 및 승인 흐름 후보 |
 
 ## 17. AI Monitoring / OAK-D / Plotter 데이터 분리 의미
 

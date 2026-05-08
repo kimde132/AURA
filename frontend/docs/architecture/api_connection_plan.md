@@ -57,10 +57,10 @@
 ### 1.2 Inventory (`/inventory/*`, `/dashboard/*`)
 
 > **2026-05-07 갱신**: backend 합의 결과 ([backend_dashboard_agreements.md](backend_dashboard_agreements.md)) 반영:
-> - `/dashboard/watchlist` 폐기 → `/dashboard/capacity` 단일 호출에 흡수 (Capacity 카드 + Stock Watchlist 카드 모두 채움)
+> - `/dashboard/watchlist` 폐기 → `/dashboard/capacity` 단일 호출에 흡수 (Capacity 카드 + Stock Watchlist 카드 모두 채움). Stock Watchlist row는 `/alerts` 전체 복제가 아니라 `top_attention_list`의 재고 기준 미달 상태(`stockStatus=out_of_stock|critical|warning`)를 긴급도순 제한 노출. `watch`는 첫 화면 제외
 > - `/dashboard/top-items`는 단일 호출에 inbound + outbound 통합 (백엔드 응답 변경 요청)
 > - Zone Summary는 `/dashboard/capacity`에 흡수하지 않고 글로벌 endpoint `/scope/zones`로 분리
-> - Recent Alerts (`recentAlerts[]`)는 `/alerts?status=pending&limit=5` 합성
+> - Dashboard 첫 화면 본문은 Inbound/Outbound Top 5, Validity Top List, Stock Watchlist 3개 카드로 고정. `Recent Alerts` 별도 카드는 제외
 > - **Scan Summary 영역 제거** — `lastFullScanAt`은 정책 데이터로 운영자 UI 미표시. 데이터 신선도는 MVP frontend `Date.now()` / Phase 6 socket push 이벤트 timestamp로 처리. backend envelope `meta` 필드 미요청
 
 | Backend | 사용 페이지 | 프론트 api 함수 | 가공 | 상태 |
@@ -73,23 +73,24 @@
 | `GET /dashboard/validity-list` | 01 | `dashboardApi.fetchSummary` (합성) | `N1`, `N2`, `D1`, `C1` | 🟢 |
 | ~~`GET /dashboard/watchlist`~~ | ~~01~~ | ~~폐기~~ | ~~–~~ | ✅ 폐기 완료 (404) |
 | **`GET /scope/zones`** | 모든 페이지 (TopBar ScopeSelector) | `zoneApi.fetchScopeZones` | `N1` | 🟢 백엔드 신규 endpoint 배포 완료 |
-| `GET /alerts?limit=5` | 01 (Recent Alerts) | `dashboardApi.fetchSummary` 안에서 합성 | `N1`, `D2` | 🟡 |
 | `GET /inventory/stock` | 02-1 | `inventoryApi.fetchSkuList` | `N1`, `N3`, `D1` | 🟡 |
 | `GET /inventory/batches` | 02-2, 04 | `inventoryApi.fetchBatches` | `N1`, `N2` | 🟢 |
 | `GET /inventory/events` | 02-2, 03-3 | `inventoryApi.fetchEvents` | `N1` | 🟢 |
-| `POST /inventory/manual` | 02-2 (Post-MVP) | `inventoryApi.adjustStock` | `N1` | 🟢 |
-| `POST /inventory/inbound` | 02-2 placeholder (Post-MVP) | `inventoryApi.registerInbound` | `N1` | 🟢 |
+| `POST /inventory/manual` | 02-2 (MVP) | `inventoryApi.adjustStock` | `N1` | 🟢 |
+| `POST /inventory/inbound` | 02-2 신규 입고 등록 (MVP 직접 입력) | `inventoryApi.registerInbound` | `N1` | 🟢 |
 | **(부재) `POST /refill-requests`** | 02-3 | `inventoryApi.requestRefill` | – | 🔴 백엔드에 추가 요청 |
 | **(부재) `GET /refill-requests`** | 07 Field Requests | `operationalStatsApi.fetchFieldRequests` | – | 🔴 백엔드에 추가 요청 |
 
 #### Dashboard 합성 결정 (갱신 — 2026-05-07)
 
-`dashboardApi.fetchSummary`는 내부적으로 6개 endpoint를 `Promise.all`로 묶어 단일 객체로 반환한다. backend feedback 반영으로 호출 수가 7 → 6으로 줄어듦 (watchlist 폐기, top-items 통합).
+`dashboardApi.fetchSummary`는 내부적으로 6개 endpoint를 `Promise.all`로 묶어 단일 객체로 반환한다. backend feedback 반영으로 호출 수가 7 → 6으로 줄어듦 (watchlist 폐기, top-items 통합). Dashboard `Stock Watchlist`는 `/dashboard/capacity.top_attention_list`에서 `out_of_stock → critical → warning` 순으로 기준 미달 재고 상태를 제한 노출하고, `View All`은 05 Alert List에 `alertType=stock_shortage` + stockStatus 필터/정렬을 적용해 진입한다. `watch`는 SKU List / Alert List 상세 필터에서 확인한다.
+
+Dashboard 표시 기준에서 `/dashboard/capacity.scope_summary.below_baseline_count`는 `dashboardBelowStandardCount`로 해석한다. 화면의 `below standard`는 `warning + critical + out_of_stock`이며 `watch`를 제외한다. backend가 동일 필드에 watch 포함 값을 내려주는 경우 frontend는 Capacity KPI와 Stock Watchlist summary에 직접 표시하지 말고 status 기준으로 정규화하거나, backend contract를 `dashboard_below_standard_count` 수준으로 분리 요청한다.
 
 ```js
 // api/dashboardApi.js (계획, 2026-05-07 갱신)
 export async function fetchSummary({ scope, period }) {
-  const [inbound, outbound, validity, capacity, topItems, validityList, recentAlerts] =
+  const [inbound, outbound, validity, capacity, topItems, validityList] =
     await Promise.all([
       http.get('/dashboard/inbound', { ...scope, ...period }),
       http.get('/dashboard/outbound', { ...scope, ...period }),
@@ -97,9 +98,8 @@ export async function fetchSummary({ scope, period }) {
       http.get('/dashboard/capacity', { ...scope }),       // Capacity 카드 + Stock Watchlist 카드 통합 응답
       http.get('/dashboard/top-items', { ...scope, ...period, limit: 5 }),  // inbound + outbound 단일 응답
       http.get('/dashboard/validity-list', { ...scope, limit: 5 }),
-      http.get('/alerts', { status: 'pending', limit: 5 }), // Recent Alerts 합성
     ]);
-  return normalizeDashboardSummary({ inbound, outbound, validity, capacity, topItems, validityList, recentAlerts });
+  return normalizeDashboardSummary({ inbound, outbound, validity, capacity, topItems, validityList });
 }
 ```
 
@@ -135,7 +135,7 @@ export async function fetchSummary({ scope, period }) {
 
 | Backend | 사용 페이지 | 프론트 api 함수 | 가공 | 상태 |
 |---|---|---|---|---|
-| `GET /alerts` | 05, 01 (recentAlerts) | `alertsApi.fetchAlertList` | `N1`, `D2` | 🔴 합의 후 D2 폐기 가능 |
+| `GET /alerts` | 05 | `alertsApi.fetchAlertList` | `N1`, `D2` | 🔴 합의 후 D2 폐기 가능 |
 | `PATCH /alerts/{alert_id}` | 05 처리 | `alertsApi.updateAlertStatus` | `N1`, `D2` | 🔴 워크플로우 합의 필요 |
 | `GET /alerts/settings` | 06 | `alertSettingsApi.fetchSettings` | `N1` | 🟢 |
 | `PATCH /alerts/settings/{alert_type}` | 06 | `alertSettingsApi.updateSetting` | `N1` | 🟢 |
@@ -190,7 +190,7 @@ export async function fetchSummary({ scope, period }) {
 
 ### 2.2 🟡 프론트 단독 결정 가능 (백엔드 변경 불필요)
 
-- **A5 Dashboard 합성**: 백엔드 7 endpoint 그대로 받아 `dashboardApi.fetchSummary`에서 Promise.all + 단일 객체 반환. `page_data_requirements.md §4`의 `GET /dashboard/summary` 후보 표기 폐기.
+- **A5 Dashboard 합성**: 백엔드 6 endpoint 그대로 받아 `dashboardApi.fetchSummary`에서 Promise.all + 단일 객체 반환. `page_data_requirements.md §4`의 `GET /dashboard/summary` 후보 표기 폐기. 2026-05-08 레이아웃 재확정으로 `Recent Alerts` 별도 카드는 Dashboard 합성에서 제외.
 - **A6 재고 상태 분류**: `/inventory/stock`, `/dashboard/capacity`, `/expiry/risk-items` 응답에서 raw 수치만 사용하고 `stockStatus`는 `api/*.js` 정규화에서 `metric_definitions.md §5` 기준으로 파생.
 - `/admin/*` 경로 유지 vs `/users/*`로 이동 — 백엔드 합의 시 변경 가능하지만 프론트 `userApi.*` 함수명은 그대로 둘 수 있어 우선순위 낮음.
 
@@ -207,7 +207,7 @@ export async function fetchSummary({ scope, period }) {
 ### 2.4 ⚪ 보류 / Post-MVP
 
 - `/admin/skus` SKU 마스터 관리 화면 — MVP 페이지 카탈로그 외
-- `/inventory/manual`, `/inventory/inbound` — `pending §2.18` placeholder
+- `/inventory/inbound` 바코드 스캐너 / 모바일 연동 확장 — Post-MVP
 - `/internal/*` — 프론트 미사용
 
 ---
@@ -239,7 +239,7 @@ export function toCamel(input) { /* deep snake → camel */ }
 
 ### 3.4 D1 — `stockStatus` 프론트 계산
 
-백엔드 응답의 `status`(예: `normal/excess/shortage` 3단계)는 무시하고, raw 수치 `currentQty`, `baselineQty`로부터 `metric_definitions.md` §5 기준 5단계 (`normal / warning / critical / out_of_stock / overstock`)를 계산.
+백엔드 응답의 `status`(예: `normal/excess/shortage` 3단계)는 무시하고, raw 수치 `currentQty`, `standardQty`로부터 `metric_definitions.md` §5 기준 6단계 (`normal / watch / warning / critical / out_of_stock / overstock`)를 계산.
 
 ```js
 // api/inventoryApi.js (계획)
@@ -353,7 +353,7 @@ Phase 7 (실 API 전환) 진입 시 본 문서의 매핑대로 다음 파일들�
 
 ## 6. 다음 작업 후보
 
-1. **A5 결정에 맞춰 `page_data_requirements.md §4` 표기 갱신** (단일 `GET /dashboard/summary` 후보 → 7 endpoint 분리 합성 후보).
+1. **A5 결정에 맞춰 `page_data_requirements.md §4` 표기 갱신** (단일 `GET /dashboard/summary` 후보 → 6 endpoint 분리 합성 후보).
 2. **A1~A4 백엔드 회의 안건 문서로 분리** — 본 문서의 §2.3을 그대로 가져가 회의록/PR 코멘트 양식으로 변환.
 3. **`core/normalize.js` 시그니처 확정** + 화이트리스트 후보 (보존할 snake_case 필드: `s3://...` URL 키 등) 정리.
 4. **`api/alertsApi.js` D2 임시 어댑터 합의** — A1 합의 전까지 D2를 쓸지, 아니면 alerts 도메인은 mock 단계에 머물지 결정.

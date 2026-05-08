@@ -63,7 +63,7 @@
 
 > 기존에 있던 "AI Monitoring Console 분석 서버 원본 응답 패널 설계"는 §2.20 Grafana 위임 결정으로 폐기되었습니다.
 
-- (현재 잔여 항목 없음 — Lot/Batch 번호 생성 흐름은 §2.18 Post-MVP F-014 입고 등록과 연결)
+- (현재 잔여 항목 없음 — Lot/Batch 번호 생성 흐름은 §2.18 F-014 MVP 입고 등록과 연결)
 
 권장 방향:
 
@@ -117,7 +117,7 @@
 - [x] **Overstock Alert 도입은 Post-MVP**: 알림은 그 자체로 의미가 아니라 "알림 → 운영 액션" 흐름이 필요. 운영자가 overstock 상황에서 취할 수 있는 행동(반품 / 폐기 / 이송 / 가격 조정 등)은 외부 시스템 연동 또는 별도 워크플로우 필요 → Post-MVP 시점에 알림 흐름과 운영 액션을 함께 재고
 - [x] **임계값 운영 설정 조정도 Post-MVP**: SKU별 / 카테고리별 임계값(±2% ~ ±15%) 조정 UI는 Alert Settings 확장으로 Post-MVP 도입
 - [x] **`watch` 재도입 결정 (2026-05-07)** — MVP에서 `watch`를 `0.7 <= capacityRate < 0.95` 구간으로 사용. `warning`이 0.2~0.95 전체를 흡수하면 범위가 너무 넓어지므로, `watch`는 즉시 보충보다 관찰 / 추이 확인 단계로 분리
-- [x] **Dashboard Stock Watchlist 유지, API는 `/dashboard/capacity`로 통합 (2026-05-07)** — UI 카드명은 `Stock Watchlist`로 두고, 별도 `/dashboard/watchlist` endpoint는 폐기. `/dashboard/capacity`의 `alertSummary` + `topAttentionList`로 구성. 본 카드는 SKU 재고 부족만 다루며 기기 이상 / 이상 행동 / 유통기한 위험은 Recent Alerts 또는 Validity Top List에서 확인. 카드 클릭 시 05 Alert List(`alertType=stock_shortage` 필터 자동 적용)로 이동
+- [x] **Dashboard Stock Watchlist 유지, API는 `/dashboard/capacity`로 통합 (2026-05-07, 2026-05-08 레이아웃/필터 재확정)** — UI 카드명은 `Stock Watchlist`로 두고, 별도 `/dashboard/watchlist` endpoint는 폐기. `/dashboard/capacity`의 `alertSummary` + `topAttentionList`로 구성. 본 카드는 SKU 재고 부족 후보(`out_of_stock`, `critical`, `warning`)를 긴급도순으로 제한 노출한다. `watch`는 관찰 단계로 Dashboard 첫 화면 Stock Watchlist에는 표시하지 않고 SKU List / Alert List 상세 필터에서 확인. 기기 이상 / 이상 행동은 05 Alert List에서, 유통기한 위험은 Validity Top List에서 확인. Dashboard 첫 화면의 본문 카드는 Inbound/Outbound Top 5, Validity Top List, Stock Watchlist 3개로 고정하고 `Recent Alerts` 별도 카드는 두지 않음. 카드 클릭 시 05 Alert List(`alertType=stock_shortage` + stockStatus 필터/정렬 자동 적용)로 이동
 - [x] **watch는 MVP enum으로 확정** — Post-MVP에서는 watch 도입 여부가 아니라 Alert List 안에서 watch 항목을 Watchlist 형태로 그룹핑할지 검토
 - [x] Alert List 표시/보관 정책 1차 확정
   - Dashboard / Stock Watchlist / SKU Detail의 `Refill needed` 문구는 조치가 필요한 현재 항목을 보여주는 표시 문구
@@ -153,8 +153,8 @@
 - [x] `Standard Qty`와 `Capacity`의 관계를 사용자에게 어떻게 설명할지 결정 — `Standard Qty`는 기준 수량, `Capacity`는 그 기준 대비 현재 상태
 - [x] `baseline` 단어가 wireframe / layout 문서 / 데이터 명세에 남아 있는지 재점검 — 내부 계산 필드 `baselineQty`만 허용
 - [x] 화면에서는 `baseline` 대신 `Standard Qty / Capacity Standard / Below standard / Low capacity / Refill needed` 사용 검수
-- [x] Dashboard Capacity 카드 표시값 확정 — `76% vs standard`, `8 SKUs below standard`. `totalShortageQty`는 첫 화면 KPI에서는 제외
-- [x] Capacity가 낮을 때 Stock Watchlist에 어떻게 노출되는지 정의 — Dashboard `Stock Watchlist` 카드에 `urgentCount` + `topAttentionList`로 노출. row는 SKU명 + 부족량 문구(예: `Aspirin 500mg` / `450 short` 또는 `below standard`)를 기본으로 둠. `critical/out_of_stock`은 Alert priority `critical`로 승격. 카드 클릭 시 05 Alert List로 이동
+- [x] Dashboard Capacity 카드 표시값 확정 — `76% vs standard`, `8 SKUs below standard`. `8 below standard`는 `warning + critical + out_of_stock`, `3 urgent`는 `critical + out_of_stock`. `watch`는 첫 화면 요약에서 제외. `totalShortageQty`는 첫 화면 KPI에서는 제외
+- [x] Capacity가 낮을 때 Stock Watchlist에 어떻게 노출되는지 정의 — Dashboard `Stock Watchlist` 카드에 `urgentCount` + `topAttentionList`로 노출. row 후보는 `out_of_stock → critical → warning` 순이며 SKU명 + 부족량 문구(예: `Aspirin 500mg` / `450 short` 또는 `below standard`)를 기본으로 둠. `critical/out_of_stock`은 Alert priority `critical`로 승격. 카드 클릭 시 05 Alert List로 이동
 - [ ] **`inventory_snapshots` 기반 "이전 scan 대비 SKU별 변화량" Dashboard 표시 위치** — SSAFY 연동 PDF Section 22 권장 표시값(전체 변화량, SKU별 증가/감소량) 참고. Capacity 카드 / Stock Watchlist / Inbound·Outbound 카드 / 별도 영역 중 어디에 둘지 결정
 
 권장 방향:
@@ -171,7 +171,7 @@
 - [x] **`UNKNOWN` (`sku_identified=false`) 항목 표시 정책**:
   - SKU List 기본 목록에는 노출하지 않음
   - Validity Tracking 기본 목록에는 SKU가 확정된 Batch/Lot만 노출
-  - `read_success=true & sku_identified=false`는 검토 대기 큐 후보로 관리하고, Post-MVP F-014 신규 상품 등록 흐름과 연결
+  - `read_success=true & sku_identified=false`는 검토 대기 큐 후보로 관리하고, F-014 입고 등록 / 관리자 보조 흐름과 연결
   - `read_success=false & sku_identified=false`는 UNKNOWN retry/보류 대상으로 보고 Grafana/관리자 보조 화면에서 확인
 - (보류) `confidence` 별도 도입 여부 — `read_success` + `sku_identified` 분리 관리로 §3.10에서 결정. 운영 중 추가 신뢰도 신호가 필요해지면 재검토
 - (보류) `slot_depth` — 백엔드 내부 처리 (Jetson에서 Cloud FastAPI로 직접 전송 가능성). frontend 화면 노출 없음
@@ -336,6 +336,7 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - [ ] 1차 구현에서는 고정 레이아웃 config를 사용할지
 - [ ] Section 단위로 표시할 SKU ID, SKU 이름, 현재 수량, 상태 필드
 - [ ] Section Detail의 "Quantity visualization only" 표현 방식 확정
+- [ ] **Post-MVP: CCTV/고정 카메라 사진 기반 Zone / Section 영역 할당 UI** — 창고 사진 또는 CCTV snapshot 위에 polygon/rectangle 영역을 그려 Zone과 Section을 매핑하는 설정 도구. Super Admin 또는 운영 관리자 설정 화면 후보. 저장 데이터 후보: `imageId`, `warehouseId`, `zoneId`, `sectionId`, `shapeType`, `points[]`, `x/y/width/height`, `version`, `createdBy`, `updatedAt`. MVP의 2D Section layout은 고정 config/API 좌표로 시작하고, 사진 기반 영역 보정/재할당은 Post-MVP에서 도입 검토.
 
 ### 2.13 재고 이벤트와 Alert 승격 기준
 
@@ -393,16 +394,17 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 
 처리 시점: P0/P1 작업 사이 여유 시간 또는 다음 doc 동기화 사이클에서 일괄 처리 (외부 의존성 없음, 5분 내 처리 가능).
 
-### 2.18 F-014 입고 등록 — Post-MVP 결정 보류
+### 2.18 F-014 입고 등록 — MVP 입력 UI 잔여
 
-> MVP 범위 (placeholder 버튼만)는 §3.18로 이동. 아래는 Post-MVP 시점에 다시 결정해야 할 항목.
+> 2026-05-08: `docs/03_기능_명세.md` 최신 본문 기준 F-014 입고 등록은 MVP 직접 입력 기능입니다. 기존 "placeholder만 MVP" 결정은 폐기하고, 아래 항목을 MVP 입력 UI 잔여로 추적합니다.
 
-- [ ] Post-MVP 시점에 입고 등록 화면 형태 다시 결정 (별도 페이지 vs SKU Detail 탭 vs 모달)
-- [ ] Post-MVP 입력 필드 (SKU / 유통기한 / 수량 / `slot_id`) UI 설계
-- [ ] Post-MVP 신규 배치 생성 또는 동일 유통기한 배치 합산 처리 흐름
-- [ ] Post-MVP 플로터 재촬영 검증 연계 (F-030)
+- [ ] MVP 입고 등록 화면 형태 확정 (현재 권장: 02-2 SKU Detail 헤더 버튼 → 모달/패널. 별도 02-4 페이지는 보류)
+- [ ] MVP 입력 필드 (SKU / 유통기한 / 수량 / `slot_id` 또는 위치 메모) UI 설계
+- [ ] MVP 신규 배치 생성 또는 동일 유통기한 배치 합산 처리 흐름
+- [ ] 저장 후 F-019 이벤트 로그와 F-009 재고 현황 즉시 갱신 방식
+- [ ] 수동 입력값 검증 방식: 즉시 재촬영은 하지 않고 H-003 정기 순찰(Post-MVP)과 연결
 - [ ] Post-MVP 바코드 스캐너 / 모바일 연동 (03번 명세 F-014 Post-MVP 아이디어)
-- [ ] Post-MVP 후면 입고 vs 수동 보정 시각적 구분 (`eventType: inbound_manual` vs `manual_correction`)
+- [ ] 후면 입고 vs 수동 보정 시각적 구분 (`eventType: inbound_manual` vs `manual_correction`)
 
 ### 2.19 차트 라이브러리 합의 (02 명세 ↔ frontend 결정 갈등)
 
@@ -512,7 +514,7 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 
 - [x] 백엔드 데이터 모델에 `slotId` 필드 추가 — `scan_items` 테이블의 `item_id 또는 slot_id`로 통일 (외부 공유는 `item_id` 우선, 내부는 `slot_id` 가능). PDF Section 10-5
 - [x] 한 Batch가 여러 슬롯에 분산된 경우 화면 표시 — Batch row 단일(`SKU + Batch + expiryDate`)로 두고 slotId 정보는 백엔드 응답 안에만 유지
-- [x] Lot/Batch 번호 생성 — 분석 서버는 Batch 번호를 별도로 내려주지 않음. SSAFY가 SKU + expiry_date로 자동 생성. 입고 시점 입력 흐름은 Post-MVP F-014에서 결정 (§2.18)
+- [x] Lot/Batch 번호 생성 — 분석 서버는 Batch 번호를 별도로 내려주지 않음. SSAFY가 SKU + expiry_date로 자동 생성. 입고 시점 입력 흐름은 F-014 MVP 입고 등록에서 결정 (§2.18)
 - [x] OCR / 분석 서버가 SKU ID, Batch 번호, 유통기한 텍스트를 직접 내려주는지 — **분석 서버는 barcode + ocr_text + expiry_date raw만 반환**. SKU는 SSAFY가 `products` 마스터로 매핑. Batch 번호는 미반환
 
 ### 3.5 SKU List 페이지네이션
@@ -624,7 +626,7 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
   - `sku_identified`: SSAFY가 products 마스터 매칭에 성공했는지
   - 4가지 조합:
     - `read_success=true & sku_identified=true` → 정상 SKU (재고 집계 대상)
-    - `read_success=true & sku_identified=false` → **검토 대기 큐** (신규 상품 후보, Post-MVP F-014와 연결)
+    - `read_success=true & sku_identified=false` → **검토 대기 큐** (신규 상품 후보, F-014 입고 등록 / 관리자 보조 흐름과 연결)
     - `read_success=false & sku_identified=false` → UNKNOWN (retry 대상, 계속 실패 시 보류)
     - `read_success=false & sku_identified=true` → 불가능 조합
 - [x] **`next_action` 9종 확정** — RETRY, MOVE_FRONT, MOVE_BACK, MOVE_LEFT, MOVE_RIGHT, MOVE_UP, MOVE_DOWN, NEXT_AREA, SECTION_FINISH
@@ -677,14 +679,15 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 
 ### 3.18 F-014 입고 등록 — MVP 범위
 
-> MVP 운영 가정 (§page_data_requirements_checklist.md §0.2): 3개월 단위 전수조사로 baseline 수량이 이미 확보된 상태에서 시작. MVP 핵심 목표는 baseline 대비 변화량(입출고) 파악. 따라서 **신규 입고 등록 흐름 자체는 Post-MVP**로 미루고, MVP는 진입 버튼만 둔다.
+> 2026-05-08 `docs/03_기능_명세.md` 최신 본문 반영. 플로터 카메라는 선반 정면만 촬영 가능하여 후면 입고를 자동 인식할 수 없으므로, MVP에서 입고 담당자가 직접 입력하는 방식으로 처리한다.
 
-- [x] **MVP 범위: 버튼 placeholder만**. 클릭 시 "Post-MVP 예정" 안내 모달 표시. 실제 입력 필드 / 신규 배치 생성 / 플로터 검증은 구현하지 않음
-- [x] **MVP placeholder 버튼 위치**: 02-2 SKU Detail 헤더 액션 영역 (Request Refill 버튼 옆)에 "신규 입고" 버튼 배치
-- [x] **v2 카탈로그 12개 유지** — 별도 페이지(02-4 Inbound Registration) 추가 안 함. SKU Detail 탭 추가도 안 함
-- [x] F-014 수동 보정 부분만 MVP 범위로 유지 (02-2 SKU Detail 수동 보정 입력 + F-019 감사 이력)
+- [x] **MVP 범위: 직접 입력**. SKU, 유통기한, 입고 수량, 슬롯/위치 정보를 입력하고 신규 배치 생성 또는 동일 유통기한 배치 합산
+- [x] **MVP 진입 위치**: 02-2 SKU Detail 헤더 액션 영역 (Request Refill 버튼 옆)에 "신규 입고" 버튼 배치
+- [x] **v2 카탈로그 12개 유지** — 별도 페이지(02-4 Inbound Registration) 추가는 현재 보류. MVP는 SKU Detail 진입 모달/패널 우선
+- [x] F-014 수동 보정도 MVP 범위로 유지 (02-2 SKU Detail 수동 보정 입력 + F-019 감사 이력)
+- [x] 수동 입력 직후 즉시 플로터 재촬영은 하지 않음. 정합성 검증은 H-003 정기 순찰(Post-MVP)과 연결
 
-참고: `docs/01_요구사항_명세.md` §F-014는 MVP로 표기되어 있으나, **현실적 구현 범위는 placeholder + Post-MVP**로 frontend에서는 분리 추적합니다. 명세 SoT(01·03번)는 수정하지 않습니다.
+참고: `docs/03_기능_명세.md`에는 병합 충돌 표식이 남아 있으나, F-014 본문은 충돌 없이 MVP 직접 입력으로 명시되어 있어 frontend 문서에 반영합니다.
 
 ### 3.19 재고 용어 / 상태 / 검색 기준 1차 정리 (2026-05-06)
 
@@ -714,7 +717,7 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 | 사용자별 접근 구조 (4-role) | 현장 재고 관리자, 재고 운영 관리자, AI/시스템 모니터링 담당자, 슈퍼 어드민으로 분리 | `role_based_ia.md`, `page_feature_outline.md`, `page_layout_outline.md`, `wireframe_data_specification.md` |
 | v2 페이지 카탈로그 (00–11) | `00_auth`부터 `11_company_management`까지 전체 권한 화면 목록 반영 | `README.md`, `role_based_ia.md`, `page_feature_outline.md`, `page_layout_outline.md`, `page_data_requirements.md`, `wireframe_data_specification.md`, `data_specification.md`, `implementation_status.md` |
 | 00 Auth 페이지 카탈로그 등재 | Login / Password Reset Request / First Login Setup 정의, 관리자 재설정 요청 흐름 | `page_feature_outline.md` §4, `page_layout_outline.md` §4, `wireframe_data_specification.md` §5, `data_specification.md` §4 |
-| 01 Dashboard | Today / 1W / 1M / Custom 기간, Updated 시각(frontend 수신 시각), Inbound / Outbound / Validity / Capacity / Stock Watchlist / Recent Alerts 반영. `/dashboard/watchlist` 폐기, `/dashboard/capacity` 통합 | `page_feature_outline.md` §5, `page_layout_outline.md` §6, `page_data_requirements.md` §4, `api_connection_plan.md` §1.2, `metric_definitions.md` |
+| 01 Dashboard | Today / 1W / 1M / Custom 기간, Updated 시각(frontend 수신 시각), Inbound / Outbound / Validity / Capacity KPI와 본문 3개 카드(Inbound/Outbound Top 5, Validity Top List, Stock Watchlist) 반영. `Recent Alerts` 별도 카드는 제외. `/dashboard/watchlist` 폐기, `/dashboard/capacity` 통합 | `page_feature_outline.md` §5, `page_layout_outline.md` §6, `page_data_requirements.md` §4, `api_connection_plan.md` §1.2, `metric_definitions.md` |
 | 02 Inventory SKU (List / Detail / Refill Modal) | SKU 리스트, row 클릭 후 SKU 상세, trend chart, Validity Summary, 최근 이벤트, 보충 요청 모달 | `page_feature_outline.md` §6, `page_layout_outline.md` §6, `page_data_requirements.md` §4, `wireframe_data_specification.md` §7, `data_specification.md` §6 |
 | 03 Zone 접근 구조 (Overview / Zone Detail / Section Detail) | All Zones overview, selected Zone detail (2D Layout), selected Section detail 3단계 분리 | `page_feature_outline.md` §7, `page_layout_outline.md` §7, `wireframe_data_specification.md` §8, `data_specification.md` §7 |
 | Section 최소 단위 | Shelf / Bin / shelfCode 제거, Section이 최소 공간 단위 | `page_layout_outline.md`, `page_data_requirements.md`, `wireframe_data_specification.md`, `data_specification.md` |

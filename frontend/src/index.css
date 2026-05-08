@@ -498,9 +498,369 @@ code, pre {
 .bg-validity-warning  { background-color: var(--validity-warning) !important; color: #1f2937; }
 .bg-validity-normal   { background-color: var(--validity-normal) !important; color: #fff; }
 
-/* ─── Stock Watchlist row hover (Phase 3 도입 시 활성화) ── */
-.row-watchlist:hover {
-  background-color: rgba(255, 204, 0, 0.06);
+/* ─── 01 Dashboard Page ─────────────────────────────────── */
+.dashboard-page {
+  padding: 1.5rem;
+}
+
+.dashboard-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+
+.dashboard-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4rem;
+  color: var(--aura-text-muted);
+}
+
+/* ─── KPI 카드 (icon-left, 단순화) ──────────────────────── */
+.dashboard-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.kpi-card {
+  background: #fff;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.75rem;
+  padding: 1.125rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.kpi-card-with-bar {
+  padding-bottom: 1.25rem;   /* 하단 progress bar 자리 확보 */
+}
+
+.kpi-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--aura-text-variant);
+}
+
+.kpi-icon {
+  font-size: 18px !important;
+  color: var(--aura-text-muted);
+}
+
+.kpi-big {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  font-family: 'Manrope', sans-serif;
+  color: var(--aura-text);
+  line-height: 1.2;
+}
+
+.kpi-big-number {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.kpi-big-unit {
+  font-size: 0.85rem;
+  color: var(--aura-text-muted);
+  font-weight: 500;
+}
+
+.kpi-big-divider {
+  color: var(--aura-text-muted);
+  font-weight: 400;
+  margin: 0 0.125rem;
+}
+
+.kpi-trend {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  margin-top: -0.125rem;
+}
+
+.kpi-trend-up   { color: var(--status-normal); }
+.kpi-trend-down { color: var(--aura-dhl-red); }
+.kpi-trend-flat { color: var(--aura-text-variant); }
+
+.kpi-trend .material-symbols-outlined {
+  font-size: 16px !important;
+}
+
+.kpi-trend-sep {
+  margin: 0 0.125rem;
+  color: var(--aura-text-muted);
+}
+
+/* Capacity 카드 하단 progress bar (full-width) */
+.kpi-capacity-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--aura-surface-high);
+}
+
+.kpi-capacity-bar-fill {
+  height: 100%;
+  background: var(--aura-dhl-yellow);
+  transition: width 0.4s ease;
+}
+
+/* ─── Body grid (3 equal columns) ──────────────────────── */
+.dashboard-body {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.dashboard-card {
+  background: #fff;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+}
+
+.dashboard-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.dashboard-card-header a {
+  text-decoration: none;
+  color: var(--aura-text-muted);
+  transition: color 0.12s;
+}
+
+.dashboard-card-header a:hover {
+  color: var(--aura-dhl-red);
+}
+
+/* ─── Top Movement (toggle + 노란 막대) ─────────────────── */
+.top-items-toggle {
+  display: inline-flex;
+  background: var(--aura-surface-high);
+  border-radius: 0.5rem;
+  padding: 0.125rem;
+  gap: 0.125rem;
+}
+
+.top-items-toggle button {
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--aura-text-muted);
+  padding: 0.3rem 0.75rem;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.top-items-toggle button:hover {
+  color: var(--aura-text);
+}
+
+.top-items-toggle button.is-active {
+  background: #fff;
+  color: var(--aura-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.top-items-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.top-items-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.top-items-row-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.top-items-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--aura-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-items-qty {
+  font-size: 0.8rem;
+  color: var(--aura-text-variant);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.top-items-bar {
+  height: 6px;
+  background: var(--aura-surface-high);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.top-items-bar-fill {
+  height: 100%;
+  background: var(--aura-dhl-yellow);
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+/* ─── Validity Top List (3-col + D-day pill) ──────────── */
+.validity-table {
+  width: 100%;
+  font-size: 0.875rem;
+  border-collapse: collapse;
+}
+
+.validity-table th {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--aura-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--aura-outline);
+  text-align: left;
+}
+
+.validity-table th.text-end { text-align: right; }
+
+.validity-table td {
+  padding: 0.625rem 0.5rem;
+  border-bottom: 1px solid var(--aura-outline);
+  vertical-align: middle;
+}
+
+.validity-table tbody tr:last-child td { border-bottom: none; }
+.validity-table tbody tr:hover { background: var(--aura-surface-high); cursor: pointer; }
+
+.dday-pill {
+  display: inline-block;
+  padding: 0.2rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+.dday-pill.dday-critical { background: rgba(239, 68, 68, 0.12);  color: #dc2626; }
+.dday-pill.dday-warning  { background: rgba(245, 158, 11, 0.18); color: #b45309; }
+.dday-pill.dday-expired  { background: var(--aura-surface-highest); color: var(--validity-expired); }
+.dday-pill.dday-normal   { background: rgba(34, 197, 94, 0.12);  color: #15803d; }
+
+/* ─── Stock Watchlist (table + summary header) ──────────── */
+.watchlist-summary {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--aura-dhl-red-soft);
+  border-radius: 0.5rem;
+}
+
+.watchlist-summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.watchlist-summary .material-symbols-outlined {
+  font-size: 16px !important;
+}
+
+.watchlist-summary-urgent { color: var(--aura-dhl-red); }
+.watchlist-summary-below  { color: var(--aura-text-variant); }
+
+.watchlist-table {
+  width: 100%;
+  font-size: 0.85rem;
+  border-collapse: collapse;
+}
+
+.watchlist-table th {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--aura-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--aura-outline);
+}
+
+.watchlist-table th.text-end { text-align: right; }
+
+.watchlist-table td {
+  padding: 0.625rem 0.5rem;
+  border-bottom: 1px solid var(--aura-outline);
+  vertical-align: middle;
+}
+
+.watchlist-table tbody tr:last-child td { border-bottom: none; }
+.watchlist-table tbody tr:hover { background: rgba(255, 204, 0, 0.06); cursor: pointer; }
+
+.watchlist-shortage {
+  color: var(--aura-dhl-red);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.watchlist-table .badge {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  padding: 0.25rem 0.5rem;
+}
+
+/* ─── responsive ────────────────────────────────────────── */
+@media (max-width: 1400px) {
+  .dashboard-body { grid-template-columns: 1fr 1fr; }
+  .dashboard-watchlist { grid-column: 1 / -1; }
+}
+
+@media (max-width: 900px) {
+  .dashboard-kpi-row { grid-template-columns: repeat(2, 1fr); }
+  .dashboard-body { grid-template-columns: 1fr; }
+  .dashboard-watchlist { grid-column: auto; }
 }
 
 /* ─── Phase 1 임시 nav (Phase 2 Sidebar 도입 후 제거) ───── */

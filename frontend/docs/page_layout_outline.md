@@ -24,7 +24,7 @@ App Shell
 │  └─ user profile entry (좌측 하단 클릭 → 09 Account Profile)
 ├─ Top Bar (노란 헤더)
 │  ├─ Scope breadcrumb (예: DHL > Singapore > Warehouse 1 > Zone A)
-│  ├─ Updated 시각 + [↻ Refresh] (MVP 한정. Phase 6 socket 활성 후 새로고침 버튼 제거)
+│  ├─ Updated 시각 (Socket.io push 기준 최신 수신 시각)
 │  └─ 언어 / 테마 / 알림 등 우측 유틸리티
 └─ Content
    ├─ 굵은 페이지명 (검정)
@@ -197,7 +197,7 @@ MVP에서는 사용하지 않습니다. 운영자가 임시 비밀번호를 전�
 
 ### 6.1 화면 목적
 
-각 업무 페이지로 진입하는 요약 허브. 현재 Scope의 입출고 / 유통기한 위험 / Standard Qty 대비 부족 재고 / 최근 알림을 빠르게 확인하고 상세 페이지로 이동.
+각 업무 페이지로 진입하는 요약 허브. 현재 Scope의 입출고 / 유통기한 위험 / Standard Qty 대비 부족 재고 / 즉시 조치가 필요한 SKU를 빠르게 확인하고 상세 페이지로 이동.
 
 ### 레이아웃
 
@@ -206,17 +206,16 @@ Dashboard
 ├─ 상단: Scope / 기간 선택
 │  ├─ Scope breadcrumb (Top Bar 영역)
 │  └─ Today / 1 Week / 1 Month / Custom (Today 기본 선택)
-├─ Updated 14:23 · [↻ Refresh]   ← MVP는 frontend Date.now() / Phase 6 socket push timestamp. 새로고침 버튼은 MVP 한정
+├─ Updated 14:23   ← Socket.io push 기준 최신 수신 시각. 새로고침 버튼 없음
 ├─ 주요 지표 카드 (4개)
 │  ├─ Inbound (caseCount, unitQty, deltaRate)
 │  ├─ Outbound (caseCount, unitQty, deltaRate)
 │  ├─ Validity (riskItemCount, baseDays, deltaCount)
 │  └─ Capacity (standardCoverage, belowBaselineCount)
-├─ 본문 Grid
+├─ 본문 Grid (3개 카드)
 │  ├─ Inbound Top 5 / Outbound Top 5 → SKU List
 │  ├─ Validity Top List → Validity Tracking
-│  ├─ Stock Watchlist → Alert List (alertType=stock_shortage 필터 자동 적용)
-│  └─ Recent Alerts → Alert List
+│  └─ Stock Watchlist → Alert List (alertType=stock_shortage + stockStatus 필터/정렬 자동 적용)
 └─ Zone Summary는 Dashboard 전용 카드가 아니라 TopBar ScopeSelector / zoneStore에서 사용
 ```
 
@@ -237,7 +236,7 @@ Date filter 선택 상태는 검정 강조 대신 부드러운 회색 배경을 
 
 > Capacity, Standard Qty, 상태 판정 공식은 `metric_definitions.md`를 단일 기준으로 봅니다. 이 문서에서는 카드 위치만 정의합니다.
 
-`GET /dashboard/summary` backend endpoint는 없습니다. frontend `dashboardApi.fetchSummary()`가 `/dashboard/inbound`, `/dashboard/outbound`, `/dashboard/validity`, `/dashboard/capacity`, `/dashboard/top-items`, `/dashboard/validity-list`, `/alerts?status=pending&limit=5`를 합성합니다.
+`GET /dashboard/summary` backend endpoint는 없습니다. frontend `dashboardApi.fetchSummary()`가 `/dashboard/inbound`, `/dashboard/outbound`, `/dashboard/validity`, `/dashboard/capacity`, `/dashboard/top-items`, `/dashboard/validity-list`를 합성합니다.
 
 | UI 블록 | 표시값 | API 출처 |
 |---|---|---|
@@ -248,36 +247,42 @@ Date filter 선택 상태는 검정 강조 대신 부드러운 회색 배경을 
 | Inbound / Outbound Top 5 | `topInboundSkuList[]`, `topOutboundSkuList[]` | `/dashboard/top-items` |
 | Validity Top List | `validityTopList[]` | `/dashboard/validity-list` |
 | Stock Watchlist | `urgentCount`, `topAttentionList[]` | `/dashboard/capacity.alertSummary`, `/dashboard/capacity.topAttentionList` |
-| Recent Alerts | `recentAlerts[]` | `/alerts?status=pending&limit=5` |
 
 Capacity KPI 카드는 다음 문구를 기준으로 디자인합니다.
 
 ```text
 Capacity
-76% vs standard
-8 SKUs below standard
+├─ 76% vs standard
+└─ 8 SKUs below standard
 ```
 
-`standardCoverage`는 큰 숫자 KPI로 표시하고, `belowBaselineCount`는 보조 문장으로 표시합니다. `totalShortageQty`는 Dashboard Capacity 카드 기본 문구에 표시하지 않고, Operational Stats 또는 Stock Watchlist row 상세에서 SKU 단위 부족량 문구로 사용합니다. `overstock` 카운트는 MVP Dashboard Capacity 카드와 Stock Watchlist에 직접 표시하지 않고, SKU List의 `stockStatus=overstock` 필터 또는 Post-MVP overstock 흐름에서 다룹니다.
+Capacity 상단 카드는 기존 KPI 카드의 줄 구성을 유지합니다. 첫 줄은 카드 라벨(`Capacity`)과 아이콘, 둘째 줄은 큰 숫자 `76%`와 인라인 보조 문구 `vs standard`, 셋째 줄은 작은 보조 문장 `8 SKUs below standard`입니다. `standardCoverage`는 큰 숫자 KPI로 표시하고, `belowBaselineCount`는 보조 문장으로 표시합니다. `totalShortageQty`는 Dashboard Capacity 카드 기본 문구에 표시하지 않고, Operational Stats 또는 Stock Watchlist row 상세에서 SKU 단위 부족량 문구로 사용합니다. `overstock` 카운트는 MVP Dashboard Capacity 카드와 Stock Watchlist에 직접 표시하지 않고, SKU List의 `stockStatus=overstock` 필터 또는 Post-MVP overstock 흐름에서 다룹니다.
 
 ```text
 Stock Watchlist
 ├─ 3 urgent SKUs
 ├─ 8 SKUs below standard
-├─ Top attention rows
+├─ Top attention rows (priority sorted, max 5)
 │  ├─ SKU name / location / currentQty vs standardQty
-│  ├─ stockStatus badge (out_of_stock / critical / warning / watch)
+│  ├─ stockStatus badge (out_of_stock / critical / warning)
 │  └─ shortageQty or capacityRate
 └─ [View All →]
 ```
 
-Stock Watchlist row의 1차 문구는 SKU명과 부족량입니다. 예: `Aspirin 500mg` / `450 short` 또는 `below standard`. 위치와 `currentQty vs standardQty`는 보조 정보로 둡니다.
+Stock Watchlist row는 전체 Alert List를 그대로 복제하지 않고, `/dashboard/capacity.topAttentionList` 중 재고 상태 기반 주의 항목을 우선순위순으로 요약합니다. Dashboard 첫 화면 후보 상태는 `out_of_stock`, `critical`, `warning`입니다. `watch`는 관찰 단계이므로 Dashboard 첫 화면 Stock Watchlist에는 노출하지 않고 SKU List / Alert List 상세 필터에서 확인합니다.
+
+요약 카운트 기준:
+
+- `3 urgent SKUs`: `stockStatus in {out_of_stock, critical}`
+- `8 SKUs below standard`: `stockStatus in {out_of_stock, critical, warning}`
+
+row의 1차 문구는 SKU명과 부족량입니다. 예: `Aspirin 500mg` / `450 short` 또는 `below standard`. 위치와 `currentQty vs standardQty`는 보조 정보로 둡니다.
 
 표시 우선순위:
 
 1. `out_of_stock` / `critical` — 빨강 강조
-2. `warning` — 주황
-3. `watch` — 약한 주황 / 보조 강조
+2. `warning` — amber/orange 강조. `below standard` 요약 색과 동일 계열 사용
+3. `watch` — Dashboard Stock Watchlist 첫 화면 노출 제외
 
 `overstock` SKU는 MVP Stock Watchlist에 포함하지 않습니다. 기준 초과는 Capacity 카드 또는 SKU List `stockStatus=overstock` 필터에서 확인하고, Post-MVP에서 overstock alert / 원인 검토 흐름을 별도로 정의합니다.
 
@@ -289,11 +294,10 @@ Zone Summary는 `/scope/zones`로 분리된 글로벌 Scope 데이터입니다. 
 |---|---|---|
 | Inbound / Outbound Top | 02-1 SKU List | `scope`, `period`, `movementType` |
 | Validity Top List / Validity 카드 View more | 04 Validity Tracking | `scope`, `period`, `baseDays` |
-| Stock Watchlist / View All | 05 Alert List | `scope`, `alertType=stock_shortage` (필터 자동 적용) |
+| Stock Watchlist / View All | 05 Alert List | `scope`, `alertType=stock_shortage`, `stockStatus=out_of_stock|critical|warning` (Dashboard 기준. watch는 상세 필터에서 별도 확인) |
 | Stock Watchlist row 클릭 (선택) | 02-2 SKU Detail | `skuId`, `scope` |
 | Capacity 카드 / 기준 미달 항목 | 02-1 SKU List (`stockStatus=critical|warning|watch|out_of_stock` 필터) | `scope`, `stockStatus` |
 | Capacity 카드 / 기준 초과 항목 | 02-1 SKU List (`stockStatus=overstock` 필터) | `scope`, `stockStatus=overstock` |
-| Recent Alerts row | 05 Alert List 또는 Alert Detail | `alertId`, `scope` |
 | Zone breadcrumb / ScopeSelector | 03-2 Zone Detail | `warehouseId`, `zoneId` |
 
 ## 7. 02 Inventory - SKU
@@ -331,7 +335,7 @@ SKU List
 SKU Detail
 ├─ Back to SKU List
 ├─ SKU 헤더 (SKU ID / Product Name / Location / Status)
-├─ 액션 버튼: Request Refill (overstock 상태면 비활성화) / 신규 입고 (Post-MVP placeholder)
+├─ 액션 버튼: Request Refill (overstock 상태면 비활성화) / 신규 입고 (MVP 직접 입력)
 ├─ 요약 카드
 │  ├─ Current Qty
 │  ├─ Standard 상태 (below standard / above standard / shortage / excess 표시)
@@ -345,7 +349,7 @@ SKU Detail
 
 SKU 단일 만료일을 확정값처럼 보여주지 않습니다. 유통기한은 Lot/Batch 단위이며 04 Validity Tracking에서 관리합니다.
 
-`신규 입고` 버튼은 MVP에서는 placeholder입니다. 클릭 시 "Post-MVP 예정" 안내 모달만 표시하며 실제 입력 흐름은 Post-MVP에서 구현합니다 (`pending §2.18` 참고).
+`신규 입고` 버튼은 MVP에서 실제 입력 모달/패널을 엽니다. SKU Detail의 현재 SKU를 기본값으로 두고, 유통기한, 입고 수량, Zone/Section, slotId 또는 위치 메모를 입력받습니다. 저장 시 신규 배치 생성 또는 동일 유통기한 배치 합산 결과를 반영하고, F-019 이벤트 로그와 F-009 재고 현황을 갱신합니다 (`pending §2.18` 참고).
 
 ### 02-3 Refill Request Modal
 
@@ -366,7 +370,7 @@ MVP에서는 요청 생성 / 큐잉만 처리하며 실제 발주 API 호출은 
 | SKU row click | 02-2 SKU Detail | `skuId` |
 | checkbox + Request Refill 버튼 | 02-3 Refill Request Modal | `selectedSkuIds[]` |
 | Modal Submit | 02-1 SKU List 복귀 + 토스트 | `requestId`, `status` |
-| 신규 입고 버튼 (MVP) | "Post-MVP 예정" 안내 모달 | — |
+| 신규 입고 버튼 (MVP) | 입고 등록 모달/패널 | `skuId`, `zoneId`, `sectionId` |
 | Validity Summary row click | 04 Validity Tracking (해당 SKU 필터) | `skuId`, `lotId/batchId` |
 
 ## 8. 03 Inventory - Zone / Section
@@ -400,7 +404,7 @@ Section Detail - Selected Section
 
 ```text
 Zone Overview
-├─ 상단: Scope All Zones / Updated 시각 + [↻ Refresh]
+├─ 상단: Scope All Zones / Updated 시각
 ├─ Zone 카드 그리드
 │  ├─ Zone A: sectionCount, status, belowStandardSkuCount, lowStockSectionCount
 │  ├─ Zone B: ...
@@ -833,4 +837,16 @@ Alert Settings
 
 ### 신규 입고 버튼 (F-014 입고 부분)
 
-02-2 SKU Detail 헤더 액션 영역에 "신규 입고" 버튼을 placeholder로 배치합니다. 클릭 시 "Post-MVP 예정" 안내 모달만 표시하며 실제 입력 흐름은 Post-MVP에서 구현합니다 (§0.2 MVP 운영 가정 + `pending §2.18`).
+02-2 SKU Detail 헤더 액션 영역에 "신규 입고" 버튼을 배치합니다. 클릭 시 MVP 입고 등록 모달/패널을 열고 다음 값을 입력받습니다.
+
+```text
+Inbound Registration
+├─ SKU (현재 SKU 기본 선택)
+├─ Expiry Date
+├─ Inbound Qty
+├─ Zone / Section
+├─ Slot ID 또는 위치 메모 (백엔드 모델 합의 필요)
+└─ Save / Cancel
+```
+
+저장 후 신규 배치 생성 또는 동일 유통기한 배치 수량 합산 결과를 반영합니다. 수동 입력 직후 즉시 플로터 재촬영은 하지 않고, 정합성 검증은 H-003 정기 순찰(Post-MVP)과 연결합니다 (`checklist §5.3`, `pending §2.18`).

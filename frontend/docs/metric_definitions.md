@@ -72,8 +72,8 @@ Capacity
 
 | 위치 | 추천 표현 |
 |---|---|
-| Dashboard Capacity 카드 | `Capacity`, `76% vs standard`, `8 SKUs below standard` |
-| Stock Watchlist (Dashboard 카드) | `Capacity 76% vs standard`, `⚠ 3 SKUs urgent` (critical + out_of_stock만 강조). overstock 카운트는 본 카드 표시 X. [View All →]은 alertType=stock_shortage 필터로 05 진입 |
+| Dashboard Capacity 카드 | `Capacity`, `76% vs standard`, `8 SKUs below standard` — 라벨 / 큰 숫자+인라인 보조 문구 / 하단 보조 문장 3줄 구조 |
+| Stock Watchlist (Dashboard 카드) | `Capacity 76% vs standard`, `3 urgent`, `8 below standard`. urgent는 critical + out_of_stock, below standard는 urgent + warning. row 후보는 out_of_stock / critical / warning을 긴급도순 제한 노출. watch는 첫 화면 제외. overstock 카운트는 본 카드 표시 X. [View All →]은 alertType=stock_shortage + stockStatus 필터/정렬로 05 진입 |
 | SKU Detail 상태 배지 | `Below standard`, `Low capacity`, `Refill needed`, `Above standard`, `Normal` |
 | Alert List Type | `Stock Shortage` (MVP). `Overstock`은 Post-MVP |
 | Alert Settings 컬럼 | `Standard Qty` 또는 `Capacity Standard` |
@@ -119,6 +119,7 @@ Dashboard처럼 여러 SKU를 묶어서 보여줄 때는 Scope 전체 기준으�
 capacityCoverage = sum(currentQty) / sum(baselineQty)
 standardCoverage = sum(min(currentQty, baselineQty)) / sum(baselineQty)
 belowStandardSkuCount = count(sku where stockStatus in {watch, warning, critical, out_of_stock})
+dashboardBelowStandardCount = count(sku where stockStatus in {warning, critical, out_of_stock})
 aboveStandardSkuCount = count(sku where stockStatus = overstock)
 totalShortageQty = sum(max(baselineQty - currentQty, 0))
 totalExcessQty   = sum(max(currentQty - baselineQty, 0))
@@ -153,6 +154,8 @@ Capacity
 76% vs standard
 8 SKUs below standard
 ```
+
+Dashboard Capacity 카드의 `8 SKUs below standard`는 `dashboardBelowStandardCount` 기준입니다. 즉 `warning + critical + out_of_stock`을 포함하고, `watch`는 관찰 단계라 첫 화면 Capacity/Stock Watchlist 요약에서는 제외합니다. SKU List / Alert List 상세 필터에서는 `watch`를 별도로 확인할 수 있습니다.
 
 `totalShortageQty`는 계산 필드로 유지하되 Dashboard 첫 화면의 Capacity KPI 기본 문구에는 표시하지 않습니다. 부족 총량은 Operational Stats 또는 Stock Watchlist row 상세에서 `450 short`처럼 SKU 단위 행동 문구로 노출합니다.
 
@@ -261,16 +264,16 @@ Dashboard (01)의 `Stock Watchlist` 카드는 **즉시 조치 필요한 SKU 요�
 Stock Watchlist
 ├─ Capacity 76% vs standard           ← 큰 비율 (standardCoverage)
 ├─ ⚠ 3 SKUs urgent                    ← 작은 글씨: critical + out_of_stock
-├─ Top attention list (5)             ← critical / out_of_stock SKU row 5개
+├─ Top attention list (5)             ← out_of_stock / critical / warning 후보를 긴급도순 제한 노출
 │  ├─ Tylenol 500mg · Critical · 50/500
 │  └─ ...
-└─ [View All →]   ← 클릭 시 05 Alert List로 이동 (alertType=stock_shortage 필터 자동 적용)
+└─ [View All →]   ← 클릭 시 05 Alert List로 이동 (alertType=stock_shortage + stockStatus 필터/정렬 자동 적용)
 ```
 
 **MVP 정책**:
 - **`urgent_count` (critical + out_of_stock)** 만 강조 표시. 6단계 분리 카운트(`warning_count`, `watch_count` 등)는 02 SKU List 화면에서 확인
 - **`above_baseline_count` / overstock 카운트는 본 카드에 표시하지 않음** — overstock SKU는 Alert에 들어가야 확인 (02 SKU List 정렬에서 후순위로 자연스럽게 노출)
-- **`top_attention_list`** 는 critical / out_of_stock 위주 5~10개. overstock은 본 리스트에 포함하지 않음
+- **`top_attention_list`** 는 Dashboard row 후보로 `stockStatus in {out_of_stock, critical, warning}`을 포함하되 `out_of_stock → critical → warning` 순으로 제한 노출. `watch`는 첫 화면 Stock Watchlist에서 제외하고 SKU List / Alert List 상세 필터에서 확인. overstock은 본 리스트에 포함하지 않음
 
 **API 호출 통합**:
 - 카드 1개를 위해 별도 endpoint 호출 X
@@ -311,7 +314,7 @@ priority = low | medium | high | critical
 
 따라서 운영자는 Alert List에서 `priority = critical` 또는 재고 상태 `critical/out_of_stock`만 필터링하여 보충 또는 Post-MVP 발주 검토가 시급한 항목을 빠르게 확인할 수 있습니다. 재고 상태는 재고량 축이고, Alert 우선순위는 업무 처리 순서 축입니다.
 
-Dashboard의 `Stock Watchlist` 카드는 이 중 재고 기준과 직접 연결된 항목만 요약합니다. Validity Risk, Device Issue, Abnormal Access는 Alert List에는 포함되지만 `Stock Watchlist` 카드에는 포함하지 않습니다 (Validity는 Validity Top List에서, 기기/이상행동은 Alert List에서 확인).
+Dashboard의 `Stock Watchlist` 카드는 이 중 재고 기준과 직접 연결된 기준 미달 항목을 긴급도순으로 요약합니다. MVP Dashboard row 후보는 `stockStatus in {out_of_stock, critical, warning}`입니다. `watch`는 관찰 단계로 첫 화면 Stock Watchlist에는 포함하지 않습니다. Validity Risk, Device Issue, Abnormal Access는 Alert List에는 포함되지만 `Stock Watchlist` 카드에는 포함하지 않습니다 (Validity는 Validity Top List에서, 기기/이상행동은 Alert List에서 확인).
 
 ## 8. 재고 데이터와 모니터링 데이터 분리
 
@@ -340,7 +343,7 @@ Capacity는 재고 운영 화면의 데이터입니다. OAK-D, Plotter, camera h
 | `read_success` | `sku_identified` | 의미 | 처리 |
 |---|---|---|---|
 | true | true | 정상 SKU | 재고에 집계 |
-| true | false | 판독은 됐는데 마스터에 없음 | **검토 대기 큐** (신규 상품 후보, Post-MVP F-014와 연결) |
+| true | false | 판독은 됐는데 마스터에 없음 | **검토 대기 큐** (신규 상품 후보, F-014 입고 등록 / 관리자 보조 흐름과 연결) |
 | false | false | 판독 자체 실패 | UNKNOWN, retry 후 계속 실패 시 보류 |
 | false | true | 불가능 조합 | — |
 
