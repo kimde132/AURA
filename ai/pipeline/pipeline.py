@@ -13,6 +13,17 @@ from logic.motion_trigger import MotionTrigger
 from logic.roi_checker import ROIChecker
 from logic.section_manager import SectionManager
 from models.schemas import Detection
+from monitoring.metrics import (
+    ai_fps,
+    ai_frame_process_seconds,
+    candidate_score_gap,
+    candidate_section_count,
+    person_detected_total,
+    person_not_detected_total,
+    pose_inference_seconds,
+    top_section_score,
+    yolo_inference_seconds,
+)
 from tools.vlm import setup_model
 from utils.logger import log
 from utils.video_recorder import VideoRecorder
@@ -101,6 +112,32 @@ class AIPipeline:
     @staticmethod
     def _format_candidate_ids(candidate_sections: list[dict]) -> str:
         return "[" + ", ".join(candidate["section_id"] for candidate in candidate_sections) + "]"
+
+    @staticmethod
+    def _candidate_score(candidate) -> float:
+        if isinstance(candidate, dict):
+            return float(candidate.get("score", 0.0) or 0.0)
+
+        return float(getattr(candidate, "score", 0.0) or 0.0)
+
+    def _record_completed_candidate_metrics(self, candidates: list) -> None:
+        candidate_section_count.set(len(candidates))
+
+        if not candidates:
+            top_section_score.set(0)
+            candidate_score_gap.set(0)
+            return
+
+        scores = sorted(
+            (self._candidate_score(candidate) for candidate in candidates),
+            reverse=True,
+        )
+        top_section_score.set(scores[0])
+
+        if len(scores) >= 2:
+            candidate_score_gap.set(scores[0] - scores[1])
+        else:
+            candidate_score_gap.set(scores[0])
 
     @staticmethod
     def _event_label(event: str) -> str:
@@ -253,12 +290,19 @@ class AIPipeline:
         total_start = time.perf_counter()
 
         yolo_start = time.perf_counter()
-        detections = self.person_detector.detect(frame)
+        with yolo_inference_seconds.time():
+            detections = self.person_detector.detect(frame)
         yolo_duration = time.perf_counter() - yolo_start
         primary_detection = self._select_primary_detection(detections)
 
+        if primary_detection is not None:
+            person_detected_total.inc()
+        else:
+            person_not_detected_total.inc()
+
         pose_start = time.perf_counter()
-        pose_result = self.pose_estimator.estimate(frame)
+        with pose_inference_seconds.time():
+            pose_result = self.pose_estimator.estimate(frame)
         pose_duration = time.perf_counter() - pose_start
 
         now = time.time()
@@ -329,6 +373,7 @@ class AIPipeline:
             self.candidate_estimator.start_session(now)
             self.motion_trigger.reset()
             self._reset_session_context()
+            self._record_completed_candidate_metrics([])
             log("세션 시작: section 후보 누적을 시작합니다.")
 
         if event == "APPROACH_CONFIRMED":
@@ -350,6 +395,7 @@ class AIPipeline:
             confirmed_candidate_sections = (
                 candidate_sections if event_info["approach_confirmed"] else []
             )
+            self._record_completed_candidate_metrics(confirmed_candidate_sections)
             event_info["candidate_sections"] = confirmed_candidate_sections
             log(f"세션 종료: 후보 sections={self._format_candidate_ids(confirmed_candidate_sections)}")
             self._reset_session_context()
@@ -369,6 +415,10 @@ class AIPipeline:
                 now=now,
             )
             top_section = section_update.get("top_section")
+            if top_section is not None:
+                top_section_score.set(self._candidate_score(top_section))
+            else:
+                top_section_score.set(0)
             if (
                 LOG_SECTION_SCORE
                 and top_section is not None
@@ -412,6 +462,8 @@ class AIPipeline:
         self._draw_detection(frame, primary_detection, dwell_time, overlap_ratio)
 
         total_duration = time.perf_counter() - total_start
+        ai_frame_process_seconds.observe(total_duration)
+        ai_fps.set(self._duration_to_fps(total_duration))
         self._draw_fps_panel(
             frame=frame,
             yolo_duration=yolo_duration,

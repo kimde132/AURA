@@ -197,8 +197,10 @@ pip-selfcheck.json
 
 # AI model files
 *.pt
+*.pth
 *.onnx
 *.engine
+*.task
 
 # dataset
 data/
@@ -222,3 +224,15 @@ build/
 
 recordings/*
 results/*
+
+# local calibration/runtime config
+config/calibration.json
+
+# monitoring runtime data
+monitoring/data/
+monitoring/prometheus-data/
+monitoring/grafana-data/
+
+# local caches/temp files
+cache/
+tmp/
