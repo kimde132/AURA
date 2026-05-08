@@ -15,6 +15,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
+from app.models.internal import ScanResultResponse
 from app.repositories.interfaces.inventory_repo_interface import (
     InventoryRepositoryInterface,
 )
@@ -33,7 +34,7 @@ class InternalService(InternalServiceInterface):
         self.inventory_repo = inventory_repo
         self.scan_repo = scan_repo
 
-    async def process_scan_result(self, payload: dict[str, Any]) -> dict[str, Any]:
+    async def process_scan_result(self, payload: dict[str, Any]) -> ScanResultResponse:
         scan_id = payload["scan_id"]
         site_id = payload["site_id"]
         zone_id = payload.get("zone_id")
@@ -93,14 +94,14 @@ class InternalService(InternalServiceInterface):
             "finished_at": now,
         })
 
-        return {
-            "scan_id": scan_id,
-            "section_total_quantity": payload.get("detected_item_count", len(items)),
-            "identified_quantity": identified,
-            "unknown_quantity": unknown,
-            "event_ids": [],
-            "fefo_violations": [],
-        }
+        return ScanResultResponse(
+            scan_id=scan_id,
+            section_total_quantity=payload.get("detected_item_count", len(items)),
+            identified_quantity=identified,
+            unknown_quantity=unknown,
+            event_ids=[],
+            fefo_violations=[],
+        )
 
     async def update_scan_item(self, payload: dict[str, Any]) -> dict[str, Any]:
         scan_id = payload["scan_id"]

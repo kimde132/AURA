@@ -153,3 +153,19 @@ class InventoryRepositoryInterface(ABC):
 
     @abstractmethod
     async def find_zones(self, site_id: str) -> list[dict[str, Any]]: ...
+
+    # ===== Scheduler 전용 =====
+
+    @abstractmethod
+    async def find_all_batch_documents(self, site_id: str) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def find_skus_with_expiry_settings(
+        self, site_id: str, sku_ids: list[str]
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def find_all_sites(self) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def find_alert_settings(self, site_id: str) -> list[dict[str, Any]]: ...

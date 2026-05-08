@@ -5,6 +5,7 @@ JWT 발급/검증과 비밀번호 해싱/검증 기능을 제공한다.
 """
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -16,12 +17,20 @@ from app.core.config import settings
 _pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
-def create_access_token(data: dict[str, Any]) -> str:
-    """JWT access token 발급. settings.JWT_EXPIRE(초) 후 만료."""
+def create_access_token(data: dict[str, Any]) -> dict[str, Any]:
+    """JWT access token 발급. settings.JWT_EXPIRE(초) 후 만료.
+
+    payload에 `jti`(uuid4)와 `exp`를 부여한다.
+    Returns: {"access_token": str, "jti": str, "exp": datetime}
+        — jti/exp는 호출자가 logout blacklist 등록에 사용 (외부 응답에는 노출 X).
+    """
     payload = data.copy()
     expire = datetime.now(timezone.utc) + timedelta(seconds=settings.JWT_EXPIRE)
+    jti = str(uuid.uuid4())
     payload["exp"] = expire
-    return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+    payload["jti"] = jti
+    token = jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+    return {"access_token": token, "jti": jti, "exp": expire}
 
 
 def verify_token(token: str) -> dict[str, Any]:

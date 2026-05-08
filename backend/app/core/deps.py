@@ -57,9 +57,15 @@ def get_redis(request: Request) -> Redis:
     return client
 
 
-async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(http_bearer)) -> dict:
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials = Depends(http_bearer),
+    redis: Redis = Depends(get_redis),
+) -> dict:
+    """JWT 검증 + Redis blacklist 체크. 실패 시 401.
+
+    payload에 jti가 없는 구토큰은 blacklist 체크를 스킵하여 하위 호환을 보장한다.
+    """
     token = credentials.credentials
-    """JWT 검증 후 payload(사용자 정보) 반환. 실패 시 401."""
     try:
         payload = verify_token(token)
     except ValueError as exc:
@@ -68,6 +74,14 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(h
             detail=str(exc),
             headers={"WWW-Authenticate": "Bearer"},
         ) from exc
+
+    jti = payload.get("jti")
+    if jti and await redis.exists(f"jwt:blacklist:{jti}"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="이미 로그아웃된 토큰입니다.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
     return payload
 
 
