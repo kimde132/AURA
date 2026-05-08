@@ -54,7 +54,9 @@ export function renderTempNav() {
   if (!nav) {
     nav = document.createElement('nav');
     nav.id = TEMP_NAV_ID;
-    document.body.insertBefore(nav, document.getElementById('view-root'));
+    // AppShell이 view-root를 shell 내부로 옮겼으므로 body 최상단에 prepend.
+    // shell 위 / sidebar / topbar 위에 가로로 박힘.
+    document.body.prepend(nav);
   }
 
   const update = () => {

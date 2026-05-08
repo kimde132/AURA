@@ -67,7 +67,7 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
 | Inbound 카드 | `caseCount`, `unitCount`, `deltaRate` (비율 0~1+) | 선택 기간 입고 |
 | Outbound 카드 | `caseCount`, `unitCount`, `deltaRate` | 선택 기간 출고 |
 | Validity 카드 | `riskItemCount`, `baseDays`, `deltaCount`, status별 sub-카운트 (validity status enum 결정 후 확정) | 임박/위험 |
-| Capacity 카드 | `standardCoverage` (비율 0~1+), `belowBaselineCount`, `totalShortageQty` | Standard Qty 대비 충족 (부족 측만 표시) |
+| Capacity 카드 | `standardCoverage` (비율 0~1+), `belowBaselineCount` | Standard Qty 대비 충족. 첫 화면 KPI는 `76% vs standard`, `8 SKUs below standard`까지만 표시 |
 | Stock Watchlist 카드 | `urgentCount` (critical + out_of_stock), `topAttentionList[]` | 즉시 조치 필요 SKU 요약. 클릭 시 05 Alert List(`alertType=stock_shortage` 필터)로 이동. UI 카드명은 `Stock Watchlist`이지만 API는 `/dashboard/capacity` 단일 호출에 통합 |
 | Top 5 영역 | `topInboundSkuList[]`, `topOutboundSkuList[]` | 입고/출고 상위 SKU |
 | Validity Top List | `validityTopList[]` | 유통기한 임박 batch row |
@@ -103,8 +103,7 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
   "data": {
     "scopeSummary": {
       "standardCoverage": 0.764,
-      "belowBaselineCount": 8,
-      "totalShortageQty": 124
+      "belowBaselineCount": 8
     },
     "alertSummary": {
       "urgentCount": 3
@@ -125,6 +124,8 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
   }
 }
 ```
+
+Dashboard Capacity KPI는 `scopeSummary.standardCoverage`와 `scopeSummary.belowBaselineCount`만 사용합니다. Stock Watchlist row의 부족량 문구는 `standardQty - currentQty`로 프론트에서 산출해 `450 short`처럼 표시합니다. backend가 `shortageQty`를 추가 제공하더라도 Capacity KPI 기본 문구에는 노출하지 않습니다.
 
 > envelope에 `meta` 필드 없음 — backend 추가 작업 X. Frontend는 응답 받은 시각을 `Date.now()`로 자체 박아 "Updated 14:23" 표시. Phase 6 socket 활성 시 push 이벤트 timestamp로 대체.
 

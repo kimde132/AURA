@@ -66,14 +66,13 @@ Aspirin 500mg
 Capacity
 76% vs standard
 8 SKUs below standard
-124 units short
 ```
 
 ### 페이지별 추천 용어
 
 | 위치 | 추천 표현 |
 |---|---|
-| Dashboard Capacity 카드 | `Capacity`, `76% vs standard`, `8 SKUs below standard`, `124 units short` |
+| Dashboard Capacity 카드 | `Capacity`, `76% vs standard`, `8 SKUs below standard` |
 | Stock Watchlist (Dashboard 카드) | `Capacity 76% vs standard`, `⚠ 3 SKUs urgent` (critical + out_of_stock만 강조). overstock 카운트는 본 카드 표시 X. [View All →]은 alertType=stock_shortage 필터로 05 진입 |
 | SKU Detail 상태 배지 | `Below standard`, `Low capacity`, `Refill needed`, `Above standard`, `Normal` |
 | Alert List Type | `Stock Shortage` (MVP). `Overstock`은 Post-MVP |
@@ -141,7 +140,6 @@ Capacity
 ```text
 부족 측: 76% vs standard
         8 SKUs below standard
-        124 units short
 
 초과 측: 112% vs standard
         2 SKUs above standard
@@ -154,8 +152,9 @@ Dashboard MVP 표시:
 Capacity
 76% vs standard
 8 SKUs below standard
-124 units short
 ```
+
+`totalShortageQty`는 계산 필드로 유지하되 Dashboard 첫 화면의 Capacity KPI 기본 문구에는 표시하지 않습니다. 부족 총량은 Operational Stats 또는 Stock Watchlist row 상세에서 `450 short`처럼 SKU 단위 행동 문구로 노출합니다.
 
 ## 5. 상태 판정 기준
 

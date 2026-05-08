@@ -14,33 +14,38 @@ const TOKEN_STORAGE_KEY = 'aura.auth.token';
 
 /**
  * Role별 mock accessScope (MVP)
+ * 모든 scope 필드를 배열로 통일: customerIds / regionIds / warehouseIds / zoneIds.
+ *  - 길이 1 배열: 단일 옵션 고정
+ *  - 길이 2+ 배열: ScopeSelector 드롭다운에서 토글 가능 + "All" 옵션 자동 추가
+ *  - null: 권한 무한 (단 super_admin도 mock에서는 명시적 회사 ID 배열로)
+ *
  * Phase 7에서는 backend /auth/login 응답으로 대체.
  */
 const MOCK_SCOPE_BY_ROLE = {
   [ROLE.FIELD_MANAGER]: {
-    customerId:   'C-1',
-    regionId:     'R-1',
+    customerIds:  ['C-1'],
+    regionIds:    ['R-1'],
     warehouseIds: ['W-1'],
     zoneIds:      ['Z-1', 'Z-2'],
     siteId:       'site-001',
   },
   [ROLE.OPS_MANAGER]: {
-    customerId:   'C-1',
-    regionId:     'R-1',
+    customerIds:  ['C-1'],
+    regionIds:    ['R-1'],
     warehouseIds: ['W-1', 'W-2'],
-    zoneIds:      null,         // null = 전체 zone
+    zoneIds:      null,         // null = 모든 zone (warehouse마다 다름 — Phase 3 scopeStore에서 동적 갱신)
     siteId:       'site-001',
   },
   [ROLE.SUPER_ADMIN]: {
-    customerId:   null,
-    regionId:     null,
+    customerIds:  ['C-1', 'C-2', 'C-3'],   // 여러 회사 관리
+    regionIds:    null,
     warehouseIds: null,
     zoneIds:      null,
     siteId:       'site-001',
   },
   [ROLE.AI_MONITOR]: {
-    customerId:   'C-1',
-    regionId:     null,
+    customerIds:  ['C-1', 'C-2'],          // mock: 여러 회사 모니터링
+    regionIds:    null,
     warehouseIds: null,
     zoneIds:      null,
     siteId:       'site-001',

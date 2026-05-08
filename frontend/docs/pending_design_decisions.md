@@ -153,8 +153,8 @@
 - [x] `Standard Qty`와 `Capacity`의 관계를 사용자에게 어떻게 설명할지 결정 — `Standard Qty`는 기준 수량, `Capacity`는 그 기준 대비 현재 상태
 - [x] `baseline` 단어가 wireframe / layout 문서 / 데이터 명세에 남아 있는지 재점검 — 내부 계산 필드 `baselineQty`만 허용
 - [x] 화면에서는 `baseline` 대신 `Standard Qty / Capacity Standard / Below standard / Low capacity / Refill needed` 사용 검수
-- [x] Dashboard Capacity 카드 표시값 확정 — `76% vs standard`, `8 SKUs below standard`, `124 units short`
-- [x] Capacity가 낮을 때 Stock Watchlist에 어떻게 노출되는지 정의 — Dashboard `Stock Watchlist` 카드에 `urgentCount` + `topAttentionList`로 노출. `critical/out_of_stock`은 Alert priority `critical`로 승격. 카드 클릭 시 05 Alert List로 이동
+- [x] Dashboard Capacity 카드 표시값 확정 — `76% vs standard`, `8 SKUs below standard`. `totalShortageQty`는 첫 화면 KPI에서는 제외
+- [x] Capacity가 낮을 때 Stock Watchlist에 어떻게 노출되는지 정의 — Dashboard `Stock Watchlist` 카드에 `urgentCount` + `topAttentionList`로 노출. row는 SKU명 + 부족량 문구(예: `Aspirin 500mg` / `450 short` 또는 `below standard`)를 기본으로 둠. `critical/out_of_stock`은 Alert priority `critical`로 승격. 카드 클릭 시 05 Alert List로 이동
 - [ ] **`inventory_snapshots` 기반 "이전 scan 대비 SKU별 변화량" Dashboard 표시 위치** — SSAFY 연동 PDF Section 22 권장 표시값(전체 변화량, SKU별 증가/감소량) 참고. Capacity 카드 / Stock Watchlist / Inbound·Outbound 카드 / 별도 영역 중 어디에 둘지 결정
 
 권장 방향:
@@ -232,6 +232,27 @@
 - [ ] **시간 단위 도입 시점 결정** — 식품 / 의약품에서 유통기한이 시(時) 단위까지 의미 있는 batch 도입 시점 (예: 냉장 의약품 `2026-06-01T18:00:00`까지 유효). MVP는 day 단위 정밀도로 충분하다고 판단
 - [ ] **시간 단위 도입 시 영향 범위 정리** — `expiry_date` 필드 ISO8601 시간 표현, `days_remaining` → `time_remaining` 또는 `hours_remaining` 별도 필드 필요 여부, 04 Validity Tracking row의 D-day 표기 → "D-3 / 18h" 같은 hybrid 표현 검토
 - [ ] **status enum 영향** — §2.22 / metric_definitions §7 (validity status) 결정과 연동. 시간 단위 도입 시 `urgent` 임계값을 시간 기반으로 조정 가능 (예: ≤24h)
+
+### 2.26 ScopeSelector 정식 구현 — scopeStore + 계층 의존성 (Phase 3+)
+
+> 2026-05-08 결정: Phase 2.C에서는 TopBar Scope breadcrumb 시각 + 각 레벨 독립 드롭다운 + "All XXX" 옵션 추가까지만. 정식 scopeStore + 계층 의존성은 Phase 3 (Dashboard end-to-end) 진입 시 도입.
+
+**Phase 2.C 현재 구현**:
+- 모든 레벨 (customer / region / warehouse / zone)에서 옵션 2개 이상이면 chevron + 드롭다운 활성
+- 드롭다운 첫 줄에 "All XXX" 옵션 자동 추가 (선택 시 `currentSelection[level] = null`)
+- `currentSelection` 상태는 TopBar 모듈 local state (페이지 컴포넌트와 공유 X)
+
+**Phase 3+ 정식 구현 항목**:
+
+- [ ] **`store/scopeStore.js` 신설** — `selectedCustomer / selectedRegion / selectedWarehouse / selectedZone` 상태 전역 관리. `subscribe`로 페이지 컴포넌트가 자동 리렌더 (Dashboard / SKU List 등이 선택된 scope 기반으로 데이터 fetch)
+- [ ] **계층 의존성** — warehouse 변경 시 zone 옵션 동적 갱신. `mocks/scopeMock.js`의 `WAREHOUSE_ZONES` 매핑 활용 → 실제 backend `/scope/zones` 응답에서 동일 의존성 반환 (warehouse_id별 zones 배열)
+- [ ] **region → warehouse 의존성** — region 선택 시 그 region 안의 warehouse만 옵션에 노출. 현재 mock은 region 1개라 영향 없으나 정식 구현 시 region별 warehouse 매핑 mock 필요
+- [ ] **"All XXX" 선택 시 sub-레벨 동작** — 예: warehouse "All warehouses" 선택 시 zone 드롭다운 비활성 (또는 "All zones" 강제), 데이터 쿼리는 warehouse_id 파라미터 없이
+- [ ] **scope 변경 → URL 반영** — `?customer=C-1&warehouse=W-1` 같은 쿼리로 공유 가능한 URL. 새로고침 후에도 같은 scope 유지
+- [ ] **localStorage 마지막 scope 저장** — 사용자 재로그인 시 마지막 작업 scope 복원
+- [ ] **TopBar 모듈 local state → scopeStore 마이그레이션** — `currentSelection` 변수 제거, `scopeStore.subscribe`로 교체
+
+→ Phase 3 Dashboard mock 구현 시 scopeStore가 첫 시점 사용처. 그때 정식 도입.
 
 ### 2.25 V1 잔재 정리 (capture.cjs / test_theme.cjs / src-v1) — Post-MVP 클린업
 

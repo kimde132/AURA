@@ -31,6 +31,18 @@ export default {
   'header.lang': 'Language',
   'header.theme': 'Theme',
 
+  // ─── Roles ───────────────────────────────────────────────
+  'role.field_manager': 'Field Manager',
+  'role.ops_manager':   'Ops Manager',
+  'role.super_admin':   'Super Admin',
+  'role.ai_monitor':    'AI Monitor',
+
+  // ─── Role 서브타이틀 (Sidebar 브랜드 영역) ──────────────
+  'role.subtitle.field_manager': 'Field Inventory Manager',
+  'role.subtitle.ops_manager':   'Operations Manager',
+  'role.subtitle.super_admin':   'Super Administrator',
+  'role.subtitle.ai_monitor':    'AI / System Monitor',
+
   // ─── Nav / Sidebar ───────────────────────────────────────
   'nav.dashboard': 'Dashboard',
   'nav.inventory': 'Inventory',

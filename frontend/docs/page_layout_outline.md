@@ -211,7 +211,7 @@ Dashboard
 │  ├─ Inbound (caseCount, unitQty, deltaRate)
 │  ├─ Outbound (caseCount, unitQty, deltaRate)
 │  ├─ Validity (riskItemCount, baseDays, deltaCount)
-│  └─ Capacity (standardCoverage, belowBaselineCount, totalShortageQty)
+│  └─ Capacity (standardCoverage, belowBaselineCount)
 ├─ 본문 Grid
 │  ├─ Inbound Top 5 / Outbound Top 5 → SKU List
 │  ├─ Validity Top List → Validity Tracking
@@ -244,7 +244,7 @@ Date filter 선택 상태는 검정 강조 대신 부드러운 회색 배경을 
 | Inbound 카드 | `caseCount`, `unitCount`, `deltaRate` | `/dashboard/inbound` |
 | Outbound 카드 | `caseCount`, `unitCount`, `deltaRate` | `/dashboard/outbound` |
 | Validity 카드 | `riskItemCount`, `baseDays`, `deltaCount` | `/dashboard/validity` |
-| Capacity 카드 | `standardCoverage`, `belowBaselineCount`, `totalShortageQty` | `/dashboard/capacity.scopeSummary` |
+| Capacity 카드 | `standardCoverage`, `belowBaselineCount` | `/dashboard/capacity.scopeSummary` |
 | Inbound / Outbound Top 5 | `topInboundSkuList[]`, `topOutboundSkuList[]` | `/dashboard/top-items` |
 | Validity Top List | `validityTopList[]` | `/dashboard/validity-list` |
 | Stock Watchlist | `urgentCount`, `topAttentionList[]` | `/dashboard/capacity.alertSummary`, `/dashboard/capacity.topAttentionList` |
@@ -256,10 +256,9 @@ Capacity KPI 카드는 다음 문구를 기준으로 디자인합니다.
 Capacity
 76% vs standard
 8 SKUs below standard
-124 units short
 ```
 
-`standardCoverage`는 큰 숫자 KPI로 표시하고, `belowBaselineCount`와 `totalShortageQty`는 보조 문장으로 표시합니다. `overstock` 카운트는 MVP Dashboard Capacity 카드와 Stock Watchlist에 직접 표시하지 않고, SKU List의 `stockStatus=overstock` 필터 또는 Post-MVP overstock 흐름에서 다룹니다.
+`standardCoverage`는 큰 숫자 KPI로 표시하고, `belowBaselineCount`는 보조 문장으로 표시합니다. `totalShortageQty`는 Dashboard Capacity 카드 기본 문구에 표시하지 않고, Operational Stats 또는 Stock Watchlist row 상세에서 SKU 단위 부족량 문구로 사용합니다. `overstock` 카운트는 MVP Dashboard Capacity 카드와 Stock Watchlist에 직접 표시하지 않고, SKU List의 `stockStatus=overstock` 필터 또는 Post-MVP overstock 흐름에서 다룹니다.
 
 ```text
 Stock Watchlist
@@ -271,6 +270,8 @@ Stock Watchlist
 │  └─ shortageQty or capacityRate
 └─ [View All →]
 ```
+
+Stock Watchlist row의 1차 문구는 SKU명과 부족량입니다. 예: `Aspirin 500mg` / `450 short` 또는 `below standard`. 위치와 `currentQty vs standardQty`는 보조 정보로 둡니다.
 
 표시 우선순위:
 

@@ -15,6 +15,7 @@
 
 import { routes } from '../constants/routes.js';
 import { authStore } from '../store/authStore.js';
+import { applyLayout } from '../components/common/Layout/AppShell.js';
 
 const ROOT_ID = 'view-root';
 let currentView = null;   // 직전 페이지 컴포넌트 인스턴스 { html, mount?, destroy? }
@@ -72,6 +73,9 @@ async function handleRoute() {
     console.error(`[router] Root element #${ROOT_ID} not found in DOM. Check index.html.`);
     return;
   }
+
+  // 레이아웃 분기 — 'blank'면 sidebar/topbar 숨김 (login / 403 / 404)
+  applyLayout(route.layout);
 
   // 컴포넌트 인스턴스 생성 → DOM에 html 삽입 → mount() 호출
   const view = mod.default({ params, user, accessScope });   // { html, mount?, destroy? }
