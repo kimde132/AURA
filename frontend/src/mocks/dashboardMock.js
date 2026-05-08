@@ -10,16 +10,19 @@
  *  - metric_definitions.md (stockStatus 6단계, validity 4단계)
  *
  * 정책:
- *  - mock 단계는 단일 응답 (role/scope 무관, period query도 무시).
+ *  - role/scope는 무시 (단일 응답).
+ *  - **period는 반영** — start_date/end_date 차이를 multiplier로 사용해
+ *    inbound/outbound/top-items의 누적 수량을 일자 비례로 변동시킴.
+ *    (validity / capacity / validity-list는 snapshot 데이터라 period 무관 → 단일 응답 유지)
  *  - envelope에 meta 필드 없음 — frontend가 Date.now() 자체 기록 (M1, agreements §3.1).
  *  - 비율은 0~1 통일 (agreements §1).
  *  - dashboardApi.fetchSummary()가 6개 함수를 Promise.all로 합성.
  *
- * 추정 표시 (Phase 3.D Swagger 실응답으로 검증):
- *  - /dashboard/inbound, /outbound, /validity, /validity-list는 합의서에
- *    변경 항목만 있고 전체 schema 없음 → docs 기준 추정.
- *  - 명명: agreements §1에 따라 `change_rate` (`delta_rate` 아님),
- *    `days_remaining` (`d_day` 아님 — 음수 표현 위해 `expired` status 도입).
+ * 명명 (실 backend 응답 검증 후 확정, 2026-05-08):
+ *  - `cases` / `units` (snake) — `case_count` 아님
+ *  - `change_rate` (음수 가능)
+ *  - validity는 `total_risk_count`
+ *  - validity-list row에 lot_id / batch_id / expiry_date 미포함
  *
  * mock 기준일: 2026-05-08 (today)
  *  - days_remaining 임계: <0 expired / 0~7 critical / 8~30 warning / 30+ normal
@@ -28,24 +31,40 @@
 // ─── envelope 헬퍼 ───────────────────────────────────────
 const envelope = (data) => ({ success: true, data, message: null });
 
+// ─── period multiplier ──────────────────────────────────
+// params.{start_date, end_date}로 일자 차이 계산 → 누적 수량 multiplier로 사용.
+// dashboardApi가 ISO string으로 넘김. 둘 중 하나라도 없으면 1 (today 기본).
+const DAY_MS = 24 * 60 * 60 * 1000;
+function periodMultiplier(params) {
+  if (!params?.start_date || !params?.end_date) return 1;
+  const start = new Date(params.start_date);
+  const end   = new Date(params.end_date);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return 1;
+  const days = Math.round((end - start) / DAY_MS) + 1;   // 양 끝 포함
+  return Math.max(1, days);
+}
+
 // ─── /dashboard/inbound ──────────────────────────────────
 // Inbound 카드: cases / units / change_rate
 // 실 backend 응답 schema 검증 (2026-05-08): { cases, units, change_rate }
 //   compare_to는 응답에 없음 (query param에만 존재)
-export function mockDashboardInbound(/* { period, compareTo } */) {
+//   누적 수량은 일자 multiplier 적용 → period별 변화 시각적 검증 가능
+export function mockDashboardInbound(params) {
+  const m = periodMultiplier(params);
   return envelope({
-    cases:        124,
-    units:        1856,
+    cases:        124 * m,
+    units:        1856 * m,
     change_rate:  0.12,            // +12% vs prev_period
   });
 }
 
 // ─── /dashboard/outbound ─────────────────────────────────
 // Outbound 카드: 동일 schema (change_rate 음수 가능)
-export function mockDashboardOutbound() {
+export function mockDashboardOutbound(params) {
+  const m = periodMultiplier(params);
   return envelope({
-    cases:        89,
-    units:        1234,
+    cases:        89 * m,
+    units:        1234 * m,
     change_rate: -0.05,            // -5% vs prev_period
   });
 }
@@ -153,22 +172,25 @@ export function mockDashboardCapacity() {
 // ─── /dashboard/top-items ────────────────────────────────
 // 단일 응답에 inbound + outbound 통합 (agreements §1)
 //  - quantity: case 단위 (display_name은 agreements §1에서 sku_name → display_name으로 변경)
-export function mockDashboardTopItems() {
+//  - 누적 수량이라 period multiplier 적용
+export function mockDashboardTopItems(params) {
+  const m = periodMultiplier(params);
+  const scale = (rows) => rows.map((r) => ({ ...r, quantity: r.quantity * m }));
   return envelope({
-    inbound: [
+    inbound: scale([
       { sku_id: 'sku-005', display_name: 'Vitamin C 1000mg', quantity: 156, rank: 1 },
       { sku_id: 'sku-001', display_name: 'Aspirin 500mg',    quantity: 132, rank: 2 },
       { sku_id: 'sku-009', display_name: 'Metformin 500mg',  quantity:  98, rank: 3 },
       { sku_id: 'sku-002', display_name: 'Tylenol 500mg',    quantity:  87, rank: 4 },
       { sku_id: 'sku-008', display_name: 'Loratadine 10mg',  quantity:  65, rank: 5 },
-    ],
-    outbound: [
+    ]),
+    outbound: scale([
       { sku_id: 'sku-001', display_name: 'Aspirin 500mg',    quantity: 142, rank: 1 },
       { sku_id: 'sku-003', display_name: 'Ibuprofen 400mg',  quantity: 118, rank: 2 },
       { sku_id: 'sku-002', display_name: 'Tylenol 500mg',    quantity:  96, rank: 3 },
       { sku_id: 'sku-009', display_name: 'Metformin 500mg',  quantity:  78, rank: 4 },
       { sku_id: 'sku-005', display_name: 'Vitamin C 1000mg', quantity:  52, rank: 5 },
-    ],
+    ]),
   });
 }
 

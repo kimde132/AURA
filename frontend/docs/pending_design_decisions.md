@@ -73,15 +73,15 @@
 
 ### 2.5 SKU List 페이지네이션 잔여
 
-- [ ] 사용자가 page size를 20/50으로 변경할 수 있는지 결정 (현재 10 고정 가정)
-- [ ] 정렬 기본값 / 정렬 옵션 (SKU ID 순, 상태값 순, 수량 순, 최신 업데이트 순 후보)
+- [x] MVP page size는 10 고정. 사용자가 20/50으로 변경하는 page size selector는 Post-MVP에서 재검토
+- [ ] 정렬 옵션 최종 확정. 기본 정렬은 `capacityRate asc` 유지. 보조 정렬 후보는 `capacityRate`, `currentQty`, `skuId` 중심으로 검토. `productName` 정렬은 다국어 표시명(en/ko)에 따라 순서가 달라질 수 있어 보류
 
 ### 2.6 List 필터링 / 정렬 / 검색 기준
 
 - [x] SKU List 필터 기준 확정 — `stockStatus`, `zone`, `category`, 검색어 중심. `section`은 기본 필터에서 제외하고 Zone / Section drill-down 또는 위치 상세에서 사용
 - [x] Validity List 필터 기준 확정 — D-7, D-30, expired, zone, SKU. 필요 시 row 상세에서 section 확인
 - [x] Alert List 필터 기준 확정 — type, alertStatus, priority, location, createdAt
-- [x] 정렬 기준 1차 확정 — **SKU List 기본 정렬 = `capacityRate` 작은순(asc)** (위험도 높은 순: out_of_stock → critical → warning → watch → normal, overstock은 별도/후순위). 보조 정렬: SKU ID / product name / currentQty / updatedAt. Alert List: `priority` + createdAt 우선
+- [x] 정렬 기준 1차 확정 — **SKU List 기본 정렬 = `capacityRate` 작은순(asc)** (위험도 높은 순: out_of_stock → critical → warning → watch → normal, overstock은 별도/후순위). 보조 정렬은 §2.5에서 최종 재검토 중이며 현재 후보는 `capacityRate`, `currentQty`, `skuId`. `productName`은 다국어 표시명 이슈로 보류, `updatedAt`은 목록 컬럼에서 제거되어 우선 제외. Alert List: `priority` + createdAt 우선
 - [x] 검색 자동완성 범위 1차 확정 — SKU ID, product name, display name, location. MVP는 일반 API 검색으로 시작
 - [x] Elastic Search 도입 범위 / MVP 포함 여부 결정 — MVP 제외, Post-MVP 검색 품질 고도화 후보
 
@@ -92,9 +92,13 @@
 
 ### 2.7 선택박스 / Bulk Action 용도
 
-- [ ] Inventory SKU List 선택박스 동작 확정
+- [x] Inventory SKU List 선택박스 동작 확정
+  - SKU List 왼쪽에 checkbox를 둔다
   - 선택한 SKU가 있을 때만 `Request Refill` 활성화
-  - 다중 SKU 발주 요청 가능 여부
+  - 다중 SKU `Request Refill` 허용
+  - 서로 다른 zone / section의 SKU도 하나의 요청으로 묶을 수 있음
+  - `overstock` SKU는 선택 불가. checkbox는 disabled로 표시하고, 필요 시 hover/focus tooltip 수준으로만 `Above standard - refill not available` 안내
+  - 요청 제출 성공 시 toast/notification으로 request success 상태를 표시
 - [ ] Validity List 선택박스 용도 확정
   - 일괄 확인 처리 / 일괄 폐기·출고 요청 / FEFO 대상 선택 / 단순 선택 제거 중 택일
 - [ ] Alert List 선택박스 용도 확정

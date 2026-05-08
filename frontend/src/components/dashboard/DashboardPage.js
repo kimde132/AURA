@@ -1,7 +1,7 @@
 /**
  * DashboardPage — 01 Dashboard
  * ─────────────────────────────────────────────────────────────
- * Mount 시 dashboardStore.fetchSummary() → 6 endpoint 병렬 호출 →
+ * Mount 시 dashboardStore.fetchSummary(periodQuery) → 6 endpoint 병렬 호출 →
  * KPI 4개 + 본문 카드 3개 (Movement Top 5 / Validity Top / Stock Watchlist) 렌더.
  *
  * UI ↔ API 매핑 단일 진실: docs/architecture/ui_api_mapping.md §01 Dashboard
@@ -10,9 +10,17 @@
  *  - KPI 아이콘은 라벨 좌측. Capacity 카드 하단 노란 progress bar.
  *  - 본문은 3 equal columns (Top / Validity / Watchlist).
  *  - Top Movement는 Inbound ↔ Outbound 토글 (split 아님, JS state로 전환).
+ *  - 헤더에 Period selector (Today/1W/1M/Custom) — 변경 시 fetchSummary 재호출.
  *  - 막대는 DHL yellow.
  *  - Validity Top List는 3 컬럼 (SKU / Location / D-day pill).
  *  - Watchlist는 3-col 테이블 + 헤더에 urgent / below standard 카운트.
+ *
+ * Period 동작:
+ *  - 'today' → start=오늘 00:00, end=오늘 23:59, compare_to='prev_day'
+ *  - '1w'    → 최근 7일,            compare_to='prev_period'
+ *  - '1m'    → 최근 30일,           compare_to='prev_period'
+ *  - 'custom'→ 1차 placeholder (최근 10일 hardcode, 후속 작업에 date picker)
+ *  - mock 모드는 응답 단일 (period 무시) — 변화 시각적 검증은 실 API 모드에서.
  */
 
 import { dashboardStore } from '../../store/dashboardStore.js';
@@ -20,12 +28,15 @@ import { dashboardStore } from '../../store/dashboardStore.js';
 const ROOT_ID = 'dashboard-root';
 
 export default function DashboardPage() {
-  let unsubStore = null;
+  let unsubStore   = null;
   let clickHandler = null;
+  let inputHandler = null;
   let activeTopTab = 'inbound';   // 'inbound' | 'outbound'
+  let activePeriod = 'today';     // 'today' | '1w' | '1m' | 'custom'
+  let customRange  = initCustomRange();   // { start: 'YYYY-MM-DD', end: 'YYYY-MM-DD' }
 
   function rerender() {
-    render(dashboardStore.getState(), { activeTopTab });
+    render(dashboardStore.getState(), { activeTopTab, activePeriod, customRange });
   }
 
   return {
@@ -35,29 +46,113 @@ export default function DashboardPage() {
       unsubStore = dashboardStore.subscribe(rerender);
       rerender();
 
-      // delegated click handler — Top Movement 토글
       const root = document.getElementById(ROOT_ID);
+
+      // delegated click handler — Top Movement 토글 + Period 셀렉터
       clickHandler = (e) => {
-        const btn = e.target.closest('[data-action="top-tab"]');
-        if (!btn) return;
-        const next = btn.dataset.tab;
-        if (next === activeTopTab) return;
-        activeTopTab = next;
-        rerender();
+        const tabBtn = e.target.closest('[data-action="top-tab"]');
+        if (tabBtn) {
+          const next = tabBtn.dataset.tab;
+          if (next === activeTopTab) return;
+          activeTopTab = next;
+          rerender();
+          return;
+        }
+        const periodBtn = e.target.closest('[data-action="period"]');
+        if (periodBtn) {
+          const next = periodBtn.dataset.period;
+          if (next === activePeriod) return;
+          activePeriod = next;
+          rerender();   // 활성 버튼 즉시 강조 + custom일 경우 date input 노출
+          dashboardStore.fetchSummary(buildPeriodQuery(activePeriod, customRange));
+          return;
+        }
       };
       root?.addEventListener('click', clickHandler);
 
-      dashboardStore.fetchSummary();
+      // delegated change handler — Custom date input
+      inputHandler = (e) => {
+        const input = e.target.closest('[data-action="custom-date"]');
+        if (!input) return;
+        const side = input.dataset.side;
+        if (side !== 'start' && side !== 'end') return;
+        customRange = { ...customRange, [side]: input.value };
+        if (activePeriod === 'custom') {
+          dashboardStore.fetchSummary(buildPeriodQuery('custom', customRange));
+        }
+      };
+      root?.addEventListener('change', inputHandler);
+
+      dashboardStore.fetchSummary(buildPeriodQuery(activePeriod, customRange));
     },
 
     destroy() {
       unsubStore?.();
       unsubStore = null;
       const root = document.getElementById(ROOT_ID);
-      if (root && clickHandler) root.removeEventListener('click', clickHandler);
+      if (root && clickHandler) root.removeEventListener('click',  clickHandler);
+      if (root && inputHandler) root.removeEventListener('change', inputHandler);
       clickHandler = null;
+      inputHandler = null;
       dashboardStore.reset();
     },
+  };
+}
+
+// 초기 customRange — 최근 10일 default (start = 9일 전, end = 오늘)
+function initCustomRange() {
+  const day = 24 * 60 * 60 * 1000;
+  const now = new Date();
+  return {
+    start: toYmd(new Date(now.getTime() - 9 * day)),
+    end:   toYmd(now),
+  };
+}
+
+function toYmd(d) {
+  const y  = d.getFullYear();
+  const m  = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${dd}`;
+}
+
+// ─── period → query 변환 ─────────────────────────────────
+// Backend dashboard.py: { start_date: datetime, end_date: datetime, compare_to: enum }
+// /capacity, /validity-list는 기간 영향 없지만 무해한 query라 통일해서 보냄.
+function buildPeriodQuery(period, customRange) {
+  const day = 24 * 60 * 60 * 1000;
+  const now = new Date();
+  const t0  = new Date(now.getFullYear(), now.getMonth(), now.getDate());   // 오늘 00:00
+  const t1  = new Date(t0.getTime() + day - 1);                             // 오늘 23:59:59.999
+
+  let startDate, endDate, compareTo;
+  switch (period) {
+    case 'today':
+      startDate = t0; endDate = t1; compareTo = 'prev_day';
+      break;
+    case '1w':
+      startDate = new Date(t0.getTime() -  6 * day); endDate = t1; compareTo = 'prev_period';
+      break;
+    case '1m':
+      startDate = new Date(t0.getTime() - 29 * day); endDate = t1; compareTo = 'prev_period';
+      break;
+    case 'custom':
+      // 사용자가 date input으로 지정한 범위. 미지정 시 최근 10일.
+      startDate = customRange?.start
+        ? new Date(`${customRange.start}T00:00:00`)
+        : new Date(t0.getTime() - 9 * day);
+      endDate = customRange?.end
+        ? new Date(`${customRange.end}T23:59:59.999`)
+        : t1;
+      compareTo = 'prev_period';
+      break;
+    default:
+      return {};
+  }
+  return {
+    start_date: startDate.toISOString(),
+    end_date:   endDate.toISOString(),
+    compare_to: compareTo,
   };
 }
 
@@ -80,10 +175,14 @@ function render(state, ctx) {
   root.innerHTML = `
     <header class="dashboard-header">
       <h1 class="h3 fw-bold mb-0">Dashboard</h1>
+    </header>
+
+    <div class="dashboard-controls">
+      ${renderPeriodSelector(ctx.activePeriod, ctx.customRange)}
       <span class="dashboard-updated text-muted small">
         Updated ${formatHM(state.receivedAt)}
       </span>
-    </header>
+    </div>
 
     <div class="dashboard-kpi-row">
       ${renderInboundKpi(inbound)}
@@ -115,6 +214,41 @@ function renderError(err) {
     <div class="alert alert-danger m-4" role="alert">
       <strong>Failed to load dashboard.</strong>
       <div class="small mt-1">${escapeHtml(err?.message ?? 'Unknown error')}</div>
+    </div>
+  `;
+}
+
+// ─── Period Selector ─────────────────────────────────────
+const PERIODS = [
+  { key: 'today',  label: 'Today'   },
+  { key: '1w',     label: '1 Week'  },
+  { key: '1m',     label: '1 Month' },
+  { key: 'custom', label: 'Custom'  },
+];
+
+function renderPeriodSelector(active, customRange) {
+  return `
+    <div class="period-area">
+      <div class="period-toggle" role="tablist" aria-label="Period">
+        ${PERIODS.map((p) => `
+          <button type="button" role="tab"
+                  data-action="period" data-period="${p.key}"
+                  class="${active === p.key ? 'is-active' : ''}">${p.label}</button>
+        `).join('')}
+      </div>
+      ${active === 'custom' ? `
+        <div class="period-custom-range">
+          <input type="date" data-action="custom-date" data-side="start"
+                 value="${customRange?.start ?? ''}"
+                 max="${customRange?.end ?? ''}"
+                 aria-label="Start date" />
+          <span class="period-custom-sep">~</span>
+          <input type="date" data-action="custom-date" data-side="end"
+                 value="${customRange?.end ?? ''}"
+                 min="${customRange?.start ?? ''}"
+                 aria-label="End date" />
+        </div>
+      ` : ''}
     </div>
   `;
 }
@@ -233,17 +367,19 @@ function renderTopItemsCard({ inbound, outbound }, activeTab) {
   `;
 }
 
-function topRow({ displayName, quantity }, maxQty) {
+function topRow({ skuId, displayName, quantity }, maxQty) {
   const fillPct = Math.round((quantity / maxQty) * 100);
   return `
-    <li class="top-items-row">
-      <div class="top-items-row-main">
-        <span class="top-items-name">${escapeHtml(displayName)}</span>
-        <span class="top-items-qty">${quantity.toLocaleString()} units</span>
-      </div>
-      <div class="top-items-bar">
-        <div class="top-items-bar-fill" style="width: ${fillPct}%"></div>
-      </div>
+    <li>
+      <a class="top-items-row" href="#/inventory/sku-detail?id=${encodeURIComponent(skuId)}">
+        <div class="top-items-row-main">
+          <span class="top-items-name">${escapeHtml(displayName)}</span>
+          <span class="top-items-qty">${quantity.toLocaleString()} units</span>
+        </div>
+        <div class="top-items-bar">
+          <div class="top-items-bar-fill" style="width: ${fillPct}%"></div>
+        </div>
+      </a>
     </li>
   `;
 }

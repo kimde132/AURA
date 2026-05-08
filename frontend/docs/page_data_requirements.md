@@ -152,7 +152,7 @@ topAttentionList 정렬 (MVP):
 | Pagination | `totalCount`, `page`, `pageSize` | 페이지 처리 |
 | SKU Row | `skuId`, `displayName`, `currentQty`, `locationLabel`, `status` | 목록 row |
 | 위치 요약 | `skuId`, `zoneId`, `zoneName`, `sectionId`, `sectionName` | 표시용 위치 |
-| Selection | `selectedSkuIds[]` | 보충 요청 활성화 기준. **`status = overstock`인 SKU는 선택 불가 / Request Refill 비활성화** (`metric_definitions.md` §6) |
+| Selection | `selectedSkuIds[]`, `disabledReason` | 보충 요청 활성화 기준. 다중 SKU 선택 가능, 서로 다른 Zone / Section의 SKU도 하나의 Request Refill 요청으로 전송 가능. **`status = overstock`인 SKU는 선택 불가 / Request Refill 비활성화** (`metric_definitions.md` §6). disabled 안내는 필요 시 tooltip 수준으로만 표시 |
 
 #### row 예시
 

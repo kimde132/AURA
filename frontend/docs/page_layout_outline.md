@@ -90,8 +90,8 @@ AI Monitoring Console
 | 00-1 | Login | 공통 | 확정 |
 | 00-2 | Password Reset Request Modal | 공통 | 확정 |
 | 00-3 | First Login Setup | 공통 | Post-MVP 후보 |
-| 01-1 | Dashboard - Field Manager | 현장 재고 관리자 | 재설계 필요 |
-| 01-2 | Dashboard - Ops Manager | 재고 운영 관리자 | 재설계 필요 |
+| 01-1 | Dashboard - Field Manager | 현장 재고 관리자 | 실제 UI 조정 중 / 확정 필요 |
+| 01-2 | Dashboard - Ops Manager | 재고 운영 관리자 | 실제 UI 조정 중 / 확정 필요 |
 | 02-1 | SKU List | 현장 / 운영 | 재설계 필요 |
 | 02-2 | SKU Detail | 현장 / 운영 | 재설계 필요 |
 | 02-3 | Refill Request Modal | 현장 / 운영 | 재설계 필요 |
@@ -320,14 +320,14 @@ SKU List
 │  ├─ Qty
 │  ├─ Location (예: A Zone / Sec-1)
 │  └─ Status (normal / watch / warning / critical / out_of_stock / overstock)
-└─ pagination (Showing 1 to 10 of {totalCount} results)
+└─ pagination (Showing 1 to 10 of {totalCount} results. MVP page size 10 고정)
 ```
 
-`Last Updated`와 `Actions` 컬럼은 목록에서 제거하고 SKU Detail에서 보여줍니다. row click → SKU Detail. checkbox 선택 후 Request Refill 버튼 활성화 → 02-3 Modal.
+`Last Updated`와 `Actions` 컬럼은 목록에서 제거하고 SKU Detail에서 보여줍니다. row click → SKU Detail. checkbox 선택 후 Request Refill 버튼 활성화 → 02-3 Modal. 여러 SKU를 한 번에 선택해 하나의 Request Refill 요청으로 보낼 수 있으며, 서로 다른 Zone / Section의 SKU도 한 요청으로 묶을 수 있습니다. 요청 제출 성공 시 toast/notification으로 성공 상태를 표시합니다.
 
 **기본 정렬은 `capacityRate` 작은순(asc)**입니다 — `out_of_stock` (0%) → `critical` (~20%) → `warning` (20~70%) → `watch` (70~95%) 순으로 위험도가 높은 SKU가 상단에 노출됩니다. `watch`는 즉시 보충보다 관찰 / 추이 확인이 필요한 항목입니다.
 
-`overstock` 상태 SKU는 보충 대상이 아니므로 **checkbox / Request Refill 버튼이 비활성화**됩니다 (`metric_definitions.md` §6, `pending §3.8`). 운영자가 잘못된 보충 요청을 차단하는 MVP 안전장치입니다.
+`overstock` 상태 SKU는 보충 대상이 아니므로 **checkbox / Request Refill 버튼이 비활성화**됩니다 (`metric_definitions.md` §6, `pending §3.8`). 운영자가 잘못된 보충 요청을 차단하는 MVP 안전장치입니다. 화면에는 긴 설명을 상시 노출하지 않고, disabled checkbox hover/focus 시 `Above standard - refill not available` 수준의 짧은 tooltip만 제공합니다.
 
 ### 02-2 SKU Detail
 

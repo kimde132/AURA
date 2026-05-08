@@ -504,10 +504,57 @@ code, pre {
 }
 
 .dashboard-header {
+  margin-bottom: 0.75rem;
+}
+
+/* Period selector + Updated 시각 행 (Dashboard 타이틀 아래) */
+.dashboard-controls {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.dashboard-updated {
+  white-space: nowrap;
+}
+
+/* Period 영역 — 토글 + (custom 활성 시) date input */
+.period-area {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.period-custom-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.period-custom-range input[type="date"] {
+  font-family: inherit;
+  font-size: 0.85rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.375rem;
+  background: #fff;
+  color: var(--aura-text);
+  cursor: pointer;
+}
+
+.period-custom-range input[type="date"]:focus {
+  outline: none;
+  border-color: var(--aura-dhl-red);
+  box-shadow: 0 0 0 2px var(--aura-dhl-red-soft);
+}
+
+.period-custom-sep {
+  color: var(--aura-text-muted);
+  font-weight: 600;
 }
 
 .dashboard-loading {
@@ -653,8 +700,9 @@ code, pre {
   color: var(--aura-dhl-red);
 }
 
-/* ─── Top Movement (toggle + 노란 막대) ─────────────────── */
-.top-items-toggle {
+/* ─── Pill toggle (Top Movement, Period selector 공통) ──── */
+.top-items-toggle,
+.period-toggle {
   display: inline-flex;
   background: var(--aura-surface-high);
   border-radius: 0.5rem;
@@ -662,7 +710,8 @@ code, pre {
   gap: 0.125rem;
 }
 
-.top-items-toggle button {
+.top-items-toggle button,
+.period-toggle button {
   background: transparent;
   border: none;
   font-family: inherit;
@@ -675,11 +724,13 @@ code, pre {
   transition: background-color 0.12s, color 0.12s;
 }
 
-.top-items-toggle button:hover {
+.top-items-toggle button:hover,
+.period-toggle button:hover {
   color: var(--aura-text);
 }
 
-.top-items-toggle button.is-active {
+.top-items-toggle button.is-active,
+.period-toggle button.is-active {
   background: #fff;
   color: var(--aura-text);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
@@ -698,6 +749,17 @@ code, pre {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.5rem;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+.top-items-row:hover {
+  background-color: var(--aura-surface-high);
+  color: inherit;
 }
 
 .top-items-row-main {

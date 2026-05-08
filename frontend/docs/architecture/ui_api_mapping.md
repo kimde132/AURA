@@ -53,11 +53,42 @@
   → state.receivedAt = Date.now()
 ```
 
-### TopBar 헤더
+### Updated 시각 표시 (Dashboard 헤더 우측)
 
 | UI 표시 | 출처 |
 |---|---|
-| `Updated 14:23` | `state.receivedAt` — Date.now() 자체 기록 (M1) |
+| `Updated 14:23` | `state.receivedAt` — frontend가 fetch 응답 받은 시각 (M1 패턴) |
+
+**의미**: "이 화면이 보여주는 데이터는 적힌 시각의 backend 응답 기준". 즉 `프론트가 마지막으로 fetch한 시점`. 백엔드의 실제 데이터 변경 시각과는 다름 (응답에 변경 시각 필드 미포함, [agreements §3.1](backend_dashboard_agreements.md)).
+
+> **⚠️ Phase 6 진입 시 변경 필수**: socket.io 활성화 후 push 이벤트 수신 시각으로 `lastUpdate` 갱신해야 함. 단순 fetch 시각 → 실시간 push 수신 시각으로 의미 전환. 자세한 가이드는 [api_connection_plan.md §3.8 (M1)](api_connection_plan.md). socket 도입 시 `notificationStore`가 Date.now() 갱신 책임.
+
+### Period 셀렉터 → API query 매핑
+
+Dashboard 헤더 우측의 Period 토글(Today / 1 Week / 1 Month / Custom). 변경 시 `dashboardStore.fetchSummary(query)` 재호출 → 6 endpoint 새로 부름.
+
+`buildPeriodQuery(period)` 변환 규칙 ([DashboardPage.js](../../src/components/dashboard/DashboardPage.js)):
+
+| 활성 버튼 | `start_date` (ISO) | `end_date` (ISO) | `compare_to` |
+|---|---|---|---|
+| **Today** | 오늘 00:00 | 오늘 23:59 | `prev_day` |
+| **1 Week** | 6일 전 00:00 | 오늘 23:59 (총 7일) | `prev_period` |
+| **1 Month** | 29일 전 00:00 | 오늘 23:59 (총 30일) | `prev_period` |
+| **Custom** | 9일 전 00:00 | 오늘 23:59 (1차 placeholder, 후속 작업에서 date range picker) | `prev_period` |
+
+Backend 수신 endpoint별 query param ([backend/app/api/v1/dashboard.py](../../../backend/app/api/v1/dashboard.py)):
+
+| Endpoint | `start_date` / `end_date` | `compare_to` | `zone_id` |
+|---|---|---|---|
+| `/inbound`, `/outbound` | ✅ | ✅ | ✅ |
+| `/validity` | ❌ (전체 stock 기준) | ✅ | ✅ |
+| `/capacity` | ❌ (현재 시점 snapshot) | ❌ | ✅ |
+| `/top-items` | ✅ | ❌ | ✅ |
+| `/validity-list` | ❌ | ❌ | ✅ |
+
+> Frontend는 6 endpoint 모두 동일 query 객체 통과. backend가 받는 param만 추출 사용 — 무해한 추가 query라 schema 충돌 없음.
+
+> Mock 모드도 period 반영함 (2026-05-08 보강): `start_date` ~ `end_date` 일자 차이를 multiplier로 사용해 inbound / outbound / top-items의 누적 수량을 일자 비례로 변동 (validity / capacity / validity-list는 snapshot이라 변동 없음).
 
 ### 4 KPI 카드 (상단)
 
@@ -83,15 +114,20 @@
 
 ### 본문 카드 1: Inbound / Outbound Top 5
 
+> 헤더의 Inbound/Outbound 토글로 활성 데이터 전환. 활성 탭 내 max quantity 대비 비율로 막대 길이 산출.
+
 | UI 표시 (row) | 응답 필드 |
 |---|---|
-| rank | `topItems.inbound[i].rank` |
+| rank | `topItems.inbound[i].rank` (또는 array index) |
 | SKU 이름 | `topItems.inbound[i].displayName` |
 | 수량 | `topItems.inbound[i].quantity` (case 단위) |
+| skuId | `topItems.inbound[i].skuId` (click navigation에 사용) |
 
 (Outbound도 동일 구조, `topItems.outbound[]` 배열)
 
-**Click → 02-1 SKU List**, params: `{ scope, period, movementType: 'inbound' | 'outbound' }`
+**Row Click → 02-2 SKU Detail**, hash: `#/inventory/sku-detail?id={skuId}` ([routes.js:41](../../src/constants/routes.js#L41))
+
+> Layout outline §6에는 "Inbound/Outbound Top → 02-1 SKU List"로 표기됐지만, 실제로는 **개별 SKU 상세 진입**이 더 직접적인 네비게이션이라 SKU Detail로 결정 (2026-05-08).
 
 ### 본문 카드 2: Validity Top List
 
