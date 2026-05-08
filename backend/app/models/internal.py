@@ -1,8 +1,8 @@
 """내부 수신 도메인 Request/Response 모델.
 
 - POST /internal/scan/result : 분석 서버 → Backend 스캔 결과 수신
-- 분석 서버 응답 구조를 1차 검증하며, 기존 service가 읽는 추가 필드는
-  `extra="allow"`로 통과시켜 하위호환을 유지한다.
+- 분석 서버 응답 구조를 1차 검증하며, 기타 보조 필드는 `extra="allow"`로 통과시켜
+  하위호환을 유지한다.
 """
 from __future__ import annotations
 
@@ -17,10 +17,15 @@ from pydantic import BaseModel, ConfigDict
 class SlotResult(BaseModel):
     """슬롯별 인식 결과 (분석 서버 → Backend)."""
     slot_id: str
+    item_id: int | None = None
     barcode: str | None = None
     ocr_text: str | None = None
     confidence: float | None = None
     read_success: bool
+    expiry_date: date | None = None
+    read_method: str | None = None
+    reason: str | None = None
+    retry_count: int = 0
 
 
 class SlotDepth(BaseModel):
@@ -32,12 +37,16 @@ class SlotDepth(BaseModel):
 class ScanResultRequest(BaseModel):
     """분석 서버 스캔 결과 페이로드.
 
-    `extra="allow"`로 site_id/zone_id/section_id 등 추가 필드 통과 허용
-    (기존 InternalService가 읽는 키를 깨지 않기 위함).
+    site_id/zone_id/section_id는 명시 필드로 승격됨.
+    `extra="allow"`는 분석 서버가 추가하는 보조 필드(detected_item_count 등)를
+    안전하게 통과시키기 위함.
     """
     model_config = ConfigDict(extra="allow")
 
     scan_id: int
+    site_id: str
+    zone_id: str
+    section_id: str
     mode: str | None = None
     next_action: str | None = None
     next_action_mm: float | None = None

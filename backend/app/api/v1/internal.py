@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import get_mongo_db, get_mysql_session
 from app.models.common import SuccessResponse
 from app.models.internal import ScanResultRequest
+from app.repositories.alerts_repo import AlertsRepository
 from app.repositories.inventory_repo import InventoryRepository
 from app.repositories.scan_repo import ScanRepository
 from app.services.internal_service import InternalService
@@ -25,6 +26,7 @@ def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> InternalService
     return InternalService(
         inventory_repo=InventoryRepository(db, session),
         scan_repo=ScanRepository(db),
+        alerts_repo=AlertsRepository(db),
     )
 
 
