@@ -28,12 +28,15 @@ from tools.vlm import setup_model
 from utils.logger import log
 from utils.video_recorder import VideoRecorder
 from utils.vlm_task import run_vlm_analysis
+from utils.vlm_result import normalize_section_list
 import os
 import threading
 
 
 class AIPipeline:
-    def __init__(self) -> None:
+    DEFAULT_RECORDER_FPS = 5
+
+    def __init__(self, run_dir: str | None = None) -> None:
         self.person_detector = PersonDetector()
         self.pose_estimator = PoseEstimator()
         self.roi_checker = ROIChecker()
@@ -56,10 +59,14 @@ class AIPipeline:
         self.vlm_model, self.vlm_processor = setup_model()
         
         self.base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        self.recordings_dir = os.path.join(self.base_dir, "recordings")
-        self.results_dir = os.path.join(self.base_dir, "results")
+        if run_dir is None:
+            self.recordings_dir = os.path.join(self.base_dir, "recordings")
+            self.results_dir = os.path.join(self.base_dir, "results")
+        else:
+            self.recordings_dir = os.path.join(run_dir, "recordings")
+            self.results_dir = os.path.join(run_dir, "results")
         self.recorder: VideoRecorder | None = None
-        self.recorder_fps = 5
+        self.recorder_fps = self.DEFAULT_RECORDER_FPS
 
     @staticmethod
     def _duration_to_fps(duration: float) -> float:
@@ -119,6 +126,19 @@ class AIPipeline:
             return float(candidate.get("score", 0.0) or 0.0)
 
         return float(getattr(candidate, "score", 0.0) or 0.0)
+
+    @staticmethod
+    def _candidate_sections_to_labels(candidate_sections: list) -> list[str]:
+        values = []
+        for candidate in candidate_sections:
+            if isinstance(candidate, dict):
+                values.append(candidate.get("section_id") or candidate.get("id") or candidate.get("section"))
+            else:
+                values.append(candidate)
+        return normalize_section_list(values)
+
+    def _all_section_labels(self) -> list[str]:
+        return normalize_section_list([section.get("id") for section in self.section_manager.get_sections()])
 
     def _record_completed_candidate_metrics(self, candidates: list) -> None:
         candidate_section_count.set(len(candidates))
@@ -314,6 +334,8 @@ class AIPipeline:
 
         event_info: dict | None = None
         event: str | None = None
+        vlm_called = False
+        vlm_video_path: str | None = None
         dwell_time = self._current_dwell_time(now)
         is_active_state = self.roi_state in {"inside", "approach_confirmed"}
 
@@ -335,13 +357,7 @@ class AIPipeline:
                     if event_info["approach_confirmed"]:
                         video_path = self.recorder.save()
                         log(f" >> [VLM] 분석 시작: ID=session_primary, Video={video_path}")
-                        run_vlm_analysis(
-                            self.vlm_model, 
-                            self.vlm_processor, 
-                            video_path, 
-                            "primary", 
-                            self.results_dir
-                        )
+                        vlm_video_path = video_path
                     else:
                         self.recorder.cleanup()
                     self.recorder = None
@@ -397,6 +413,18 @@ class AIPipeline:
             )
             self._record_completed_candidate_metrics(confirmed_candidate_sections)
             event_info["candidate_sections"] = confirmed_candidate_sections
+            if vlm_video_path:
+                run_vlm_analysis(
+                    self.vlm_model,
+                    self.vlm_processor,
+                    vlm_video_path,
+                    "primary",
+                    self.results_dir,
+                    pose_candidates=self._candidate_sections_to_labels(confirmed_candidate_sections),
+                    all_sections=self._all_section_labels(),
+                    overlap_sections=None,
+                )
+                vlm_called = True
             log(f"세션 종료: 후보 sections={self._format_candidate_ids(confirmed_candidate_sections)}")
             self._reset_session_context()
         elif (
@@ -482,6 +510,8 @@ class AIPipeline:
             "event": event_info,
             "section_update": section_update,
             "motion_trigger": motion_trigger_result,
+            "fallback_used": None,
+            "vlm_called": vlm_called,
             "yolo_fps": self._duration_to_fps(yolo_duration),
             "mediapipe_fps": self._duration_to_fps(pose_duration),
             "total_fps": self._duration_to_fps(total_duration),

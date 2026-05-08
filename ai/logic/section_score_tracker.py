@@ -51,7 +51,7 @@ class SectionScoreTracker:
         if not pose_result.get("pose_detected"):
             self._reset_streaks()
             self.last_update_time = now
-            return {"top_section": None, "reach_motion": None}
+            return {"top_section": None, "section_scores": [], "reach_motion": None}
 
         delta_time = 0.0 if self.last_update_time is None else max(0.0, now - self.last_update_time)
         self.last_update_time = now
@@ -95,6 +95,7 @@ class SectionScoreTracker:
 
         return {
             "top_section": frame_scores[0] if frame_scores else None,
+            "section_scores": frame_scores,
         }
 
     def finish(self) -> list[dict]:

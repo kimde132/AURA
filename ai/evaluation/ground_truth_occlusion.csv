@@ -1,0 +1,4 @@
+scenario,video_path,start_sec,end_sec,event_type,expected_section,expected_candidate_sections,expected_fallback,note
+occlusion,./test_videos/occlusion.mp4,0.00,2.50,ENTER,NONE,[],false,Person enters ROI before occlusion.
+occlusion,./test_videos/occlusion.mp4,2.50,6.50,APPROACH_CONFIRMED,Sec 3,"[""Sec 3"",""Sec 2""]",false,Arm or product may be partially occluded.
+occlusion,./test_videos/occlusion.mp4,6.50,9.00,EXIT,Sec 3,"[""Sec 3"",""Sec 2""]",false,Exit after occluded interaction.
