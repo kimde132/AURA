@@ -2,7 +2,7 @@ import time
 
 import cv2
 
-from config.settings import LOG_SECTION_SCORE
+from config.settings import LOG_SECTION_SCORE, POSE_ACTIVE_FPS, YOLO_ACTIVE_FPS, YOLO_IDLE_FPS
 from config.thresholds import FRAME_SECTION_SCORE_THRESHOLD
 from detectors.person_detector import PersonDetector
 from detectors.pose_estimator import PoseEstimator
@@ -14,14 +14,25 @@ from logic.roi_checker import ROIChecker
 from logic.section_manager import SectionManager
 from models.schemas import Detection
 from monitoring.metrics import (
-    ai_fps,
     ai_frame_process_seconds,
     candidate_score_gap,
     candidate_section_count,
     person_detected_total,
     person_not_detected_total,
+    pose_active as pose_active_metric,
+    pose_active_inference_total,
+    pose_inference_total,
     pose_inference_seconds,
+    processed_frames_total,
+    roi_person_present,
+    target_pose_fps as target_pose_fps_metric,
+    target_yolo_fps as target_yolo_fps_metric,
     top_section_score,
+    yolo_active_inference_total,
+    yolo_active_mode,
+    yolo_idle_inference_total,
+    yolo_idle_mode,
+    yolo_inference_total,
     yolo_inference_seconds,
 )
 from tools.vlm import setup_model
@@ -67,12 +78,41 @@ class AIPipeline:
             self.results_dir = os.path.join(run_dir, "results")
         self.recorder: VideoRecorder | None = None
         self.recorder_fps = self.DEFAULT_RECORDER_FPS
+        self.last_yolo_inference_time = 0.0
+        self.last_pose_inference_time = 0.0
+        self.last_yolo_duration = 0.0
+        self.last_pose_duration = 0.0
+        self.last_detections: list[Detection] = []
+        self.last_pose_result: dict = {"pose_detected": False, "motion_detected": False}
+        self.last_logged_yolo_target: int | None = None
+        self.last_logged_pose_enabled: bool | None = None
 
     @staticmethod
     def _duration_to_fps(duration: float) -> float:
         if duration <= 0:
             return 0.0
         return 1.0 / duration
+
+    @staticmethod
+    def _fps_interval(fps: float) -> float:
+        if fps <= 0:
+            return float("inf")
+        return 1.0 / fps
+
+    def _target_yolo_fps(self) -> int:
+        return YOLO_ACTIVE_FPS if self.roi_state in {"inside", "approach_confirmed"} else YOLO_IDLE_FPS
+
+    def _log_inference_policy_if_changed(self, target_yolo_fps: int, pose_enabled: bool) -> None:
+        if self.last_logged_yolo_target != target_yolo_fps:
+            log(f"YOLO inference FPS target: {target_yolo_fps}")
+            self.last_logged_yolo_target = target_yolo_fps
+
+        if self.last_logged_pose_enabled != pose_enabled:
+            if pose_enabled:
+                log(f"Pose inference FPS target: {POSE_ACTIVE_FPS}")
+            else:
+                log("Pose inference disabled outside ROI")
+            self.last_logged_pose_enabled = pose_enabled
 
     def _select_primary_detection(self, detections: list[Detection]) -> Detection | None:
         if not detections:
@@ -206,44 +246,6 @@ class AIPipeline:
             2,
         )
 
-    def _draw_fps_panel(
-        self,
-        frame,
-        yolo_duration: float,
-        pose_duration: float,
-        total_duration: float,
-        pose_detected: bool,
-    ) -> None:
-        _, width, _ = frame.shape
-        panel_x = max(20, width - 310)
-        lines = [
-            f"YOLO FPS: {self._duration_to_fps(yolo_duration):.1f}",
-            f"MediaPipe FPS: {self._duration_to_fps(pose_duration):.1f}",
-            f"Total FPS: {self._duration_to_fps(total_duration):.1f}",
-            f"Pose: {'DETECTED' if pose_detected else 'NONE'}",
-        ]
-
-        for index, text in enumerate(lines):
-            y = 30 + (index * 28)
-            cv2.putText(
-                frame,
-                text,
-                (panel_x, y),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.7,
-                (0, 0, 0),
-                4,
-            )
-            cv2.putText(
-                frame,
-                text,
-                (panel_x, y),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.7,
-                (255, 255, 255),
-                2,
-            )
-
     def _draw_detection(
         self,
         frame,
@@ -308,29 +310,76 @@ class AIPipeline:
 
     def process_frame(self, frame):
         total_start = time.perf_counter()
+        now = time.time()
 
-        yolo_start = time.perf_counter()
-        with yolo_inference_seconds.time():
-            detections = self.person_detector.detect(frame)
-        yolo_duration = time.perf_counter() - yolo_start
+        target_yolo_fps = self._target_yolo_fps()
+        yolo_inference_executed = False
+        pose_inference_executed = False
+        yolo_interval = self._fps_interval(target_yolo_fps)
+
+        if now - self.last_yolo_inference_time >= yolo_interval:
+            yolo_start = time.perf_counter()
+            with yolo_inference_seconds.time():
+                detections = self.person_detector.detect(frame)
+            yolo_duration = time.perf_counter() - yolo_start
+            self.last_yolo_inference_time = now
+            self.last_yolo_duration = yolo_duration
+            self.last_detections = detections
+            yolo_inference_executed = True
+        else:
+            detections = self.last_detections
+            yolo_duration = self.last_yolo_duration
+
         primary_detection = self._select_primary_detection(detections)
 
         if primary_detection is not None:
             person_detected_total.inc()
         else:
             person_not_detected_total.inc()
-
-        pose_start = time.perf_counter()
-        with pose_inference_seconds.time():
-            pose_result = self.pose_estimator.estimate(frame)
-        pose_duration = time.perf_counter() - pose_start
-
-        now = time.time()
         overlap_ratio = 0.0
         is_inside = False
         if primary_detection is not None:
             overlap_ratio = self.roi_checker.calculate_overlap_ratio(primary_detection.bbox)
             is_inside = self.roi_checker.is_inside(primary_detection.bbox)
+
+        pose_enabled = is_inside
+        target_yolo_fps = YOLO_ACTIVE_FPS if is_inside else YOLO_IDLE_FPS
+        target_pose_fps = POSE_ACTIVE_FPS if pose_enabled else 0
+        roi_person_present.set(1 if is_inside else 0)
+        yolo_idle_mode.set(0 if is_inside else 1)
+        yolo_active_mode.set(1 if is_inside else 0)
+        pose_active_metric.set(1 if pose_enabled else 0)
+        target_yolo_fps_metric.set(target_yolo_fps)
+        target_pose_fps_metric.set(target_pose_fps)
+        self._log_inference_policy_if_changed(target_yolo_fps, pose_enabled)
+
+        if yolo_inference_executed:
+            yolo_inference_total.inc()
+            if is_inside:
+                yolo_active_inference_total.inc()
+            else:
+                yolo_idle_inference_total.inc()
+
+        if pose_enabled and now - self.last_pose_inference_time >= self._fps_interval(POSE_ACTIVE_FPS):
+            pose_start = time.perf_counter()
+            with pose_inference_seconds.time():
+                pose_result = self.pose_estimator.estimate(frame)
+            pose_inference_total.inc()
+            pose_active_inference_total.inc()
+            pose_duration = time.perf_counter() - pose_start
+            self.last_pose_inference_time = now
+            self.last_pose_duration = pose_duration
+            self.last_pose_result = pose_result
+            pose_inference_executed = True
+        elif pose_enabled:
+            pose_result = self.last_pose_result
+            pose_duration = self.last_pose_duration
+        else:
+            pose_result = {"pose_detected": False, "motion_detected": False}
+            pose_duration = 0.0
+            self.last_pose_inference_time = 0.0
+            self.last_pose_duration = 0.0
+            self.last_pose_result = pose_result
 
         event_info: dict | None = None
         event: str | None = None
@@ -491,15 +540,7 @@ class AIPipeline:
 
         total_duration = time.perf_counter() - total_start
         ai_frame_process_seconds.observe(total_duration)
-        ai_fps.set(self._duration_to_fps(total_duration))
-        self._draw_fps_panel(
-            frame=frame,
-            yolo_duration=yolo_duration,
-            pose_duration=pose_duration,
-            total_duration=total_duration,
-            pose_detected=bool(pose_result.get("pose_detected")),
-        )
-
+        processed_frames_total.inc()
         return {
             "frame": frame,
             "detection": primary_detection,
@@ -512,6 +553,10 @@ class AIPipeline:
             "motion_trigger": motion_trigger_result,
             "fallback_used": None,
             "vlm_called": vlm_called,
+            "yolo_inference_executed": yolo_inference_executed,
+            "pose_inference_executed": pose_inference_executed,
+            "target_yolo_fps": target_yolo_fps,
+            "target_pose_fps": target_pose_fps,
             "yolo_fps": self._duration_to_fps(yolo_duration),
             "mediapipe_fps": self._duration_to_fps(pose_duration),
             "total_fps": self._duration_to_fps(total_duration),
