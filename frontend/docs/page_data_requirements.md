@@ -390,6 +390,17 @@ Shelf, shelfCode, Bin 필드는 사용하지 않습니다. Section 내부 하위
 - `read_method`는 목록 기본 컬럼으로 노출하지 않고 row 상세/보조 정보로 둡니다. 즉 사용자는 기본 목록에서 SKU, Batch/Lot, Expiry Date, D-day, Qty, 위치, 상태를 먼저 보고, "barcode로 읽었는지 OCR로 읽었는지"는 상세에서만 확인합니다.
 - `UNKNOWN`은 `sku_identified=false` 항목입니다. 1차 운영 목록에는 섞지 않고 검토 대기 큐 또는 Grafana/관리자 보조 화면에서 처리합니다. SKU로 확정된 뒤에만 SKU List / Validity Tracking 기본 목록에 들어옵니다.
 
+#### 04 추가 데이터 정책 확정
+
+- `GET /expiry/batches`의 `status`를 우선 사용합니다. 프론트는 기본적으로 `normal | warning | critical | expired`를 자체 계산하지 않습니다.
+- `status`가 응답에 없을 때만 임시 fallback으로 D-30 warning / D-7 critical / D-0 expired 기준을 사용할 수 있습니다.
+- 기본 조회 정렬은 `sort=expiry_asc`입니다. Dashboard 진입은 전체 scope, SKU Detail 진입은 `sku_id` 필터를 함께 전달합니다.
+- Batch row identity는 `validityItemId` 또는 `skuId + batchId + expiryDate`입니다.
+- 목록 표시 필드는 `expiryDate`, `daysRemaining`, `displayName`, `skuId`, `batchId`, `qty`, `locationLabel`, `status`를 우선합니다.
+- FEFO는 04에서 요약/신호로 사용합니다. 필요 필드는 `isPriority`, `fefoStatus`, `fefoViolationCount`, `expectedExpiryDate`, `actualExpiryDate`, `violationAt` 후보입니다. 백엔드가 `/expiry/fefo/compliance`, `/expiry/fefo/violations`, `/expiry/fefo/by-zone`로 제공하는 값을 우선 사용합니다.
+- 상세 모달 전용 보조 필드는 `readMethod`, `snapshotUrl`, `ocrText`, `capturedAt`, `scanId`입니다. 목록 컬럼에는 직접 노출하지 않습니다.
+- MVP에서는 유통기한/Batch 수정 필드를 사용하지 않습니다. 수동 보정은 Post-MVP 후보입니다.
+
 ## 8. 05 Alert List
 
 | 그룹 | 필드 | 설명 |

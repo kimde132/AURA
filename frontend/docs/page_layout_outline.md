@@ -565,6 +565,10 @@ Section 안의 칸은 실제 위치, 선반, 하위 구획을 의미하지 않�
 
 ## 9. 04 Validity Tracking
 
+> Purpose: Validity Tracking lets users quickly understand how many Batch/Lot items are at expiry risk in the current scope, which ones must be handled first, and whether any FEFO Violation signal requires follow-up.
+
+> 2026-05-10 Track 1: The page is not a plain SKU-style list. It includes status summary chips for `Expired`, `Critical`, `Warning`, and `FEFO Violation`; the list controls remain `Search`, `Status`, and `Sort`, with `Expiry asc` as the default sort.
+
 ### 9.1 화면 목적
 
 `SKU + Lot/Batch + expiryDate` 단위 임박 재고 확인 + FEFO 우선순위.
@@ -606,6 +610,20 @@ Validity Tracking에는 MVP bulk action이 없으므로 선택 checkbox를 두�
 | 위치 link | 03-3 Section Detail | `zoneId`, `sectionId` |
 | SKU link | 02-2 SKU Detail | `skuId` |
 | 수동 보정 제출 | 본 화면 복귀 + 토스트 | `expiryId`, `newExpiryDate`, `reason` |
+
+#### 04 추가 확정: Batch row, 정렬, 상세 모달, FEFO 위치
+
+> 2026-05-10 Track 1 확정: Validity Tracking은 SKU 목록이 아니라 Batch/Lot 단위 만료 리스크 목록입니다.
+
+- Row 기준은 `SKU + Batch/Lot + Expiry Date`입니다. 같은 SKU가 여러 expiry date를 가진 경우 같은 SKU ID / Product Name이 여러 row에 반복될 수 있으며, 이는 도메인 특성으로 허용합니다.
+- 중복처럼 보이는 문제는 row grouping으로 해결하지 않고, `Product Name + SKU ID`를 한 셀에 2줄로 묶고 `Batch/Lot`과 `Expiry Date`를 명확히 노출해 row identity를 Batch로 인식시키는 방식으로 처리합니다.
+- Dashboard에서 진입하면 현재 TopBar scope 내 전체 Batch/Lot을 보여주고 기본 정렬은 `expiryDate asc` / `daysRemaining asc`입니다.
+- SKU Detail의 `View All in Validity Tracking`에서 진입하면 `skuId` 필터를 자동 적용하고, 해당 SKU의 Batch/Lot만 `expiryDate asc`로 보여줍니다.
+- `status`는 프론트가 기본 계산하지 않고 백엔드 응답값을 우선 사용합니다. `/expiry/batches`의 `status`(`normal | warning | critical | expired`)를 신뢰하고, 응답이 없을 때만 D-30 warning / D-7 critical / D-0 expired fallback 표시를 검토합니다.
+- 컬럼 순서는 만료 리스크 판단을 우선합니다. 권장 순서: `Expiry / D-day`, `Product`, `Batch/Lot`, `Qty`, `Location`, `Status`.
+- MVP 상세는 별도 페이지가 아니라 view-only modal입니다. 수정/보정 기능은 MVP에 포함하지 않고 Post-MVP 후보로만 둡니다.
+- 상세 모달에는 row 기본 정보 외에 `read_method`, OCR/barcode 근거, snapshot, captured/scanned time, FEFO 관련 신호를 보조 정보로 표시합니다. OCR/snapshot은 목록에 직접 노출하지 않고 상세에서만 확인합니다.
+- FEFO 준수율/위반 여부는 04와 03의 역할을 분리합니다. 04 Validity Tracking은 Batch 만료 위험과 FEFO 우선 출고 대상/위반 신호를 보여주고, 03 Section Detail은 실제 위치/행동 이벤트와 snapshot을 통해 왜 위반이 발생했는지 확인하는 화면으로 둡니다.
 
 ## 10. 05 Alert List
 

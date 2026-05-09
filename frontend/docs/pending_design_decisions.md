@@ -773,3 +773,15 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 | List 페이지 공통 패턴 | 기본 pageSize 10, `Showing 1 to 10 of {totalCount} results` 표기, 본문 첫 영역에 굵은 페이지 제목 | `page_layout_outline.md` §1, `data_specification.md` |
 | 화면 ↔ 데이터 분리 (재고 / AI 모니터링) | 운영 화면 데이터(skuId, currentQty, standardQty 등)와 장비 원시 상태 데이터(cameraId, fps, plotter 좌표 등)를 별도 영역으로 정리 | `metric_definitions.md` §8, `page_data_requirements.md` §15, `wireframe_data_specification.md` §18 |
 | V1 / v2 문서 분리 | V1 폴더 5개 보존본(11장 와이어프레임 기준)과 v2 root 문서를 명확히 분리, 모든 V1 파일은 `*_v1.md`로 통일 | `bk_agent_working.md` §13, `frontend/docs/V1/` |
+### 3.21 Validity Tracking 정책 확정 (2026-05-10)
+
+- [x] 04 Validity Tracking row 기준은 `SKU + Batch/Lot + Expiry Date`.
+- [x] 같은 SKU가 여러 Batch/Lot 또는 expiry date를 가지면 같은 SKU ID / Product Name이 여러 row에 반복될 수 있다. 이는 도메인 특성으로 허용한다.
+- [x] 중복처럼 보이는 문제는 grouping이 아니라 셀 구성으로 완화한다. `Product Name + SKU ID`를 한 셀에 2줄로 묶고, `Batch/Lot`, `Expiry Date`, `D-day`를 row identity로 명확히 노출한다.
+- [x] Dashboard에서 04로 진입하면 현재 TopBar scope의 전체 Batch/Lot을 보여주고 기본 정렬은 `expiryDate asc` / `daysRemaining asc`.
+- [x] SKU Detail에서 04로 진입하면 `skuId` 필터를 자동 적용하고, 해당 SKU의 Batch/Lot만 `expiryDate asc`로 보여준다.
+- [x] `status`는 백엔드 응답값을 우선 사용한다. `/expiry/batches` 응답의 `status`(`normal | warning | critical | expired`)를 신뢰하고, 응답 누락 시에만 D-30 warning / D-7 critical / D-0 expired fallback을 검토한다.
+- [x] 컬럼 순서는 만료 리스크 판단 우선. 권장: `Expiry / D-day`, `Product`, `Batch/Lot`, `Qty`, `Location`, `Status`.
+- [x] Validity row 상세는 MVP에서 view-only modal. 유통기한/Batch 수정 기능은 MVP에 포함하지 않고 Post-MVP 후보로 둔다.
+- [x] OCR/snapshot/read method는 목록 컬럼이 아니라 상세 모달에서만 표시한다.
+- [x] FEFO는 04와 03에서 역할을 분리한다. 04는 Batch 만료 위험과 FEFO 우선 출고 대상/위반 신호를 보여주고, 03 Section Detail은 위치/행동 이벤트/snapshot 기반으로 실제 원인을 확인하는 화면으로 둔다.

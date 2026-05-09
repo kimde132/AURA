@@ -291,6 +291,8 @@ Section Detail
 
 ### Drill-down
 
+Validity Tracking의 목적은 현재 scope에서 만료 위험이 있는 Batch/Lot의 건수와 우선순위를 빠르게 파악하고, 가장 먼저 처리해야 할 유통기한 리스크와 FEFO Violation 신호를 확인하는 것입니다.
+
 ```text
 Validity Tracking
 └─ row click → Lot / Batch detail

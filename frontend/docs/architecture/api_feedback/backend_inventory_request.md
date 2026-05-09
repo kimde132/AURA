@@ -1,16 +1,21 @@
-# 02 Inventory SKU — Backend API 요청서
+# Inventory 도메인 — Backend API 요청서
 
 > **작성**: Frontend (BK)
-> **요청일**: 2026-05-09
+> **최초 요청일**: 2026-05-09
 > **Swagger**: https://k14s302.p.ssafy.io/api/v1/docs
-> **대상 페이지**: 02-1 SKU List / 02-2 SKU Detail / 02-3 Refill Request Modal
+> **커버 페이지**: 02 SKU (List / Detail / Refill Modal) + 03 Zone (Overview / Detail / Section Detail) — Inventory 도메인 묶음
 > **참고 문서**:
-> - [page_data_requirements.md §5](../page_data_requirements.md) (필요 데이터 카탈로그)
-> - [page_layout_outline.md §7](../page_layout_outline.md) (UI 블록 정의)
+> - [page_data_requirements.md §5~6](../page_data_requirements.md) (필요 데이터 카탈로그)
+> - [page_layout_outline.md §7~8](../page_layout_outline.md) (UI 블록 정의)
 > - [metric_definitions.md §5](../metric_definitions.md) (6단계 stockStatus)
 > - [backend_dashboard_agreements.md](backend_dashboard_agreements.md) (선례 패턴)
+> - [99_api_design_decisions.md](../../../docs/99_api_design_decisions.md) (backend 본인 ADR — 정합 기준)
 
-본 문서는 02 Inventory SKU 페이지 작업 진입을 위해 backend에 요청하는 API 보강 사항을 정리합니다. 합의된 내용은 본 문서 §5에 결과로 갱신해서 단일 진실 소스로 사용 예정 (Dashboard 합의서 패턴 동일).
+본 문서는 Inventory 도메인 페이지 작업 진입을 위해 backend에 요청하는 API 보강 사항을 정리합니다. 합의된 내용은 §5에 결과로 갱신 → 단일 진실 소스로 사용 (Dashboard 합의서 패턴 동일).
+
+**구조**: §1~§2는 도메인 공통, §3은 페이지군별 요청.
+- §3 (현재 작성됨): 02 SKU 페이지군
+- §4 (예정): 03 Zone 페이지군 — 작업 진입 시점에 추가
 
 ---
 
@@ -66,9 +71,23 @@ Dashboard `top_attention_list` 합의 명명 vs `/inventory/stock` 현재 명명
 | 충족도 비율 | `capacity_rate` (0~1) | 없음 | 추가 (또는 frontend derive) |
 | Section 정보 | `section_id`, `section_name` | `slot_id`만 (section 미노출) | denormalize 필요 |
 | Zone 이름 | `zone_name` | `zone_id`만 (이름 미노출) | denormalize 필요 |
-| 부족량 | `standard_qty - current_qty` (vs 목표) | `max(0, safety_stock - current)` (vs 안전선) | **두 의미 분리** (§3.2.1 참고) |
+| 부족량 (`shortage_qty`) | — | `MAX(0, safety_stock - current)` 공식 유지 | **본 단계 변경 X** (§3.2.1, post-MVP 이연) |
 
 > **한 가지 사실**: [inventory_service.py:264](../../../backend/app/services/inventory_service.py#L264) 주석에 명시 — *"DB 컬럼은 capacity_settings.standard_qty이며, /inventory/stock 응답은 하위호환을 위해 'capacity' 키로 노출"*. 즉 backend가 의도적으로 alias를 유지 중. Dashboard 합의 시점에 reconcile 필요.
+
+### 1.3 관련 정책 출처 (대조용)
+
+본 요청서의 모든 항목은 **이미 backend가 본인 ADR / 기능명세서에 정리해 둔 정책**과 정합을 맞추는 것입니다. backend가 자신의 결정을 inventory endpoint에 적용 누락한 케이스 위주.
+
+| 갭 | 출처 정책 | 정책 요지 |
+|---|---|---|
+| `sku_name` → `display_name` rename | [`99_api_design_decisions.md §3`](../../../../docs/99_api_design_decisions.md) | 다국어를 `Accept-Language` 헤더로 분기, API 응답은 `display_name` 단일 필드. 본문 예시에 `GET /api/v1/inventory/stock` 명시 |
+| `slot_id` 단독 → `section_id/name + zone_name` denormalize | [`99_api_design_decisions.md §4`](../../../../docs/99_api_design_decisions.md) | 화면 최소 공간 단위 = section. slot_id 화면 노출 금지 |
+| `stock_status` enum 미포함 | [`99_api_design_decisions.md §5`](../../../../docs/99_api_design_decisions.md) | 재고 상태는 `capacity_rate` 기반 6단계로 통일 |
+| 응답 통합 (관련 데이터 단일 endpoint) | [`99_api_design_decisions.md §7`](../../../../docs/99_api_design_decisions.md) | 같은 데이터 도메인은 단일 호출로 (Dashboard `/dashboard/capacity` 패턴 참고) |
+| `stock_status` 라벨은 코드값 | [`99_api_design_decisions.md §9`](../../../../docs/99_api_design_decisions.md) | backend는 enum 코드 (`warning`), 다국어 라벨은 frontend i18n 책임 |
+
+> **톤**: 본 요청서는 backend dev이 본인 ADR을 기준으로 inventory endpoint를 정합화하는 가이드 역할. 충돌 / 비판이 아닌 **본인 결정 적용 누락분 정리**입니다.
 
 ---
 
@@ -103,24 +122,30 @@ SKU List는 검색 / 필터 / 정렬이 핵심 UX입니다. 다음 파라미터 
 
 ### 3.2 `GET /inventory/stock` — 응답 schema 보강 + Dashboard 명명 통일
 
-§1.2의 명명 불일치를 해소하기 위해 다음 필드 명을 Dashboard 합의 기준으로 변경 + 누락 필드 추가 요청:
+§1.2의 명명 불일치를 해소하기 위해 다음 필드 명을 backend 본인 ADR 기준으로 변경 + 누락 필드 추가 요청 (각 항목 출처 명시).
 
 **변경 (rename)**:
-- `sku_name` → **`display_name`**
-- `capacity` → **`standard_qty`** (DB 컬럼명 그대로 노출, alias 제거)
+
+| 현재 | 변경 후 | 근거 |
+|---|---|---|
+| `sku_name` | **`display_name`** | [`99_api §3`](../../../docs/99_api_design_decisions.md) — Accept-Language 분기 i18n. `inventory/stock` 본문 예시에 명시. `core/http.js`가 헤더 자동 송신 |
+| `capacity` (응답 키) | **`standard_qty`** | DB 컬럼명(`capacity_settings.standard_qty`)과 일치. [`inventory_service.py:264`](../../../backend/app/services/inventory_service.py#L264) 주석의 "legacy alias" 해제. Dashboard 합의 명명과 통일 |
 
 **추가**:
-- `stock_status` (enum, 6단계) — Dashboard와 동일 (`metric_definitions.md §5`)
-- `capacity_rate` (float 0~1) — `current_qty / standard_qty`
-- `section_id`, `section_name` — slot이 속한 Section 정보 denormalize
-- `zone_name` — Zone 이름 denormalize
-- `target_shortage_qty` 또는 명명 정리 (3.2.1 참고)
+
+| 필드 | 타입 | 근거 |
+|---|---|---|
+| `stock_status` | enum (6단계) | [`99_api §5`](../../../docs/99_api_design_decisions.md) — `capacity_rate` 기반 6단계 분류. Dashboard `top_attention_list`에는 이미 박혀서 옴 |
+| `capacity_rate` | float (0~1+) | `99_api §5` — `current_qty / standard_qty`. backend가 `stock_status` 분류에 사용하는 값 그대로 노출 |
+| `section_id`, `section_name` | string | [`99_api §4`](../../../docs/99_api_design_decisions.md) — 화면 최소 공간 단위 = section. slot이 속한 section 정보 denormalize |
+| `zone_name` | string | `99_api §4` — id 단독이 아니라 이름 denormalize. Dashboard 합의 §1 동일 |
 
 **유지**:
 - `total_count`, `current_qty`, `safety_stock`, `monthly_consumption`, `fefo_status`, `last_updated_at`
+- `monthly_consumption` / `fefo_status`는 inventory 고유 필드 — Dashboard에 없는 의미 있는 정보 그대로 유지 OK
 
 **선택 (제거 가능)**:
-- `capacity_status` (signed int) — 정보 가치 낮음. `stock_status` enum + `capacity_rate`로 대체 가능
+- `capacity_status` (signed int = `current - capacity`) — 정보 가치 낮음. `stock_status` enum + `capacity_rate`로 대체 가능. 다만 기능명세서 F-009 "Capacity 현황" 컬럼 정의이므로 backend가 유지 결정 시 의견 수용 가능.
 
 목표 응답 형태:
 
@@ -172,40 +197,57 @@ SKU List는 검색 / 필터 / 정렬이 핵심 UX입니다. 다음 파라미터 
 | `zone_name` + `section_name` | row의 Location 컬럼 (`Zone A / Section A1`) |
 | `last_updated_at` | (List 미표시, Detail에서 사용) |
 
-#### 3.2.1 `shortage_qty` 의미 분리 — 이슈 및 결정 필요
+#### 3.2.1 `shortage_qty` 처리 — 본 요청서 범위 외 (Post-MVP / Alert Settings 시점에 정리)
 
-현재 backend의 `shortage_qty = max(0, safety_stock - current)` 공식은 **안전 재고 미달**을 표현합니다. Dashboard Watchlist는 **목표(standard) 미달**을 표현 (`standard_qty - current_qty`).
+현재 backend의 `shortage_qty = MAX(0, safety_stock - current_qty)` 공식은 [기능명세서 F-009 / F-013](../../../../docs/03_기능_명세.md)을 충실히 따른 결과입니다. Dashboard 합의에서 `standard_qty - current_qty` 의미가 도입되며 layer가 갈라졌지만 — **본 SKU List 단계에서는 화면에 부족량 수치 표기 안 함**.
 
-두 개념은 운영상 다른 의미입니다:
+**결정**:
+- `shortage_qty` 응답 필드는 backend 현 상태(`MAX(0, safety_stock - current_qty)`) **그대로 유지** — 이름 변경 / 신규 키 요청 X
+- frontend는 받아도 화면 미표시 (post-MVP에 이름·layer 분리 재검토)
+- `safety_stock` raw 값도 별도 요청 X — 06 Alert Settings 페이지 작업 시점에 `/alert-settings` endpoint와 함께 정리
 
-| 개념 | 공식 | 의미 |
-|---|---|---|
-| **목표 부족** | `standard_qty - current_qty` | 정상 운영 수준 회복 위해 필요한 양. Watchlist `X short` 문구. |
-| **안전 미달** | `max(0, safety_stock - current)` | 안전선 미달 — 즉시 경보 대상. |
-
-**제안**: 응답에 두 필드 모두 노출 + 명명 정리:
-- `target_shortage_qty` (vs standard) — Dashboard Watchlist와 일치
-- `safety_shortage_qty` (vs safety_stock) — 안전 재고 별도 경보
-
-기존 `shortage_qty` 키는 ambiguous하므로 **두 키로 분리**가 명확합니다. backend 결정 따름.
-
-> 만약 backend가 한 키만 노출 가능하다면, Dashboard 합의(`standard_qty - current_qty`)와 통일하는 게 일관성 우선이고, 안전 재고 미달은 frontend에서 `safety_stock - current_qty`로 derive 가능.
+> 즉 §1.1 현재 응답을 그대로 두고, 명명 분리 / 의미 layer 정리는 06 Alert Settings 작업 진입 시점으로 이연.
 
 ### 3.3 단건 SKU 상세 조회 — `GET /inventory/stock/{sku_id}` 신설
 
-02-2 SKU Detail용. 두 가지 옵션 중 선택:
+#### 왜 신설이 필요한가
 
-**(옵션 A — 권장)**: 별도 path
-```
-GET /inventory/stock/{sku_id}
+**현재 상태**: `GET /inventory/stock`에 `sku_id` 필터 없음 ([inventory.py:24-38](../../../../backend/app/api/v1/inventory.py#L24)). 단건 조회 경로가 없음.
+
+**Frontend 사용처**:
+- 02-2 SKU Detail 페이지 진입 시 헤더 + 현재 상태 영역
+- Dashboard Top 5 row → SKU Detail 이동 시 바로 해당 SKU 단건 조회
+- 검색 결과에서 단일 SKU 클릭 시 상세 진입
+
+**대안 비교**:
+
+| 방식 | 단점 |
+|---|---|
+| 전체 목록 받아 client-side filter | 페이지네이션 너머의 SKU 못 찾음. 비효율 (N개 받아 1개 사용) |
+| `GET /inventory/stock?sku_id=...` 필터 옵션 | 응답 schema가 list 또는 single object로 ambiguous |
+| ✅ **`GET /inventory/stock/{sku_id}`** 별도 path | RESTful 관습 일치, 응답 schema 단건 object로 명확, 추가 필드(category 등) 분리 깔끔 |
+
+**Backend 작업 분량 (참고)**:
+
+```python
+# inventory.py에 함수 추가 (5~10줄)
+@router.get("/stock/{sku_id}", response_model=SuccessResponse)
+async def get_stock_detail(
+    sku_id: str,
+    user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(db, session).get_stock_detail(
+        site_id=user["site_id"], sku_id=sku_id,
+    )
+    return SuccessResponse(data=data)
+
+# inventory_service.py에 메서드 추가
+# (기존 get_stock 로직 일부 재활용 + SKU 메타 추가)
 ```
 
-**(옵션 B)**: 기존 list endpoint에 단건 필터 허용
-```
-GET /inventory/stock?sku_id=sku-001
-```
-
-옵션 A가 RESTful 관습에 맞고 응답 schema도 list와 분리할 수 있어서 권장.
+**총 부담**: 약 30-60줄 추가, 1-2시간. 기존 endpoint 수정 없이 **추가만**.
 
 응답 schema (3.2의 row 필드 + 다음 추가):
 
@@ -302,15 +344,21 @@ GET /inventory/stock?sku_id=sku-001
 
 > **이 섹션은 backend dev이 회신하시면 frontend가 갱신합니다.** Dashboard 합의서 §1 "합의 결과 (요청 → 결과)" 패턴.
 
+### 5.1 02 SKU 페이지군 합의 결과
+
 | 항목 | 요청 | 결과 |
 |---|---|---|
 | 3.1 search/status/sort query 파라미터 추가 | — | ⏳ |
 | 3.2 명명 통일 (`sku_name`→`display_name`, `capacity`→`standard_qty`) | — | ⏳ |
 | 3.2 응답 추가 필드 (`stock_status`, `capacity_rate`, `zone_name`, `section_id/name`) | — | ⏳ |
-| 3.2.1 `shortage_qty` 의미 분리 (`target_*` / `safety_*`) | — | ⏳ |
-| 3.3 단건 SKU 상세 endpoint | — | ⏳ |
-| 3.4 POST /refill-requests | — | ⏳ |
-| 3.5 GET /refill-requests | — | ⏳ |
+| 3.2.1 `shortage_qty` 처리 — 본 단계엔 변경 없음. Post-MVP / Alert Settings 작업 시점에 재검토 | — | (이연) |
+| 3.3 단건 SKU 상세 endpoint (`GET /inventory/stock/{sku_id}` 신설) | — | ⏳ |
+| 3.4 POST /refill-requests 신설 | — | ⏳ |
+| 3.5 GET /refill-requests (후순위) | — | ⏳ |
+
+### 5.2 03 Zone 페이지군 합의 결과
+
+> 03 Zone 작업 진입 시점에 §4 Zone 요청 작성 후 본 §5.2에 항목 누적.
 
 ---
 
