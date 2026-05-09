@@ -20,6 +20,7 @@
 | 014 | Device Control API 딜레이 정책 | Section 단위 타이머, 기본 5초, 재진입 시 HOME 복귀 |
 | 015 | 플로터-Section N:M 매핑 | plotters + plotter_sections 테이블, Rack 미도입 |
 | 016 | Device Control API 설계 | 엔드포인트 5개, AI추론/분석서버 호출 주체 분리, Mock 레이어 |
+| 017 | 저신뢰도 슬롯 처리 정책 | scan_logs 기록 후 스킵, pendingReview 미사용 |
 
 ## 핵심 정책 결정
 
@@ -128,6 +129,13 @@ Rack 레이어 미도입 — plotters 매핑으로 대체
 딜레이 로직은 내부 비즈니스 로직 (ADR-014)
 Mock 레이어 인터페이스 추상화 (MQTT/Jetson/분석서버)
 S3 이미지/영상 저장: 미확정 (추후 추가 가능)
+```
+
+### 저신뢰도 슬롯 처리
+```
+confidence 80% 미만 → scan_logs 기록 + delta 계산 제외
+before 값 유지, 다음 스캔에서 자연스럽게 덮어씌워짐
+pendingReview 큐 미사용 (운영 복잡도/재고 오염 방지)
 ```
 
 ## 거부된 요청
