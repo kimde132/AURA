@@ -77,7 +77,7 @@
 | `GET /inventory/batches` | 02-2, 04 | `inventoryApi.fetchBatches` | `N1`, `N2` | 🟢 |
 | `GET /inventory/events` | 02-2, 03-3 | `inventoryApi.fetchEvents` | `N1` | 🟢 |
 | `POST /inventory/manual` | 02-2 (MVP) | `inventoryApi.adjustStock` | `N1` | 🟢 |
-| `POST /inventory/inbound` | 02-2 신규 입고 등록 (MVP 직접 입력) | `inventoryApi.registerInbound` | `N1` | 🟢 |
+| `POST /inventory/inbound` | 신규 입고 등록 (Post-MVP 후보, MVP는 02-1 SKU List 버튼 위치만) | `inventoryApi.registerInbound` | `P2` | 프론트 입력 흐름 미확정 |
 | **(부재) `POST /refill-requests`** | 02-3 | `inventoryApi.requestRefill` | – | 🔴 백엔드에 추가 요청 |
 | **(부재) `GET /refill-requests`** | 07 Field Requests | `operationalStatsApi.fetchFieldRequests` | – | 🔴 백엔드에 추가 요청 |
 

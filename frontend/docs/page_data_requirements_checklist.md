@@ -60,7 +60,7 @@ Capacity 현황 = 현재 재고 - Standard Qty                → F-009 컬럼 (
 
 MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상태**에서 시작한다고 가정합니다. 이 가정 위에서 시스템은 baseline에서의 **변화량(입고/출고)** 파악을 우선 목표로 합니다.
 
-> **2026-05-08 정합성 갱신**: `docs/03_기능_명세.md` 최신 본문 기준으로 F-014의 **입고 등록은 MVP 직접 입력 기능**입니다. 기존 frontend 문서의 "MVP placeholder / Post-MVP 실 구현" 가정은 최신 03번 명세와 불일치하므로 본 문서와 page data requirements에 MVP 입력 흐름으로 반영합니다.
+> **2026-05-08 Track 1 재결정**: F-014의 직접 입력 취지는 유지하되, 프론트 MVP 레이아웃에서는 **02-1 SKU List 상단 `신규 입고` 버튼 위치만 확정**합니다. 실제 입력 폼, 저장 API, barcode/batch/expiry/qty 방식은 Post-MVP 또는 별도 확인 요청으로 관리합니다.
 
 | 항목 | MVP 가정 / 처리 방식 |
 |---|---|
@@ -68,11 +68,11 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | 변화량 파악 | **MVP의 핵심 목표** — 카메라 + 분석 서버로 입출고 자동 감지하여 baseline 대비 변화 추적 |
 | Capacity (적정 보유 수량) | 관리자가 SKU별 설정 (가상 데이터 가능) |
 | 안전 재고 | 관리자가 SKU별 설정 |
-| 신규 입고 등록 (F-014 입고 등록 부분) | **MVP**. 후면 입고 자동 인식이 불가하므로 입고 담당자가 SKU·유통기한·수량·슬롯/위치 정보를 직접 입력. 신규 배치 생성 또는 동일 유통기한 배치 수량 합산, F-019 로그, F-009 즉시 갱신 |
+| 신규 입고 등록 (F-014 입고 등록 부분) | **MVP 버튼 위치만**. 02-1 SKU List 상단에 `신규 입고` 진입 버튼 배치. 입고 입력 필드/저장 방식/API/일괄 입력 UI는 Post-MVP에서 결정 |
 | 수동 재고 보정 (F-014 보정 부분) | **MVP**. AI 오인식 / baseline 차이 발생 시 SKU 수량을 직접 수정. 이력은 F-019에 기록 |
 | 전수조사 주기 | 3개월(시스템 도입 환경 기준 6개월에서 단축 효과 측정) |
 
-> 따라서 v2 화면 카탈로그(00–11)는 12개를 유지합니다. 별도 02-4 Inbound Registration 페이지는 **현재 만들지 않고**, F-014의 입고 등록 기능은 02-2 SKU Detail의 "신규 입고" 버튼에서 MVP 입력 모달/패널로 진입하는 방식으로 우선 반영합니다.
+> 따라서 v2 화면 카탈로그(00–11)는 12개를 유지합니다. 별도 02-4 Inbound Registration 페이지는 **현재 만들지 않고**, F-014는 02-1 SKU List 상단 `신규 입고` 버튼 위치만 MVP에 반영합니다.
 
 ## 0.3 원본 명세 정합성 주의
 
@@ -80,7 +80,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 
 본 문서의 반영 원칙:
 
-- 충돌이 없는 F-014 본문은 최신 03번 명세 기준으로 반영합니다 (입고 등록 = MVP 직접 입력).
+- F-014 본문에는 직접 입력 취지가 있으나, Track 1 프론트 레이아웃에서는 MVP 버튼 위치만 반영하고 실제 입력 흐름은 Post-MVP로 보류합니다.
 - F-033~F-040은 `pending_design_decisions.md` §3.20의 Grafana 위임 결정과 기존 frontend v2 구조를 기준으로 임시 매핑을 유지합니다.
 - 원본 03번 명세의 충돌 해소 후 F-033~F-040 번호와 MVP/Post-MVP 범위를 재검수해야 합니다.
 
@@ -157,7 +157,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | F-012 | 재고 변화 이력 조회 (최대 3개월) | 운영, 현장 | MVP | 02-2 SKU Detail Stock Trend chart | data_spec §6 | 반영 | 일/주/월 단위 필터, 발주 비교 평가 지표 |
 | F-013 | 재고 부족 경고 알림 (안전 재고 기준) | 운영, 현장 | MVP | 05 Alert List (`stock_shortage`), 01 Dashboard Stock Watchlist | metric_definitions §6, wireframe_data_spec §10 | 반영 | 재고 상태 임계값은 `metric_definitions.md` 기준(`warning` 20~70%, `watch` 70~95%, `critical` 20% 미만). `priority=critical`은 업무 긴급도 |
 | F-014 (보정) | 수동 재고 보정 | 운영, 현장 | **MVP** | 02-2 SKU Detail 수동 보정 입력 | wireframe_data_spec §7 | 부분 반영 | 보정 UI 입력란 + 감사 이력 표기 (`eventType: manual_correction`, F-019 연계) |
-| F-014 (입고) | 신규 입고 등록 | 운영, 현장 | **MVP** | 02-2 SKU Detail "신규 입고" 버튼 → 입고 등록 모달/패널 | docs/03_기능_명세.md F-014, page_data_req §5 | **구조 변경 / 추가 필요** | 최신 03번 기준 MVP 직접 입력. 입력 필드(SKU·유통기한·입고 수량·슬롯/위치), 신규 배치 생성 또는 동일 유통기한 배치 합산, F-019 로그, F-009 즉시 갱신 필요. 수동 입력 직후 즉시 재촬영은 하지 않고 H-003 정기 순찰(Post-MVP)로 정합성 검증 |
+| F-014 (입고) | 신규 입고 등록 | 운영, 현장 | **MVP 버튼 위치만** | 02-1 SKU List 상단 `신규 입고` 버튼 | pending §2.18, page_data_req §5 | **Track 1 결정 반영** | 실제 입력 필드(SKU·유통기한·입고 수량·슬롯/위치), 신규 배치 생성/합산, 저장 API, F-019 로그, F-009 즉시 갱신은 Post-MVP 또는 별도 확인 요청 |
 
 ### 3.3 운영 인텔리전스 (F-015 ~ F-024) — MVP 6 + Post-MVP 4
 
@@ -283,22 +283,22 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | `page_data_requirements.md` §1 공통 필드: `capacityQty`, `safetyStockQty`, `belowSafetyStock`, `aboveCapacity` 명시 |
 | `page_data_requirements.md` SKU API에 두 필드 분리 추가 |
 
-### 5.3 입고 등록 (F-014 입고 부분) — **MVP 직접 입력**
+### 5.3 입고 등록 (F-014 입고 부분) — **MVP 버튼 위치만**
 
-플로터는 선반 정면만 촬영 가능 → 후면 입고 자동 인식 불가 → 담당자 직접 입력이 필요. 최신 `docs/03_기능_명세.md` F-014는 이 직접 입력 흐름을 **MVP 기능**으로 정의한다.
+플로터는 선반 정면만 촬영 가능하므로 후면 입고 자동 인식은 어렵습니다. 다만 Track 1 프론트 레이아웃에서는 실제 입력 폼을 MVP에 확정하지 않고, SKU List에서 입고 흐름으로 들어갈 버튼 위치만 둡니다.
 
 | 단계 | 처리 |
 |---|---|
-| MVP | 02-2 SKU Detail "신규 입고" 버튼에서 입고 등록 모달/패널 진입. SKU·유통기한·입고 수량·슬롯/위치 입력. 저장 시 신규 배치 생성 또는 동일 유통기한 배치 수량 합산, F-019 이벤트 로그 기록, F-009 재고 현황 즉시 갱신 |
-| MVP 검증 정책 | 수동 입력 직후 즉시 플로터 재촬영은 하지 않음. Backend API → Device Control API 역방향 호출과 후면 입고 특성 때문에 즉시 검증 효과가 제한적 |
-| Post-MVP | 정기 순찰(H-003)로 수동 입력값 정합성 검증. 별도 페이지/탭/모달 확장, 승인 흐름, 스캐너/모바일 연동 여부 재결정 |
+| MVP | 02-1 SKU List 상단 액션 영역에 `신규 입고` 버튼 위치만 배치 |
+| MVP 검증 정책 | 실제 저장 흐름이 없으므로 별도 검증 UI 없음 |
+| Post-MVP | 입력 폼/모달/페이지, barcode only vs batch id + expiration date + qty, 일괄 입력, 승인 흐름, 저장 API, F-019 로그, F-009 갱신 방식 재결정 |
 | Post-MVP 확장 | 바코드 스캐너 / 모바일 연동으로 배치 자동 등록 (`docs/03_기능_명세.md` F-014 Post-MVP 아이디어) |
 
 | 잔여 결정 / 추적 (`pending §2.18`) |
 |---|
-| MVP 입력 UI 형태 — 02-2 SKU Detail 헤더 액션 영역의 "신규 입고" 버튼에서 모달/패널로 진입하는 안을 우선 반영 |
-| 슬롯/위치 입력을 `slot_id`로 직접 받을지, Zone/Section + 위치 메모로 받을지 백엔드 모델과 합의 필요 |
-| Post-MVP에서 별도 페이지 vs SKU Detail 탭 vs 모달 확장 여부 재결정 |
+| MVP 버튼 위치 — 02-1 SKU List 상단 액션 영역 |
+| 입력 필드와 저장 API는 Post-MVP에서 별도 결정 |
+| Post-MVP에서 별도 페이지 vs SKU List 모달/패널 확장 여부 재결정 |
 
 ### 5.4 분석 서버 응답 schema (F-028) — 2026-05-06 SSAFY 연동 PDF로 확정
 
@@ -372,7 +372,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | F-ID 동기화 | 03번 기준 F-001~F-043 + NF-001~NF-018 매핑 완료 (이번 갱신) | 명세 변경 시 본 문서 우선 갱신 |
 | Slot ↔ Batch 데이터 모델 | 화면 시각화 단위 = Section (변경 없음). Slot은 백엔드 전용 / Batch는 화면 일부 노출 | `page_data_requirements.md` Validity Row와 SKU Detail에 `batchId` 추가. `slotId`는 백엔드 매핑용 필드로 `page_data_requirements.md` Section 데이터 그룹 또는 분석 서버 응답 섹션에만 추가. 화면에 Slot은 도입하지 않음 |
 | Capacity ↔ Safety Stock 분리 | `Standard Qty` / `Capacity Standard` 기준으로 1차 정리 | 06 Alert Settings 입력 필드와 Mock 필드 최종 구현 시 재검수 |
-| F-014 입고 등록 화면 | 기존 frontend 문서는 **MVP placeholder / Post-MVP 실 구현**으로 되어 있었으나, 최신 03번 명세는 **MVP 직접 입력** | 02-2 SKU Detail에 "신규 입고" 버튼 + 입고 등록 모달/패널. SKU·유통기한·수량·슬롯/위치 입력, F-019 로그, F-009 즉시 갱신. v2 카탈로그 12개 유지 (별도 페이지 추가 안 함) |
+| F-014 입고 등록 화면 | Track 1 프론트 레이아웃 기준 **MVP 버튼 위치만 확정** | 02-1 SKU List 상단 `신규 입고` 버튼. 실제 입력 폼/저장/API/별도 페이지는 Post-MVP |
 | 분석 서버 SSAFY 추가 필드 | 보류 상태 | 기업측 협의 결과 추적 (`pending §2.10` 갱신) |
 | 차트 라이브러리 | 02 명세=D3.js, 프론트 결정=Chart.js | 양측 합의 (`pending §2.19`) |
 | MongoDB Change Stream + Socket.io | 02 아키텍처 명시, 프론트 Phase 6 예정 | architecture_plan §16 Phase 6 실행 |

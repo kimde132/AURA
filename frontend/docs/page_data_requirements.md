@@ -30,7 +30,7 @@ Mock / 백엔드 합의 시점에 참고할 엔드포인트 후보 테이블. �
 |---|---|---|
 | 00 Auth | 로그인, 관리자 비밀번호 재설정 요청 | `POST /auth/login`, `POST /auth/password-reset-requests` |
 | 01 Dashboard | 운영 상태 요약, drill-down 진입 | frontend `dashboardApi.fetchSummary()` 합성 (`/dashboard/inbound`, `/dashboard/outbound`, `/dashboard/validity`, `/dashboard/capacity`, `/dashboard/top-items`, `/dashboard/validity-list`) |
-| 02 Inventory SKU | SKU 목록 / 상세 / 보충 요청 / 입고 등록 | `GET /inventory/stock`, `GET /inventory/batches`, `GET /inventory/events`, `POST /refill-requests`, `POST /inventory/inbound` |
+| 02 Inventory SKU | SKU 목록 / 상세 / 보충 요청 / 신규 입고 진입점 | `GET /inventory/stock`, `GET /inventory/batches`, `GET /inventory/events`, `POST /refill-requests` (Post-MVP 후보: `POST /inventory/inbound`) |
 | 03 Zone / Section | Zone / Section 공간 상태 | `GET /inventory/zones`, `GET /inventory/zones/{zoneId}`, `GET /inventory/sections/{sectionId}` |
 | 04 Validity Tracking | Lot/Batch 기반 유통기한 / FEFO | `GET /validity/items`, `GET /validity/items/{validityItemId}` |
 | 05 Alert List | 조치 필요 알림 조회 / 처리 | `GET /alerts`, `PATCH /alerts/{alertId}` |
@@ -148,11 +148,12 @@ topAttentionList 정렬 (MVP):
 
 | 그룹 | 필드 | 설명 |
 |---|---|---|
-| 조회 조건 | `scope`, `warehouseIds`, `zoneIds`, `searchQuery`, `statusFilter`, `sortKey`, `sortOrder`, `page`, `pageSize` | 권한별 조회, 검색, 정렬, 페이지네이션 (기본 pageSize 10). SKU List 기본 필터는 `stockStatus`, `zoneIds`, `category`, `searchQuery` 중심이며 `sectionId`는 상세 위치/Zone drill-down에서 사용. **기본 정렬은 `capacityRate` 작은순(asc)** — 위험도 높은 SKU 우선. 95%에 가까운 warning 항목은 자연스럽게 뒤로 밀려 운영 부담 분산 |
+| 조회 조건 | `scope`, `warehouseIds`, `zoneIds`, `searchQuery`, `statusFilter`, `sortKey`, `sortOrder`, `page`, `pageSize` | 권한별 조회, 검색, 정렬, 페이지네이션 (기본 pageSize 10). SKU List toolbar의 MVP 필터는 `searchQuery`, `statusFilter`만 노출. Zone/Section은 TopBar Scope와 Location 컬럼에서 확인하고, SKU List 내부 Zone 필터는 두지 않음. **기본 정렬은 `capacityRate` 작은순(asc)** — 위험도 높은 SKU 우선. MVP sortKey 후보는 `capacityRate`, `skuId`, `currentQty` |
 | Pagination | `totalCount`, `page`, `pageSize` | 페이지 처리 |
-| SKU Row | `skuId`, `displayName`, `currentQty`, `locationLabel`, `status` | 목록 row |
+| SKU Row | `skuId`, `displayName`, `currentQty`, `capacityRate`, `locationLabel`, `status` | 목록 row. Qty는 `247`처럼 현재 수량 숫자만 표시하고, Status는 badge만 표시. 부족량/최근 변경 판단은 목록에 직접 노출하지 않고 Capacity Rate와 Detail에서 보조 |
 | 위치 요약 | `skuId`, `zoneId`, `zoneName`, `sectionId`, `sectionName` | 표시용 위치 |
-| Selection | `selectedSkuIds[]`, `disabledReason` | 보충 요청 활성화 기준. 다중 SKU 선택 가능, 서로 다른 Zone / Section의 SKU도 하나의 Request Refill 요청으로 전송 가능. **`status = overstock`인 SKU는 선택 불가 / Request Refill 비활성화** (`metric_definitions.md` §6). disabled 안내는 필요 시 tooltip 수준으로만 표시 |
+| Selection | `selectedSkuIds[]`, `disabledReason` | 보충 요청 활성화 기준. 다중 SKU 선택 가능, 서로 다른 Zone / Section의 SKU도 하나의 Request Refill 요청으로 전송 가능. **`status = overstock`인 SKU는 선택 불가 / Request Refill 비활성화** (`metric_definitions.md` §6). `disabledReason`은 내부 규칙/테스트용이며 화면에는 별도 문구나 tooltip을 노출하지 않음 |
+| Inbound Entry | `scope` | MVP에서는 SKU List 상단 `신규 입고` 버튼 위치만 제공. 실제 입력 필드/저장 방식은 Post-MVP |
 
 #### row 예시
 
@@ -161,6 +162,7 @@ topAttentionList 정렬 (MVP):
   "skuId": "SKU-001",
   "displayName": "Aspirin 500mg",
   "currentQty": 118,
+  "capacityRate": 0.79,
   "locationLabel": "A Zone / Sec-1",
   "status": "warning"
 }
@@ -168,16 +170,31 @@ topAttentionList 정렬 (MVP):
 
 ### 02-2 SKU Detail
 
+> 2026-05-09 Track 1 확정: SKU Detail은 위험도 중심 헤더, 7/30일 Stock Trend, 의미 있는 Recent Stock Events, Top 3 Validity Summary를 사용합니다. `lastUpdatedAt`은 단일 판단값으로 강조하지 않고, 화면 표시용 `lastScanLabel`/`lastScanAt` 또는 수신 시각 기반 indicator로 취급합니다.
+
+#### 02-2 확정 표시/가공 규칙
+
+| 항목 | 필드 / 파생값 | 규칙 |
+|---|---|---|
+| Hero emphasis | `stockStatus`, `capacityRate`, `currentQty`, `standardQty` | Status badge와 Capacity Rate를 1차 강조. Current/Standard는 `118 / 150`처럼 묶어서 보조 표시 |
+| Location | `warehouseName`, `zoneName`, `sectionName`, `locationLabel` | 별도 KPI 카드가 아니라 hero header metadata chip/block으로 표시 |
+| Last Scan indicator | `lastScanAt`, `lastEventAt`, `receivedAt`, `lastScanLabel` | DB `updatedAt` 단일값을 그대로 강조하지 않음. API fetch/socket.io push 수신 시각 또는 마지막 scan/event 시각 기반 표시값 |
+| Stock Trend | `period=7d|30d`, `qtySeries[]`, `standardQty` | Chart.js line chart. Current Qty line + Standard Qty dotted threshold line. MVP는 7일/30일 toggle만 제공 |
+| Recent Stock Events | `eventId`, `eventType`, `occurredAt`, `qtyDelta`, `resultQty`, `snapshotUrl`, `motionResult`, `detectedAction`, `confidence` | 최근 5~10건. inbound/outbound/manual_correction/refill_request 중심. 수량 변동 없는 정기 scan은 timeline에서 제외하고 Last Scan indicator로 처리 |
+| Event Detail | `snapshotUrl`, `beforeQty`, `afterQty`, `motionLabel`, `motionDescription`, `actorLabel` | event row click 시 근거 사진 1장 + 간단한 motion 설명 + 재고 변화 요약을 보는 상세 modal/panel. 정밀 motion 분석 원시값은 MVP 화면 범위에서 제외 |
+| Validity Summary | `nearestExpiryDate`, `validityItems[0..2]`, `skuId` | 임박한 Lot/Batch Top 3만 표시. View All 클릭 시 04 Validity Tracking으로 `skuId` 필터 적용 이동 |
+| Detail Refill | `skuId`, `stockStatus`, `standardQty`, `currentQty` | 단일 SKU도 02-3 공통 modal 사용. `overstock`이면 Request Refill disabled |
+
 | 그룹 | 필드 | 설명 |
 |---|---|---|
 | SKU 기본 | `skuId`, `displayName`, `category`, `supplier`, `uom` | 상품 메타 |
 | 현재 상태 | `currentQty`, `standardQty` (내부 `baselineQty`), `shortageQty`, `stockStatus`, `actionLabel`, `lastUpdatedAt` | Standard Qty 대비 |
 | 위치 | `warehouseId`, `zoneId`, `zoneName`, `sectionId`, `sectionName`, `locationLabel` | SKU 배치 위치 |
-| Stock Trend | `period`, `qtySeries[]` (`date`, `qty`, `inboundQty`, `outboundQty`) | 수량 변화 |
-| Recent Stock Events | `eventId`, `eventType`, `occurredAt`, `qtyDelta`, `resultQty`, `snapshotUrl`, `changedBy` | 최근 이벤트 |
+| Stock Trend | `period`, `qtySeries[]` (`date`, `qty`, `inboundQty`, `outboundQty`) | SKU List에서 제거한 최근 변화 판단을 상세에서 확인. 기간별 수량 변화 |
+| Recent Stock Events | `eventId`, `eventType`, `occurredAt`, `qtyDelta`, `resultQty`, `snapshotUrl`, `changedBy` | 최근 입고/출고/스캔/수동 보정 이벤트를 타입별로 구분 |
 | Validity Summary | `nearestExpiryDate`, `lotCount`, `d30Qty`, `d7Qty`, `validityItems[]` | Lot/Batch 기반 유통기한 요약 |
 | 관련 Alert | `alertId`, `alertType`, `severity`, `status` | SKU 관련 조치 필요 알림 |
-| 신규 입고 등록 (F-014) | `skuId`, `expiryDate`, `inboundQty`, `zoneId`, `sectionId`, `slotId 또는 locationMemo`, `registeredBy`, `registeredAt` | MVP 직접 입력. 신규 배치 생성 또는 동일 유통기한 배치 수량 합산 |
+| 신규 입고 진입점 (F-014) | `scope` | MVP는 SKU List 상단 버튼 위치만. 실제 입력 필드와 저장 방식은 Post-MVP |
 
 #### 예시
 
@@ -202,21 +219,45 @@ topAttentionList 정렬 (MVP):
 }
 ```
 
+#### 02-2 추가 데이터 규칙: per-SKU/per-Batch freshness
+
+| 항목 | 필드 / 파생값 | 규칙 |
+|---|---|---|
+| Page refresh time | `receivedAt`, `lastFetchedAt`, `socketReceivedAt` | 화면 전체가 언제 최신 응답/push를 받았는지 표시하는 보조 시각 |
+| SKU freshness | `skuLastEventAt`, `skuLastScanAt` | SKU Detail의 `Last Scan` / `Last Event` 우선 표시값. SKU별로 서로 다를 수 있음 |
+| Batch freshness | `batchUpdatedAt`, `batchLastEventAt` | Validity Summary 또는 batch detail에서만 사용. SKU 전체 freshness와 혼동하지 않음 |
+| Recent inline limit | `recentEventsLimit=5` | SKU Detail 본문에는 최근 5건만 기본 노출 |
+| Full event history | `eventType`, `dateFrom`, `dateTo`, `page`, `pageSize` | `View All Events` drawer/modal에서 오래된 로그까지 조회 |
+
+> API 비교 메모: `skuLastEventAt`, `skuLastScanAt`, `batchUpdatedAt`, `batchLastEventAt`은 백엔드가 제공하면 우선 사용합니다. 다만 MVP 필수 신규 필드로 확정하지는 않습니다. 현재 문서상 근거는 MongoDB `inventory.last_scanned_at`, `inventory.last_updated_at`, `inventory_events.created_at`, `scan_items.updated_at`, MySQL `image_assets.reference_id/s3_url/created_at`입니다. Batch 개별 최신 시각은 `batches[]` 안에 `registered_at`은 있으나 `batchUpdatedAt`은 명확하지 않으므로 API 비교 시 요청 여부를 별도 판단합니다.
+
 ### 02-3 Refill Request Modal
+
+> 2026-05-09 Track 1 확정: Request Refill modal은 스마트 제안 + 명시적 확인 방식입니다. SKU List 다중 선택과 SKU Detail 단일 SKU 진입을 같은 modal이 처리합니다.
+
+#### 02-3 확정 표시/가공 규칙
+
+| 항목 | 필드 / 파생값 | 규칙 |
+|---|---|---|
+| Entry sources | `selectedSkuIds[]`, `skuId` | SKU List 다중 선택과 SKU Detail 단일 진입을 같은 modal이 처리 |
+| Selected SKU row | `skuId`, `displayName`, `locationLabel`, `currentQty`, `standardQty`, `stockStatus` | 여러 SKU일 가능성이 높으므로 리스트업 형태로 표시 |
+| Suggested qty | `suggestedQty = max(standardQty - currentQty, 0)` | 요청 수량 기본값. 사용자 수정 가능 |
+| Submit result | `requestId`, `status` | 성공 시 toast가 아니라 확인형 overlay/dialog 표시. OK를 눌러 닫음 |
+| Disabled policy | `stockStatus === overstock` | overstock SKU는 요청 대상에서 제외. SKU Detail 버튼도 disabled |
 
 | 그룹 | 필드 | 설명 |
 |---|---|---|
 | Refill Request | `requestId`, `skuIds[]`, `requestedQty`, `reason`, `requestedBy`, `requestedAt`, `status` | 현장 → 운영 관리자 보충 요청 |
 
-### 02-4 Inbound Registration Modal (화면 번호는 별도 카탈로그로 추가하지 않음)
+### 02-4 Inbound Registration (Post-MVP 후보, MVP 미구현)
 
 | 그룹 | 필드 | 설명 |
 |---|---|---|
-| Inbound Registration Request | `skuId`, `expiryDate`, `inboundQty`, `warehouseId`, `zoneId`, `sectionId`, `slotId`, `locationMemo`, `registeredBy`, `reason` | F-014 MVP 직접 입력. `slotId` 직접 입력 여부는 백엔드 모델과 합의 필요 |
+| Inbound Registration Request | `skuId`, `expiryDate`, `inboundQty`, `warehouseId`, `zoneId`, `sectionId`, `slotId`, `locationMemo`, `registeredBy`, `reason` | Post-MVP 후보. 바코드만 입력할지, batchId + expiration date + qty를 받을지, 일괄 입력을 둘지 별도 결정 |
 | Inbound Registration Response | `inboundEventId`, `batchId`, `mergedBatchId`, `resultQty`, `eventType`, `occurredAt` | 신규 배치 생성 또는 동일 유통기한 배치 합산 결과. F-019 이벤트 로그와 연결 |
 | Validation | `skuRequired`, `expiryDateRequired`, `qtyMin`, `locationRequired`, `duplicateBatchPolicy` | 필수값 / 수량 / 동일 유통기한 배치 합산 정책 |
 
-> 02-2 SKU Detail의 "신규 입고" 버튼은 MVP에서 실제 입력 모달/패널을 엽니다. 저장 시 F-019 로그를 남기고 F-009 재고 현황을 즉시 갱신합니다. 수동 입력 직후 플로터 재촬영은 하지 않으며, 정합성 검증은 H-003 정기 순찰(Post-MVP)과 연결합니다 (`checklist §0.2`, `checklist §5.3`).
+> MVP에서는 02-1 SKU List 상단에 "신규 입고" 버튼 위치만 둡니다. 02-2 SKU Detail에서 SKU별로 하나씩 입력하는 방식은 우선 채택하지 않습니다. 실제 입력 필드, 바코드/배치/유통기한 방식, 일괄 입력 UI, 저장 후 이벤트 로그/재고 갱신 방식은 Post-MVP에서 결정합니다.
 
 ## 6. 03 Inventory - Zone / Section
 
@@ -514,7 +555,7 @@ UI에는 `Standard Qty`, `Capacity Standard`, `Safety Stock`, `Below standard`, 
 | 발주 API 연동 | MVP placeholder | Post-MVP 외부 발주 API 연동 시점 확정 |
 | 임시 비밀번호 발급 흐름 | 관리자 수동 처리 (MVP) | 이메일 자동 발송은 Post-MVP |
 | 재고 변화 실시간 푸시 | MongoDB Change Stream + Socket.io 명시 | architecture_plan §16 Phase 6 진입 시 활성화 |
-| F-014 입고 등록 | MVP 직접 입력 | SKU Detail에서 입고 등록 모달/패널 진입. `POST /inventory/inbound` 후보. `slotId` 직접 입력 방식은 백엔드와 합의 필요 (`pending §2.18`, `checklist §0.2`) |
+| F-014 입고 등록 | MVP 버튼 위치만 | 02-1 SKU List 상단 액션에 `신규 입고` 버튼만 배치. 실제 입력 폼, 저장 API(`POST /inventory/inbound` 후보), barcode/batch/expiry/qty 필드는 Post-MVP에서 별도 설계 (`pending §2.18`, `pending §3.18`) |
 
 ## 16. Post-MVP / 보류 후보 데이터
 

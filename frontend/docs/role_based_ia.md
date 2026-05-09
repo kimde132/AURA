@@ -126,7 +126,7 @@ AI / 시스템 모니터링 담당자
 │  │  ├─ 담당 창고 안에서 접근 가능한 Zone의 SKU 리스트
 │  │  ├─ SKU row 선택 후 02-2 SKU Detail 확인
 │  │  └─ 02-3 Refill Request Modal로 보충 / 발주 요청
-│  └─ 02-2 SKU Detail (Stock Trend, Recent Stock Events, Validity Summary, 신규 입고 등록)
+│  └─ 02-2 SKU Detail (Stock Trend, Recent Stock Events, Validity Summary)
 ├─ 03 Inventory - Zone / Section
 │  ├─ 03-1 Zone Overview - All Zones (할당 Scope만)
 │  ├─ 03-2 Zone Detail - Selected Zone

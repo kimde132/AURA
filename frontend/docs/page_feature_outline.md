@@ -158,13 +158,21 @@ Inventory SKU는 SKU 기준 재고 목록 화면입니다. Zone별 공간 구조
 - SKU ID 순서의 재고 리스트를 확인합니다.
 - 검색, status 필터, 정렬, 페이지네이션을 지원합니다(기본 pageSize 10).
 - 각 row에는 SKU ID, Product Name, Qty, Location, Status를 표시합니다.
-- row 클릭 → SKU Detail (02-2). checkbox 선택 → Request Refill 버튼 활성화 → Refill Request Modal (02-3).
+- row 클릭 → SKU Detail (02-2). checkbox 선택 → Request Refill 버튼 활성화 → Refill Request Modal (02-3). `신규 입고`는 SKU List 상단 액션 버튼으로 위치만 둡니다(MVP에서는 입력 폼 미정, Post-MVP 설계).
 - `Last Updated`와 `Actions` 컬럼은 목록에서 제거하고 SKU Detail에서 보여줍니다.
 
 ### 02-2 SKU Detail 주요 기능
 
+- 2026-05-09 Track 1 확정: SKU Detail은 `Status Badge`와 `Capacity Rate`를 가장 크게 강조하는 위험도 중심 헤더를 사용합니다. `Current Qty / Standard Qty`는 묶어서 보조 표시하고, `Location`은 hero header metadata chip/block으로 둡니다.
+- `Last Updated` 대신 `Last Scan` indicator를 둡니다. 이는 DB 단일 updatedAt을 그대로 보여주는 값이 아니라 API fetch/socket.io push 수신 시각과 최근 scan/event 시각을 기준으로 한 화면 표시값입니다.
+- Stock Trend는 Chart.js line chart + Standard Qty 기준선입니다. MVP는 7일/30일 toggle만 제공합니다.
+- Recent Stock Events는 모든 로그 테이블이 아니라 최근 5~10건의 유의미한 inbound/outbound/manual correction/refill request row/list입니다. row 클릭 시 상세 modal/panel로 진입하지만, MVP에서는 근거 사진 1장 + 간단한 motion 설명 + before/after qty 요약 정도만 제공합니다.
+- Validity Summary는 nearest expiry + 임박 Lot/Batch Top 3만 표시하고, 전체 확인은 `View All in Validity Tracking`으로 04 페이지에 `skuId` 필터를 걸어 이동합니다.
+- SKU Detail의 Request Refill은 02-3 공통 modal을 사용하며, `overstock`이면 disabled입니다. overstock disabled click feedback/toast는 Post-MVP 후보입니다.
+- 추가 확정: 화면 전체 updated 시각과 SKU/Batch별 최신 이벤트 시각은 분리합니다. SKU Detail 본문에는 Recent Stock Events 최근 5건만 노출하고, 오래된 로그는 `View All Events` drawer/modal에서 기간/type 필터와 pagination으로 조회합니다. Validity Summary는 빠른 경고용이며, 전체 Lot/Batch 판단은 04 Validity Tracking이 담당합니다.
+
 - SKU 헤더(SKU ID, Product Name, Location, Status), Request Refill 진입점.
-- `신규 입고` 진입점. MVP에서 SKU, 유통기한, 입고 수량, 위치를 직접 입력해 신규 배치 생성 또는 동일 유통기한 배치 합산을 처리합니다.
+- `신규 입고` 입력 폼은 SKU Detail에 두지 않습니다. MVP에서는 SKU List 상단 버튼 위치만 제공하고, 실제 입력 방식은 Post-MVP에서 결정합니다.
 - 요약 카드: Current Qty, Target 상태, Location, Last Updated.
 - Stock Trend chart (수량 변화 추이).
 - SKU Information (카테고리, 공급사, 단위 등 상품 메타).
@@ -172,6 +180,11 @@ Inventory SKU는 SKU 기준 재고 목록 화면입니다. Zone별 공간 구조
 - Validity Summary (`nearestExpiryDate`, `d30Qty`, `d7Qty`, Lot/Batch별 유통기한 요약 — 단일 만료일로 확정하지 않음).
 
 ### 02-3 Refill Request Modal
+
+- 2026-05-09 Track 1 확정: Request Refill은 스마트 제안 + 명시적 확인 방식입니다.
+- SKU List 다중 선택과 SKU Detail 단일 SKU 진입을 같은 modal이 처리합니다.
+- 각 SKU row에는 `Current Qty / Standard Qty`와 `Suggested Request Qty = max(Standard Qty - Current Qty, 0)`를 보여주며, 사용자는 요청 수량을 수정할 수 있습니다.
+- 제출 성공 시 toast가 아니라 확인형 overlay/dialog를 띄우고 OK를 눌러 닫습니다.
 
 - 선택 SKU 목록, 요청 수량, 사유, 제출.
 - MVP에서는 요청 생성/큐잉만 처리하고 실제 발주 API 호출은 후순위입니다.
@@ -184,7 +197,6 @@ SKU List
 ├─ row click → SKU Detail
 │  ├─ Stock Trend chart
 │  ├─ Recent Stock Events
-│  ├─ 신규 입고 → Inbound Registration Modal
 │  └─ 관련 Alert 후보
 └─ checkbox select → Request Refill 버튼 → Refill Request Modal
    └─ 운영 관리자 검토 큐로 전송
@@ -196,8 +208,8 @@ SKU List
 
 | 사용자 | 데이터 범위 | 주요 행동 |
 |---|---|---|
-| 현장 재고 관리자 | 담당 창고 안에서 접근 가능한 Zone의 SKU | SKU 확인, 수량 추이 확인, 보충/발주 요청, 신규 입고 등록 |
-| 재고 운영 관리자 | 여러 창고 또는 선택 창고/Zone의 SKU | 전체 SKU 확인, 요청 검토, 신규 입고 등록, 운영 판단 |
+| 현장 재고 관리자 | 담당 창고 안에서 접근 가능한 Zone의 SKU | SKU 확인, 수량 추이 확인, 보충/발주 요청, 신규 입고 진입점 확인 |
+| 재고 운영 관리자 | 여러 창고 또는 선택 창고/Zone의 SKU | 전체 SKU 확인, 요청 검토, 신규 입고 진입점 확인, 운영 판단 |
 
 SKU 소진 속도나 반복 부족 판단은 Inventory에서 결론을 내기보다 `07 Operational Stats`에서 다룹니다. Inventory는 SKU 목록과 개별 SKU 확인 화면에 가깝습니다.
 
@@ -208,6 +220,7 @@ Zone 화면은 SKU 수량 목록이 아니라 공간 기반 재고 상태와 현
 ### 03-1 Zone Overview - All Zones
 
 - 운영 관리자가 여러 Zone을 한 번에 비교하는 통합 보기.
+- TopBar ScopeSelector에서 Zone이 `All Zones`일 때만 표시. 특정 Zone이 선택되어 있으면 Inventory > Zone 진입 시 03-2 Zone Detail을 바로 표시.
 - Zone 카드: zoneName, sectionCount, status, belowStandardSkuCount, lowStockSectionCount.
 - Cross-Zone Stock Watchlist: 여러 Zone에 걸친 부족/확인 필요 항목.
 - Zone Risk Summary로 위험도 요약.

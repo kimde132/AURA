@@ -74,14 +74,17 @@
 ### 2.5 SKU List 페이지네이션 잔여
 
 - [x] MVP page size는 10 고정. 사용자가 20/50으로 변경하는 page size selector는 Post-MVP에서 재검토
-- [ ] 정렬 옵션 최종 확정. 기본 정렬은 `capacityRate asc` 유지. 보조 정렬 후보는 `capacityRate`, `currentQty`, `skuId` 중심으로 검토. `productName` 정렬은 다국어 표시명(en/ko)에 따라 순서가 달라질 수 있어 보류
+- [x] 정렬 옵션 최종 확정. 기본 정렬은 `capacityRate asc`. MVP 보조 정렬은 `skuId`, `currentQty`를 노출. `zone` 정렬과 `productName` 정렬은 Post-MVP에서 재검토
 
 ### 2.6 List 필터링 / 정렬 / 검색 기준
 
-- [x] SKU List 필터 기준 확정 — `stockStatus`, `zone`, `category`, 검색어 중심. `section`은 기본 필터에서 제외하고 Zone / Section drill-down 또는 위치 상세에서 사용
+- [x] SKU List 필터 기준 확정 — MVP toolbar는 `searchQuery`, `stockStatus`만 둔다. `stockStatus`는 dropdown. Zone/Section은 TopBar Scope와 Location 컬럼에서 확인하고, SKU List 내부 Zone 필터는 두지 않는다. `section`, `category` 필터는 MVP에서 제외
 - [x] Validity List 필터 기준 확정 — D-7, D-30, expired, zone, SKU. 필요 시 row 상세에서 section 확인
 - [x] Alert List 필터 기준 확정 — type, alertStatus, priority, location, createdAt
-- [x] 정렬 기준 1차 확정 — **SKU List 기본 정렬 = `capacityRate` 작은순(asc)** (위험도 높은 순: out_of_stock → critical → warning → watch → normal, overstock은 별도/후순위). 보조 정렬은 §2.5에서 최종 재검토 중이며 현재 후보는 `capacityRate`, `currentQty`, `skuId`. `productName`은 다국어 표시명 이슈로 보류, `updatedAt`은 목록 컬럼에서 제거되어 우선 제외. Alert List: `priority` + createdAt 우선
+- [x] 정렬 기준 확정 — **SKU List 기본 정렬 = `capacityRate` 작은순(asc)** (위험도 높은 순: out_of_stock → critical → warning → watch → normal, overstock은 별도/후순위). Sort UI의 MVP 옵션은 `capacityRate`, `skuId`, `currentQty`. `zone`, `productName`은 Post-MVP, `updatedAt`은 목록 컬럼에서 제거되어 제외. Alert List: `priority` + createdAt 우선
+- [x] SKU List 컬럼 1차 확정 — `checkbox`, `SKU ID`, `Product Name`, `Qty`, `Capacity Rate`, `Location`, `Status`. `Qty`는 현재 수량 숫자만 표시하고, `Status`는 badge만 표시. `Last Updated`와 row별 `Actions` 컬럼은 목록에서 제외하고 Detail에서 확인
+- [x] SKU List row interaction 1차 확정 — 전체 row click은 오클릭 가능성이 있어 사용하지 않음. `SKU ID` 또는 `Product Name`만 상세 링크로 사용하고 checkbox는 선택 전용
+- [x] SKU List 최근 변화 판단 위치 확정 — 목록에서는 `Last Updated`를 제거하고, SKU Detail의 `Stock Trend`와 `Recent Stock Events`에서 최근 입고/출고/스캔/수동 보정을 구분해 확인
 - [x] 검색 자동완성 범위 1차 확정 — SKU ID, product name, display name, location. MVP는 일반 API 검색으로 시작
 - [x] Elastic Search 도입 범위 / MVP 포함 여부 결정 — MVP 제외, Post-MVP 검색 품질 고도화 후보
 
@@ -97,13 +100,21 @@
   - 선택한 SKU가 있을 때만 `Request Refill` 활성화
   - 다중 SKU `Request Refill` 허용
   - 서로 다른 zone / section의 SKU도 하나의 요청으로 묶을 수 있음
-  - `overstock` SKU는 선택 불가. checkbox는 disabled로 표시하고, 필요 시 hover/focus tooltip 수준으로만 `Above standard - refill not available` 안내
-  - 요청 제출 성공 시 toast/notification으로 request success 상태를 표시
-- [ ] Validity List 선택박스 용도 확정
-  - 일괄 확인 처리 / 일괄 폐기·출고 요청 / FEFO 대상 선택 / 단순 선택 제거 중 택일
-- [ ] Alert List 선택박스 용도 확정
-  - 일괄 상태 변경 / 일괄 담당자 지정 / 일괄 완료 처리
-- [ ] 각 리스트의 선택박스가 없다면 제거할 화면 확정
+  - `overstock` SKU는 선택 불가. checkbox는 disabled로만 표시하고, 화면에 별도 설명 문구/tooltip을 노출하지 않음. 규칙은 metric/page rule 문서에만 둔다
+  - 요청 제출 성공 시 toast가 아니라 확인형 overlay/dialog로 request success 상태를 표시하고 사용자가 OK를 눌러 닫음
+- [x] Validity List 선택박스 제거
+  - MVP에는 Validity List bulk action이 없음
+  - 일괄 확인 / 일괄 폐기·출고 요청 / FEFO 대상 다중 선택을 제공하지 않으므로 checkbox를 두지 않음
+  - row click 또는 SKU/Lot 링크로 개별 상세 확인
+- [x] Alert List 선택박스 제거 / 개별 처리 확정
+  - MVP에서는 Alert를 checkbox로 다중 선택하지 않음
+  - 각 Alert는 row click 후 상세에서 개별 처리
+  - 완료 / 취소 / 처리중 전환은 근거 확인 후 alert 단위로 수행
+  - 제한적 bulk(`assign to me`, `mark as in_process`)는 Post-MVP 검토 후보일 뿐, 구현 예정으로 확정하지 않음
+- [x] 각 리스트의 선택박스 제거 화면 확정
+  - Inventory SKU List: checkbox 유지, multi-SKU Request Refill 용도
+  - Validity List: checkbox 제거
+  - Alert List: checkbox 제거
 
 권장 방향:
 
@@ -240,6 +251,7 @@
 ### 2.26 ScopeSelector 정식 구현 — scopeStore + 계층 의존성 (Phase 3+)
 
 > 2026-05-08 결정: Phase 2.C에서는 TopBar Scope breadcrumb 시각 + 각 레벨 독립 드롭다운 + "All XXX" 옵션 추가까지만. 정식 scopeStore + 계층 의존성은 Phase 3 (Dashboard end-to-end) 진입 시 도입.
+> 2026-05-08 Track 1 추가 결정: TopBar Scope는 전역 필터입니다. Dashboard, SKU List, Validity, Alert List, Zone 화면은 모두 동일한 selected scope를 적용합니다. Zone 화면은 선택된 Zone 값에 따라 라우팅됩니다. `Zone = All Zones`이면 03-1 Zone Overview를 표시하고, 특정 Zone이 선택되어 있으면 03-2 Zone Detail을 바로 표시합니다.
 
 **Phase 2.C 현재 구현**:
 - 모든 레벨 (customer / region / warehouse / zone)에서 옵션 2개 이상이면 chevron + 드롭다운 활성
@@ -255,6 +267,7 @@
 - [ ] **scope 변경 → URL 반영** — `?customer=C-1&warehouse=W-1` 같은 쿼리로 공유 가능한 URL. 새로고침 후에도 같은 scope 유지
 - [ ] **localStorage 마지막 scope 저장** — 사용자 재로그인 시 마지막 작업 scope 복원
 - [ ] **TopBar 모듈 local state → scopeStore 마이그레이션** — `currentSelection` 변수 제거, `scopeStore.subscribe`로 교체
+- [ ] **Zone route guard** — TopBar selected zone이 `All Zones`이면 03-1 Zone Overview, 특정 Zone이면 03-2 Zone Detail로 이동. Section 선택 시 03-3 Section Detail
 
 → Phase 3 Dashboard mock 구현 시 scopeStore가 첫 시점 사용처. 그때 정식 도입.
 
@@ -398,13 +411,14 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 
 처리 시점: P0/P1 작업 사이 여유 시간 또는 다음 doc 동기화 사이클에서 일괄 처리 (외부 의존성 없음, 5분 내 처리 가능).
 
-### 2.18 F-014 입고 등록 — MVP 입력 UI 잔여
+### 2.18 F-014 입고 등록 — MVP 버튼 위치 / Post-MVP 입력 UI
 
-> 2026-05-08: `docs/03_기능_명세.md` 최신 본문 기준 F-014 입고 등록은 MVP 직접 입력 기능입니다. 기존 "placeholder만 MVP" 결정은 폐기하고, 아래 항목을 MVP 입력 UI 잔여로 추적합니다.
+> 2026-05-08 Track 1 재결정: F-014 입고 등록은 MVP에서 실제 입력 폼을 확정하지 않고, **SKU List 상단 액션 버튼 위치만** 둡니다. 입고는 사용자가 직접 입력해 DB에 저장하는 성격이고 일괄 입력 가능성이 높으므로, SKU Detail에서 SKU별로 하나씩 입력하기보다 SKU List에서 진입하는 흐름을 우선합니다. 구체 입력 방식은 Post-MVP에서 별도 설계합니다.
 
-- [ ] MVP 입고 등록 화면 형태 확정 (현재 권장: 02-2 SKU Detail 헤더 버튼 → 모달/패널. 별도 02-4 페이지는 보류)
-- [ ] MVP 입력 필드 (SKU / 유통기한 / 수량 / `slot_id` 또는 위치 메모) UI 설계
-- [ ] MVP 신규 배치 생성 또는 동일 유통기한 배치 합산 처리 흐름
+- [x] MVP 버튼 위치: `02-1 SKU List` 상단 액션 영역에 `신규 입고` 버튼 배치
+- [x] 별도 02-4 페이지는 MVP에 추가하지 않음. 별도 페이지는 Post-MVP 후보
+- [ ] Post-MVP 입력 방식 결정: 바코드만 입력할지, batchId + expiryDate + qty를 입력할지, CSV/일괄 입력을 둘지
+- [ ] Post-MVP 신규 배치 생성 또는 동일 유통기한 배치 합산 처리 흐름
 - [ ] 저장 후 F-019 이벤트 로그와 F-009 재고 현황 즉시 갱신 방식
 - [ ] 수동 입력값 검증 방식: 즉시 재촬영은 하지 않고 H-003 정기 순찰(Post-MVP)과 연결
 - [ ] Post-MVP 바코드 스캐너 / 모바일 연동 (03번 명세 F-014 Post-MVP 아이디어)
@@ -685,13 +699,13 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 
 > 2026-05-08 `docs/03_기능_명세.md` 최신 본문 반영. 플로터 카메라는 선반 정면만 촬영 가능하여 후면 입고를 자동 인식할 수 없으므로, MVP에서 입고 담당자가 직접 입력하는 방식으로 처리한다.
 
-- [x] **MVP 범위: 직접 입력**. SKU, 유통기한, 입고 수량, 슬롯/위치 정보를 입력하고 신규 배치 생성 또는 동일 유통기한 배치 합산
-- [x] **MVP 진입 위치**: 02-2 SKU Detail 헤더 액션 영역 (Request Refill 버튼 옆)에 "신규 입고" 버튼 배치
-- [x] **v2 카탈로그 12개 유지** — 별도 페이지(02-4 Inbound Registration) 추가는 현재 보류. MVP는 SKU Detail 진입 모달/패널 우선
+- [x] **MVP 범위: 버튼 위치만**. 실제 입고 입력 폼/필드/저장 흐름은 Post-MVP에서 결정
+- [x] **MVP 진입 위치**: 02-1 SKU List 상단 액션 영역에 "신규 입고" 버튼 배치
+- [x] **v2 카탈로그 12개 유지** — 별도 페이지(02-4 Inbound Registration) 추가는 Post-MVP 후보. MVP는 버튼만 배치
 - [x] F-014 수동 보정도 MVP 범위로 유지 (02-2 SKU Detail 수동 보정 입력 + F-019 감사 이력)
 - [x] 수동 입력 직후 즉시 플로터 재촬영은 하지 않음. 정합성 검증은 H-003 정기 순찰(Post-MVP)과 연결
 
-참고: `docs/03_기능_명세.md`에는 병합 충돌 표식이 남아 있으나, F-014 본문은 충돌 없이 MVP 직접 입력으로 명시되어 있어 frontend 문서에 반영합니다.
+참고: `docs/03_기능_명세.md`에는 F-014 직접 입력 취지가 남아 있으나, Track 1 프론트 레이아웃에서는 MVP에 실제 입력 폼을 확정하지 않습니다. 현재 결정은 **SKU List 상단 버튼 위치만 MVP에 반영**하고, 입력 필드/저장 방식/API 연동은 Post-MVP 또는 별도 백엔드 확인 요청으로 관리하는 것입니다.
 
 ### 3.19 재고 용어 / 상태 / 검색 기준 1차 정리 (2026-05-06)
 
@@ -713,6 +727,24 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] 반영 문서: `metric_definitions.md`, `page_data_requirements.md`, `page_data_requirements_checklist.md`, `재고 관리 용어.md`
 
 ---
+
+### 3.20 SKU Detail / Request Refill 정책 확정 (2026-05-09)
+
+- [x] SKU Detail header는 Option B로 확정. `Status Badge`와 `Capacity Rate`를 가장 크게 강조하고, `Current Qty / Standard Qty`는 묶어서 표시한다.
+- [x] `Location`은 동일 크기 KPI 카드가 아니라 hero header 안의 chip/metadata block으로 배치한다.
+- [x] `Last Updated`는 DB 단일 `updatedAt`을 그대로 강조하지 않는다. API fetch/socket.io push 수신 시각 및 최근 scan/event 시각 기반 `Last Scan` indicator로 표시한다.
+- [x] `Stock Trend`는 Chart.js line chart로 구현한다. MVP는 7일/30일 toggle만 제공하고, `Standard Qty` 기준선을 dotted threshold line으로 표시한다. MVP 구현은 annotation plugin보다 두 번째 dataset 방식 우선.
+- [x] `Recent Stock Events`는 모든 로그 테이블이 아니라 최근 5~10건의 유의미한 inbound/outbound/manual correction/refill request row/list로 구성한다. 수량 변동 없는 정기 scan은 제외하고 Last Scan indicator로 처리한다.
+- [x] SKU Detail 본문에는 Recent Stock Events 최근 5건만 기본 노출한다. 오래된 로그는 `View All Events` drawer/modal에서 기간 필터, event type 필터, pagination으로 조회한다.
+- [x] 화면 전체 updated 시각과 SKU/Batch별 최신 이벤트 시각을 분리한다. 화면 전체 시각은 API/socket 수신 시각이고, SKU Detail의 Last Scan/Last Event는 해당 SKU 또는 Batch에 연결된 마지막 event/scan 시각이다.
+- [x] 백엔드가 `skuLastEventAt`, `skuLastScanAt`, `batchUpdatedAt`, `batchLastEventAt`을 제공하면 우선 사용하되, MVP 필수 신규 필드로 확정하지는 않는다. 현재 문서상 `inventory.last_scanned_at`, `inventory.last_updated_at`, `inventory_events.created_at`, `scan_items.updated_at`은 확인되며, batch 개별 updated 시각은 명확하지 않아 API 비교 시 요청 여부를 판단한다.
+- [x] Event row click 시 상세 modal/panel로 진입한다. 단, MVP에서는 정밀 motion 분석 검증 화면으로 키우지 않고 근거 사진 1장 + 간단한 motion label/description + before/after qty 요약만 제공한다. confidence / detected action 원시값 / 상세 motion log는 Post-MVP 또는 AI Monitoring/운영 로그 영역 후보로 둔다.
+- [x] `Validity Summary`는 nearest expiry + 임박 Lot/Batch Top 3만 표시한다. `View All in Validity Tracking` 클릭 시 04 Validity Tracking으로 이동하며 `skuId` 필터를 자동 적용한다.
+- [x] Validity Summary의 목적은 재고 판단 화면에서 만료 위험을 빠르게 경고하는 것이다. 전체 Lot/Batch 유통기한과 수량 분석은 04 Validity Tracking이 담당한다.
+- [x] SKU Detail의 `Request Refill`은 02-3 공통 modal을 사용한다. `stockStatus === overstock`이면 disabled. disabled click feedback/toast는 Post-MVP 후보.
+- [x] `02-3 Request Refill`은 스마트 제안 + 명시적 확인 방식으로 확정. `Suggested Request Qty = max(Standard Qty - Current Qty, 0)`를 기본값으로 제안하고 수정 가능하게 한다.
+- [x] SKU List 다중 선택과 SKU Detail 단일 SKU 진입을 같은 modal이 처리한다.
+- [x] Request Refill 제출 성공은 toast가 아니라 확인형 overlay/dialog로 표시하고 OK를 눌러 닫는다.
 
 ## 4. 문서 반영 위치 (요약 표)
 

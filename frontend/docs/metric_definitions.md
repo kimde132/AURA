@@ -244,7 +244,7 @@ Capacity 기반 알림은 재고 운영 화면에서 관리자가 확인해야 �
 MVP에서는 **별도 Alert를 생성하지 않고** 다음 두 가지로 처리합니다:
 
 1. **시각 표시**: SKU List / SKU Detail에 `Above standard +N` 배지 + Orange 색상. **Dashboard Stock Watchlist 카드에는 overstock 카운트 표시 X** (alert로 들어가야 확인)
-2. **Request Refill 버튼 비활성화**: SKU의 `stockStatus = overstock`이면 Refill 요청을 막아 **운영자의 잘못된 보충 요청을 차단**
+2. **Request Refill 버튼 비활성화**: SKU의 `stockStatus = overstock`이면 Refill 요청을 막아 **운영자의 잘못된 보충 요청을 차단**. SKU List에서는 checkbox도 disabled 처리하며, 별도 설명 문구나 tooltip은 노출하지 않는다.
 
 ### Post-MVP 재고 검토 필요 항목
 
