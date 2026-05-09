@@ -88,6 +88,16 @@ POST /internal/scan/result      → 스캔 결과 수신
 POST /internal/scan/item-update → 스캔 항목 업데이트
 ```
 
+## Device Control API (온프레미스)
+Base URL: http://localhost:8001 (개발: EC2 내부)
+```
+POST /motion/event   → AI 추론 서버 → 모션 감지 신호 수신
+POST /move           → 기업 분석 서버 → 현재 위치 기준 미세 이동
+POST /set-position   → 기업 분석 서버 → 기준점 이동
+GET  /get-position   → 기업 분석 서버 → 현재 위치 반환
+POST /shot-image     → 기업 분석 서버 → 촬영 후 JPEG 반환
+```
+
 ## 응답 구조
 ```json
 {

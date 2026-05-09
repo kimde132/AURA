@@ -10,28 +10,34 @@
 ✅ JWT 인증 (HTTPBearer)
 ✅ 다국어 지원 (Accept-Language, sku_name_en)
 ✅ Frontend API 피드백 반영 (dashboard 재설계, /scope/zones)
-✅ ADR 문서 (001-013)
+✅ ADR 문서 (001-016)
 ✅ API 설계 원칙 문서
 ✅ MongoDB 인덱스 (9개 컬렉션)
+✅ FEFO 위반 감지 로직
+   → 스캔 완료 시 section 단위 before/after 비교
+   → batch_1 depleted + 잔존 감지 시 위반 판정
+   → alerts insert → Socket.io emit (Change Stream 경유)
+✅ InternalService 완성
+   → Depth delta → 배치 수량 갱신 → inventory_events 생성
+✅ AuthService logout Redis blacklist
+   → JWT jti 기반 블랙리스트, get_current_user에서 매 요청 검증
+✅ DTO 계층 보강
+   → models/internal.py 신규 (ScanResultRequest, ScanResultResponse, FefoViolation 등)
+   → InventoryEvent에 BatchAffected, batches_affected 추가
+```
+
+## 진행 중
+```
+🟡 Device Control API (온프레미스)
+   → 설계 확정 (ADR-016)
+   → 엔드포인트 5개: /motion/event, /move, /set-position, /get-position, /shot-image
+   → 딜레이 정책 ADR-014 기준 내부 비즈니스 로직으로 구현
+   → Mock 레이어 (MQTT/Jetson/분석서버 인터페이스 추상화)
+   → 운영: 온프레미스, 개발: EC2 임시 배포
 ```
 
 ## 남은 백엔드 작업
 ```
-⬜ FEFO 위반 감지 로직
-   → 스캔 완료 시 열 단위 유통기한 순서 검증
-   → 위반 감지 → alerts insert → Socket.io emit
-
-⬜ Device Control API (embedded/)
-   → HW 팀 담당 (Jetson 제외, API 코드는 BE 담당)
-   → 플로터 제어, 촬영/분석 파이프라인 API
-
-⬜ InternalService 완성
-   → Depth Map → 수량 delta → batches 갱신
-   → inventory_events 자동 생성
-
-⬜ AuthService logout Redis blacklist
-   → JWT 무효화 미구현
-
 ⬜ Prometheus 메트릭 엔드포인트
    → /metrics 404 상태
    → Pushgateway 연동 미구현
@@ -40,14 +46,36 @@
    → 데이터 쌓이면 구성
 ```
 
+## 미결 사항
+```
+⬜ depth_mm → after_qty 환산식 보정
+   → 현재 round(depth_mm / sku.depth_mm) 단순화
+   → slots.z_axis_baseline_mm 기반 정확한 계산은 HW 실측 후 보정 필요
+
+⬜ 보충 시 OCR expiry 페이로드 합의
+   → SlotResult.expiry_date 필드 포함 여부 분석 서버 측과 협의 필요
+
+⬜ confidence 80% 미만 슬롯 처리 정책 (pendingReview 대체)
+   → scan_logs 기록 후 다음 스캔에서 자연스럽게 덮어씌워지는 방식으로 확정
+   → ADR 문서화 필요 (현재 결정사항만 구현됨, ADR 미작성)
+
+⬜ S3 이미지/영상 저장 설계
+   → 미확정 (ADR-016 결정 6), 추후 추가 가능
+   → 위반 증거/AI 학습용 보관 워크플로 명확해진 시점에 도입
+
+⬜ 기업 분석 서버 페이로드 합의
+   → SlotResult.expiry_date 포함 여부
+   → slot_depth 구조 최종 확인
+```
+
 ## HW팀 의존 미결 사항
 ```
-⬜ 스캔 딜레이 정책
-   → 피킹 후 이탈 감지 → 재진입 시 스캔 취소
-   → 딜레이 몇 초 후 확정 처리
+✅ 스캔 딜레이 정책 — 확정 (ADR-014)
+   → Section 단위 타이머, 기본 5초, 재진입 시 HOME 복귀
+   → Device Control API 구현 시 적용 예정
 
-⬜ 회복 알림 정책
-   → 재고 회복 시 알림 여부 미확정
+✅ 회복 알림 정책 — 현행 유지
+   → 발송 없음 (ADR-012 정책 따름)
 ```
 
 ## 프론트엔드 연동 필요 사항
