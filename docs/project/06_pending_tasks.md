@@ -10,7 +10,7 @@
 ✅ JWT 인증 (HTTPBearer)
 ✅ 다국어 지원 (Accept-Language, sku_name_en)
 ✅ Frontend API 피드백 반영 (dashboard 재설계, /scope/zones)
-✅ ADR 문서 (001-016)
+✅ ADR 문서 (001-017)
 ✅ API 설계 원칙 문서
 ✅ MongoDB 인덱스 (9개 컬렉션)
 ✅ FEFO 위반 감지 로직
@@ -24,6 +24,9 @@
 ✅ DTO 계층 보강
    → models/internal.py 신규 (ScanResultRequest, ScanResultResponse, FefoViolation 등)
    → InventoryEvent에 BatchAffected, batches_affected 추가
+✅ 저신뢰도 슬롯 처리 정책 ADR 문서화
+   → ADR-017: confidence 80% 미만 scan_logs 기록 후 스킵
+   → pendingReview 미사용 확정
 ```
 
 ## 진행 중
@@ -34,16 +37,8 @@
    → 딜레이 정책 ADR-014 기준 내부 비즈니스 로직으로 구현
    → Mock 레이어 (MQTT/Jetson/분석서버 인터페이스 추상화)
    → 운영: 온프레미스, 개발: EC2 임시 배포
-```
-
-## 남은 백엔드 작업
-```
-⬜ Prometheus 메트릭 엔드포인트
-   → /metrics 404 상태
-   → Pushgateway 연동 미구현
-
-⬜ Grafana 대시보드 초기 설정
-   → 데이터 쌓이면 구성
+   → 골격 구현 완료 (Mock 모드 동작 확인)
+   → Real 구현은 HW 연결 시점에 진행 예정
 ```
 
 ## 미결 사항
@@ -53,19 +48,18 @@
    → slots.z_axis_baseline_mm 기반 정확한 계산은 HW 실측 후 보정 필요
 
 ⬜ 보충 시 OCR expiry 페이로드 합의
-   → SlotResult.expiry_date 필드 포함 여부 분석 서버 측과 협의 필요
-
-⬜ confidence 80% 미만 슬롯 처리 정책 (pendingReview 대체)
-   → scan_logs 기록 후 다음 스캔에서 자연스럽게 덮어씌워지는 방식으로 확정
-   → ADR 문서화 필요 (현재 결정사항만 구현됨, ADR 미작성)
+   → SlotResult.expiry_date 필드 포함 여부 기업 분석 서버와 협의 필요
 
 ⬜ S3 이미지/영상 저장 설계
    → 미확정 (ADR-016 결정 6), 추후 추가 가능
    → 위반 증거/AI 학습용 보관 워크플로 명확해진 시점에 도입
 
-⬜ 기업 분석 서버 페이로드 합의
-   → SlotResult.expiry_date 포함 여부
-   → slot_depth 구조 최종 확인
+⬜ Prometheus /metrics 엔드포인트
+   → /metrics 404 상태, Pushgateway 연동 미구현
+   → 보안 아키텍처 결정 후 진행
+
+⬜ Grafana 대시보드 초기 설정
+   → 데이터 쌓이면 구성
 ```
 
 ## HW팀 의존 미결 사항
