@@ -7,8 +7,10 @@ from typing import Any
 from config.thresholds import (
     ARM_DIRECTION_COSINE_THRESHOLD,
     ARM_DIRECTION_SCORE_WEIGHT,
-    CANDIDATE_SECTION_TOP_K,
+    CANDIDATE_SCORE_GAP_THRESHOLD,
     FRAME_SECTION_SCORE_THRESHOLD,
+    FINAL_SECTION_SCORE_THRESHOLD,
+    MAX_CANDIDATE_SECTIONS,
     MIN_CONTINUOUS_REACH_SECONDS,
     MIN_SECTION_HIT_COUNT,
     MIN_TOTAL_REACH_SECONDS,
@@ -42,10 +44,12 @@ class SectionScoreTracker:
     def __init__(self) -> None:
         self.states: dict[str, SectionScoreState] = {}
         self.last_update_time: float | None = None
+        self.last_finish_stats: dict[str, int] = self._empty_finish_stats()
 
     def reset(self) -> None:
         self.states = {}
         self.last_update_time = None
+        self.last_finish_stats = self._empty_finish_stats()
 
     def update(self, pose_result: dict, sections: list[dict], now: float) -> dict:
         if not pose_result.get("pose_detected"):
@@ -99,35 +103,80 @@ class SectionScoreTracker:
         }
 
     def finish(self) -> list[dict]:
-        candidates = []
+        raw_candidates = []
+        filtered_candidates = []
 
         for state in self.states.values():
-            if state.total_valid_duration < MIN_TOTAL_REACH_SECONDS and state.hit_count < MIN_SECTION_HIT_COUNT:
+            if state.hit_count <= 0 and state.total_valid_duration <= 0:
                 continue
 
             average_score = state.total_score / max(1, state.hit_count)
-            candidates.append(
-                {
-                    "section_id": state.section_id,
-                    "score": round(min(1.0, average_score), 3),
-                    "total_score": round(state.total_score, 3),
-                    "total_valid_duration": round(state.total_valid_duration, 3),
-                    "hit_count": state.hit_count,
-                    "reason": sorted(state.reasons),
-                }
-            )
+            candidate = {
+                "section_id": state.section_id,
+                "score": round(min(1.0, average_score), 3),
+                "total_score": round(state.total_score, 3),
+                "total_valid_duration": round(state.total_valid_duration, 3),
+                "hit_count": state.hit_count,
+                "reason": sorted(state.reasons),
+                "passed_final_score_threshold": average_score >= FINAL_SECTION_SCORE_THRESHOLD,
+                "gap_to_next": None,
+                "cut_by_score_gap": False,
+            }
+            raw_candidates.append(candidate)
 
-        candidates.sort(
+            has_enough_reach = (
+                state.total_valid_duration >= MIN_TOTAL_REACH_SECONDS
+                or state.hit_count >= MIN_SECTION_HIT_COUNT
+            )
+            if not has_enough_reach:
+                continue
+            if average_score < FINAL_SECTION_SCORE_THRESHOLD:
+                continue
+
+            filtered_candidates.append(candidate)
+
+        filtered_candidates.sort(
             key=lambda item: (item["score"], item["total_valid_duration"], item["hit_count"]),
             reverse=True,
         )
-        return candidates[:CANDIDATE_SECTION_TOP_K]
+
+        gap_cut_applied = False
+        gap_cut_index = len(filtered_candidates)
+        for index in range(len(filtered_candidates) - 1):
+            gap = round(filtered_candidates[index]["score"] - filtered_candidates[index + 1]["score"], 3)
+            filtered_candidates[index]["gap_to_next"] = gap
+            if gap >= CANDIDATE_SCORE_GAP_THRESHOLD:
+                gap_cut_applied = True
+                gap_cut_index = index + 1
+                for cut_candidate in filtered_candidates[gap_cut_index:]:
+                    cut_candidate["cut_by_score_gap"] = True
+                break
+
+        gap_cut_candidates = filtered_candidates[:gap_cut_index]
+        final_candidates = gap_cut_candidates[:MAX_CANDIDATE_SECTIONS]
+
+        self.last_finish_stats = {
+            "raw_count": len(raw_candidates),
+            "filtered_count": len(filtered_candidates),
+            "final_count": len(final_candidates),
+            "score_gap_cut_applied": int(gap_cut_applied),
+        }
+        return final_candidates
 
     def _reset_streaks(self) -> None:
         for state in self.states.values():
             state.current_streak_frames = 0
             state.current_streak_start_time = 0.0
             state.current_streak_duration = 0.0
+
+    @staticmethod
+    def _empty_finish_stats() -> dict[str, int]:
+        return {
+            "raw_count": 0,
+            "filtered_count": 0,
+            "final_count": 0,
+            "score_gap_cut_applied": 0,
+        }
 
     def _calculate_frame_score(self, pose_result: dict, section: dict) -> tuple[float, set[str]]:
         section_bbox = section["bbox"]

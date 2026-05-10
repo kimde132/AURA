@@ -156,10 +156,10 @@ def merge_candidate_sections(
 
     if search_strategy == "scan_overlap_area":
         if overlap_sections:
+            final_candidates.update(vlm_candidates)
             final_candidates.update(normalize_section_list(overlap_sections, all_sections))
             return _filter_and_order(final_candidates, all_sections, all_section_set)
 
-        # TODO: Replace this fallback with bbox-based person/section overlap calculation.
         final_candidates.update(vlm_candidates)
         final_candidates.update(_neighbor_sections(final_candidates, all_sections))
         return _filter_and_order(final_candidates, all_sections, all_section_set)

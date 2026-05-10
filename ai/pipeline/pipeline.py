@@ -1,4 +1,6 @@
 import time
+import json
+import uuid
 
 import cv2
 
@@ -10,15 +12,27 @@ from logic.approach_judge import ApproachJudge
 from logic.candidate_estimator import CandidateEstimator
 from logic.exit_judge import ExitJudge
 from logic.motion_trigger import MotionTrigger
+from logic.overlap_sections import compute_overlap_sections
 from logic.roi_checker import ROIChecker
 from logic.section_manager import SectionManager
 from models.schemas import Detection
 from monitoring.metrics import (
     ai_frame_process_seconds,
+    candidate_filtered_count,
+    candidate_final_count,
+    candidate_raw_count,
     candidate_score_gap,
+    candidate_score_gap_cut_applied,
     candidate_section_count,
+    current_top_section_frame_score,
+    final_candidate_section_count,
+    final_top_section_score,
+    overlap_area_fallback_used,
+    overlap_area_strategy_used,
+    overlap_candidate_section_count,
     person_detected_total,
     person_not_detected_total,
+    pose_candidate_section_count,
     pose_active as pose_active_metric,
     pose_active_inference_total,
     pose_inference_total,
@@ -28,6 +42,7 @@ from monitoring.metrics import (
     target_pose_fps as target_pose_fps_metric,
     target_yolo_fps as target_yolo_fps_metric,
     top_section_score,
+    vlm_candidate_section_count,
     yolo_active_inference_total,
     yolo_active_mode,
     yolo_idle_inference_total,
@@ -46,6 +61,7 @@ import threading
 
 class AIPipeline:
     DEFAULT_RECORDER_FPS = 5
+    PENDING_EVENT_TIMEOUT_SECONDS = 120
 
     def __init__(self, run_dir: str | None = None) -> None:
         self.person_detector = PersonDetector()
@@ -86,6 +102,9 @@ class AIPipeline:
         self.last_pose_result: dict = {"pose_detected": False, "motion_detected": False}
         self.last_logged_yolo_target: int | None = None
         self.last_logged_pose_enabled: bool | None = None
+        self.pending_events: dict[str, dict] = {}
+        self.pending_events_lock = threading.Lock()
+        self.last_person_bbox_in_roi = None
 
     @staticmethod
     def _duration_to_fps(duration: float) -> float:
@@ -157,8 +176,18 @@ class AIPipeline:
         self.approach_section = None
 
     @staticmethod
+    def _new_event_id() -> str:
+        return f"event_{int(time.time() * 1000)}_{uuid.uuid4().hex[:8]}"
+
+    @staticmethod
     def _format_candidate_ids(candidate_sections: list[dict]) -> str:
-        return "[" + ", ".join(candidate["section_id"] for candidate in candidate_sections) + "]"
+        labels = []
+        for candidate in candidate_sections:
+            if isinstance(candidate, dict):
+                labels.append(str(candidate.get("section_id") or candidate.get("id") or candidate.get("section")))
+            else:
+                labels.append(str(candidate))
+        return "[" + ", ".join(labels) + "]"
 
     @staticmethod
     def _candidate_score(candidate) -> float:
@@ -180,19 +209,159 @@ class AIPipeline:
     def _all_section_labels(self) -> list[str]:
         return normalize_section_list([section.get("id") for section in self.section_manager.get_sections()])
 
-    def _record_completed_candidate_metrics(self, candidates: list) -> None:
+    @staticmethod
+    def _section_bbox_map(sections: list[dict]) -> dict[str, list[int]]:
+        return {
+            section["id"]: section["bbox"]
+            for section in sections
+            if isinstance(section, dict) and section.get("id") and section.get("bbox")
+        }
+
+    def _store_pending_event(
+        self,
+        *,
+        event_id: str,
+        event_info: dict,
+        pose_candidate_dicts: list,
+        pose_candidate_sections: list[str],
+        video_path: str | None,
+        now: float,
+    ) -> None:
+        with self.pending_events_lock:
+            self.pending_events[event_id] = {
+                "event_id": event_id,
+                "event_info": dict(event_info),
+                "pose_candidate_dicts": list(pose_candidate_dicts),
+                "pose_candidate_sections": list(pose_candidate_sections),
+                "video_path": video_path,
+                "created_at": now,
+                "status": "pending_vlm",
+            }
+
+    def _cleanup_pending_events(self, now: float) -> None:
+        expired_event_ids = []
+        with self.pending_events_lock:
+            for event_id, pending in self.pending_events.items():
+                age = now - float(pending.get("created_at", now))
+                if age >= self.PENDING_EVENT_TIMEOUT_SECONDS:
+                    expired_event_ids.append(event_id)
+            expired_events = [self.pending_events.pop(event_id) for event_id in expired_event_ids]
+
+        for pending in expired_events:
+            self._finalize_pending_event(
+                pending,
+                merge_result=None,
+                fallback_reason="VLM analysis timed out.",
+            )
+
+    def _handle_vlm_complete(self, event_id: str, merge_result: dict) -> None:
+        with self.pending_events_lock:
+            pending = self.pending_events.pop(event_id, None)
+
+        if pending is None:
+            log(f"[VLM] Completed event ignored because pending event was not found: {event_id}")
+            return
+
+        self._finalize_pending_event(pending, merge_result=merge_result)
+
+    def _finalize_pending_event(
+        self,
+        pending: dict,
+        *,
+        merge_result: dict | None,
+        fallback_reason: str | None = None,
+    ) -> None:
+        pose_candidate_sections = pending["pose_candidate_sections"]
+        pose_candidate_dicts = pending["pose_candidate_dicts"]
+        if merge_result is None:
+            vlm_result = {
+                "action": "None",
+                "candidate_sections": [],
+                "occlusion_level": "low",
+                "search_strategy": "ignore",
+                "confidence": 0.0,
+                "reason": fallback_reason or "VLM analysis failed.",
+            }
+            vlm_candidate_sections = []
+            final_candidate_sections = list(pose_candidate_sections)
+            merge_strategy = "ignore"
+            vlm_fallback_used = True
+            vlm_used_for_final_candidates = False
+            overlap_sections = []
+            overlap_fallback_used = False
+        else:
+            vlm_result = merge_result.get("vlm_result") or {}
+            vlm_candidate_sections = merge_result.get("vlm_candidate_sections") or []
+            final_candidate_sections = merge_result.get("final_candidate_sections") or pose_candidate_sections
+            merge_strategy = merge_result.get("merge_strategy") or vlm_result.get("search_strategy", "ignore")
+            vlm_fallback_used = bool(merge_result.get("vlm_fallback_used"))
+            vlm_used_for_final_candidates = bool(merge_result.get("vlm_used_for_final_candidates"))
+            overlap_sections = merge_result.get("overlap_sections") or []
+            overlap_fallback_used = bool(merge_result.get("overlap_area_fallback_used"))
+
+        pose_candidate_section_count.set(len(pose_candidate_sections))
+        vlm_candidate_section_count.set(len(vlm_candidate_sections))
+        overlap_candidate_section_count.set(len(overlap_sections))
+        overlap_area_strategy_used.set(1 if merge_strategy == "scan_overlap_area" else 0)
+        overlap_area_fallback_used.set(1 if overlap_fallback_used else 0)
+        self._record_completed_candidate_metrics(final_candidate_sections, score_candidates=pose_candidate_dicts)
+
+        final_event = dict(pending["event_info"])
+        final_event["vlm_status"] = "completed"
+        final_event["pose_candidate_sections"] = pose_candidate_sections
+        final_event["vlm_candidate_sections"] = vlm_candidate_sections
+        final_event["final_candidate_sections"] = final_candidate_sections
+        final_event["candidate_sections"] = final_candidate_sections
+        final_event["vlm_result"] = vlm_result
+        final_event["vlm_search_strategy"] = merge_strategy
+        final_event["vlm_occlusion_level"] = vlm_result.get("occlusion_level")
+        final_event["vlm_confidence"] = vlm_result.get("confidence")
+        final_event["vlm_fallback_used"] = vlm_fallback_used
+        final_event["vlm_used_for_final_candidates"] = vlm_used_for_final_candidates
+        final_event["overlap_sections"] = overlap_sections
+        final_event["overlap_area_fallback_used"] = overlap_fallback_used
+        if fallback_reason:
+            final_event["vlm_fallback_reason"] = fallback_reason
+
+        self._save_final_event_result(final_event)
+        log(f"[VLM] Finalized event={pending['event_id']} sections={self._format_candidate_ids(final_candidate_sections)}")
+
+    def _save_final_event_result(self, event_info: dict) -> None:
+        os.makedirs(self.results_dir, exist_ok=True)
+        event_id = event_info.get("event_id") or self._new_event_id()
+        result_path = os.path.join(self.results_dir, f"{event_id}_final_event.json")
+        with open(result_path, "w", encoding="utf-8") as f:
+            json.dump(event_info, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+
+    def _record_completed_candidate_metrics(self, candidates: list, score_candidates: list | None = None) -> None:
+        stats = getattr(self.candidate_estimator, "last_finish_stats", {}) or {}
+        candidate_raw_count.set(int(stats.get("raw_count", len(candidates))))
+        candidate_filtered_count.set(int(stats.get("filtered_count", len(candidates))))
+        candidate_final_count.set(len(candidates))
+        candidate_score_gap_cut_applied.set(int(stats.get("score_gap_cut_applied", 0)) if candidates else 0)
         candidate_section_count.set(len(candidates))
+        final_candidate_section_count.set(len(candidates))
 
         if not candidates:
             top_section_score.set(0)
+            final_top_section_score.set(0)
             candidate_score_gap.set(0)
             return
 
+        score_candidates = score_candidates if score_candidates is not None else candidates
         scores = sorted(
-            (self._candidate_score(candidate) for candidate in candidates),
+            (self._candidate_score(candidate) for candidate in score_candidates),
             reverse=True,
         )
+        if not scores:
+            top_section_score.set(0)
+            final_top_section_score.set(0)
+            candidate_score_gap.set(0)
+            return
+
         top_section_score.set(scores[0])
+        final_top_section_score.set(scores[0])
 
         if len(scores) >= 2:
             candidate_score_gap.set(scores[0] - scores[1])
@@ -311,6 +480,7 @@ class AIPipeline:
     def process_frame(self, frame):
         total_start = time.perf_counter()
         now = time.time()
+        self._cleanup_pending_events(now)
 
         target_yolo_fps = self._target_yolo_fps()
         yolo_inference_executed = False
@@ -341,6 +511,8 @@ class AIPipeline:
         if primary_detection is not None:
             overlap_ratio = self.roi_checker.calculate_overlap_ratio(primary_detection.bbox)
             is_inside = self.roi_checker.is_inside(primary_detection.bbox)
+            if is_inside:
+                self.last_person_bbox_in_roi = primary_detection.bbox
 
         pose_enabled = is_inside
         target_yolo_fps = YOLO_ACTIVE_FPS if is_inside else YOLO_IDLE_FPS
@@ -439,6 +611,10 @@ class AIPipeline:
             self.motion_trigger.reset()
             self._reset_session_context()
             self._record_completed_candidate_metrics([])
+            current_top_section_frame_score.set(0)
+            pose_candidate_section_count.set(0)
+            vlm_candidate_section_count.set(0)
+            final_candidate_section_count.set(0)
             log("세션 시작: section 후보 누적을 시작합니다.")
 
         if event == "APPROACH_CONFIRMED":
@@ -457,23 +633,71 @@ class AIPipeline:
         if event == "EXIT" and event_info is not None:
             candidate_sections = self.candidate_estimator.finish_session()
             self.motion_trigger.reset()
-            confirmed_candidate_sections = (
+            event_id = self._new_event_id()
+            event_info["event_id"] = event_id
+            pose_candidate_dicts = (
                 candidate_sections if event_info["approach_confirmed"] else []
             )
-            self._record_completed_candidate_metrics(confirmed_candidate_sections)
-            event_info["candidate_sections"] = confirmed_candidate_sections
+            pose_candidate_sections = self._candidate_sections_to_labels(pose_candidate_dicts)
+            final_candidate_sections = list(pose_candidate_sections)
+            vlm_candidate_sections = []
+            overlap_sections = compute_overlap_sections(
+                self.last_person_bbox_in_roi,
+                self._section_bbox_map(self.section_manager.get_sections()),
+            )
+            vlm_result = {
+                "action": "None",
+                "candidate_sections": [],
+                "occlusion_level": "low",
+                "search_strategy": "ignore",
+                "confidence": 0.0,
+                "reason": "VLM was not called.",
+            }
+            merge_strategy = "ignore"
+            vlm_fallback_used = False
+            vlm_used_for_final_candidates = False
+            current_top_section_frame_score.set(0)
+            overlap_candidate_section_count.set(len(overlap_sections))
+            overlap_area_strategy_used.set(0)
+            overlap_area_fallback_used.set(0)
             if vlm_video_path:
+                self._store_pending_event(
+                    event_id=event_id,
+                    event_info=event_info,
+                    pose_candidate_dicts=pose_candidate_dicts,
+                    pose_candidate_sections=pose_candidate_sections,
+                    video_path=vlm_video_path,
+                    now=now,
+                )
                 run_vlm_analysis(
                     self.vlm_model,
                     self.vlm_processor,
                     vlm_video_path,
                     "primary",
                     self.results_dir,
-                    pose_candidates=self._candidate_sections_to_labels(confirmed_candidate_sections),
+                    pose_candidates=pose_candidate_sections,
                     all_sections=self._all_section_labels(),
-                    overlap_sections=None,
+                    overlap_sections=overlap_sections,
+                    event_id=event_id,
+                    on_complete=self._handle_vlm_complete,
                 )
                 vlm_called = True
+            pose_candidate_section_count.set(len(pose_candidate_sections))
+            vlm_candidate_section_count.set(len(vlm_candidate_sections))
+            self._record_completed_candidate_metrics(final_candidate_sections, score_candidates=pose_candidate_dicts)
+
+            event_info["vlm_status"] = "pending" if vlm_video_path else "not_called"
+            event_info["pose_candidate_sections"] = pose_candidate_sections
+            event_info["vlm_candidate_sections"] = vlm_candidate_sections
+            event_info["final_candidate_sections"] = final_candidate_sections
+            event_info["candidate_sections"] = final_candidate_sections
+            event_info["vlm_result"] = vlm_result
+            event_info["vlm_search_strategy"] = merge_strategy
+            event_info["vlm_occlusion_level"] = vlm_result.get("occlusion_level")
+            event_info["vlm_confidence"] = vlm_result.get("confidence")
+            event_info["vlm_fallback_used"] = vlm_fallback_used
+            event_info["vlm_used_for_final_candidates"] = vlm_used_for_final_candidates
+            confirmed_candidate_sections = final_candidate_sections
             log(f"세션 종료: 후보 sections={self._format_candidate_ids(confirmed_candidate_sections)}")
             self._reset_session_context()
         elif (
@@ -493,9 +717,9 @@ class AIPipeline:
             )
             top_section = section_update.get("top_section")
             if top_section is not None:
-                top_section_score.set(self._candidate_score(top_section))
+                current_top_section_frame_score.set(self._candidate_score(top_section))
             else:
-                top_section_score.set(0)
+                current_top_section_frame_score.set(0)
             if (
                 LOG_SECTION_SCORE
                 and top_section is not None

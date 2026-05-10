@@ -104,14 +104,74 @@ candidate_section_count = Gauge(
     "Number of candidate sections selected for the current or last completed session.",
 )
 
+candidate_raw_count = Gauge(
+    "candidate_raw_count",
+    "Number of MediaPipe section candidates before final duration/hit and score filtering.",
+)
+
+candidate_filtered_count = Gauge(
+    "candidate_filtered_count",
+    "Number of MediaPipe section candidates after duration/hit and final score filtering.",
+)
+
+candidate_final_count = Gauge(
+    "candidate_final_count",
+    "Number of final MediaPipe section candidates after score gap and max candidate limits.",
+)
+
+pose_candidate_section_count = Gauge(
+    "pose_candidate_section_count",
+    "Number of MediaPipe pose candidate sections before VLM merge.",
+)
+
+vlm_candidate_section_count = Gauge(
+    "vlm_candidate_section_count",
+    "Number of candidate sections returned by VLM before merge expansion.",
+)
+
+final_candidate_section_count = Gauge(
+    "final_candidate_section_count",
+    "Number of final candidate sections after MediaPipe and VLM merge.",
+)
+
+overlap_candidate_section_count = Gauge(
+    "overlap_candidate_section_count",
+    "Number of candidate sections selected from person/section bbox overlap.",
+)
+
+overlap_area_strategy_used = Gauge(
+    "overlap_area_strategy_used",
+    "Whether VLM selected scan_overlap_area for the latest completed merge. 1 means used.",
+)
+
+overlap_area_fallback_used = Gauge(
+    "overlap_area_fallback_used",
+    "Whether scan_overlap_area fell back because no overlap sections were available. 1 means fallback used.",
+)
+
 top_section_score = Gauge(
     "top_section_score",
-    "Highest candidate section score for the current or last completed session.",
+    "Deprecated compatibility gauge. Mirrors final_top_section_score at session completion.",
+)
+
+current_top_section_frame_score = Gauge(
+    "current_top_section_frame_score",
+    "Highest raw MediaPipe section score for the current frame/update.",
+)
+
+final_top_section_score = Gauge(
+    "final_top_section_score",
+    "Highest final MediaPipe candidate section average score at session completion.",
 )
 
 candidate_score_gap = Gauge(
     "candidate_score_gap",
     "Score gap between the top two candidate sections at session completion.",
+)
+
+candidate_score_gap_cut_applied = Gauge(
+    "candidate_score_gap_cut_applied",
+    "Whether the MediaPipe candidate score gap cut was applied at session completion. 1 means applied.",
 )
 
 vlm_request_seconds = Histogram(
@@ -155,10 +215,21 @@ __all__ = [
     "ai_fps",
     "ai_frame_process_seconds",
     "ai_pipeline_error_total",
+    "candidate_filtered_count",
+    "candidate_final_count",
+    "candidate_raw_count",
     "candidate_score_gap",
+    "candidate_score_gap_cut_applied",
     "candidate_section_count",
+    "current_top_section_frame_score",
+    "final_candidate_section_count",
+    "final_top_section_score",
+    "overlap_area_fallback_used",
+    "overlap_area_strategy_used",
+    "overlap_candidate_section_count",
     "person_detected_total",
     "person_not_detected_total",
+    "pose_candidate_section_count",
     "pose_active",
     "pose_active_inference_total",
     "pose_inference_total",
@@ -169,6 +240,7 @@ __all__ = [
     "target_pose_fps",
     "target_yolo_fps",
     "top_section_score",
+    "vlm_candidate_section_count",
     "vlm_error_total",
     "vlm_queue_size",
     "vlm_request_seconds",

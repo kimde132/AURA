@@ -18,6 +18,15 @@ class PredictionLogger:
         "target_pose_fps",
         "motion_detected",
         "candidate_sections",
+        "pose_candidate_sections",
+        "vlm_candidate_sections",
+        "final_candidate_sections",
+        "vlm_search_strategy",
+        "vlm_occlusion_level",
+        "vlm_confidence",
+        "vlm_fallback_used",
+        "overlap_sections",
+        "overlap_area_fallback_used",
         "top_section",
         "section_scores",
         "fallback_used",
@@ -58,6 +67,10 @@ class PredictionLogger:
 
         top_section = section_update.get("top_section")
         candidate_sections = event.get("candidate_sections") or []
+        pose_candidate_sections = event.get("pose_candidate_sections") or []
+        vlm_candidate_sections = event.get("vlm_candidate_sections") or []
+        final_candidate_sections = event.get("final_candidate_sections") or []
+        overlap_sections = event.get("overlap_sections") or []
         section_scores = section_update.get("section_scores") or []
 
         row = {
@@ -73,6 +86,19 @@ class PredictionLogger:
             "target_pose_fps": result.get("target_pose_fps") or "",
             "motion_detected": bool(pose.get("motion_detected") or motion_trigger.get("triggered")),
             "candidate_sections": self._json(candidate_sections),
+            "pose_candidate_sections": self._json(pose_candidate_sections),
+            "vlm_candidate_sections": self._json(vlm_candidate_sections),
+            "final_candidate_sections": self._json(final_candidate_sections),
+            "vlm_search_strategy": event.get("vlm_search_strategy") or "",
+            "vlm_occlusion_level": event.get("vlm_occlusion_level") or "",
+            "vlm_confidence": event.get("vlm_confidence") if event.get("vlm_confidence") is not None else "",
+            "vlm_fallback_used": event.get("vlm_fallback_used") if event.get("vlm_fallback_used") is not None else "",
+            "overlap_sections": self._json(overlap_sections),
+            "overlap_area_fallback_used": (
+                event.get("overlap_area_fallback_used")
+                if event.get("overlap_area_fallback_used") is not None
+                else ""
+            ),
             "top_section": self._json(top_section),
             "section_scores": self._json(section_scores),
             # TODO: Wire actual fallback path when candidate/VLM fallback logic is implemented explicitly.
