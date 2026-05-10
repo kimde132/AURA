@@ -471,6 +471,10 @@ MVP에서는 요청 생성 / 큐잉만 처리하며 실제 발주 API 호출은 
 
 ## 8. 03 Inventory - Zone / Section
 
+> Zone Overview is shown only when the global TopBar scope is set to `All Zones`. Its purpose is to compare zone-level stock risk and review recent zone/section activity from a field-area perspective. It is not an all-SKU list.
+
+> 2026-05-10 Track 1: Zone Overview also works as a quiet alert surface. Zone cards should use restrained status color signals so the user can notice which zone needs attention, then drill into the field context. Use a subtle tinted header/left border/background accent, not a full alarm-style card.
+
 ### 8.1 화면 목적
 
 공간 기반 재고 상태와 현장 이벤트 확인. Section이 화면 시각화의 최소 공간 단위 (Slot은 백엔드 데이터 모델 전용).
@@ -514,7 +518,31 @@ Zone Overview는 TopBar ScopeSelector에서 Zone이 `All Zones`일 때만 보여
 
 운영 관리자가 여러 Zone을 비교하는 통합 화면. Zone 카드 클릭 → Zone Detail.
 
+#### 03-1 Zone Overview final lower-list decision
+
+- Zone Overview cards carry current state/risk summary.
+- The lower list is `Recent Zone Events`, not `Cross-Zone Stock Watchlist`.
+- Reason: SKU shortage/risk is already handled by Dashboard/SKU List. Zone screens should keep the field/area event perspective.
+- `Recent Zone Events` shows 5 rows by default, up to 8 if the viewport allows.
+- Row fields: `eventId`, `zoneId`, `sectionId`, `eventType`, `skuId`, `qtyDelta`, `occurredAt`, `snapshotUrl`.
+- Event `section/location` click opens 03-3 Section Detail.
+- Event `SKU` click opens 02-2 SKU Detail.
+- Event `View snapshot` opens event evidence modal/panel.
+- Do not turn this into an all-event log table. Full history belongs in Zone Detail/Section Detail filtered history.
+
 ### 03-2 Zone Detail - Selected Zone
+
+03-1 Zone Overview는 모든 SKU를 나열하지 않습니다. 하단 Cross-Zone Stock Watchlist에는 Zone 관점에서 조치가 필요한 항목만 제한적으로 표시합니다.
+
+Zone card content is intentionally compact: `Zone name`, `status badge`, `primary issue count`, `section count`, optional `top attention item`, and `View Zone`. The top attention item is shown only when a clearly highest-priority SKU/section exists; do not force a representative SKU for every zone.
+
+Cross-Zone Stock Watchlist shows 5 rows by default. It may show up to 8 only if viewport space allows. More exploration should happen through drill-down, not by turning this page into a large SKU table.
+
+Drill-down rules:
+- `View Zone` changes the effective scope to that Zone and opens 03-2 Zone Detail.
+- Watchlist `section/location` click opens 03-3 Section Detail.
+- Watchlist `SKU` click opens 02-2 SKU Detail.
+- If the user chooses to view more related SKU rows, navigate to 02-1 SKU List with the global TopBar scope set to the selected Zone, not with a separate local Zone filter.
 
 ```text
 Zone Detail
@@ -537,6 +565,39 @@ Zone Detail
 
 ### 03-3 Section Detail
 
+#### 03-2 Zone Detail 추가 확정
+
+Zone Detail의 목적은 특정 Zone 안에서 어떤 Section이 위험한지 색/상태 신호로 빠르게 파악하고, 선택한 Section의 요약과 최근 이벤트를 확인한 뒤 Section Detail로 내려가는 것입니다.
+
+- 화면 구성은 `2D Section Layout + Selected Section Panel + Recent Section Events`로 확정합니다.
+- Section tile에는 모든 정보를 넣지 않습니다. 표시 정보는 `Section name`, `status color/icon`, `main SKU 또는 Mixed Stock/Empty`, optional `short issue text` 정도로 제한합니다.
+- Section tile의 색 신호는 상태 인지용입니다. 전체를 강한 빨강으로 채우기보다 border/tint/dot/icon을 조합합니다.
+- `baseline` 문구는 화면에 쓰지 않고 `Below standard`, `Low stock`, `Normal`, `Empty`를 사용합니다.
+- Selected Section Panel에는 선택한 Section의 상세 요약을 표시합니다. 단일 대표 SKU가 명확하면 `main SKU`, `currentQty`, `standardQty`, `shortageQty`를 보여주고, Mixed Stock이면 `skuCount`, `issueCount`, `topIssue` 중심으로 보여줍니다.
+- MVP Zone Detail의 1차 액션은 `View Section Detail`입니다. `Generate Restock Ticket`은 MVP 기본 액션으로 두지 않습니다.
+- Recent Section Events는 선택된 Section 기준 최근 3~5건만 표시합니다. 전체 이력은 Section Detail 또는 filtered history drawer에서 확인합니다.
+- Event row의 `View snapshot`은 snapshot modal/panel을 엽니다.
+- Section card click은 우측 Selected Section Panel을 갱신하고, 명시적 `View Section Detail` 버튼으로 03-3에 진입합니다.
+
+API 확인:
+- `GET /inventory/stock`은 `zone_id`, `section_id` query를 지원하므로 Section별 SKU/수량 요약의 기반으로 사용할 수 있습니다.
+- `GET /inventory/batches`는 `zone_id`, `section_id`, `slot_id`, `sku_id` query를 지원하므로 Section 내 Batch/FEFO 보조 정보의 기반으로 사용할 수 있습니다.
+- `GET /inventory/events`는 현재 문서상 `zone_id` query는 있으나 `section_id` query가 명시되어 있지 않습니다. Section events를 정확히 보여주려면 `section_id` filter와 `snapshotUrl` 또는 snapshot reference field를 백엔드 요청 후보로 둡니다.
+- Section layout 좌표(`x`, `y`, `width`, `height`)는 frontend fixed config로 시작할 수 있으나, 정식 구현에서는 `/inventory/zones/{zoneId}` 또는 `/inventory/sections` 계열 응답에 포함되도록 요청 후보로 둡니다.
+
+#### 03-2 Zone Detail MVP refinement
+
+- MVP Section Layout uses equal rectangular Section tiles. It does not require point-coordinate based 2D/3D spatial visualization.
+- CCTV/image polygon mapping, real coordinate metadata, and 3D spatialization are Post-MVP candidates.
+- A Section usually contains one SKU and can contain up to about three SKUs.
+- If one SKU is clearly representative, show that SKU name on the Section tile. If no single SKU is representative, show `Mixed Stock`.
+- Tile click selects the Section and updates the right Selected Section Panel. The explicit `View Section Detail` button opens 03-3 Section Detail.
+- This select-first flow is intentional: Zone Detail is an inspection surface for comparing Sections before drilling down.
+- Zone Overview bottom content is a current attention/watchlist surface, not a chronological event list. Rename to `Cross-Zone Attention List` if `Stock Watchlist` is confusing.
+- Zone Detail bottom content is `Recent Events for Selected Section`, used to explain what recently happened in the selected Section.
+- `Generate Restock Ticket` is not part of MVP Zone Detail.
+- MVP does not require backend Section layout coordinate fields. Backend request candidates remain section-level stock summary, section-level event filtering, and event snapshot references.
+
 ```text
 Section Detail
 ├─ 상단: Section 정보 (Section명, Zone명, 대표 SKU, 상태)
@@ -545,7 +606,7 @@ Section Detail
 │  └─ Quantity visualization only (실제 위치가 아닌 수량 도식)
 ├─ Section Information (창고/Zone/Section/대표 SKU/상태/Updated 시각)
 ├─ Section SKU List (skuId, productName, currentQty, status)
-├─ Related Alerts (alertId, type, description, priority, status)
+├─ Related Alerts (alertId, type, description, severity, status)
 └─ Recent Section Events
    └─ Event row click → Snapshot 상세
 ```
@@ -562,6 +623,18 @@ Section 안의 칸은 실제 위치, 선반, 하위 구획을 의미하지 않�
 | Recent Section Event row | Snapshot 상세 | `eventId`, `snapshotUrl` |
 | Section SKU row (03-3) | 02-2 SKU Detail | `skuId` |
 | Related Alerts row (03-3) | 05 Alert List 상세 | `alertId` |
+
+#### 03-3 Section Detail MVP decision
+
+- `Last Full Scan` is not required in MVP. Use `Last Updated` or latest event time.
+- Keep `Request Refill` on Section Detail and reuse the same 02-3 Request Refill modal.
+- Add checkbox selection only inside `Section SKU List`; do not create a Section-only refill picker modal.
+- `Request Refill` is disabled until at least one refill-eligible SKU is selected.
+- `overstock` rows are non-selectable. `normal` rows can also be non-selectable unless the product policy allows refill.
+- `Related Alerts` shows actual linked alerts only. Do not show normal-state messages such as `No device issue detected` unless a real device-health summary API is provided.
+- `Related Alerts` shows up to 3 linked alerts. More alerts move to 05 Alert List with section filtering.
+- `Recent Section Events` shows 5 rows. `View snapshot` opens a modal/panel, not a new page.
+- API request candidates for Track2: `GET /inventory/events` `section_id` filter, event snapshot URL fields, and `GET /alerts` target `section_id` or normalized location fields.
 
 ## 9. 04 Validity Tracking
 
@@ -635,18 +708,18 @@ Validity Tracking에는 MVP bulk action이 없으므로 선택 checkbox를 두�
 
 ```text
 Alert List
-├─ 상단: Summary chips
-│  ├─ Pending
-│  ├─ In Process
-│  ├─ Completed
-│  └─ Critical
-├─ 검색 / type / status / priority filters / sort
+├─ 상단: Summary chips (3개 — 운영자 actionable 위주)
+│  ├─ Pending          (= unread_count, 즉시 조치 대상)
+│  ├─ In Process       (조치 중)
+│  └─ Critical         (severity=critical 카운트, cross-status 강조)
+│  └─ Completed / Cancelled는 chip 미노출 — "전체보기" 토글 시 list에만 표시
+├─ 검색 / type / status / severity filters / sort
 ├─ table
 │  ├─ Type (stock_shortage / validity_risk / device_issue / abnormal_access)
 │  ├─ Description
 │  ├─ Location
 │  ├─ Status (pending / in_process / completed / cancelled)
-│  ├─ Priority (low / medium / high / critical)
+│  ├─ Severity (info / warning / critical) — backend `severity` enum 그대로
 │  └─ Created At
 └─ Alert row click → Alert 상세 화면 또는 상세 창
    ├─ 발생 위치 (Zone / Section)
@@ -704,6 +777,15 @@ SKU별 기준 수량은 `Standard Qty` 또는 `Capacity Standard`로 표시합�
 |---|---|---|
 | Save | 본 화면 복귀 + 토스트 | rule payload |
 | Reset | 본 화면 (변경 전 값으로 복원) | — |
+
+#### 06 Alert Settings MVP decision
+
+- Keep two areas: `Stock Thresholds` and `Alert Rules`.
+- `Stock Thresholds` is for SKU-level standard quantity and severity/threshold criteria values.
+- `Alert Rules` can show rule cards and enabled toggles.
+- SMS/email/dashboard banner/push action channels are Post-MVP.
+- Current backend API only exposes generic `alert_type`, `threshold_value`, `threshold_unit`, `is_active`; Track2 should request SKU-level threshold update and scope-aware rule settings if this page needs editing.
+- MVP UI exposes `Standard Qty` as the primary editable stock criterion. The stock critical trigger remains the backend default policy value (20% of Standard Qty) and is not shown as a separate input. If the API requires it, frontend may send the default value as a hidden policy field. Visible per-SKU trigger override is Post-MVP.
 
 ## 12. 07 Operational Stats
 
@@ -813,6 +895,31 @@ Account Profile
 |---|---|---|
 | 비밀번호 변경 button | 비밀번호 변경 모달 | `currentPassword`, `newPassword` |
 | 변경 완료 | 본 화면 복귀 + 토스트 | — |
+
+#### 09 Account Profile MVP decision
+
+- Account Profile is a compact read-only account/scope confirmation page plus password change.
+- Do not add fields that require new backend columns only for presentation.
+- Omit account status, last login, avatar image, language/theme unless already available.
+- Use only likely available fields: `name`, `email`, `roleName`, `accessScopeLabel`.
+- Recommended layout:
+
+```text
+Account Profile
+├─ Header Summary
+│  ├─ name
+│  ├─ email
+│  └─ role badge
+├─ Account Information
+│  ├─ name
+│  ├─ email
+│  └─ role
+├─ Access Scope (read-only)
+│  ├─ company / warehouse / zone labels if available
+│  └─ scope cannot be edited here
+└─ Security
+   └─ Change Password
+```
 
 ## 15. 10 User Management
 

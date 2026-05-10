@@ -424,6 +424,44 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - [ ] Post-MVP 바코드 스캐너 / 모바일 연동 (03번 명세 F-014 Post-MVP 아이디어)
 - [ ] 후면 입고 vs 수동 보정 시각적 구분 (`eventType: inbound_manual` vs `manual_correction`)
 
+### 2.28 Password Reset Request 정책 — 임시 비밀번호 발급 / 전달 흐름 (Post-MVP)
+
+00-2 Password Reset Request Modal에서 사용자가 이메일 입력 → 운영자에게 전달 → 임시 비밀번호 발급 흐름. 다음 정책 미정 상태로 **Post-MVP 후순위**:
+
+| 결정 항목 | 옵션 | 비고 |
+|---|---|---|
+| 임시 비밀번호 발급 방식 | (1) 시스템 자동 생성 + 이메일 발송 / (2) 운영자 수동 생성 + 운영자가 직접 전달 | 보안 / 운영 부담 trade-off |
+| 발급된 임시 비밀번호 유효 기간 | 1시간 / 24시간 / 만료 없음 | 보안 정책 |
+| 임시 비밀번호로 로그인 후 강제 변경 여부 | (1) 강제 / (2) 권장만 / (3) 무관 | layout §5: MVP는 강제 안 함 명시 |
+| 운영자에게 알림 방식 | 알림 시스템 / 관리자 페이지 큐 / 이메일 | backend 알림 시스템 활용 검토 |
+| `POST /auth/password-reset-requests` endpoint | backend 신설 / frontend mock으로 우회 | MVP 단계 frontend mock 권장 |
+
+영향 범위:
+- 00-2 Password Reset Request Modal 동작 (실 호출 vs mock submit)
+- Phase 7 실 인증 연결 시점에 위 정책 모두 결정 필요
+
+관련 요청서: [`api_feedback/backend_account_request.md §3.2`](architecture/api_feedback/backend_account_request.md)
+
+### 2.27 Frontend 폴더 구조 — Phase 진입 시점별 추가 검토
+
+현재 4-layer (`mocks/` / `api/` / `store/` / `components/`) + `core/` + `constants/`로 운영 중. Phase 진입할 때마다 다음 폴더 추가 필요성을 점검:
+
+| 폴더 후보 | 용도 | 도입 trigger |
+|---|---|---|
+| `src/utils/` | 일반 유틸 (`formatDate`, `formatNumber`, `escapeHtml`, derive helper) | 컴포넌트 2개 이상에서 동일 helper 중복 발견 시 |
+| `src/utils/statusDisplay.js` (신설 예정) | enum value → label / 색 / 아이콘 매핑 (`stockStatus`, `severity`, `validityStatus`) | **Phase 4 진입 시 신설** (다음 페이지 작업 전에 미리) |
+| `src/types/` (jsdoc 전용) | `@typedef` 모음 — 도메인 타입 (`SkuRow`, `Alert` 등) | TS 없이 IDE 검증 강화 원할 때. Phase 4-5 진입 시 검토 |
+| `src/services/` | 도메인 워크플로우 합성 (e.g., refill 요청 → alert 생성 + 알림 fan-out) | 단순 Phase엔 불필요. Phase 6 socket fan-out 또는 Phase 7 multi-store 합성 시 도입 |
+
+**현재 단계 결정**:
+- 🟢 Phase 4 진입 직전 `src/utils/statusDisplay.js` 신설 (enum 매핑 helper)
+- 🟡 Phase 5 진입 시 `src/types/` 도입 검토 (도메인 typedef 정리)
+- 🔵 Phase 6+ `src/services/` 도입 검토
+
+**enum value 자체 정의 정책**: backend가 string으로 보내주는 enum (`stock_status`, `severity` 등)은 `constants/`에 또 박지 않음 — value → 표현 매핑(label / 색 / 아이콘)만 `utils/statusDisplay.js`에 모음. 99_api §9 정합 (backend 코드값, frontend i18n).
+
+각 Phase 진입 시 [api_connection_plan §7](architecture/api_connection_plan.md) 페이지 매트릭스와 함께 본 §2.27 재검토.
+
 ### 2.19 차트 라이브러리 합의 (02 명세 ↔ frontend 결정 갈등)
 
 `docs/02_시스템_아키텍처.md` §4와 frontend 결정이 일치하지 않습니다.
@@ -785,3 +823,13 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] Validity row 상세는 MVP에서 view-only modal. 유통기한/Batch 수정 기능은 MVP에 포함하지 않고 Post-MVP 후보로 둔다.
 - [x] OCR/snapshot/read method는 목록 컬럼이 아니라 상세 모달에서만 표시한다.
 - [x] FEFO는 04와 03에서 역할을 분리한다. 04는 Batch 만료 위험과 FEFO 우선 출고 대상/위반 신호를 보여주고, 03 Section Detail은 위치/행동 이벤트/snapshot 기반으로 실제 원인을 확인하는 화면으로 둔다.
+## Track2 API request note - Alert section filter
+
+Clarification:
+- Section Detail inline area should show only a small related-alert preview, e.g. max 3 rows.
+- Full paginated alert fetching should happen only after the user opens `View all alerts` / 05 Alert List with the section filter applied.
+- Server-side pagination should fetch page 1, page 2, etc. only on user pagination, not prefetch all pages.
+- Without backend section filter support, frontend must over-fetch by zone and client-side filter. This is inefficient and can be inaccurate because matching alerts may exist outside the fetched page.
+- Track2 request target: support `section_id` query on `/alerts` or include normalized `target.section_id` / `location.section_id` filtering.
+
+- [ ] **Alert List section filter** — Section Detail `Related Alerts > View all alerts` requires `GET /alerts?section_id=...` or a normalized location filter. Without backend support, frontend must over-fetch by zone and client-side filter, which is inefficient and can be inaccurate with pagination.

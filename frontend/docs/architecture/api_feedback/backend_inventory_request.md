@@ -9,7 +9,7 @@
 > - [page_layout_outline.md §7~8](../page_layout_outline.md) (UI 블록 정의)
 > - [metric_definitions.md §5](../metric_definitions.md) (6단계 stockStatus)
 > - [backend_dashboard_agreements.md](backend_dashboard_agreements.md) (선례 패턴)
-> - [99_api_design_decisions.md](../../../docs/99_api_design_decisions.md) (backend 본인 ADR — 정합 기준)
+> - [99_api_design_decisions.md](../../../docs/99_api_design_decisions.md) (Backend ADR — 정합 기준)
 
 본 문서는 Inventory 도메인 페이지 작업 진입을 위해 backend에 요청하는 API 보강 사항을 정리합니다. 합의된 내용은 §5에 결과로 갱신 → 단일 진실 소스로 사용 (Dashboard 합의서 패턴 동일).
 
@@ -77,7 +77,7 @@ Dashboard `top_attention_list` 합의 명명 vs `/inventory/stock` 현재 명명
 
 ### 1.3 관련 정책 출처 (대조용)
 
-본 요청서의 모든 항목은 **이미 backend가 본인 ADR / 기능명세서에 정리해 둔 정책**과 정합을 맞추는 것입니다. backend가 자신의 결정을 inventory endpoint에 적용 누락한 케이스 위주.
+본 요청서의 항목들은 대부분 **99_api_design_decisions / 기능명세서에 이미 정리된 정책**과의 정합을 inventory endpoint에 적용하는 작업입니다. 각 항목별 출처는 아래 표 참고.
 
 | 갭 | 출처 정책 | 정책 요지 |
 |---|---|---|
@@ -87,7 +87,7 @@ Dashboard `top_attention_list` 합의 명명 vs `/inventory/stock` 현재 명명
 | 응답 통합 (관련 데이터 단일 endpoint) | [`99_api_design_decisions.md §7`](../../../../docs/99_api_design_decisions.md) | 같은 데이터 도메인은 단일 호출로 (Dashboard `/dashboard/capacity` 패턴 참고) |
 | `stock_status` 라벨은 코드값 | [`99_api_design_decisions.md §9`](../../../../docs/99_api_design_decisions.md) | backend는 enum 코드 (`warning`), 다국어 라벨은 frontend i18n 책임 |
 
-> **톤**: 본 요청서는 backend dev이 본인 ADR을 기준으로 inventory endpoint를 정합화하는 가이드 역할. 충돌 / 비판이 아닌 **본인 결정 적용 누락분 정리**입니다.
+> 위 정책들은 99_api / 기능명세서에 이미 정리된 결정으로, 본 요청서는 inventory endpoint에 같은 기준으로 정합화하는 작업입니다.
 
 ---
 
@@ -122,7 +122,7 @@ SKU List는 검색 / 필터 / 정렬이 핵심 UX입니다. 다음 파라미터 
 
 ### 3.2 `GET /inventory/stock` — 응답 schema 보강 + Dashboard 명명 통일
 
-§1.2의 명명 불일치를 해소하기 위해 다음 필드 명을 backend 본인 ADR 기준으로 변경 + 누락 필드 추가 요청 (각 항목 출처 명시).
+§1.2의 명명 정합을 위해 다음 필드명 변경 + 추가 필드 요청 (각 항목 출처 명시).
 
 **변경 (rename)**:
 
@@ -227,27 +227,7 @@ SKU List는 검색 / 필터 / 정렬이 핵심 UX입니다. 다음 파라미터 
 | `GET /inventory/stock?sku_id=...` 필터 옵션 | 응답 schema가 list 또는 single object로 ambiguous |
 | ✅ **`GET /inventory/stock/{sku_id}`** 별도 path | RESTful 관습 일치, 응답 schema 단건 object로 명확, 추가 필드(category 등) 분리 깔끔 |
 
-**Backend 작업 분량 (참고)**:
-
-```python
-# inventory.py에 함수 추가 (5~10줄)
-@router.get("/stock/{sku_id}", response_model=SuccessResponse)
-async def get_stock_detail(
-    sku_id: str,
-    user: dict = Depends(get_current_user),
-    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
-    session: AsyncSession = Depends(get_mysql_session),
-):
-    data = await _service(db, session).get_stock_detail(
-        site_id=user["site_id"], sku_id=sku_id,
-    )
-    return SuccessResponse(data=data)
-
-# inventory_service.py에 메서드 추가
-# (기존 get_stock 로직 일부 재활용 + SKU 메타 추가)
-```
-
-**총 부담**: 약 30-60줄 추가, 1-2시간. 기존 endpoint 수정 없이 **추가만**.
+기존 `get_stock`의 단건 조회 path 분리. 기존 endpoint는 수정 없이 **추가만**.
 
 응답 schema (3.2의 row 필드 + 다음 추가):
 
@@ -314,7 +294,40 @@ async def get_stock_detail(
 }
 ```
 
-### 3.5 `GET /refill-requests` — 운영자 큐 조회 (후순위)
+### 3.5 `GET /inventory/stock/{sku_id}/trend` 신설 — Stock Trend chart용
+
+02-2 SKU Detail의 Stock Trend chart에 일자별 잔량 시계열 plot. 주간 단위(7일)로 line chart 그림.
+
+**제안 응답 schema**:
+```json
+{
+  "success": true,
+  "data": {
+    "sku_id": "sku-001",
+    "period": "7d",
+    "items": [
+      { "date": "2026-05-03", "qty": 25, "inbound_qty": 5, "outbound_qty": 3 },
+      { "date": "2026-05-04", "qty": 27, "inbound_qty": 0, "outbound_qty": 2 },
+      ...
+      { "date": "2026-05-09", "qty": 13, "inbound_qty": 0, "outbound_qty": 1 }
+    ]
+  }
+}
+```
+
+**Query**: `period=7d` (또는 `30d` / `custom` + start/end), `granularity=day`
+
+**왜 별도 endpoint?** 대안 비교:
+
+| 방식 | 단점 |
+|---|---|
+| events 기반 frontend 집계 | events만으론 7일 전 시작 잔량 역산 불가. 별도 호출 필요해서 결국 호출 수 ↑ |
+| events에 `group_by=day` 추가 | frontend가 delta 누적해서 잔량 계산 → **누적 오차 / 부동소수 / 누락 이벤트 시 버그 가능성 ↑** |
+| ✅ **`/stock/{sku_id}/trend`** 별도 endpoint | backend가 한 번 사전 집계, frontend는 raw data → chart 직접 plot. 누적 계산 책임 backend 단일 |
+
+> 시작 잔량 / 일자 갭 / 부동소수 등 변수가 늘어나는 영역이라 **누적 산출은 backend 단일 책임으로 두는 편이 정합성 측면에서 안정적**입니다.
+
+### 3.6 `GET /refill-requests` — 운영자 큐 조회 (후순위)
 
 운영 관리자가 받은 요청을 처리하는 화면용. **02-3 Modal 제출만 우선이고, 큐 조회는 Phase 4 후반 또는 07 Operational Stats에서 다룸**. 본 요청서에서는 명세만 정리:
 
@@ -354,7 +367,8 @@ async def get_stock_detail(
 | 3.2.1 `shortage_qty` 처리 — 본 단계엔 변경 없음. Post-MVP / Alert Settings 작업 시점에 재검토 | — | (이연) |
 | 3.3 단건 SKU 상세 endpoint (`GET /inventory/stock/{sku_id}` 신설) | — | ⏳ |
 | 3.4 POST /refill-requests 신설 | — | ⏳ |
-| 3.5 GET /refill-requests (후순위) | — | ⏳ |
+| 3.5 `GET /inventory/stock/{sku_id}/trend` 신설 (SKU Detail Stock Trend chart) | — | ⏳ |
+| 3.6 GET /refill-requests (후순위) | — | ⏳ |
 
 ### 5.2 03 Zone 페이지군 합의 결과
 

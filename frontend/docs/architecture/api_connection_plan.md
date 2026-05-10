@@ -358,3 +358,53 @@ Phase 7 (실 API 전환) 진입 시 본 문서의 매핑대로 다음 파일들�
 3. **`core/normalize.js` 시그니처 확정** + 화이트리스트 후보 (보존할 snake_case 필드: `s3://...` URL 키 등) 정리.
 4. **`api/alertsApi.js` D2 임시 어댑터 합의** — A1 합의 전까지 D2를 쓸지, 아니면 alerts 도메인은 mock 단계에 머물지 결정.
 5. 본 문서의 🟡 행을 모두 🟢으로 옮기는 작업 (프론트 단독 결정 항목).
+
+---
+
+## 7. 페이지별 API 합의 / 대조 현황 (2026-05-10)
+
+각 페이지의 `page_layout_outline.md §4 카탈로그` 상태와 backend API 대조 진척을 한눈에 추적.
+
+| # | 페이지 | Layout 상태 | API 합의 / 대조 | 다음 액션 |
+|---|---|---|---|---|
+| 00-1 | Login | ✅ 확정 | ⏳ [`api_feedback/backend_account_request.md §3.1`](api_feedback/backend_account_request.md) | backend 회신 대기 (`/auth/me` 또는 login 응답 확장) |
+| 00-2 | Password Reset Modal | ✅ 확정 | ⏳ [`api_feedback/backend_account_request.md §3.2`](api_feedback/backend_account_request.md) | backend 회신 대기 (`POST /auth/password-reset-requests` 신설) |
+| 00-3 | First Login Setup | 🔵 Post-MVP | — | — |
+| 01-1 | Dashboard - Field Manager | ✅ 구현 완료 | ✅ [`backend_dashboard_agreements.md`](backend_dashboard_agreements.md) | — |
+| 01-2 | Dashboard - Ops Manager | ✅ 구현 완료 | ✅ 위와 동일 (scope만 차이) | — |
+| 02-1 | SKU List | ✅ 확정 | ⏳ [`api_feedback/backend_inventory_request.md §3.1~3.2`](api_feedback/backend_inventory_request.md) | backend 회신 대기 |
+| 02-2 | SKU Detail | 🟡 정책 확정 / Stitch 작성 대상 | ⏳ inventory_request §3.3 (단건) + §3.5 (trend) + alerts_request §3.1~3.2 | backend 회신 대기 |
+| 02-3 | Refill Request Modal | 🟡 정책 확정 / Stitch 작성 대상 | ⏳ inventory_request §3.4 | backend 회신 대기 |
+| 03-1 | Zone Overview | 🟠 재설계 필요 | ❌ 대조 안 됨 | layout 확정 후 inventory_request §4로 추가 |
+| 03-2 | Zone Detail | 🟠 재설계 필요 | ❌ 대조 안 됨 | 위와 동일 |
+| 03-3 | Section Detail | 🟠 재설계 필요 | ❌ 대조 안 됨 | 위와 동일 |
+| 04 | Validity Tracking | 🟠 재설계 필요 | ❌ 대조 안 됨 | layout 확정 후 `backend_validity_request.md` 신설 |
+| 05 | Alert List | 🟠 재설계 필요 | ⏳ [`api_feedback/backend_alerts_request.md §3.3`](api_feedback/backend_alerts_request.md) (Phase 5) | layout 확정 + Phase 5 진입 시 |
+| 06 | Alert Settings | 🟠 재설계 필요 | ⏳ alerts_request §3.5 placeholder | 위와 동일 |
+| 07 | Operational Stats | 🟠 재설계 필요 | ❌ 대조 안 됨 | Post-MVP 후보 검토 |
+| 08 | AI Monitoring Console | 🟢 Grafana 위임 | — | frontend 진입점만 |
+| 09 | Account Profile | 🟦 신규 설계 필요 | ⏳ [`api_feedback/backend_account_request.md §3.3`](api_feedback/backend_account_request.md) | `/auth/me` 회신 후 layout 설계 |
+| 10 | User Management | 🟦 신규 설계 필요 | ❌ 대조 안 됨 | `backend_users_request.md` 신설 |
+| 11 | Company Management | 🟦 신규 설계 필요 | ❌ 대조 안 됨 | 위와 동일 (또는 분리) |
+
+### 7.1 갭 우선순위 (행동 가능한 항목)
+
+| 우선순위 | 페이지 | 사유 |
+|---|---|---|
+| 🔴 **즉시** | 00-1, 00-2 Auth | layout 확정 상태인데 API 대조 안 됨 — backend `/auth/login` 응답 schema 확인 필요 |
+| 🟡 1차 | 03 Zone / 04 Validity | layout 재설계 필요지만 backend endpoint(`/inventory/zones`, `/validity/*`) 존재 — layout 확정과 병행 |
+| 🟢 후순위 | 09, 10, 11 | layout 신규 설계 단계라 backend 합의 시점 늦어도 OK |
+| 🔵 Post-MVP | 07 Operational Stats | 정책 미정 + backend endpoint 미정. 검토 후 Post-MVP 재배치 |
+
+### 7.2 도메인별 요청서 묶음 계획
+
+| 요청서 파일 | 커버 페이지 | 상태 |
+|---|---|---|
+| `backend_dashboard_agreements.md` | 01 | ✅ 합의 완료 |
+| `api_feedback/backend_inventory_request.md` | 02 SKU + 03 Zone (예정) | ⏳ 회신 대기 |
+| `api_feedback/backend_alerts_request.md` | 05 Alert + 06 Alert Settings + 02-2 관련 알림 | ⏳ 회신 대기 |
+| `api_feedback/backend_account_request.md` | 00 Auth + 09 Account Profile | ⏳ 회신 대기 |
+| `api_feedback/backend_validity_request.md` (예정) | 04 Validity Tracking | layout 확정 후 |
+| `api_feedback/backend_users_request.md` (예정) | 10 User Management + 11 Company Management | 신규 설계 후 |
+
+> 예상 총 도메인 요청서: **6개** (이미 3개 작성/진행). 각 페이지마다 분리하지 않고 도메인 묶음으로 관리해서 backend dev 부담 ↓.
