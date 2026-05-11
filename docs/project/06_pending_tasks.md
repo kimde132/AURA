@@ -75,18 +75,17 @@
    1. 같은 섹션에 최대 3개 SKU
    2. 한 parcel에 label/barcode 1개
    3. 열이 비뚤어지지 않게 적재
+✅ Device Control API MQTT Real 연동 구현
+   → MqttPublisherReal: plotter/res 구독 + on_message 콜백 구현
+   → JetsonClientReal 신규: T_ID 생성, Future 등록, paho 스레드 → asyncio 루프 브리지
+   → 확정 액션 6개 MQTT 발행/수신: home, stop, get_position, goto_xy, goto_sec, snap
+   → MQTT_PLOTTER_ID, MQTT_RESPONSE_TIMEOUT 환경변수 추가 (config.py, .env.example)
+   → TimeoutError → HTTP 504 핸들러 (main.py)
+   → Mock 모드 유지 (DEVICE_MOCK_MODE=true)
 ```
 
 ## 진행 중
 ```
-🟡 Device Control API (온프레미스)
-   → 설계 확정 (ADR-016)
-   → 엔드포인트 5개: /motion/event, /move, /set-position, /get-position, /shot-image
-   → 딜레이 정책 ADR-014 기준 내부 비즈니스 로직으로 구현
-   → Mock 레이어 (MQTT/Jetson/분석서버 인터페이스 추상화)
-   → 운영: 온프레미스, 개발: EC2 임시 배포
-   → 골격 구현 완료 (Mock 모드 동작 확인)
-   → Real 구현은 HW 연결 시점에 진행 예정
 ```
 
 ## 미결 사항
@@ -176,6 +175,45 @@
    → other_api_spec.md §11 기준
    → 기업 측 최종 응답 필드명 확정 후 진행
      (item_id vs slot_id 용어 통일 포함)
+
+⬜ shot-image 이미지 본문 전송 방식 확정
+   → 현재 snap MQTT 응답에서 파일명 수신 후 b"" 반환 (임시)
+   → 파일명만 / URL / base64 / S3 중 결정 필요
+   → 확정 후 real/jetson_client_real.py shot_image() 교체 필요
+
+⬜ goto_sec Real 모드 연동 (임베디드 Phase 3-B 구현 대기)
+   → 임베디드 측 goto_sec 미구현 상태
+   → Real 모드에서 set_position() 호출 시 타임아웃 발생 예상
+   → 임베디드 Phase 3-B 완료 후 연동 테스트 필요
+
+⬜ SKU 매핑 로직 구현 (08_enterprise_integration_spec.md §3)
+   → 분석 서버 응답의 barcode/ocr_text → skus 테이블 조회 → SKU 확정
+   → 매핑 우선순위: barcode 우선, 실패 시 ocr_text 보조 매핑
+   → barcode/OCR 판독 성공했으나 마스터 매칭 실패 시 UNKNOWN 처리
+   → read_success(판독 성공) / sku_identified(SKU 매핑 성공) 분리 관리
+   → InternalService barcode 기반 SKU 조회 로직과 정합 확인 필요
+
+⬜ scan_sessions / inventory_snapshots 집계 로직 구현 (08_enterprise_integration_spec.md §14, §21)
+   → SECTION_FINISH 수신 시 scan_items 집계
+   → section_total_quantity = identified_quantity + unknown_quantity
+   → SKU별 quantity, unknown_quantity 계산 및 검산
+   → inventory_snapshots 생성 (scan 완료 시점 스냅샷)
+   → 이전 snapshot 대비 SKU별 증가/감소량 계산
+   → scan_sessions 요약값 저장 (detected_item_count, read_success_count, read_fail_count)
+
+⬜ calibration_id 관리 방식 결정 및 구현 (08_enterprise_integration_spec.md §20)
+   → 장비/카메라 보정값 저장 구조 결정 (DB 테이블 vs 정적 JSON 파일)
+   → sections 테이블 camera_id 연계
+   → 분석 서버 호출 시 calibration_id 함께 전달
+   → HW팀 실측값 공유 후 진행 가능
+
+⬜ retry 흐름 상태 관리 구현 (08_enterprise_integration_spec.md §17)
+   → overview_position 저장 (retry 후 복귀 기준점)
+   → retry_count 추적 (항목별 재촬영 횟수)
+   → FRONT 이동 거리 및 BACK/set-position 복귀 방식 결정
+   → retry 결과를 target_item_id 기준으로 기존 scan_items에 반영
+   → 계속 실패 시 UNKNOWN으로 확정 처리
+   → next_action 처리 로직(MotionService._run_scan)과 함께 구현
 ```
 
 ## HW팀 의존 미결 사항
