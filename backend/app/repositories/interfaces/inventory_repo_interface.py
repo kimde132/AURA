@@ -1,0 +1,178 @@
+"""재고 도메인 Repository 인터페이스."""
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from datetime import datetime
+from typing import Any
+
+
+class InventoryRepositoryInterface(ABC):
+    # ===== MongoDB: batches =====
+
+    @abstractmethod
+    async def find_batch_documents(
+        self,
+        site_id: str,
+        zone_id: str | None = None,
+        section_id: str | None = None,
+        slot_id: str | None = None,
+        sku_id: str | None = None,
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def get_batch_document(
+        self, site_id: str, slot_id: str, sku_id: str
+    ) -> dict[str, Any] | None: ...
+
+    @abstractmethod
+    async def replace_batches(
+        self,
+        site_id: str,
+        slot_id: str,
+        sku_id: str,
+        batches: list[dict[str, Any]],
+        total_qty: int,
+        fefo_status: str,
+        last_updated_at: datetime,
+    ) -> None: ...
+
+    @abstractmethod
+    async def push_batch(
+        self,
+        site_id: str,
+        slot_id: str,
+        sku_id: str,
+        batch: dict[str, Any],
+        zone_id: str,
+        section_id: str,
+    ) -> None: ...
+
+    # ===== MongoDB: inventory_events =====
+
+    @abstractmethod
+    async def insert_inventory_event(self, event: dict[str, Any]) -> str: ...
+
+    @abstractmethod
+    async def find_inventory_events(
+        self,
+        site_id: str,
+        sku_id: str | None = None,
+        zone_id: str | None = None,
+        event_type: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        fefo_compliant: bool | None = None,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def count_inventory_events(
+        self,
+        site_id: str,
+        sku_id: str | None = None,
+        zone_id: str | None = None,
+        event_type: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        fefo_compliant: bool | None = None,
+    ) -> int: ...
+
+    @abstractmethod
+    async def aggregate_daily_fefo_compliance(
+        self,
+        site_id: str,
+        start_date: datetime,
+        end_date: datetime,
+        zone_id: str | None = None,
+        event_type: str = "picking",
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def aggregate_event_totals(
+        self,
+        site_id: str,
+        event_type: str,
+        zone_id: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+    ) -> dict[str, int]: ...
+
+    @abstractmethod
+    async def aggregate_top_skus(
+        self,
+        site_id: str,
+        event_type: str,
+        zone_id: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        limit: int = 5,
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def aggregate_daily_units(
+        self,
+        site_id: str,
+        event_type: str,
+        zone_id: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+    ) -> list[dict[str, Any]]: ...
+
+    # ===== MySQL: monthly_consumption =====
+
+    @abstractmethod
+    async def get_monthly_consumption(
+        self, site_id: str, sku_id: str, year: int, month: int
+    ) -> dict[str, Any] | None: ...
+
+    @abstractmethod
+    async def find_monthly_consumption_for_skus(
+        self, site_id: str, sku_ids: list[str], year: int, month: int
+    ) -> list[dict[str, Any]]: ...
+
+    # ===== MySQL: capacity_settings =====
+
+    @abstractmethod
+    async def find_capacity_settings(
+        self, site_id: str, sku_id: str | None = None, slot_id: str | None = None
+    ) -> list[dict[str, Any]]: ...
+
+    # ===== MySQL: skus =====
+
+    @abstractmethod
+    async def get_sku(self, sku_id: str) -> dict[str, Any] | None: ...
+
+    @abstractmethod
+    async def find_skus_by_ids(self, sku_ids: list[str]) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def get_sku_by_code(self, site_id: str, sku_code: str) -> dict[str, Any] | None: ...
+
+    # ===== MySQL: zones =====
+
+    @abstractmethod
+    async def find_zones(self, site_id: str) -> list[dict[str, Any]]: ...
+
+    # ===== MySQL: sections =====
+
+    @abstractmethod
+    async def find_sections(self, site_id: str) -> list[dict[str, Any]]:
+        """section_id → section_name + zone 정보 매핑용. sections JOIN zones."""
+        ...
+
+    # ===== Scheduler 전용 =====
+
+    @abstractmethod
+    async def find_all_batch_documents(self, site_id: str) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def find_skus_with_expiry_settings(
+        self, site_id: str, sku_ids: list[str]
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def find_all_sites(self) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def find_alert_settings(self, site_id: str) -> list[dict[str, Any]]: ...

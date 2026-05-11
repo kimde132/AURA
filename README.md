@@ -4,6 +4,38 @@
 카메라가 선반 접근을 감지해 재고 변화를 자동으로 추적하고 유통기한(FEFO)을 관리하는 시스템.
 
 ---
+## 프로젝트 구조
+```
+ai/
+backend/
+embedded/
+  ├── device_control_api/    ← Device Control API (FastAPI)
+  │   ├── app/
+  │   │   ├── main.py
+  │   │   ├── routers/
+  │   │   │   ├── move.py
+  │   │   │   ├── shot.py
+  │   │   │   ├── analyze.py
+  │   │   │   ├── submit.py
+  │   │   │   └── events.py
+  │   │   ├── services/
+  │   │   │   ├── mqtt.py
+  │   │   │   ├── s3.py
+  │   │   │   ├── homography.py
+  │   │   │   └── depth.py
+  │   │   └── core/
+  │   │       └── config.py
+  │   ├── .env.example
+  │   └── requirements.txt
+  │
+  └── jetson/                ← Jetson 코드
+      ├── motor_control/     ← 모터 제어
+      ├── depth_inference/   ← Depth Anything V2 추론
+      └── camera/            ← RGB Camera 트리거
+frontend/
+infra/
+docs/
+```
 
 ## 문서 구조
 

@@ -1,0 +1,163 @@
+"""관리자 API. super_admin / ops_manager 전용."""
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.deps import get_mysql_session, require_roles
+from app.models.admin import (
+    CreateSkuRequest,
+    CreateUserRequest,
+    GrantZonePermissionsRequest,
+    UpdateCapacityRequest,
+    UpdateUserRequest,
+)
+from app.models.common import SuccessResponse
+from app.repositories.admin_repo import AdminRepository
+from app.services.admin_service import AdminService
+
+router = APIRouter()
+
+_authz = require_roles("super_admin", "ops_manager")
+
+
+def _service(session: AsyncSession) -> AdminService:
+    return AdminService(AdminRepository(session))
+
+
+# ===== users =====
+
+@router.get("/users", response_model=SuccessResponse)
+async def list_users(
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(session).list_users(site_id=user["site_id"])
+    return SuccessResponse(data=data)
+
+
+@router.post("/users", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+async def create_user(
+    req: CreateUserRequest,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(session).create_user(
+            username=req.username, email=req.email, role=req.role,
+            site_id=req.site_id, created_by=user["sub"],
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
+@router.patch("/users/{user_id}", response_model=SuccessResponse)
+async def update_user(
+    user_id: str,
+    req: UpdateUserRequest,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        await _service(session).update_user(user_id, req.model_dump(exclude_none=True))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return SuccessResponse(data=None)
+
+
+# ===== zone_permissions =====
+
+@router.get("/users/{user_id}/permissions", response_model=SuccessResponse)
+async def get_user_permissions(
+    user_id: str,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(session).get_user_permissions(user_id)
+    return SuccessResponse(data=data)
+
+
+@router.post(
+    "/users/{user_id}/permissions",
+    response_model=SuccessResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def grant_permissions(
+    user_id: str,
+    req: GrantZonePermissionsRequest,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    await _service(session).grant_zone_permissions(user_id, req.zone_ids, granted_by=user["sub"])
+    return SuccessResponse(data=None)
+
+
+@router.delete("/users/{user_id}/permissions/{zone_id}", response_model=SuccessResponse)
+async def revoke_permission(
+    user_id: str,
+    zone_id: str,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        await _service(session).revoke_zone_permission(user_id, zone_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return SuccessResponse(data=None)
+
+
+# ===== skus =====
+
+@router.get("/skus", response_model=SuccessResponse)
+async def list_skus(
+    keyword: str | None = None,
+    page: int = 1,
+    limit: int = 20,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(session).list_skus(
+        site_id=user["site_id"], keyword=keyword, page=page, limit=limit,
+    )
+    return SuccessResponse(data=data)
+
+
+@router.post("/skus", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+async def create_sku(
+    req: CreateSkuRequest,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(session).create_sku(
+        site_id=user["site_id"], sku_data=req.model_dump(),
+    )
+    return SuccessResponse(data=data)
+
+
+# ===== capacity_settings =====
+
+@router.get("/capacity-settings", response_model=SuccessResponse)
+async def list_capacity_settings(
+    sku_id: str | None = None,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(session).list_capacity_settings(
+        site_id=user["site_id"], sku_id=sku_id,
+    )
+    return SuccessResponse(data=data)
+
+
+@router.patch("/capacity-settings", response_model=SuccessResponse)
+async def update_capacity_setting(
+    req: UpdateCapacityRequest,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    await _service(session).update_capacity(
+        site_id=user["site_id"],
+        sku_id=req.sku_id, slot_id=req.slot_id, standard_qty=req.standard_qty,
+        updated_by=user["sub"],
+    )
+    return SuccessResponse(data=None)

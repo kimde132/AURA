@@ -1,13 +1,27 @@
-"""API v1 라우터 진입점.
-
-각 도메인 라우터를 prefix와 tags로 모아 단일 APIRouter로 노출한다.
-"""
+"""API v1 라우터 진입점."""
 from fastapi import APIRouter
 
-from app.api.v1 import account, expiry, inventory, operation
+from app.api.v1 import (
+    admin,
+    alerts,
+    analytics,
+    auth,
+    dashboard,
+    expiry,
+    internal,
+    inventory,
+    monitoring,
+    scope,
+)
 
 api_router = APIRouter()
+api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
+api_router.include_router(dashboard.router, prefix="/dashboard", tags=["dashboard"])
+api_router.include_router(scope.router, prefix="/scope", tags=["scope"])
 api_router.include_router(inventory.router, prefix="/inventory", tags=["inventory"])
 api_router.include_router(expiry.router, prefix="/expiry", tags=["expiry"])
-api_router.include_router(operation.router, prefix="/operation", tags=["operation"])
-api_router.include_router(account.router, prefix="/account", tags=["account"])
+api_router.include_router(analytics.router, prefix="/analytics", tags=["analytics"])
+api_router.include_router(alerts.router, prefix="/alerts", tags=["alerts"])
+api_router.include_router(monitoring.router, prefix="/monitoring", tags=["monitoring"])
+api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
+api_router.include_router(internal.router, prefix="/internal", tags=["internal"])

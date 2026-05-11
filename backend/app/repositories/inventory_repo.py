@@ -1,0 +1,431 @@
+"""재고 도메인 Repository.
+
+- MongoDB: batches, inventory_events
+- MySQL: monthly_consumption, capacity_settings, skus
+
+DB 접근만 담당하며 임계값 판정·상태 분류 등 비즈니스 로직은 service에서 처리한다.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from motor.motor_asyncio import AsyncIOMotorDatabase
+from sqlalchemy import bindparam, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.repositories.interfaces.inventory_repo_interface import (
+    InventoryRepositoryInterface,
+)
+
+
+class InventoryRepository(InventoryRepositoryInterface):
+    def __init__(self, db: AsyncIOMotorDatabase, session: AsyncSession):
+        self.db = db
+        self.session = session
+
+    # ===== MongoDB: batches =====
+
+    async def find_batch_documents(
+        self,
+        site_id: str,
+        zone_id: str | None = None,
+        section_id: str | None = None,
+        slot_id: str | None = None,
+        sku_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        filter_: dict[str, Any] = {"site_id": site_id}
+        if zone_id:
+            filter_["zone_id"] = zone_id
+        if section_id:
+            filter_["section_id"] = section_id
+        if slot_id:
+            filter_["slot_id"] = slot_id
+        if sku_id:
+            filter_["sku_id"] = sku_id
+        cursor = self.db.batches.find(filter_)
+        return await cursor.to_list(length=None)
+
+    async def get_batch_document(
+        self, site_id: str, slot_id: str, sku_id: str
+    ) -> dict[str, Any] | None:
+        return await self.db.batches.find_one(
+            {"site_id": site_id, "slot_id": slot_id, "sku_id": sku_id}
+        )
+
+    async def replace_batches(
+        self,
+        site_id: str,
+        slot_id: str,
+        sku_id: str,
+        batches: list[dict[str, Any]],
+        total_qty: int,
+        fefo_status: str,
+        last_updated_at: datetime,
+    ) -> None:
+        await self.db.batches.update_one(
+            {"site_id": site_id, "slot_id": slot_id, "sku_id": sku_id},
+            {
+                "$set": {
+                    "batches": batches,
+                    "total_qty": total_qty,
+                    "fefo_status": fefo_status,
+                    "last_updated_at": last_updated_at,
+                }
+            },
+            upsert=True,
+        )
+
+    async def push_batch(
+        self,
+        site_id: str,
+        slot_id: str,
+        sku_id: str,
+        batch: dict[str, Any],
+        zone_id: str,
+        section_id: str,
+    ) -> None:
+        """슬롯·SKU 도큐먼트가 없으면 생성하면서 batches 배열에 push."""
+        await self.db.batches.update_one(
+            {"site_id": site_id, "slot_id": slot_id, "sku_id": sku_id},
+            {
+                "$push": {"batches": batch},
+                "$inc": {"total_qty": batch.get("qty", 0)},
+                "$set": {"last_updated_at": batch.get("registered_at")},
+                "$setOnInsert": {"zone_id": zone_id, "section_id": section_id, "created_at": batch.get("registered_at")},
+            },
+            upsert=True,
+        )
+
+    # ===== MongoDB: inventory_events =====
+
+    async def insert_inventory_event(self, event: dict[str, Any]) -> str:
+        result = await self.db.inventory_events.insert_one(event)
+        return str(result.inserted_id)
+
+    async def find_inventory_events(
+        self,
+        site_id: str,
+        sku_id: str | None = None,
+        zone_id: str | None = None,
+        event_type: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        fefo_compliant: bool | None = None,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> list[dict[str, Any]]:
+        filter_ = self._build_event_filter(
+            site_id, sku_id, zone_id, event_type, start_date, end_date, fefo_compliant
+        )
+        cursor = (
+            self.db.inventory_events.find(filter_)
+            .sort("created_at", -1)
+            .skip(skip)
+            .limit(limit)
+        )
+        return await cursor.to_list(length=limit)
+
+    async def count_inventory_events(
+        self,
+        site_id: str,
+        sku_id: str | None = None,
+        zone_id: str | None = None,
+        event_type: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        fefo_compliant: bool | None = None,
+    ) -> int:
+        filter_ = self._build_event_filter(
+            site_id, sku_id, zone_id, event_type, start_date, end_date, fefo_compliant
+        )
+        return await self.db.inventory_events.count_documents(filter_)
+
+    async def aggregate_daily_fefo_compliance(
+        self,
+        site_id: str,
+        start_date: datetime,
+        end_date: datetime,
+        zone_id: str | None = None,
+        event_type: str = "picking",
+    ) -> list[dict[str, Any]]:
+        match: dict[str, Any] = {
+            "site_id": site_id,
+            "event_type": event_type,
+            "created_at": {"$gte": start_date, "$lte": end_date},
+        }
+        if zone_id:
+            match["zone_id"] = zone_id
+        pipeline = [
+            {"$match": match},
+            {"$group": {
+                "_id": {"$dateToString": {"format": "%Y-%m-%d", "date": "$created_at"}},
+                "compliant_count": {"$sum": {"$cond": ["$fefo_compliant", 1, 0]}},
+                "total_count": {"$sum": 1},
+            }},
+            {"$sort": {"_id": 1}},
+        ]
+        return await self.db.inventory_events.aggregate(pipeline).to_list(length=None)
+
+    async def aggregate_event_totals(
+        self,
+        site_id: str,
+        event_type: str,
+        zone_id: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+    ) -> dict[str, int]:
+        """KPI 카드용. cases=이벤트 수, units=|delta_qty| 합."""
+        match = self._build_event_filter(site_id, event_type=event_type, zone_id=zone_id,
+                                         start_date=start_date, end_date=end_date)
+        pipeline: list[dict[str, Any]] = [
+            {"$match": match},
+            {"$group": {
+                "_id": None,
+                "cases": {"$sum": 1},
+                "units": {"$sum": {"$abs": "$delta_qty"}},
+            }},
+        ]
+        docs = await self.db.inventory_events.aggregate(pipeline).to_list(length=1)
+        if not docs:
+            return {"cases": 0, "units": 0}
+        return {"cases": int(docs[0]["cases"]), "units": int(docs[0]["units"])}
+
+    async def aggregate_top_skus(
+        self,
+        site_id: str,
+        event_type: str,
+        zone_id: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        limit: int = 5,
+    ) -> list[dict[str, Any]]:
+        match = self._build_event_filter(site_id, event_type=event_type, zone_id=zone_id,
+                                         start_date=start_date, end_date=end_date)
+        pipeline: list[dict[str, Any]] = [
+            {"$match": match},
+            {"$group": {
+                "_id": "$sku_id",
+                "quantity": {"$sum": {"$abs": "$delta_qty"}},
+                "count": {"$sum": 1},
+            }},
+            {"$sort": {"quantity": -1}},
+            {"$limit": limit},
+        ]
+        return await self.db.inventory_events.aggregate(pipeline).to_list(length=limit)
+
+    async def aggregate_daily_units(
+        self,
+        site_id: str,
+        event_type: str,
+        zone_id: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+    ) -> list[dict[str, Any]]:
+        """sparkline용 일자별 |delta_qty| 합."""
+        match = self._build_event_filter(site_id, event_type=event_type, zone_id=zone_id,
+                                         start_date=start_date, end_date=end_date)
+        pipeline: list[dict[str, Any]] = [
+            {"$match": match},
+            {"$group": {
+                "_id": {"$dateToString": {"format": "%Y-%m-%d", "date": "$created_at"}},
+                "units": {"$sum": {"$abs": "$delta_qty"}},
+            }},
+            {"$sort": {"_id": 1}},
+        ]
+        return await self.db.inventory_events.aggregate(pipeline).to_list(length=None)
+
+    # ===== MySQL: monthly_consumption =====
+
+    async def get_monthly_consumption(
+        self, site_id: str, sku_id: str, year: int, month: int
+    ) -> dict[str, Any] | None:
+        result = await self.session.execute(
+            text("""
+                SELECT id, site_id, sku_id, year, month, total_qty, picking_count, updated_at
+                FROM monthly_consumption
+                WHERE site_id = :site_id AND sku_id = :sku_id
+                  AND year = :year AND month = :month
+            """),
+            {"site_id": site_id, "sku_id": sku_id, "year": year, "month": month},
+        )
+        row = result.mappings().first()
+        return dict(row) if row else None
+
+    async def find_monthly_consumption_for_skus(
+        self, site_id: str, sku_ids: list[str], year: int, month: int
+    ) -> list[dict[str, Any]]:
+        if not sku_ids:
+            return []
+        stmt = text("""
+            SELECT sku_id, total_qty, picking_count
+            FROM monthly_consumption
+            WHERE site_id = :site_id AND year = :year AND month = :month
+              AND sku_id IN :sku_ids
+        """).bindparams(bindparam("sku_ids", expanding=True))
+        result = await self.session.execute(
+            stmt,
+            {"site_id": site_id, "year": year, "month": month, "sku_ids": list(sku_ids)},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
+    # ===== MySQL: capacity_settings =====
+
+    async def find_capacity_settings(
+        self, site_id: str, sku_id: str | None = None, slot_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        sql = "SELECT sku_id, slot_id, standard_qty, updated_at FROM capacity_settings WHERE site_id = :site_id"
+        params: dict[str, Any] = {"site_id": site_id}
+        if sku_id:
+            sql += " AND sku_id = :sku_id"
+            params["sku_id"] = sku_id
+        if slot_id:
+            sql += " AND slot_id = :slot_id"
+            params["slot_id"] = slot_id
+        result = await self.session.execute(text(sql), params)
+        return [dict(r) for r in result.mappings().all()]
+
+    # ===== MySQL: skus =====
+
+    async def get_sku(self, sku_id: str) -> dict[str, Any] | None:
+        result = await self.session.execute(
+            text("""
+                SELECT sku_id, sku_code, sku_name, sku_name_en, category, unit,
+                       width_mm, depth_mm, height_mm, safety_stock, is_active
+                FROM skus WHERE sku_id = :sku_id
+            """),
+            {"sku_id": sku_id},
+        )
+        row = result.mappings().first()
+        return dict(row) if row else None
+
+    async def find_skus_by_ids(self, sku_ids: list[str]) -> list[dict[str, Any]]:
+        if not sku_ids:
+            return []
+        stmt = text("""
+            SELECT sku_id, sku_code, sku_name, sku_name_en, category, unit,
+                   width_mm, depth_mm, height_mm, safety_stock
+            FROM skus WHERE sku_id IN :sku_ids
+        """).bindparams(bindparam("sku_ids", expanding=True))
+        result = await self.session.execute(stmt, {"sku_ids": list(sku_ids)})
+        return [dict(r) for r in result.mappings().all()]
+
+    async def get_sku_by_code(self, site_id: str, sku_code: str) -> dict[str, Any] | None:
+        result = await self.session.execute(
+            text("""
+                SELECT sku_id, sku_code, sku_name, sku_name_en,
+                       safety_stock, width_mm, depth_mm, height_mm
+                FROM skus WHERE site_id = :site_id AND sku_code = :sku_code
+            """),
+            {"site_id": site_id, "sku_code": sku_code},
+        )
+        row = result.mappings().first()
+        return dict(row) if row else None
+
+    # ===== MySQL: zones =====
+
+    async def find_zones(self, site_id: str) -> list[dict[str, Any]]:
+        """zones 테이블 활성 항목 조회."""
+        result = await self.session.execute(
+            text("""
+                SELECT zone_id, zone_name
+                FROM zones
+                WHERE site_id = :site_id AND is_active = TRUE
+                ORDER BY zone_name
+            """),
+            {"site_id": site_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
+    # ===== MySQL: sections =====
+
+    async def find_sections(self, site_id: str) -> list[dict[str, Any]]:
+        """sections + zones JOIN 으로 section_id → 이름·zone 매핑 조회."""
+        result = await self.session.execute(
+            text("""
+                SELECT s.section_id, s.section_name,
+                       s.zone_id,    z.zone_name
+                FROM sections s
+                JOIN zones z ON z.zone_id = s.zone_id
+                WHERE s.site_id = :site_id AND s.is_active = TRUE
+                ORDER BY s.section_name
+            """),
+            {"site_id": site_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
+    # ===== Scheduler 전용 =====
+
+    async def find_all_batch_documents(self, site_id: str) -> list[dict[str, Any]]:
+        """스케줄러용 전체 batches 조회."""
+        cursor = self.db.batches.find({"site_id": site_id})
+        return await cursor.to_list(length=None)
+
+    async def find_skus_with_expiry_settings(
+        self, site_id: str, sku_ids: list[str]
+    ) -> list[dict[str, Any]]:
+        """warning_days, critical_days 포함 SKU 조회."""
+        if not sku_ids:
+            return []
+        stmt = text("""
+            SELECT sku_id, sku_name, warning_days, critical_days
+            FROM skus
+            WHERE site_id = :site_id AND sku_id IN :sku_ids
+        """).bindparams(bindparam("sku_ids", expanding=True))
+        result = await self.session.execute(
+            stmt, {"site_id": site_id, "sku_ids": list(sku_ids)}
+        )
+        return [dict(r) for r in result.mappings().all()]
+
+    async def find_all_sites(self) -> list[dict[str, Any]]:
+        """전체 활성 sites 조회 (timezone 포함)."""
+        result = await self.session.execute(
+            text("""
+                SELECT site_id, site_name, timezone
+                FROM sites
+                WHERE is_active = TRUE
+            """)
+        )
+        return [dict(r) for r in result.mappings().all()]
+
+    async def find_alert_settings(self, site_id: str) -> list[dict[str, Any]]:
+        """site의 활성 alert_settings 조회."""
+        result = await self.session.execute(
+            text("""
+                SELECT alert_type, threshold_value
+                FROM alert_settings
+                WHERE site_id = :site_id AND is_active = TRUE
+            """),
+            {"site_id": site_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
+    # ===== helpers =====
+
+    @staticmethod
+    def _build_event_filter(
+        site_id: str,
+        sku_id: str | None = None,
+        zone_id: str | None = None,
+        event_type: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        fefo_compliant: bool | None = None,
+    ) -> dict[str, Any]:
+        f: dict[str, Any] = {"site_id": site_id}
+        if sku_id:
+            f["sku_id"] = sku_id
+        if zone_id:
+            f["zone_id"] = zone_id
+        if event_type:
+            f["event_type"] = event_type
+        if fefo_compliant is not None:
+            f["fefo_compliant"] = fefo_compliant
+        if start_date or end_date:
+            range_: dict[str, Any] = {}
+            if start_date:
+                range_["$gte"] = start_date
+            if end_date:
+                range_["$lte"] = end_date
+            f["created_at"] = range_
+        return f
