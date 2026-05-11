@@ -49,6 +49,23 @@ async def get_stock(
     return SuccessResponse(data=data)
 
 
+@router.get("/stock/{sku_id}/trend", response_model=SuccessResponse)
+async def get_stock_trend(
+    sku_id: str,
+    period: Literal["7d", "30d"] = "7d",
+    user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(db, session).get_stock_trend(
+            site_id=user["site_id"], sku_id=sku_id, period=period,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
 @router.get("/stock/{sku_id}", response_model=SuccessResponse)
 async def get_stock_by_sku(
     sku_id: str,

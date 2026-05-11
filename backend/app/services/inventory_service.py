@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from app.repositories.interfaces.inventory_repo_interface import (
@@ -342,6 +342,49 @@ class InventoryService(InventoryServiceInterface):
             "skus": skus_out,
             "open_alert_count": open_alert_count,
         }
+
+    async def get_stock_trend(
+        self,
+        site_id: str,
+        sku_id: str,
+        period: str = "7d",
+    ) -> dict[str, Any]:
+        sku = await self.repo.get_sku(sku_id)
+        if not sku:
+            raise ValueError(f"SKU를 찾을 수 없습니다: {sku_id}")
+
+        days = 30 if period == "30d" else 7
+        now = datetime.now(timezone.utc)
+        start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        start = start - timedelta(days=days - 1)
+
+        raw = await self.repo.aggregate_sku_daily_trend(site_id, sku_id, start, now)
+        event_map: dict[str, dict[str, Any]] = {r["_id"]: r for r in raw}
+
+        # seed qty: last known qty before the window, or 0
+        seed_qty = await self.repo.get_sku_qty_before_date(site_id, sku_id, start)
+        running_qty = seed_qty if seed_qty is not None else 0
+
+        items = []
+        for i in range(days):
+            date_str = (start + timedelta(days=i)).strftime("%Y-%m-%d")
+            if date_str in event_map:
+                row = event_map[date_str]
+                inbound = int(row.get("inbound_qty", 0))
+                outbound = int(row.get("outbound_qty", 0))
+                running_qty = max(int(row.get("last_after_qty", running_qty)), 0)
+            else:
+                inbound = 0
+                outbound = 0
+                running_qty = max(running_qty, 0)
+            items.append({
+                "date": date_str,
+                "qty": running_qty,
+                "inbound_qty": inbound,
+                "outbound_qty": outbound,
+            })
+
+        return {"sku_id": sku_id, "period": period, "items": items}
 
     async def manual_adjust(
         self,

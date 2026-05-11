@@ -71,6 +71,14 @@ class InventoryServiceInterface(ABC):
     ) -> dict[str, Any]: ...
 
     @abstractmethod
+    async def get_stock_trend(
+        self,
+        site_id: str,
+        sku_id: str,
+        period: str = "7d",
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
     async def manual_adjust(
         self,
         site_id: str,

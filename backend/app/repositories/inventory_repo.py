@@ -377,6 +377,44 @@ class InventoryRepository(InventoryRepositoryInterface):
             "status": {"$in": ["pending", "in_process"]},
         })
 
+    # ===== MongoDB: trend =====
+
+    async def get_sku_qty_before_date(
+        self, site_id: str, sku_id: str, before_date: datetime
+    ) -> int | None:
+        doc = await self.db.inventory_events.find_one(
+            {"site_id": site_id, "sku_id": sku_id, "created_at": {"$lt": before_date}},
+            sort=[("created_at", -1)],
+        )
+        return int(doc["after_qty"]) if doc else None
+
+    async def aggregate_sku_daily_trend(
+        self,
+        site_id: str,
+        sku_id: str,
+        start_date: datetime,
+        end_date: datetime,
+    ) -> list[dict[str, Any]]:
+        pipeline: list[dict[str, Any]] = [
+            {"$match": {
+                "site_id": site_id,
+                "sku_id": sku_id,
+                "created_at": {"$gte": start_date, "$lte": end_date},
+            }},
+            {"$group": {
+                "_id": {"$dateToString": {"format": "%Y-%m-%d", "date": "$created_at"}},
+                "inbound_qty": {"$sum": {"$cond": [
+                    {"$eq": ["$event_type", "replenishment"]}, "$delta_qty", 0
+                ]}},
+                "outbound_qty": {"$sum": {"$cond": [
+                    {"$eq": ["$event_type", "picking"]}, {"$abs": "$delta_qty"}, 0
+                ]}},
+                "last_after_qty": {"$last": "$after_qty"},
+            }},
+            {"$sort": {"_id": 1}},
+        ]
+        return await self.db.inventory_events.aggregate(pipeline).to_list(length=None)
+
     # ===== Scheduler 전용 =====
 
     async def find_all_batch_documents(self, site_id: str) -> list[dict[str, Any]]:

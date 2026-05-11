@@ -79,6 +79,20 @@ class InventoryRepositoryInterface(ABC):
     ) -> int: ...
 
     @abstractmethod
+    async def get_sku_qty_before_date(
+        self, site_id: str, sku_id: str, before_date: datetime
+    ) -> int | None: ...
+
+    @abstractmethod
+    async def aggregate_sku_daily_trend(
+        self,
+        site_id: str,
+        sku_id: str,
+        start_date: datetime,
+        end_date: datetime,
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
     async def aggregate_daily_fefo_compliance(
         self,
         site_id: str,

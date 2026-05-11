@@ -125,9 +125,9 @@
 ⬜ Grafana 대시보드 초기 설정
    → 데이터 쌓이면 구성
 
-⬜ GET /inventory/stock/{sku_id}/trend 신설
+✅ GET /inventory/stock/{sku_id}/trend 신설
    → 일자별 잔량 시계열 집계, inventory_events 기반
-   → Jira 티켓 미생성 (후순위)
+   → period=7d|30d, gap fill (carry-forward), qty ≥ 0 보장
 
 ⬜ POST /refill-requests 신설
    → DB 스키마 설계 필요, Phase 4 후반
