@@ -467,6 +467,15 @@ Super Admin
 
 ```text
 11 Company Management
+
+10 vs 11 responsibility boundary (2026-05-11)
+- 10 User Management is user-centric: create accounts, activate/deactivate users, assign roles, and grant access to existing scopes such as Zones.
+- 11 Company Management is scope/facility-centric: manage Company/Site, Warehouse, Zone, Section, and future layout metadata.
+- Zone permission assignment remains in 10 User Management for MVP because the current backend stores permissions as `zone_permissions(user_id, zone_id)`.
+- 11 may show assigned operators from the selected Company/Warehouse/Zone perspective, but it should not duplicate the primary permission editing flow.
+- Simple rule: 10 answers "who can access what?", 11 answers "what companies/facilities/zones/sections exist?"
+- Track2 direction: 11 is Post-MVP because current backend has `sites`, `zones`, `sections`, `slots` tables but no Company/Scope CRUD API routes.
+- Future add controls belong to 11 as Post-MVP affordances: `Add Company/Site`, `Add Warehouse`, `Add Zone`, `Add Section`, and layout/section area mapping.
 ├─ 11-1 Company List (companyId, companyName, status)
 ├─ 11-2 Company Scope Management (Region / Warehouse / Zone / Section 트리)
 └─ 11-3 Operator Assignment (운영 관리자 ↔ Company / Warehouse / Zone)

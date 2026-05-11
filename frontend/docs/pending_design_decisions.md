@@ -853,6 +853,19 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] Validity row 상세는 MVP에서 view-only modal. 유통기한/Batch 수정 기능은 MVP에 포함하지 않고 Post-MVP 후보로 둔다.
 - [x] OCR/snapshot/read method는 목록 컬럼이 아니라 상세 모달에서만 표시한다.
 - [x] FEFO는 04와 03에서 역할을 분리한다. 04는 Batch 만료 위험과 FEFO 우선 출고 대상/위반 신호를 보여주고, 03 Section Detail은 위치/행동 이벤트/snapshot 기반으로 실제 원인을 확인하는 화면으로 둔다.
+## Track2/Post-MVP note - 10 vs 11 responsibility boundary
+
+- [x] 10 User Management is user-centric: account creation, role, active/inactive state, and zone access assignment.
+- [x] 11 Company Management is scope/facility-centric: company/site, warehouse, zone, and section structure management.
+- [x] 11 is not just a "company assignment" page. Operator assignment shown there should be a scope-centric overview/shortcut only; the MVP source of truth for permission editing remains 10 User Management.
+- [ ] 11 active create/edit/delete requires backend Company/Scope CRUD APIs. Current layout may reserve Post-MVP controls only:
+  - `Add Company/Site`
+  - `Add Warehouse`
+  - `Add Zone`
+  - `Add Section`
+  - `Upload/Edit Layout Image`
+  - `Section Area Mapping`
+
 ## Track2 API request note - Alert section filter
 
 Clarification:

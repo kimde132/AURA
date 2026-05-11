@@ -361,7 +361,7 @@ Phase 7 (실 API 전환) 진입 시 본 문서의 매핑대로 다음 파일들�
 
 ---
 
-## 7. 페이지별 API 합의 / 대조 현황 (2026-05-10)
+## 7. 페이지별 API 합의 / 대조 현황 (2026-05-11)
 
 각 페이지의 `page_layout_outline.md §4 카탈로그` 상태와 backend API 대조 진척을 한눈에 추적.
 
@@ -383,29 +383,30 @@ Phase 7 (실 API 전환) 진입 시 본 문서의 매핑대로 다음 파일들�
 | 06 | Alert Settings | 🟠 재설계 필요 | ⏳ alerts_request §3.5 placeholder | 위와 동일 |
 | 07 | Operational Stats | 🟠 재설계 필요 | ❌ 대조 안 됨 | Post-MVP 후보 검토 |
 | 08 | AI Monitoring Console | 🟢 Grafana 위임 | — | frontend 진입점만 |
-| 09 | Account Profile | 🟦 신규 설계 필요 | ⏳ [`api_feedback/backend_account_request.md §3.3`](api_feedback/backend_account_request.md) | `/auth/me` 회신 후 layout 설계 |
+| 09 | Account Profile | 🟦 신규 설계 필요 | ⏳ [`api_feedback/backend_account_request.md §3.3, §3.4`](api_feedback/backend_account_request.md) | `/auth/me` + `display_name` 결정 회신 후 layout 설계 |
 | 10 | User Management | 🟦 신규 설계 필요 | ⏳ [`api_feedback/backend_users_request.md`](api_feedback/backend_users_request.md) | backend 회신 대기 |
 | 11 | Company Management | 🔵 **Post-MVP 이연** (pending §2.29) | — | multi-tenant 확장 시점에 진입 |
 
-### 7.1 갭 우선순위 (행동 가능한 항목)
+### 7.1 갭 우선순위 (2026-05-11 갱신)
 
-| 우선순위 | 페이지 | 사유 |
+| 우선순위 | 페이지 | 현재 상태 |
 |---|---|---|
-| 🔴 **즉시** | 00-1, 00-2 Auth | layout 확정 상태인데 API 대조 안 됨 — backend `/auth/login` 응답 schema 확인 필요 |
-| 🟡 1차 | 03 Zone / 04 Validity | layout 재설계 필요지만 backend endpoint(`/inventory/zones`, `/validity/*`) 존재 — layout 확정과 병행 |
-| 🟢 후순위 | 09, 10, 11 | layout 신규 설계 단계라 backend 합의 시점 늦어도 OK |
-| 🔵 Post-MVP | 07 Operational Stats | 정책 미정 + backend endpoint 미정. 검토 후 Post-MVP 재배치 |
+| ⏳ **회신 대기 (backend)** | 00 Auth / 02 SKU / 03 Zone / 09 Account / 10 User Mgmt | 5개 도메인 요청서 작성 + push 진행. backend dev 회신 받으면 schema 확정 + frontend 패치 |
+| 🟡 **layout 확정 필요** | 04 Validity | layout 재설계 → 그 후 `backend_validity_request.md` 신설 |
+| 🟢 **Phase 5+ 후순위** | 05 Alert List / 06 Alert Settings | alerts_request §3.3, §3.5 placeholder 작성됨. Phase 5 진입 시 확정 |
+| 🔵 **Post-MVP** | 07 Operational Stats / 11 Company Mgmt (pending §2.29) | 정책 미정 / multi-tenant 확장 시점 |
+| ✅ **완료** | 01 Dashboard | 합의서 + 구현 완료 |
 
 ### 7.2 도메인별 요청서 묶음 계획
 
 | 요청서 파일 | 커버 페이지 | 상태 |
 |---|---|---|
-| `backend_dashboard_agreements.md` | 01 | ✅ 합의 완료 |
-| `api_feedback/backend_inventory_request.md` | 02 SKU + 03 Zone (예정) | ⏳ 회신 대기 |
+| `backend_dashboard_agreements.md` | 01 Dashboard | ✅ 합의 완료 |
+| `api_feedback/backend_inventory_request.md` | 02 SKU 도메인 | ⏳ 회신 대기 |
 | `api_feedback/backend_alerts_request.md` | 05 Alert + 06 Alert Settings + 02-2 관련 알림 | ⏳ 회신 대기 |
-| `api_feedback/backend_account_request.md` | 00 Auth + 09 Account Profile | ⏳ 회신 대기 |
+| `api_feedback/backend_account_request.md` | 00 Auth + 09 Account Profile (+ display_name 결정) | ⏳ 회신 대기 |
 | `api_feedback/backend_zone_request.md` | 03 Zone (Overview / Detail / Section Detail) | ⏳ 회신 대기 |
-| `api_feedback/backend_validity_request.md` (예정) | 04 Validity Tracking | layout 확정 후 |
 | `api_feedback/backend_users_request.md` | 10 User Management (11은 Post-MVP 이연) | ⏳ 회신 대기 |
+| `api_feedback/backend_validity_request.md` (예정) | 04 Validity Tracking | layout 확정 후 신설 |
 
-> 예상 총 도메인 요청서: **6개** (이미 3개 작성/진행). 각 페이지마다 분리하지 않고 도메인 묶음으로 관리해서 backend dev 부담 ↓.
+> **5/6 도메인 요청서 작성 완료** (04 Validity만 layout 확정 후 작성). 각 페이지마다 분리하지 않고 도메인 묶음으로 관리해서 backend dev 부담 ↓.

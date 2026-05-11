@@ -91,7 +91,13 @@ GET /auth/me  (Bearer 토큰)
 
 **Frontend 권장**: (B) — `/auth/me` 별도 endpoint. login 외에도 토큰 만료 후 재로그인 시점, profile 페이지 진입 시 재사용 가능.
 
-### 3.2 `POST /auth/password-reset-requests` 신설 — 🟡 1차 합의
+### 3.2 `POST /auth/password-reset-requests` 신설 — 🔵 Post-MVP
+
+> **두 가지 reset 흐름 구분**:
+> - **A. 사용자 self-service (본 §3.2)**: 00-2 Modal에서 사용자가 이메일 제출 → backend 기록 → 운영자 처리. 자동화 없으면 운영 가치 ↓ → Post-MVP 이연.
+> - **B. 운영자 직접 reset (`backend_users_request §3.3`)**: 운영자가 User Mgmt에서 사용자 행 선택 → "Reset Password" 버튼 → 새 임시 비번 발급. **MVP 필수 흐름**.
+
+본 §3.2는 흐름 A에 해당. MVP 운영은 흐름 B로 충분하므로 본 endpoint는 Post-MVP에 이메일 자동 발송 도입과 함께 검토.
 
 **현황**: 00-2 Password Reset Modal에서 호출할 endpoint 없음. layout outline §5는 "관리자 재설정 요청" 흐름으로 이메일 입력 → 운영자가 manual 처리.
 

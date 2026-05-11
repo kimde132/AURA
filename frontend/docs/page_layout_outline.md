@@ -958,7 +958,12 @@ Account Profile
 10-3 User Detail
 ├─ 사용자 기본 정보 (username, email, role, is_active, last_login_at, created_at)
 ├─ 현재 권한 / 접근 Scope (zone 목록 — backend `GET /admin/users/{id}/permissions`)
-└─ Edit Permissions / Disable User
+└─ 우측 액션 패널
+   ├─ Edit User (기본 정보 수정 — `PATCH /admin/users/{id}`)
+   ├─ Edit Zone Access (10-4 Permission Assignment 진입)
+   ├─ Reset Password (운영자 비번 재발급 — `POST /admin/users/{id}/reset-password`)
+   │  └─ Confirmation modal → 응답에 새 임시 비번 → 한 번만 표시 + 복사 (Invite Modal과 동일 UX)
+   └─ Disable User (`PATCH /admin/users/{id}` { is_active: false })
 
 10-4 Permission Assignment
 ├─ targetUserId (대상 사용자 표기)
@@ -991,6 +996,7 @@ backend는 zone 단위 권한만 저장 (`POST /admin/users/{id}/permissions { z
 | User row | 10-3 User Detail | `userId` |
 | Invite button | 10-2 Invite User Modal | — |
 | Edit Permissions | 10-4 Permission Assignment | `targetUserId` |
+| Reset Password | Confirmation modal → 임시 비번 응답 표시 (한 번만) | `userId` (backend가 새 임시 비번 발급) |
 | Disable | 확인 모달 + 본 화면 복귀 | `userId` |
 
 ## 16. 11 Company Management 🔵 Post-MVP
@@ -1004,11 +1010,25 @@ backend는 zone 단위 권한만 저장 (`POST /admin/users/{id}/permissions { z
 ### 레이아웃
 
 ```text
+11 Company Management responsibility boundary (2026-05-11)
+- 10 User Management: user/account/role/zone access management.
+- 11 Company Management: organization and facility structure management.
+- MVP/Track2 status: 11 is Post-MVP. Current backend has facility tables but no Company/Scope CRUD API routes.
+- Layout should still include future add controls as Post-MVP affordances, not active MVP actions.
+- 11 is not merely a company assignment page. It is the master-data/scope page for the facility hierarchy.
+- Operator assignment in 11, if shown, is only a scope-centric overview/shortcut. Permission editing source of truth remains 10 User Management.
+
 11-1 Company List
 ├─ table (companyId, companyName, status)
 └─ Detail / Add Company
 
 11-2 Company Scope Management
+Future add controls:
+- Add Company/Site from the page header.
+- Add Warehouse under selected Site.
+- Add Zone under selected Warehouse.
+- Add Section under selected Zone.
+- Add/Edit layout image and Section area mapping are Post-MVP.
 ├─ Region / Warehouse / Zone / Section 트리
 ├─ Section 좌표 (x, y, width, height) 등록
 └─ Save / Cancel
