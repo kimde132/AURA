@@ -1,109 +1,1176 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
-@import "tailwindcss";
+/**
+ * AURA Frontend Global Styles
+ * ─────────────────────────────────────────────────────────────
+ * Bootstrap 5 + DHL 테마 (단일, 변형은 Post-MVP)
+ *
+ * 색상 팔레트 출처: V1 src-v1/index.css 의 .theme-dhl 블록
+ * 자세한 결정 사항: frontend/docs/architecture/architecture_plan.md
+ *                   frontend/docs/metric_definitions.md §5 (6단계 stockStatus)
+ */
 
-@theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-headline: "Manrope", sans-serif;
-  --font-body: "Inter", sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+@import 'bootstrap/dist/css/bootstrap.min.css';
 
-  /* Surface Colors - Editorial Aesthetic */
-  --color-surface-container-low: #F5F7F9;
-  --color-surface-container-lowest: #FFFFFF;
-  --color-surface-container-high: #F0F2F5;
-  --color-surface-container-highest: #E8EAED;
-  
-  /* Brand/Status Colors */
-  --color-primary: #2A5CFF;
-  --color-primary-container: #EEF2FF;
-  --color-on-primary: #ffffff;
-  --color-on-surface: #191C1E;
-  --color-on-surface-variant: #40484C;
-  --color-outline-variant: rgba(25, 28, 30, 0.15);
-  
-  --color-tertiary: #611e00;
-  --color-tertiary-fixed: #ffdbce;
-  --color-on-tertiary-fixed-variant: #802a00;
-  --color-error: #EF4444;
-  --color-error-container: #FEE2E2;
-  --color-on-error-container: #DC2626;
+/* ─── DHL 브랜드 컬러 ─────────────────────────────────────── */
+:root {
+  /* Brand */
+  --aura-dhl-red: #d40511;          /* Primary action / 강조 */
+  --aura-dhl-red-soft: rgba(212, 5, 17, 0.10);
+  --aura-dhl-yellow: #ffcc00;       /* TopBar 배경 / Primary container */
+  --aura-dhl-yellow-soft: rgba(255, 204, 0, 0.95);
 
-  /* Custom Shadows */
-  --shadow-ambient: 0 10px 40px -10px rgba(25, 28, 30, 0.06);
+  /* Surfaces (V1 DHL 테마 기준) */
+  --aura-surface-low: #fbfbfb;      /* 페이지 배경 */
+  --aura-surface-high: #f4f4f4;     /* 카드 배경 */
+  --aura-surface-highest: #eaeaea;  /* 강조 카드 / Hover */
+
+  /* Text */
+  --aura-text: #191c1e;
+  --aura-text-variant: #40484c;
+  --aura-text-muted: rgba(25, 28, 30, 0.6);
+  --aura-outline: rgba(25, 28, 30, 0.15);
+
+  /* ─── 6단계 stockStatus 색상 (metric_definitions §5) ────── */
+  --status-out-of-stock: #d40511;   /* DHL Red 강조 */
+  --status-critical:     #ef4444;   /* Red */
+  --status-warning:      #f59e0b;   /* Orange */
+  --status-watch:        #fbbf24;   /* Light orange / yellow */
+  --status-normal:       #22c55e;   /* Green */
+  --status-overstock:    #6f42c1;   /* Purple (Bootstrap 기본 외) */
+
+  /* ─── Validity status 색상 (metric_definitions §10) ────── */
+  /* word 충돌 회피용 — Inventory critical보다 약한 hue */
+  --validity-expired:  #6b7280;     /* Gray = 폐기 / 정지 */
+  --validity-critical: #f97316;     /* Orange (Inventory red 와 분리) */
+  --validity-warning:  #fbbf24;     /* Yellow */
+  --validity-normal:   #22c55e;     /* Green */
 }
 
-@layer base {
-  .theme-dhl {
-    /* DHL Theme */
-    --color-primary: #D40511; /* DHL Red */
-    --color-primary-container: #FFCC00; /* DHL Yellow */
-    --color-on-primary: #ffffff;
-    /* Warmer neutral surfaces for DHL */
-    --color-surface-container-low: #FBFBFB;
-    --color-surface-container-high: #F4F4F4;
-    --color-surface-container-highest: #EAEAEA;
-  }
-
-  /* DHL Specific Global Overrides */
-  .theme-dhl header {
-    background-color: rgba(255, 204, 0, 0.95) !important; /* Post Yellow Header */
-    border-bottom: 3px solid #D40511; /* Red Accent Line */
-  }
-
-  .theme-dhl header .text-on-surface,
-  .theme-dhl header .text-on-surface-variant,
-  .theme-dhl header span.material-symbols-outlined,
-  .theme-dhl header svg {
-    color: #D40511 !important; /* Red text and icons in header */
-    font-weight: 700;
-  }
-
-  .theme-dhl header button:hover {
-    background-color: rgba(212, 5, 17, 0.1) !important; /* Red hover effect */
-  }
-
-  body {
-    @apply bg-surface-container-low text-on-surface antialiased font-body;
-  }
-  
-  h1, h2, h3, h4, h5, h6, .font-headline {
-    @apply font-headline;
-  }
+body {
+  background-color: var(--aura-surface-low);
+  color: var(--aura-text);
+  font-family: 'Inter', 'Noto Sans KR', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
-.glass-hud {
-  @apply bg-surface-container-highest/70 backdrop-blur-xl border border-outline-variant/15;
+h1, h2, h3, h4, h5, h6 {
+  font-family: 'Manrope', 'Inter', sans-serif;
+  font-weight: 700;
 }
 
-.btn-primary {
-  @apply bg-gradient-to-r from-primary to-primary-container text-on-primary rounded-md font-semibold transition-opacity hover:opacity-90;
+code, pre {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
 }
 
-/* Global Responsive & Text Utilities */
-@layer utilities {
-  .truncate-multiline {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .no-scrollbar::-webkit-scrollbar {
-    display: none;
-  }
-
-  .sidebar-active main {
-    @apply opacity-50 pointer-events-none md:opacity-100 md:pointer-events-auto;
-  }
+/* ─── App Shell — Sidebar + Main + TopBar + view-root ───── */
+.aura-shell {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  grid-template-rows: 1fr;
+  min-height: 100vh;
 }
 
-/* Scrollbar Styling */
-::-webkit-scrollbar {
-  width: 6px;
+.aura-sidebar {
+  background-color: var(--aura-surface-highest);
+  border-right: 1px solid var(--aura-outline);
+  overflow-y: auto;
 }
-::-webkit-scrollbar-track {
-  @apply bg-transparent;
+
+/* ─── Sidebar 내부 (와이어프레임 정합) ──────────────────── */
+.aura-sidebar {
+  background-color: #fff;   /* 와이어프레임은 흰 배경 */
 }
-::-webkit-scrollbar-thumb {
-  @apply bg-outline-variant/10 rounded-full hover:bg-outline-variant/30 transition-colors;
+
+.sidebar-content {
+  display: flex;
+  flex-direction: column;
+  padding: 1.25rem 1rem 1rem;
+  height: 100%;
+}
+
+/* ─── Brand (로고 40px + AURA 큰 라벨) ────────────────── */
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+.sidebar-brand-logo {
+  width: 40px;
+  height: 40px;
+  background-color: var(--aura-dhl-yellow);
+  color: var(--aura-dhl-red);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.5rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  position: relative;
+}
+.sidebar-brand-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+/* fallback "A" 글자 — 이미지 로드 실패 시 자동 표시 */
+.sidebar-brand-logo-fallback {
+  display: none;
+  font-family: 'Manrope', sans-serif;
+  font-weight: 900;
+  font-size: 1.375rem;
+  line-height: 1;
+}
+.sidebar-brand-logo.is-fallback .sidebar-brand-logo-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.sidebar-brand-name {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 800;
+  font-size: 1.5rem;
+  letter-spacing: 0.06em;
+  color: var(--aura-text);
+  line-height: 1;
+}
+
+/* ─── Nav ─────────────────────────────────────────────── */
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  flex: 1;       /* footer를 아래로 밀어냄 */
+}
+
+/* 아이콘 — Material Symbols outlined */
+.sidebar-icon {
+  font-size: 20px !important;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  flex-shrink: 0;
+}
+
+/* 단일 메뉴 / sub 메뉴 공통 */
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  color: var(--aura-text-variant);
+  text-decoration: none;
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background-color 0.12s, color 0.12s;
+}
+.sidebar-item:hover {
+  background-color: var(--aura-surface-high);
+  color: var(--aura-text);
+}
+.sidebar-item.active {
+  background-color: var(--aura-dhl-red);
+  color: #fff;
+  font-weight: 700;
+}
+.sidebar-item.active .sidebar-icon {
+  color: #fff;
+}
+
+/* sub 아이템 (그룹 children) — 들여쓰기 + 작은 폰트 */
+.sidebar-subitem {
+  padding-left: 2.5rem;        /* icon 자리만큼 들여쓰기 */
+  font-size: 0.84rem;
+}
+
+/* ─── Group (Inventory, Alerts) ──────────────────────── */
+.sidebar-group {
+  margin-top: 0.25rem;
+}
+.sidebar-group-label {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  color: var(--aura-text-variant);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.sidebar-group-text {
+  flex: 1;
+}
+.sidebar-chevron {
+  font-size: 18px !important;
+  color: var(--aura-text-muted);
+  flex-shrink: 0;
+}
+.sidebar-group.is-active-group .sidebar-group-label {
+  color: var(--aura-text);
+  font-weight: 700;
+}
+.sidebar-group-children {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+/* ─── Footer (user profile entry) ──────────────────────── */
+.sidebar-footer {
+  border-top: 1px solid var(--aura-outline);
+  padding-top: 0.75rem;
+  margin-top: 0.5rem;
+}
+.sidebar-user-entry {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  color: var(--aura-text);
+  text-decoration: none;
+  border-radius: 0.5rem;
+  transition: background-color 0.12s;
+}
+.sidebar-user-entry:hover {
+  background-color: var(--aura-surface-high);
+  color: var(--aura-text);
+}
+.sidebar-user-entry.active {
+  background-color: var(--aura-dhl-red-soft);
+}
+.sidebar-user-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: var(--aura-surface-highest);
+  color: var(--aura-text-variant);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+.sidebar-user-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.sidebar-user-name {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--aura-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sidebar-user-role {
+  font-size: 0.7rem;
+  color: var(--aura-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-empty {
+  padding: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--aura-text-muted);
+}
+
+.aura-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;   /* grid 자식 overflow 방지 */
+}
+
+.aura-content {
+  flex: 1;
+  overflow-y: auto;
+}
+
+#view-root {
+  width: 100%;
+}
+
+/* blank layout — login / 403 / 404 */
+.aura-shell.layout-blank {
+  grid-template-columns: 1fr;
+}
+.aura-shell.layout-blank .aura-sidebar,
+.aura-shell.layout-blank .aura-topbar {
+  display: none;
+}
+.aura-shell.layout-blank .aura-content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ─── DHL TopBar (노란 헤더) ───────────────────────────── */
+.aura-topbar {
+  background-color: var(--aura-dhl-yellow-soft);
+  border-bottom: 3px solid var(--aura-dhl-red);
+  color: var(--aura-text);
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.25rem;
+  flex-shrink: 0;
+}
+
+.topbar-left {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+/* ─── Scope Breadcrumb ──────────────────────────────── */
+.topbar-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  user-select: none;
+}
+
+.topbar-bc-level {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.topbar-bc-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  background: transparent;
+  border: none;
+  padding: 0.375rem 0.5rem;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--aura-text);
+  white-space: nowrap;
+  transition: background-color 0.12s;
+}
+.topbar-bc-level.is-clickable .topbar-bc-button:hover {
+  background-color: rgba(255, 255, 255, 0.5);
+}
+.topbar-bc-level.is-open .topbar-bc-button {
+  background-color: rgba(255, 255, 255, 0.7);
+}
+.topbar-bc-button[disabled] {
+  cursor: default;
+  opacity: 1;
+}
+
+.topbar-bc-chev {
+  font-size: 18px !important;
+  color: var(--aura-text-variant);
+  flex-shrink: 0;
+  transition: transform 0.15s;
+}
+.topbar-bc-level.is-open .topbar-bc-chev {
+  transform: rotate(180deg);
+}
+
+.topbar-bc-sep {
+  font-size: 18px !important;
+  color: var(--aura-text-variant);
+  opacity: 0.5;
+  flex-shrink: 0;
+}
+
+.topbar-breadcrumb-empty {
+  font-size: 0.875rem;
+  color: var(--aura-text-muted);
+  font-style: italic;
+  padding: 0.375rem 0.5rem;
+}
+
+/* ─── Scope dropdown ──────────────────────────────── */
+.topbar-bc-dropdown {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  left: 0;
+  min-width: 180px;
+  background: #fff;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.5rem;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  padding: 0.25rem;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.topbar-bc-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--aura-text);
+  transition: background-color 0.12s, color 0.12s;
+}
+.topbar-bc-option:hover {
+  background-color: var(--aura-surface-high);
+}
+.topbar-bc-option.is-selected {
+  background-color: var(--aura-dhl-red);
+  color: #fff;
+  font-weight: 700;
+}
+.topbar-bc-option.is-selected:hover {
+  background-color: var(--aura-dhl-red);
+}
+.topbar-bc-option-all {
+  font-style: italic;
+  color: var(--aura-text-variant);
+}
+.topbar-bc-option-all.is-selected {
+  font-style: normal;
+}
+.topbar-bc-divider {
+  height: 1px;
+  background: var(--aura-outline);
+  margin: 0.25rem 0.25rem;
+}
+
+/* ─── Right utilities (Lang / Theme) ────────────────── */
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+.topbar-util {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.375rem 0.625rem;
+  background: transparent;
+  border: none;
+  border-radius: 0.375rem;
+  color: var(--aura-text);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.12s;
+  font-family: inherit;
+}
+.topbar-util:hover {
+  background-color: rgba(255, 255, 255, 0.4);
+}
+.topbar-util .material-symbols-outlined {
+  font-size: 20px !important;
+}
+.topbar-util-icon {
+  padding: 0.375rem 0.5rem;   /* 아이콘만 있는 버튼은 좁게 */
+}
+.topbar-util-text {
+  font-size: 0.85rem;
+}
+
+/* ─── 6단계 stockStatus 배지 (Bootstrap utility class 확장) ── */
+.bg-status-out-of-stock { background-color: var(--status-out-of-stock) !important; color: #fff; }
+.bg-status-critical     { background-color: var(--status-critical) !important; color: #fff; }
+.bg-status-warning      { background-color: var(--status-warning) !important; color: #fff; }
+.bg-status-watch        { background-color: var(--status-watch) !important; color: #1f2937; }
+.bg-status-normal       { background-color: var(--status-normal) !important; color: #fff; }
+.bg-status-overstock    { background-color: var(--status-overstock) !important; color: #fff; }
+
+/* Bootstrap 기본 .bg-purple alias (overstock 표기 호환) */
+.bg-purple { background-color: var(--status-overstock) !important; color: #fff; }
+
+/* ─── Validity status 배지 ─────────────────────────────── */
+.bg-validity-expired  { background-color: var(--validity-expired) !important; color: #fff; }
+.bg-validity-critical { background-color: var(--validity-critical) !important; color: #fff; }
+.bg-validity-warning  { background-color: var(--validity-warning) !important; color: #1f2937; }
+.bg-validity-normal   { background-color: var(--validity-normal) !important; color: #fff; }
+
+/* ─── 01 Dashboard Page ─────────────────────────────────── */
+.dashboard-page {
+  padding: 1.5rem;
+}
+
+.dashboard-header {
+  margin-bottom: 0.75rem;
+}
+
+/* Period selector + Updated 시각 행 (Dashboard 타이틀 아래) */
+.dashboard-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.dashboard-updated {
+  white-space: nowrap;
+}
+
+/* Period 영역 — 토글 + (custom 활성 시) date input */
+.period-area {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.period-custom-range {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.period-custom-range input[type="date"] {
+  font-family: inherit;
+  font-size: 0.85rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.375rem;
+  background: #fff;
+  color: var(--aura-text);
+  cursor: pointer;
+}
+
+.period-custom-range input[type="date"]:focus {
+  outline: none;
+  border-color: var(--aura-dhl-red);
+  box-shadow: 0 0 0 2px var(--aura-dhl-red-soft);
+}
+
+.period-custom-sep {
+  color: var(--aura-text-muted);
+  font-weight: 600;
+}
+
+.dashboard-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4rem;
+  color: var(--aura-text-muted);
+}
+
+/* ─── KPI 카드 (icon-left, 단순화) ──────────────────────── */
+.dashboard-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.kpi-card {
+  background: #fff;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.75rem;
+  padding: 1.125rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.kpi-card-with-bar {
+  padding-bottom: 1.25rem;   /* 하단 progress bar 자리 확보 */
+}
+
+.kpi-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--aura-text-variant);
+}
+
+.kpi-icon {
+  font-size: 18px !important;
+  color: var(--aura-text-muted);
+}
+
+.kpi-big {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  font-family: 'Manrope', sans-serif;
+  color: var(--aura-text);
+  line-height: 1.2;
+}
+
+.kpi-big-number {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.kpi-big-unit {
+  font-size: 0.85rem;
+  color: var(--aura-text-muted);
+  font-weight: 500;
+}
+
+.kpi-big-divider {
+  color: var(--aura-text-muted);
+  font-weight: 400;
+  margin: 0 0.125rem;
+}
+
+.kpi-trend {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+  margin-top: -0.125rem;
+}
+
+.kpi-trend-up   { color: var(--status-normal); }
+.kpi-trend-down { color: var(--aura-dhl-red); }
+.kpi-trend-flat { color: var(--aura-text-variant); }
+
+.kpi-trend .material-symbols-outlined {
+  font-size: 16px !important;
+}
+
+.kpi-trend-sep {
+  margin: 0 0.125rem;
+  color: var(--aura-text-muted);
+}
+
+/* Capacity 카드 하단 progress bar (full-width) */
+.kpi-capacity-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--aura-surface-high);
+}
+
+.kpi-capacity-bar-fill {
+  height: 100%;
+  background: var(--aura-dhl-yellow);
+  transition: width 0.4s ease;
+}
+
+/* ─── Body grid (3 equal columns) ──────────────────────── */
+.dashboard-body {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.dashboard-card {
+  background: #fff;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+}
+
+.dashboard-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.dashboard-card-header a {
+  text-decoration: none;
+  color: var(--aura-text-muted);
+  transition: color 0.12s;
+}
+
+.dashboard-card-header a:hover {
+  color: var(--aura-dhl-red);
+}
+
+/* ─── Pill toggle (Top Movement, Period selector 공통) ──── */
+.top-items-toggle,
+.period-toggle {
+  display: inline-flex;
+  background: var(--aura-surface-high);
+  border-radius: 0.5rem;
+  padding: 0.125rem;
+  gap: 0.125rem;
+}
+
+.top-items-toggle button,
+.period-toggle button {
+  background: transparent;
+  border: none;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--aura-text-muted);
+  padding: 0.3rem 0.75rem;
+  border-radius: 0.375rem;
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+
+.top-items-toggle button:hover,
+.period-toggle button:hover {
+  color: var(--aura-text);
+}
+
+.top-items-toggle button.is-active,
+.period-toggle button.is-active {
+  background: #fff;
+  color: var(--aura-text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.top-items-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.top-items-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 0.5rem;
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+
+.top-items-row:hover {
+  background-color: var(--aura-surface-high);
+  color: inherit;
+}
+
+.top-items-row-main {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.top-items-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--aura-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-items-qty {
+  font-size: 0.8rem;
+  color: var(--aura-text-variant);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.top-items-bar {
+  height: 6px;
+  background: var(--aura-surface-high);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.top-items-bar-fill {
+  height: 100%;
+  background: var(--aura-dhl-yellow);
+  border-radius: 999px;
+  transition: width 0.4s ease;
+}
+
+/* ─── Validity Top List (3-col + D-day pill) ──────────── */
+.validity-table {
+  width: 100%;
+  font-size: 0.875rem;
+  border-collapse: collapse;
+}
+
+.validity-table th {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--aura-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--aura-outline);
+  text-align: left;
+}
+
+.validity-table th.text-end { text-align: right; }
+
+.validity-table td {
+  padding: 0.625rem 0.5rem;
+  border-bottom: 1px solid var(--aura-outline);
+  vertical-align: middle;
+}
+
+.validity-table tbody tr:last-child td { border-bottom: none; }
+.validity-table tbody tr:hover { background: var(--aura-surface-high); cursor: pointer; }
+
+.dday-pill {
+  display: inline-block;
+  padding: 0.2rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+.dday-pill.dday-critical { background: rgba(239, 68, 68, 0.12);  color: #dc2626; }
+.dday-pill.dday-warning  { background: rgba(245, 158, 11, 0.18); color: #b45309; }
+.dday-pill.dday-expired  { background: var(--aura-surface-highest); color: var(--validity-expired); }
+.dday-pill.dday-normal   { background: rgba(34, 197, 94, 0.12);  color: #15803d; }
+
+/* ─── Stock Watchlist (table + summary header) ──────────── */
+.watchlist-summary {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--aura-dhl-red-soft);
+  border-radius: 0.5rem;
+}
+
+.watchlist-summary > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.watchlist-summary .material-symbols-outlined {
+  font-size: 16px !important;
+}
+
+.watchlist-summary-urgent { color: var(--aura-dhl-red); }
+.watchlist-summary-below  { color: var(--aura-text-variant); }
+
+.watchlist-table {
+  width: 100%;
+  font-size: 0.85rem;
+  border-collapse: collapse;
+}
+
+.watchlist-table th {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--aura-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0.4rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--aura-outline);
+}
+
+.watchlist-table th.text-end { text-align: right; }
+
+.watchlist-table td {
+  padding: 0.625rem 0.5rem;
+  border-bottom: 1px solid var(--aura-outline);
+  vertical-align: middle;
+}
+
+.watchlist-table tbody tr:last-child td { border-bottom: none; }
+.watchlist-table tbody tr:hover { background: rgba(255, 204, 0, 0.06); cursor: pointer; }
+
+.watchlist-shortage {
+  color: var(--aura-dhl-red);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.watchlist-table .badge {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  padding: 0.25rem 0.5rem;
+}
+
+/* ─── responsive ────────────────────────────────────────── */
+@media (max-width: 1400px) {
+  .dashboard-body { grid-template-columns: 1fr 1fr; }
+  .dashboard-watchlist { grid-column: 1 / -1; }
+}
+
+@media (max-width: 900px) {
+  .dashboard-kpi-row { grid-template-columns: repeat(2, 1fr); }
+  .dashboard-body { grid-template-columns: 1fr; }
+  .dashboard-watchlist { grid-column: auto; }
+}
+
+/* ─── Phase 1 임시 nav (Phase 2 Sidebar 도입 후 제거) ───── */
+#temp-nav {
+  background: var(--aura-surface-highest);
+  padding: 0.5rem 1rem;
+  border-bottom: 1px dashed var(--aura-outline);
+  font-size: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#temp-nav a {
+  color: var(--aura-dhl-red);
+  text-decoration: none;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.25rem;
+}
+
+#temp-nav a:hover {
+  background-color: var(--aura-dhl-red-soft);
+}
+
+/* ─── 00-1 Login (wireframe 정합) ──────────────────────── */
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background: var(--aura-surface-low);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 480px;
+  background: #fff;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.75rem;
+  padding: 2.5rem 2.25rem 2rem;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.login-card-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* sidebar brand 로고와 동일 스타일 — 노란 박스 + 이미지 */
+.login-logo {
+  width: 64px;
+  height: 64px;
+  background-color: var(--aura-dhl-yellow);
+  color: var(--aura-dhl-red);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  position: relative;
+  margin-bottom: 0.5rem;
+}
+.login-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.login-logo-fallback {
+  display: none;
+  font-family: 'Manrope', sans-serif;
+  font-weight: 900;
+  font-size: 2rem;
+  line-height: 1;
+}
+.login-logo.is-fallback .login-logo-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-title {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 800;
+  font-size: 1.5rem;
+  color: var(--aura-text);
+  margin: 0;
+}
+
+.login-subtitle {
+  color: var(--aura-text-muted);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.login-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--aura-text);
+}
+
+.login-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.login-input-icon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--aura-text-muted);
+  font-size: 1.1rem;
+  pointer-events: none;
+}
+
+.login-input {
+  width: 100%;
+  padding: 0.7rem 0.75rem 0.7rem 2.5rem;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.5rem;
+  font-size: 0.95rem;
+  color: var(--aura-text);
+  background: #fff;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+.login-input:focus {
+  outline: none;
+  border-color: var(--aura-dhl-yellow);
+  box-shadow: 0 0 0 3px rgba(255, 204, 0, 0.25);
+}
+.login-input:disabled {
+  background: var(--aura-surface-low);
+  color: var(--aura-text-muted);
+}
+.login-input::placeholder {
+  color: var(--aura-text-muted);
+}
+
+/* password visibility toggle */
+.login-input-toggle {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--aura-text-muted);
+  cursor: pointer;
+  padding: 0.25rem;
+  border-radius: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.login-input-toggle:hover {
+  color: var(--aura-text);
+  background: var(--aura-surface-high);
+}
+.login-input-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.login-input-toggle .material-symbols-outlined {
+  font-size: 1.1rem;
+}
+/* eye 아이콘 영역 만큼 input padding 확보 */
+.login-input-wrap:has(.login-input-toggle) .login-input {
+  padding-right: 2.5rem;
+}
+
+/* 에러 메시지 */
+.login-error {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--aura-dhl-red);
+  font-size: 0.85rem;
+  margin: -0.25rem 0;
+}
+.login-error .material-symbols-outlined {
+  font-size: 1rem;
+}
+
+/* Sign In 버튼 (DHL yellow + arrow) */
+.login-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background-color: var(--aura-dhl-yellow);
+  color: var(--aura-text);
+  border: none;
+  border-radius: 0.5rem;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color 0.12s, transform 0.05s;
+}
+.login-submit:hover:not(:disabled) {
+  background-color: #f5c500;
+}
+.login-submit:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.login-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.login-submit .material-symbols-outlined {
+  font-size: 1.2rem;
+}
+
+/* Request password reset 링크 (버튼이지만 링크 스타일) */
+.login-reset-link {
+  align-self: center;
+  background: none;
+  border: none;
+  color: var(--aura-text);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+}
+.login-reset-link:hover:not(:disabled) {
+  color: var(--aura-dhl-red);
+}
+.login-reset-link:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
