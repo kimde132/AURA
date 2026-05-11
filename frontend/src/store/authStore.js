@@ -22,9 +22,11 @@ import { ROLE, isValidRole } from '../constants/roles.js';
 import { http } from '../core/http.js';
 
 const TOKEN_STORAGE_KEY = 'aura.auth.token';
+const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
+const MOCK_TOKEN_PREFIX = 'mock-token-';
 
 /**
- * Role별 mock accessScope (`?role=` 쿼리 진입 시에만 사용 — dev 보조).
+ * Role별 mock accessScope (`?role=` 쿼리 진입 + mock login 시 사용 — dev 보조).
  * 실 로그인 흐름은 `/auth/me` 응답 사용.
  */
 const MOCK_SCOPE_BY_ROLE = {
@@ -32,6 +34,17 @@ const MOCK_SCOPE_BY_ROLE = {
   [ROLE.OPS_MANAGER]:   { customerIds: ['C-1'], regionIds: ['R-1'], warehouseIds: ['W-1', 'W-2'], zoneIds: null, siteId: 'site-001' },
   [ROLE.SUPER_ADMIN]:   { customerIds: ['C-1', 'C-2', 'C-3'], regionIds: null, warehouseIds: null, zoneIds: null, siteId: 'site-001' },
   [ROLE.AI_MONITOR]:    { customerIds: ['C-1', 'C-2'], regionIds: null, warehouseIds: null, zoneIds: null, siteId: 'site-001' },
+};
+
+/**
+ * Mock login 계정 (VITE_USE_MOCK !== 'false' 시 활성).
+ * username / password 매칭 후 MOCK_SCOPE_BY_ROLE 적용. 실 backend 호출 없음.
+ */
+const MOCK_ACCOUNTS = {
+  field: { password: 'Field1234!', role: ROLE.FIELD_MANAGER, name: 'Field Manager',     email: 'field@mock.aura' },
+  ops:   { password: 'Ops1234!',   role: ROLE.OPS_MANAGER,   name: 'Operations Manager', email: 'ops@mock.aura'   },
+  admin: { password: 'Admin1234!', role: ROLE.SUPER_ADMIN,   name: 'Super Admin',        email: 'admin@mock.aura' },
+  ai:    { password: 'Ai1234!',    role: ROLE.AI_MONITOR,    name: 'AI Monitor',         email: 'ai@mock.aura'    },
 };
 
 const inner = createStore({
@@ -71,9 +84,28 @@ function hydrateFromUrl() {
   });
 }
 
+// Mock token에서 role 추출 — 'mock-token-field_manager' → 'field_manager'
+function roleFromMockToken(token) {
+  if (typeof token !== 'string' || !token.startsWith(MOCK_TOKEN_PREFIX)) return null;
+  const role = token.slice(MOCK_TOKEN_PREFIX.length);
+  return isValidRole(role) ? role : null;
+}
+
+// Mock account → state 주입
+function applyMockLogin(username, account) {
+  const token = MOCK_TOKEN_PREFIX + account.role;
+  inner.setState({
+    token,
+    user: { id: `mock-${username}`, name: account.name, email: account.email, role: account.role },
+    accessScope: MOCK_SCOPE_BY_ROLE[account.role],
+  });
+  try { localStorage.setItem(TOKEN_STORAGE_KEY, token); } catch {}
+}
+
 /**
  * localStorage 토큰 복구 — 새 탭/새로고침 시 호출.
- * 토큰 있으면 `/auth/me` 호출해서 user/scope 복원. 401이면 토큰 제거.
+ * Mock token이면 token에서 role 추출해 MOCK_SCOPE_BY_ROLE로 user 복원.
+ * 실 token이면 `/auth/me` 호출해서 user/scope 복원. 401이면 토큰 제거.
  */
 async function hydrateFromStorage() {
   let token = null;
@@ -84,6 +116,17 @@ async function hydrateFromStorage() {
   }
   if (!token) return;
   if (inner.getState().token) return;   // 이미 hydrateFromUrl이 채웠으면 skip
+
+  // Mock token 분기 — 네트워크 호출 없이 복원
+  const mockRole = roleFromMockToken(token);
+  if (mockRole) {
+    inner.setState({
+      token,
+      user: { id: 'mock-restored', name: `Mock ${mockRole}`, email: `${mockRole}@mock.aura`, role: mockRole },
+      accessScope: MOCK_SCOPE_BY_ROLE[mockRole],
+    });
+    return;
+  }
 
   try {
     const res = await http.get('/auth/me');
@@ -97,11 +140,28 @@ async function hydrateFromStorage() {
 
 /**
  * Login — LoginPage submit 핸들러에서 await로 호출.
+ *
+ * Mock 모드 (VITE_USE_MOCK !== 'false'):
+ *   MOCK_ACCOUNTS에서 username/password 매칭 → state 주입. 네트워크 X.
+ *
+ * 실 API 모드 (VITE_USE_MOCK=false):
  *   1) POST /auth/login → accessToken 받음 → localStorage 저장
  *   2) GET /auth/me     → user / accessScope 받음 → state 갱신
+ *
  * 실패 시 throw — LoginPage가 에러 메시지 노출.
  */
 async function login(username, password) {
+  if (USE_MOCK) {
+    const account = MOCK_ACCOUNTS[username];
+    if (!account || account.password !== password) {
+      const err = new Error('Email or password is incorrect.');
+      err.status = 401;
+      throw err;
+    }
+    applyMockLogin(username, account);
+    return;
+  }
+
   const loginRes = await http.post('/auth/login', { username, password });
   const token = loginRes?.data?.accessToken;
   if (!token) {
