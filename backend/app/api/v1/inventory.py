@@ -70,7 +70,6 @@ async def get_stock_by_sku(
 async def get_batches(
     zone_id: str | None = None,
     section_id: str | None = None,
-    slot_id: str | None = None,
     sku_id: str | None = None,
     user: dict = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
@@ -78,7 +77,7 @@ async def get_batches(
 ):
     data = await _service(db, session).get_batches(
         site_id=user["site_id"], zone_id=zone_id, section_id=section_id,
-        slot_id=slot_id, sku_id=sku_id,
+        sku_id=sku_id,
     )
     return SuccessResponse(data=data)
 
@@ -114,7 +113,7 @@ async def manual_adjust(
     try:
         data = await _service(db, session).manual_adjust(
             site_id=user["site_id"],
-            sku_id=req.sku_id, slot_id=req.slot_id,
+            sku_id=req.sku_id, section_id=req.section_id,
             adjusted_qty=req.adjusted_qty, reason=req.reason,
             adjusted_by=user["sub"],
         )
@@ -133,7 +132,7 @@ async def register_inbound(
     try:
         data = await _service(db, session).register_inbound(
             site_id=user["site_id"],
-            sku_id=req.sku_id, slot_id=req.slot_id,
+            sku_id=req.sku_id, section_id=req.section_id,
             expiry_date=req.expiry_date, qty=req.qty,
             registered_by=user["sub"],
         )

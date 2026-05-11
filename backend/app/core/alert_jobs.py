@@ -200,7 +200,6 @@ async def check_expiry_alerts(app: FastAPI) -> None:
 
             for doc in batch_docs:
                 sku_id = doc.get("sku_id")
-                slot_id = doc.get("slot_id")
                 section_id = doc.get("section_id")
                 zone_id = doc.get("zone_id")
                 if not sku_id:
@@ -246,7 +245,6 @@ async def check_expiry_alerts(app: FastAPI) -> None:
                             "target": {
                                 "sku_id": sku_id,
                                 "display_name": sku.get("sku_name"),
-                                "slot_id": slot_id,
                                 "section_id": section_id,
                                 "section_name": sec_info.get("section_name"),
                                 "zone_id": zone_id,
@@ -295,7 +293,7 @@ async def check_stock_alerts(app: FastAPI) -> None:
             site_id = site["site_id"]
 
             cap_rows = await repo.find_capacity_settings(site_id)
-            cap_map = {(r["sku_id"], r["slot_id"]): r["standard_qty"] for r in cap_rows}
+            cap_map = {(r["sku_id"], r.get("section_id")): r["standard_qty"] for r in cap_rows}
 
             batch_docs = await repo.find_all_batch_documents(site_id)
             sku_ids = list({d["sku_id"] for d in batch_docs if d.get("sku_id")})
@@ -306,17 +304,16 @@ async def check_stock_alerts(app: FastAPI) -> None:
 
             for doc in batch_docs:
                 sku_id = doc.get("sku_id")
-                slot_id = doc.get("slot_id")
                 section_id = doc.get("section_id")
                 zone_id = doc.get("zone_id")
-                if not sku_id or not slot_id:
+                if not sku_id or not section_id:
                     continue
                 qty = int(doc.get("total_qty", 0) or 0)
-                standard_qty = cap_map.get((sku_id, slot_id)) or cap_map.get((sku_id, None))
+                standard_qty = cap_map.get((sku_id, section_id)) or cap_map.get((sku_id, None))
 
                 new_status = _classify_stock(qty, standard_qty)
 
-                redis_key = f"stock_status:{site_id}:{sku_id}:{slot_id}"
+                redis_key = f"stock_status:{site_id}:{sku_id}:{section_id}"
                 prev = await get_prev_status(redis, redis_key)
 
                 if _should_alert_stock(prev, new_status):
@@ -340,7 +337,6 @@ async def check_stock_alerts(app: FastAPI) -> None:
                         "target": {
                             "sku_id": sku_id,
                             "display_name": sku.get("sku_name"),
-                            "slot_id": slot_id,
                             "section_id": section_id,
                             "section_name": sec_info.get("section_name"),
                             "zone_id": zone_id,

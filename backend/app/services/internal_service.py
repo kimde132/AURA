@@ -3,7 +3,7 @@
 스캔 처리 흐름:
   1. scan_sessions 생성 (status=RUNNING)
   2. before snapshot: section 단위 batches 조회
-  3. slot_results 순회
+  3. slot_results 순회 (item 단위 — 각 entry 가 section_id + item_id 보유)
      - confidence < 80% → scan_logs 기록 후 스킵
      - SKU 매핑 (barcode 우선, 실패 시 매핑 실패 기록)
      - depth_mm → after_qty 환산 (depth_mm / sku.depth_mm)
@@ -72,11 +72,14 @@ class InternalService(InternalServiceInterface):
         before_docs = await self.inventory_repo.find_batch_documents(
             site_id, zone_id=zone_id, section_id=section_id
         )
-        before_by_slot: dict[str, dict[str, Any]] = {
-            d["slot_id"]: d for d in before_docs
+        # section_id + sku_id 가 batches 도큐먼트 키.
+        # 한 section 에 여러 SKU 가 있을 수 있으므로 (section_id, sku_id) 튜플로 인덱싱.
+        before_by_section_sku: dict[tuple[str, str], dict[str, Any]] = {
+            (d["section_id"], d["sku_id"]): d for d in before_docs
         }
-        depth_by_slot: dict[str, float] = {
-            d["slot_id"]: float(d["depth_mm"])
+        # depth_mm 는 section 단위 측정값.
+        depth_by_section: dict[str, float] = {
+            d["section_id"]: float(d["depth_mm"])
             for d in payload.get("slot_depth", [])
         }
 
@@ -86,7 +89,7 @@ class InternalService(InternalServiceInterface):
         identified, unknown = 0, 0
 
         for sr in slot_results:
-            slot_id = sr["slot_id"]
+            sr_section_id = sr["section_id"]
             confidence = sr.get("confidence") or 0.0
 
             if confidence < CONFIDENCE_THRESHOLD:
@@ -100,9 +103,8 @@ class InternalService(InternalServiceInterface):
             sku_id, identified_flag = await self._map_sku(site_id, sr)
             await self.scan_repo.upsert_scan_item(scan_id, sr.get("item_id"), {
                 "scan_id": scan_id,
-                "section_id": section_id,
+                "section_id": sr_section_id,
                 "item_id": sr.get("item_id"),
-                "slot_id": slot_id,
                 "sku_id": sku_id,
                 "barcode": sr.get("barcode"),
                 "ocr_text": sr.get("ocr_text"),
@@ -123,9 +125,10 @@ class InternalService(InternalServiceInterface):
                 continue
             identified += 1
 
-            event_id, violation = await self._reconcile_slot(
-                site_id, zone_id, section_id, scan_id, slot_id, sku_id,
-                before_by_slot.get(slot_id), depth_by_slot.get(slot_id),
+            event_id, violation = await self._reconcile_section(
+                site_id, zone_id, sr_section_id, scan_id, sku_id,
+                before_by_section_sku.get((sr_section_id, sku_id)),
+                depth_by_section.get(sr_section_id),
                 sr, now,
             )
             if event_id:
@@ -212,13 +215,12 @@ class InternalService(InternalServiceInterface):
 
     # ===== reconcile =====
 
-    async def _reconcile_slot(
+    async def _reconcile_section(
         self,
         site_id: str,
         zone_id: str,
         section_id: str,
         scan_id: int,
-        slot_id: str,
         sku_id: str,
         before_doc: dict[str, Any] | None,
         depth_mm: float | None,
@@ -242,11 +244,11 @@ class InternalService(InternalServiceInterface):
 
         if delta < 0:
             return await self._handle_picking(
-                site_id, zone_id, section_id, scan_id, slot_id, sku_id,
+                site_id, zone_id, section_id, scan_id, sku_id,
                 before_doc, before_qty, after_qty, delta, sr, now,
             )
         return await self._handle_replenishment(
-            site_id, zone_id, section_id, scan_id, slot_id, sku_id,
+            site_id, zone_id, section_id, scan_id, sku_id,
             before_doc, before_qty, delta, sr, now,
         )
 
@@ -256,7 +258,6 @@ class InternalService(InternalServiceInterface):
         zone_id: str,
         section_id: str,
         scan_id: int,
-        slot_id: str,
         sku_id: str,
         before_doc: dict[str, Any],
         before_qty: int,
@@ -296,7 +297,7 @@ class InternalService(InternalServiceInterface):
                 sorted_batches[1] if len(sorted_batches) >= 2 else batch_1
             )
             violation = {
-                "slot_id": slot_id,
+                "section_id": section_id,
                 "sku_id": sku_id,
                 "expected_batch_id": batch_1.get("batch_id"),
                 "expected_expiry": _to_date(batch_1.get("expiry_date")),
@@ -306,7 +307,7 @@ class InternalService(InternalServiceInterface):
             }
 
         await self.inventory_repo.replace_batches(
-            site_id, slot_id, sku_id, new_batches, after_qty,
+            site_id, section_id, sku_id, new_batches, after_qty,
             "compliant" if fefo_compliant else "violation", now,
         )
         batches_affected = [
@@ -319,7 +320,6 @@ class InternalService(InternalServiceInterface):
             "event_type": "picking",
             "zone_id": zone_id,
             "section_id": section_id,
-            "slot_id": slot_id,
             "sku_id": sku_id,
             "before_qty": before_qty,
             "after_qty": after_qty,
@@ -338,7 +338,6 @@ class InternalService(InternalServiceInterface):
         zone_id: str,
         section_id: str,
         scan_id: int,
-        slot_id: str,
         sku_id: str,
         before_doc: dict[str, Any],
         before_qty: int,
@@ -384,7 +383,7 @@ class InternalService(InternalServiceInterface):
         new_total = sum(int(b.get("qty", 0)) for b in batches)
 
         await self.inventory_repo.replace_batches(
-            site_id, slot_id, sku_id, batches, new_total, "compliant", now,
+            site_id, section_id, sku_id, batches, new_total, "compliant", now,
         )
         event_id = f"evt_scan_{uuid.uuid4().hex[:12]}"
         await self.inventory_repo.insert_inventory_event({
@@ -393,7 +392,6 @@ class InternalService(InternalServiceInterface):
             "event_type": "replenishment",
             "zone_id": zone_id,
             "section_id": section_id,
-            "slot_id": slot_id,
             "sku_id": sku_id,
             "before_qty": before_qty,
             "after_qty": new_total,
@@ -433,8 +431,7 @@ class InternalService(InternalServiceInterface):
             "target": {
                 "sku_id": v["sku_id"],
                 "display_name": display_name,
-                "slot_id": v["slot_id"],
-                "section_id": section_id,
+                "section_id": v.get("section_id") or section_id,
                 "section_name": section_name,
                 "zone_id": zone_id,
                 "zone_name": zone_name,
@@ -442,7 +439,8 @@ class InternalService(InternalServiceInterface):
                 "actual_batch_id": v["actual_batch_id"],
             },
             "message": (
-                f"FEFO 위반 감지: slot {v['slot_id']} / sku {v['sku_id']}"
+                f"FEFO 위반 감지: section {v.get('section_id') or section_id} "
+                f"/ sku {v['sku_id']}"
             ),
             "created_at": now,
         })
@@ -472,9 +470,8 @@ class InternalService(InternalServiceInterface):
             "scan_id": scan_id,
             "site_id": site_id,
             "zone_id": zone_id,
-            "section_id": section_id,
+            "section_id": item.get("section_id") or section_id,
             "item_id": item.get("item_id"),
-            "slot_id": item.get("slot_id"),
             "failure_reason": item.get("reason") or "sku_mapping_failed",
             "barcode": item.get("barcode"),
             "ocr_text": item.get("ocr_text"),

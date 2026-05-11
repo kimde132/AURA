@@ -347,11 +347,11 @@ def _classify_stock(current_qty: int, capacity_rate: float) -> str:
 def _standard_qty_for_sku(capacity_rows: list[dict[str, Any]], sku_id: str) -> int:
     """SKU의 standard_qty 합계.
 
-    slot_id IS NULL 행이 있으면 SKU 전체 기준값으로 우선 사용,
-    없으면 슬롯별 standard_qty 합산.
+    section_id IS NULL 행이 있으면 SKU 전체 기준값으로 우선 사용,
+    없으면 섹션별 standard_qty 합산.
     """
     rows = [r for r in capacity_rows if r["sku_id"] == sku_id]
-    null_row = next((r for r in rows if r.get("slot_id") is None), None)
+    null_row = next((r for r in rows if r.get("section_id") is None), None)
     if null_row:
         return int(null_row.get("standard_qty") or 0)
     return sum(int(r.get("standard_qty") or 0) for r in rows)

@@ -31,7 +31,7 @@ class ExpiryRepository(ExpiryRepositoryInterface):
         """batches 배열을 unwind하여 개별 배치 단위 도큐먼트를 반환.
 
         반환 row 형태:
-            { site_id, zone_id, section_id, slot_id, sku_id,
+            { site_id, zone_id, section_id, sku_id,
               batch_id, expiry_date, qty, registered_at, source, fefo_status }
         """
         match: dict[str, Any] = {"site_id": site_id}
@@ -56,7 +56,7 @@ class ExpiryRepository(ExpiryRepositoryInterface):
         pipeline.extend([
             {"$project": {
                 "_id": 0,
-                "site_id": 1, "zone_id": 1, "section_id": 1, "slot_id": 1, "sku_id": 1,
+                "site_id": 1, "zone_id": 1, "section_id": 1, "sku_id": 1,
                 "fefo_status": 1,
                 "batch_id": "$batches.batch_id",
                 "expiry_date": "$batches.expiry_date",
