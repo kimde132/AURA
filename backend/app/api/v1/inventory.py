@@ -8,7 +8,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, get_mongo_db, get_mysql_session
+from app.core.deps import (
+    get_current_user,
+    get_language,
+    get_mongo_db,
+    get_mysql_session,
+)
 from app.models.common import SuccessResponse
 from app.models.inventory import InboundCreateRequest, ManualAdjustRequest
 from app.repositories.inventory_repo import InventoryRepository
@@ -25,16 +30,39 @@ def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> InventoryServic
 async def get_stock(
     zone_id: str | None = None,
     section_id: str | None = None,
+    search: str | None = None,
+    status: str | None = None,
+    sort_by: Literal["capacity_rate", "current_qty", "display_name"] = "capacity_rate",
+    order: Literal["asc", "desc"] = "asc",
     page: int = 1,
     limit: int = 20,
     user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
     session: AsyncSession = Depends(get_mysql_session),
 ):
     data = await _service(db, session).get_stock(
         site_id=user["site_id"], zone_id=zone_id, section_id=section_id,
-        page=page, limit=limit,
+        search=search, status=status, sort_by=sort_by, order=order,
+        page=page, limit=limit, lang=lang,
     )
+    return SuccessResponse(data=data)
+
+
+@router.get("/stock/{sku_id}", response_model=SuccessResponse)
+async def get_stock_by_sku(
+    sku_id: str,
+    user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(db, session).get_stock_by_sku(
+            site_id=user["site_id"], sku_id=sku_id, lang=lang,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     return SuccessResponse(data=data)
 
 
