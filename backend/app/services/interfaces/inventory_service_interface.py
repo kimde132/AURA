@@ -45,11 +45,29 @@ class InventoryServiceInterface(ABC):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
+        section_id: str | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_zone_sections(
+        self,
+        site_id: str,
+        zone_id: str,
+        lang: str = "ko",
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_zone_section_detail(
+        self,
+        site_id: str,
+        zone_id: str,
+        section_id: str,
+        lang: str = "ko",
     ) -> dict[str, Any]: ...
 
     @abstractmethod

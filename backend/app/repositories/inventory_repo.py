@@ -104,6 +104,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
+        section_id: str | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -112,7 +113,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         limit: int = 20,
     ) -> list[dict[str, Any]]:
         filter_ = self._build_event_filter(
-            site_id, sku_id, zone_id, event_type, start_date, end_date, fefo_compliant
+            site_id, sku_id, zone_id, section_id, event_type, start_date, end_date, fefo_compliant
         )
         cursor = (
             self.db.inventory_events.find(filter_)
@@ -127,13 +128,14 @@ class InventoryRepository(InventoryRepositoryInterface):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
+        section_id: str | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
         fefo_compliant: bool | None = None,
     ) -> int:
         filter_ = self._build_event_filter(
-            site_id, sku_id, zone_id, event_type, start_date, end_date, fefo_compliant
+            site_id, sku_id, zone_id, section_id, event_type, start_date, end_date, fefo_compliant
         )
         return await self.db.inventory_events.count_documents(filter_)
 
@@ -350,6 +352,31 @@ class InventoryRepository(InventoryRepositoryInterface):
         )
         return [dict(r) for r in result.mappings().all()]
 
+    async def find_sections_by_zone(
+        self, site_id: str, zone_id: str
+    ) -> list[dict[str, Any]]:
+        result = await self.session.execute(
+            text("""
+                SELECT s.section_id, s.section_name,
+                       s.zone_id,    z.zone_name
+                FROM sections s
+                JOIN zones z ON z.zone_id = s.zone_id
+                WHERE s.site_id = :site_id AND s.zone_id = :zone_id AND s.is_active = TRUE
+                ORDER BY s.section_name
+            """),
+            {"site_id": site_id, "zone_id": zone_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
+    async def count_open_alerts_for_section(
+        self, site_id: str, section_id: str
+    ) -> int:
+        return await self.db.alerts.count_documents({
+            "site_id": site_id,
+            "target.section_id": section_id,
+            "status": {"$in": ["pending", "in_process"]},
+        })
+
     # ===== Scheduler 전용 =====
 
     async def find_all_batch_documents(self, site_id: str) -> list[dict[str, Any]]:
@@ -403,6 +430,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
+        section_id: str | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -413,6 +441,8 @@ class InventoryRepository(InventoryRepositoryInterface):
             f["sku_id"] = sku_id
         if zone_id:
             f["zone_id"] = zone_id
+        if section_id:
+            f["section_id"] = section_id
         if event_type:
             f["event_type"] = event_type
         if fefo_compliant is not None:

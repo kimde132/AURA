@@ -222,6 +222,7 @@ class InventoryService(InventoryServiceInterface):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
+        section_id: str | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -230,12 +231,13 @@ class InventoryService(InventoryServiceInterface):
     ) -> dict[str, Any]:
         skip = max(page - 1, 0) * limit
         events = await self.repo.find_inventory_events(
-            site_id, sku_id=sku_id, zone_id=zone_id, event_type=event_type,
-            start_date=start_date, end_date=end_date, skip=skip, limit=limit,
+            site_id, sku_id=sku_id, zone_id=zone_id, section_id=section_id,
+            event_type=event_type, start_date=start_date, end_date=end_date,
+            skip=skip, limit=limit,
         )
         total = await self.repo.count_inventory_events(
-            site_id, sku_id=sku_id, zone_id=zone_id, event_type=event_type,
-            start_date=start_date, end_date=end_date,
+            site_id, sku_id=sku_id, zone_id=zone_id, section_id=section_id,
+            event_type=event_type, start_date=start_date, end_date=end_date,
         )
         sku_ids = list({e["sku_id"] for e in events if e.get("sku_id")})
         skus = await self.repo.find_skus_by_ids(sku_ids)
@@ -243,6 +245,103 @@ class InventoryService(InventoryServiceInterface):
         for e in events:
             e["sku_name"] = sku_map.get(e.get("sku_id"), e.get("sku_id", ""))
         return {"items": events, "total_count": total, "page": page, "limit": limit}
+
+    async def get_zone_sections(
+        self,
+        site_id: str,
+        zone_id: str,
+        lang: str = "ko",
+    ) -> dict[str, Any]:
+        sections = await self.repo.find_sections_by_zone(site_id, zone_id)
+        if not sections:
+            return {"items": []}
+
+        docs = await self.repo.find_batch_documents(site_id, zone_id=zone_id)
+        cap_rows = await self.repo.find_capacity_settings(site_id)
+        cap_map: dict[tuple[str, str], int] = {
+            (r["sku_id"], r["section_id"]): int(r.get("standard_qty") or 0)
+            for r in cap_rows
+        }
+
+        # group batch docs by section_id
+        section_docs: dict[str, list[dict[str, Any]]] = {
+            s["section_id"]: [] for s in sections
+        }
+        for d in docs:
+            sec_id = d.get("section_id", "")
+            if sec_id in section_docs:
+                section_docs[sec_id].append(d)
+
+        items = []
+        for sec in sections:
+            sec_id = sec["section_id"]
+            sec_docs = section_docs[sec_id]
+            total_qty = sum(int(d.get("total_qty", 0)) for d in sec_docs)
+            standard_qty = sum(
+                cap_map.get((d["sku_id"], sec_id), 0) for d in sec_docs
+            )
+            capacity_rate = (total_qty / standard_qty) if standard_qty > 0 else 0.0
+            sku_count = len({d["sku_id"] for d in sec_docs})
+            items.append({
+                "section_id": sec_id,
+                "section_name": sec["section_name"],
+                "total_qty": total_qty,
+                "standard_qty": standard_qty,
+                "capacity_rate": round(capacity_rate, 4),
+                "stock_status": _classify_stock(total_qty, standard_qty),
+                "sku_count": sku_count,
+            })
+
+        return {"items": items}
+
+    async def get_zone_section_detail(
+        self,
+        site_id: str,
+        zone_id: str,
+        section_id: str,
+        lang: str = "ko",
+    ) -> dict[str, Any]:
+        sections = await self.repo.find_sections_by_zone(site_id, zone_id)
+        section = next((s for s in sections if s["section_id"] == section_id), None)
+        if not section:
+            raise ValueError(f"섹션을 찾을 수 없습니다: {section_id}")
+
+        docs = await self.repo.find_batch_documents(site_id, section_id=section_id)
+        sku_ids = [d["sku_id"] for d in docs]
+        skus = await self.repo.find_skus_by_ids(sku_ids)
+        sku_map = {s["sku_id"]: s for s in skus}
+
+        cap_rows = await self.repo.find_capacity_settings(site_id, section_id=section_id)
+        cap_map: dict[str, int] = {
+            r["sku_id"]: int(r.get("standard_qty") or 0) for r in cap_rows
+        }
+
+        open_alert_count = await self.repo.count_open_alerts_for_section(site_id, section_id)
+
+        skus_out = []
+        for d in docs:
+            sku = sku_map.get(d["sku_id"], {})
+            current = int(d.get("total_qty", 0))
+            standard = cap_map.get(d["sku_id"], 0)
+            capacity_rate = (current / standard) if standard > 0 else 0.0
+            skus_out.append({
+                "sku_id": d["sku_id"],
+                "display_name": _resolve_display_name(sku, lang),
+                "current_qty": current,
+                "standard_qty": standard,
+                "capacity_rate": round(capacity_rate, 4),
+                "stock_status": _classify_stock(current, standard),
+                "fefo_status": d.get("fefo_status", "unknown"),
+            })
+
+        return {
+            "section_id": section_id,
+            "section_name": section["section_name"],
+            "zone_id": zone_id,
+            "zone_name": section.get("zone_name"),
+            "skus": skus_out,
+            "open_alert_count": open_alert_count,
+        }
 
     async def manual_adjust(
         self,
