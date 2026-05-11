@@ -1,0 +1,289 @@
+import torch
+import re
+import av
+import os
+
+# [FIX] torchvision.io.read_video 오류 방지를 위해 비디오 리더 백엔드를 av(PyAV)로 강제 지정
+os.environ["QWEN_VL_VIDEO_READER"] = "av"
+
+# [PATCH] PyAV 14.0.0+ 에서 AVError가 FFmpegError로 변경됨에 따른 호환성 패치
+if not hasattr(av, 'AVError'):
+    av.AVError = av.FFmpegError
+
+from transformers import Qwen3VLForConditionalGeneration, AutoProcessor
+from qwen_vl_utils import process_vision_info
+import sys
+from utils.vlm_result import DEFAULT_VLM_RESULT, normalize_vlm_result
+
+
+MAX_FRAMES = 16
+MAX_NEW_TOKENS = 512
+VLM_MODEL_ID = "nvidia/Cosmos-Reason2-2B"
+
+# NVIDIA Cosmos-Reason2-2B 범용 동영상 분석 테스트 스크립트
+
+def setup_model():
+    """
+    Cosmos-Reason2-2B 모델 및 프로세서 설정
+    VRAM 효율을 위해 bfloat16 및 device_map="auto" 적용
+    """
+    model_id = VLM_MODEL_ID
+    
+    print(f"[*] 모델 로딩 중: {model_id}...")
+    model = Qwen3VLForConditionalGeneration.from_pretrained(
+        model_id,
+        torch_dtype=torch.bfloat16,
+        device_map="auto",
+        tie_word_embeddings=False, # [FIX] 첫 번째 경고 제거
+    )
+    
+    processor = AutoProcessor.from_pretrained(model_id)
+    return model, processor
+
+
+def _sample_frame_indices(total_frames: int, max_frames: int) -> set[int]:
+    if total_frames <= 0 or max_frames <= 0:
+        return set()
+
+    if total_frames <= max_frames:
+        return set(range(total_frames))
+
+    if max_frames == 1:
+        return {total_frames // 2}
+
+    return {
+        round(index * (total_frames - 1) / (max_frames - 1))
+        for index in range(max_frames)
+    }
+
+
+def _metadata_frame_count(container) -> int:
+    stream = container.streams.video[0]
+    frame_count = int(stream.frames or 0)
+    return frame_count if frame_count > 0 else 0
+
+
+def _count_frames(video_path: str) -> int:
+    container = av.open(video_path)
+    try:
+        return sum(1 for _ in container.decode(video=0))
+    finally:
+        container.close()
+
+
+def _load_sampled_frames(video_path: str, sample_indices: set[int]) -> list:
+    if not sample_indices:
+        return []
+
+    video_frames = []
+    last_sample_index = max(sample_indices)
+    container = av.open(video_path)
+    try:
+        for frame_index, frame in enumerate(container.decode(video=0)):
+            if frame_index in sample_indices:
+                video_frames.append(frame.to_image())
+
+            if frame_index >= last_sample_index:
+                break
+    finally:
+        container.close()
+
+    return video_frames
+
+def analyze_video(model, processor, video_path):
+    """
+    비디오 분석 수행
+    제약 사항: sampled frames, max_new_tokens limit
+    """
+    # [FIX] 경로 정규화 및 abs_path 정의 추가
+    import os
+    abs_path = os.path.abspath(video_path).replace("\\", "/")
+
+    # [FIX] torchvision.io.read_video 오류를 원천 차단하기 위해 av로 직접 프레임 추출
+    video_frames = []
+    try:
+        container = av.open(abs_path)
+        total_frames = _metadata_frame_count(container)
+        container.close()
+
+        if total_frames <= 0:
+            total_frames = _count_frames(abs_path)
+
+        sample_indices = _sample_frame_indices(total_frames, MAX_FRAMES)
+        video_frames = _load_sampled_frames(abs_path, sample_indices)
+    except Exception as e:
+        print(f"[VLM] Video loading error with PyAV: {e}")
+        return "Error: Could not load video frames."
+
+    print(f"[VLM] Total frames: {total_frames}")
+    print(f"[VLM] Sampled frames: {len(video_frames)}")
+    print(f"[VLM] max_new_tokens: {MAX_NEW_TOKENS}")
+
+    if not video_frames:
+        return "Error: No frames extracted from video."
+
+    messages = [
+        {
+            "role": "system",
+            "content": (
+                "You are a video analysis assistant for a shelf inventory monitoring system.\n\n"
+                "You will be given a short video clip captured when a person entered, interacted with, "
+                "and left a shelf ROI. The shelf contains multiple labeled sections. Each section label "
+                "is shown visually in the video.\n\n"
+                "Your task is not to decide the final inventory result. Your task is to help decide "
+                "which shelf sections should be checked for inventory changes.\n\n"
+                "Analyze the video and determine:\n"
+                "1. Whether the person interacted with the shelf.\n"
+                "2. The action type: \"pickup\", \"restock\", or \"None\".\n"
+                "3. The candidate shelf sections that may have been affected.\n"
+                "4. The occlusion level of the interacting arm/hand.\n"
+                "5. The recommended search strategy for checking inventory changes.\n\n"
+                "Definitions:\n\n"
+                "action:\n"
+                "- \"pickup\": The person appears to take an item from the shelf.\n"
+                "- \"restock\": The person appears to place or return an item onto the shelf.\n"
+                "- \"None\": The person does not clearly interact with the shelf, only passes by, "
+                "stands near it, or the action is unclear.\n\n"
+                "candidate_sections:\n"
+                "- Return a list of section labels that may have been affected, preserving labels such as \"A-1\" or \"B-1\" exactly as shown.\n"
+                "- Include all plausible sections, not only the single most likely section.\n"
+                "- If no shelf interaction occurred, return an empty list.\n"
+                "- Use only visible section labels from the video.\n"
+                "- Do not invent section labels.\n\n"
+                "occlusion_level:\n"
+                "- \"low\": The interacting hand/arm is visible enough to estimate the affected section.\n"
+                "- \"medium\": The interacting hand/arm is partially hidden, but the affected area can still be roughly estimated.\n"
+                "- \"high\": The interacting hand/arm is heavily hidden, and the affected section cannot be reliably localized.\n"
+                "- Do not mark \"high\" only because one arm is not visible. Use \"high\" only when the actual interacting hand/arm or affected section cannot be localized.\n\n"
+                "search_strategy:\n"
+                "- \"use_candidates\": Use this when the affected section is reasonably clear.\n"
+                "- \"expand_candidates\": Use this when the likely section is visible but adjacent sections may also be affected.\n"
+                "- \"scan_overlap_area\": Use this when the hand/arm is partially occluded, but the person's body or arm overlaps a specific shelf area.\n"
+                "- \"scan_all_sections\": Use this only when shelf interaction likely occurred but the affected section cannot be localized due to heavy occlusion.\n"
+                "- \"ignore\": Use this when there is no clear shelf interaction or action is \"None\".\n\n"
+                "confidence:\n"
+                "- A number between 0.0 and 1.0.\n"
+                "- Use higher confidence when the action and affected sections are visually clear.\n"
+                "- Use lower confidence when the action is ambiguous, the video is blurry, or the hand/arm is occluded.\n\n"
+                "Important rules:\n"
+                "- Prioritize recall over precision. It is better to include a plausible candidate section than to miss a truly affected section.\n"
+                "- However, do not add unrelated sections without visual evidence.\n"
+                "- If action is \"None\", candidate_sections must be [] and search_strategy must be \"ignore\".\n"
+                "- If search_strategy is \"scan_all_sections\", candidate_sections may be [] or include rough candidates if visible.\n"
+                "- Output only valid JSON inside <answer>...</answer>.\n"
+                "- Do not include extra text outside the required tags.\n\n"
+                "Return format:\n"
+                "<think>\nBriefly explain the visual evidence you used.\n</think>\n"
+                "<answer>\n"
+                "{\n"
+                "  \"action\": \"pickup\",\n"
+                "  \"candidate_sections\": [\"A-1\", \"A-2\"],\n"
+                "  \"occlusion_level\": \"medium\",\n"
+                "  \"search_strategy\": \"expand_candidates\",\n"
+                "  \"confidence\": 0.72,\n"
+                "  \"reason\": \"The hand is partially hidden but appears to interact near sections 1 and 2.\"\n"
+                "}\n"
+                "</answer>"
+            )
+        },
+        {
+            "role": "user",
+            "content": [
+                {
+                    "type": "video",
+                    "video": video_frames, # [FIX] 파일 경로 대신 직접 추출한 프레임 리스트 전달
+                },
+                {
+                    "type": "text",
+                    "text": (
+                        "Analyze this clip as an inventory search-scope assistant. "
+                        "Return candidate sections as a section-label array, occlusion level, search strategy, confidence, and reason. "
+                        "Remember: prioritize recall over precision, but do not invent unrelated sections."
+                    ),
+                }
+            ]
+        }
+    ]
+
+    # 입력 데이터 준비
+    text = processor.apply_chat_template(
+        messages, tokenize=False, add_generation_prompt=True
+    )
+    image_inputs, video_inputs = process_vision_info(messages)
+    
+    inputs = processor(
+        text=[text],
+        images=image_inputs,
+        videos=video_inputs,
+        padding=True,
+        return_tensors="pt",
+    ).to(model.device)
+
+    # 텍스트 생성 
+    print(f"[*] 분석 수행 중 (Video: {video_path})...")
+    with torch.no_grad():
+        generated_ids = model.generate(**inputs, max_new_tokens=MAX_NEW_TOKENS)
+    
+    # 출력 디코딩
+    generated_ids_trimmed = [
+        out_ids[len(in_ids) :] for in_ids, out_ids in zip(inputs.input_ids, generated_ids)
+    ]
+    output_text = processor.batch_decode(
+        generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
+    )[0]
+
+    return output_text
+
+import json
+
+def extract_json_from_output(output_text):
+    """
+    VLM 출력에서 <answer> 태그 내의 JSON 추출
+    """
+    answer_match = re.search(r"<answer>(.*?)</answer>", output_text, re.DOTALL)
+    if answer_match:
+        json_str = answer_match.group(1).strip()
+    else:
+        # 태그가 없는 경우 가장 마지막에 나타나는 중괄호 블록 추출 시도 (Reasoning 방지)
+        json_matches = re.findall(r"(\{.*?\})", output_text, re.DOTALL)
+        json_str = json_matches[-1] if json_matches else "{}"
+        
+    # JSON 형식 검증 (선택적)
+    try:
+        parsed_json = json.loads(json_str)
+    except json.JSONDecodeError:
+        parsed_json = DEFAULT_VLM_RESULT
+
+    normalized_json = normalize_vlm_result(parsed_json)
+    return json.dumps(normalized_json, indent=2, ensure_ascii=False)
+
+def print_parsed_output(output_text):
+    """
+    JSON <answer> 태그 파싱 및 콘솔 출력 (Reasoning 제외)
+    """
+    print("\n" + "="*60)
+    print(" [NVIDIA Cosmos-Reason2-2B Video Analysis Result]")
+    print("="*60)
+
+    # JSON <answer>만 출력
+    json_result = extract_json_from_output(output_text)
+    print("\n✅ [FINAL JSON ANSWER]")
+    print("-" * 30)
+    print(json_result)
+
+    print("="*60 + "\n")
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        print("Usage: python vlm_test.py <video_file_path>")
+        video_path = "C:/Users/SSAFY/Desktop/특화/S14P31S302/sample.mp4"
+        print(f"No path provided. Using default: {video_path}")
+    else:
+        video_path = sys.argv[1]
+
+    try:
+        model, processor = setup_model()
+        result = analyze_video(model, processor, video_path)
+        print_parsed_output(result)
+    except Exception as e:
+        print(f"[!] Error: {e}")
