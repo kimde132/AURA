@@ -235,3 +235,4 @@ backend `users` 테이블에 `username` 컬럼 1개만 있고, **실명 표시�
 | 일자 | 내용 | 작성자 |
 |---|---|---|
 | 2026-05-10 | 초안 작성 — Login 응답 user 정보 추가 요청 + password-reset-requests 신설 검토 정리 | Frontend (BK) |
+| 2026-05-11 | §5 합의 결과 갱신 — §3.1 `/auth/me` 신설 ✅ 확정 (B안 채택, ADR 없이 직접 구현), §3.2 password-reset-requests 🔵 Post-MVP 확정 | Backend |
