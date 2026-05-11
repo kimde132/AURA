@@ -653,5 +653,6 @@ CMakeFiles/plotter_motor_node.dir/src/plotter_motor_node.cpp.o: \
  /opt/ros/humble/include/std_srvs/std_srvs/srv/detail/trigger__traits.hpp \
  /opt/ros/humble/include/std_srvs/std_srvs/srv/detail/trigger__type_support.hpp \
  /opt/ros/humble/include/std_srvs/std_srvs/msg/rosidl_generator_cpp__visibility_control.hpp \
- /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/include/plotter_motor/axis_controller.hpp \
- /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/include/plotter_motor/can_interface.hpp
+ /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/include/plotter_motor/corexy_controller.hpp \
+ /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/include/plotter_motor/esp_serial_motor.hpp \
+ /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/include/plotter_motor/esp_serial_client.hpp

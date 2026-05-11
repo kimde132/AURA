@@ -16,7 +16,7 @@ set(_plotter_motor_CONFIG_INCLUDED TRUE)
 
 # output package information
 if(NOT plotter_motor_FIND_QUIETLY)
-  message(STATUS "Found plotter_motor: 0.0.1 (${plotter_motor_DIR})")
+  message(STATUS "Found plotter_motor: 0.0.2 (${plotter_motor_DIR})")
 endif()
 
 # warn when using a deprecated package

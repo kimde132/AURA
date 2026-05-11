@@ -55,3 +55,6 @@ endforeach()
 message(STATUS "Execute custom uninstall script")
 
 # begin of custom uninstall code
+
+# uninstall files installed using the symlink install functions
+include("/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor/ament_cmake_symlink_install/ament_cmake_symlink_install_uninstall_script.cmake")

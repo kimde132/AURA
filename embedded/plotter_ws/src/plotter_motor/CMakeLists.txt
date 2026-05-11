@@ -7,19 +7,18 @@ endif()
 
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
-find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(geometry_msgs REQUIRED)
 
 add_executable(plotter_motor_node
   src/plotter_motor_node.cpp
-  src/can_interface.cpp
-  src/mks_protocol.cpp
-  src/axis_controller.cpp
+  src/esp_serial_client.cpp
+  src/esp_serial_motor.cpp
+  src/corexy_controller.cpp
 )
 target_include_directories(plotter_motor_node PRIVATE include)
 ament_target_dependencies(plotter_motor_node
-  rclcpp std_msgs std_srvs geometry_msgs)
+  rclcpp std_srvs geometry_msgs)
 
 install(TARGETS plotter_motor_node
   DESTINATION lib/${PROJECT_NAME})

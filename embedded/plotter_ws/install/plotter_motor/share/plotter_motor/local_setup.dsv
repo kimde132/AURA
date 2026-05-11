@@ -1,2 +1,1 @@
-source;share/plotter_motor/environment/ament_prefix_path.sh
-source;share/plotter_motor/environment/path.sh
+/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor/ament_cmake_environment_hooks/local_setup.dsv

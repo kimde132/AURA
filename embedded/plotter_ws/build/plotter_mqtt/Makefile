@@ -210,6 +210,19 @@ plotter_mqtt_node/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_mqtt_node.dir/build.make CMakeFiles/plotter_mqtt_node.dir/build
 .PHONY : plotter_mqtt_node/fast
 
+#=============================================================================
+# Target rules for targets named plotter_mqtt_router_node
+
+# Build rule for target.
+plotter_mqtt_router_node: cmake_check_build_system
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 plotter_mqtt_router_node
+.PHONY : plotter_mqtt_router_node
+
+# fast build rule for target.
+plotter_mqtt_router_node/fast:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_mqtt_router_node.dir/build.make CMakeFiles/plotter_mqtt_router_node.dir/build
+.PHONY : plotter_mqtt_router_node/fast
+
 src/plotter_mqtt_node.o: src/plotter_mqtt_node.cpp.o
 .PHONY : src/plotter_mqtt_node.o
 
@@ -234,6 +247,30 @@ src/plotter_mqtt_node.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_mqtt_node.dir/build.make CMakeFiles/plotter_mqtt_node.dir/src/plotter_mqtt_node.cpp.s
 .PHONY : src/plotter_mqtt_node.cpp.s
 
+src/plotter_mqtt_router_node.o: src/plotter_mqtt_router_node.cpp.o
+.PHONY : src/plotter_mqtt_router_node.o
+
+# target to build an object file
+src/plotter_mqtt_router_node.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_mqtt_router_node.dir/build.make CMakeFiles/plotter_mqtt_router_node.dir/src/plotter_mqtt_router_node.cpp.o
+.PHONY : src/plotter_mqtt_router_node.cpp.o
+
+src/plotter_mqtt_router_node.i: src/plotter_mqtt_router_node.cpp.i
+.PHONY : src/plotter_mqtt_router_node.i
+
+# target to preprocess a source file
+src/plotter_mqtt_router_node.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_mqtt_router_node.dir/build.make CMakeFiles/plotter_mqtt_router_node.dir/src/plotter_mqtt_router_node.cpp.i
+.PHONY : src/plotter_mqtt_router_node.cpp.i
+
+src/plotter_mqtt_router_node.s: src/plotter_mqtt_router_node.cpp.s
+.PHONY : src/plotter_mqtt_router_node.s
+
+# target to generate assembly for a file
+src/plotter_mqtt_router_node.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_mqtt_router_node.dir/build.make CMakeFiles/plotter_mqtt_router_node.dir/src/plotter_mqtt_router_node.cpp.s
+.PHONY : src/plotter_mqtt_router_node.cpp.s
+
 # Help Target
 help:
 	@echo "The following are some of the valid targets for this Makefile:"
@@ -250,9 +287,13 @@ help:
 	@echo "... plotter_mqtt_uninstall"
 	@echo "... uninstall"
 	@echo "... plotter_mqtt_node"
+	@echo "... plotter_mqtt_router_node"
 	@echo "... src/plotter_mqtt_node.o"
 	@echo "... src/plotter_mqtt_node.i"
 	@echo "... src/plotter_mqtt_node.s"
+	@echo "... src/plotter_mqtt_router_node.o"
+	@echo "... src/plotter_mqtt_router_node.i"
+	@echo "... src/plotter_mqtt_router_node.s"
 .PHONY : help
 
 

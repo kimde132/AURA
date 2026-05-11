@@ -210,77 +210,77 @@ plotter_motor_node/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/build
 .PHONY : plotter_motor_node/fast
 
-src/axis_controller.o: src/axis_controller.cpp.o
-.PHONY : src/axis_controller.o
+src/corexy_controller.o: src/corexy_controller.cpp.o
+.PHONY : src/corexy_controller.o
 
 # target to build an object file
-src/axis_controller.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.o
-.PHONY : src/axis_controller.cpp.o
+src/corexy_controller.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.o
+.PHONY : src/corexy_controller.cpp.o
 
-src/axis_controller.i: src/axis_controller.cpp.i
-.PHONY : src/axis_controller.i
+src/corexy_controller.i: src/corexy_controller.cpp.i
+.PHONY : src/corexy_controller.i
 
 # target to preprocess a source file
-src/axis_controller.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.i
-.PHONY : src/axis_controller.cpp.i
+src/corexy_controller.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.i
+.PHONY : src/corexy_controller.cpp.i
 
-src/axis_controller.s: src/axis_controller.cpp.s
-.PHONY : src/axis_controller.s
+src/corexy_controller.s: src/corexy_controller.cpp.s
+.PHONY : src/corexy_controller.s
 
 # target to generate assembly for a file
-src/axis_controller.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.s
-.PHONY : src/axis_controller.cpp.s
+src/corexy_controller.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.s
+.PHONY : src/corexy_controller.cpp.s
 
-src/can_interface.o: src/can_interface.cpp.o
-.PHONY : src/can_interface.o
+src/esp_serial_client.o: src/esp_serial_client.cpp.o
+.PHONY : src/esp_serial_client.o
 
 # target to build an object file
-src/can_interface.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.o
-.PHONY : src/can_interface.cpp.o
+src/esp_serial_client.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.o
+.PHONY : src/esp_serial_client.cpp.o
 
-src/can_interface.i: src/can_interface.cpp.i
-.PHONY : src/can_interface.i
+src/esp_serial_client.i: src/esp_serial_client.cpp.i
+.PHONY : src/esp_serial_client.i
 
 # target to preprocess a source file
-src/can_interface.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.i
-.PHONY : src/can_interface.cpp.i
+src/esp_serial_client.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.i
+.PHONY : src/esp_serial_client.cpp.i
 
-src/can_interface.s: src/can_interface.cpp.s
-.PHONY : src/can_interface.s
+src/esp_serial_client.s: src/esp_serial_client.cpp.s
+.PHONY : src/esp_serial_client.s
 
 # target to generate assembly for a file
-src/can_interface.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.s
-.PHONY : src/can_interface.cpp.s
+src/esp_serial_client.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.s
+.PHONY : src/esp_serial_client.cpp.s
 
-src/mks_protocol.o: src/mks_protocol.cpp.o
-.PHONY : src/mks_protocol.o
+src/esp_serial_motor.o: src/esp_serial_motor.cpp.o
+.PHONY : src/esp_serial_motor.o
 
 # target to build an object file
-src/mks_protocol.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.o
-.PHONY : src/mks_protocol.cpp.o
+src/esp_serial_motor.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.o
+.PHONY : src/esp_serial_motor.cpp.o
 
-src/mks_protocol.i: src/mks_protocol.cpp.i
-.PHONY : src/mks_protocol.i
+src/esp_serial_motor.i: src/esp_serial_motor.cpp.i
+.PHONY : src/esp_serial_motor.i
 
 # target to preprocess a source file
-src/mks_protocol.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.i
-.PHONY : src/mks_protocol.cpp.i
+src/esp_serial_motor.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.i
+.PHONY : src/esp_serial_motor.cpp.i
 
-src/mks_protocol.s: src/mks_protocol.cpp.s
-.PHONY : src/mks_protocol.s
+src/esp_serial_motor.s: src/esp_serial_motor.cpp.s
+.PHONY : src/esp_serial_motor.s
 
 # target to generate assembly for a file
-src/mks_protocol.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.s
-.PHONY : src/mks_protocol.cpp.s
+src/esp_serial_motor.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/plotter_motor_node.dir/build.make CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.s
+.PHONY : src/esp_serial_motor.cpp.s
 
 src/plotter_motor_node.o: src/plotter_motor_node.cpp.o
 .PHONY : src/plotter_motor_node.o
@@ -322,15 +322,15 @@ help:
 	@echo "... plotter_motor_uninstall"
 	@echo "... uninstall"
 	@echo "... plotter_motor_node"
-	@echo "... src/axis_controller.o"
-	@echo "... src/axis_controller.i"
-	@echo "... src/axis_controller.s"
-	@echo "... src/can_interface.o"
-	@echo "... src/can_interface.i"
-	@echo "... src/can_interface.s"
-	@echo "... src/mks_protocol.o"
-	@echo "... src/mks_protocol.i"
-	@echo "... src/mks_protocol.s"
+	@echo "... src/corexy_controller.o"
+	@echo "... src/corexy_controller.i"
+	@echo "... src/corexy_controller.s"
+	@echo "... src/esp_serial_client.o"
+	@echo "... src/esp_serial_client.i"
+	@echo "... src/esp_serial_client.s"
+	@echo "... src/esp_serial_motor.o"
+	@echo "... src/esp_serial_motor.i"
+	@echo "... src/esp_serial_motor.s"
 	@echo "... src/plotter_motor_node.o"
 	@echo "... src/plotter_motor_node.i"
 	@echo "... src/plotter_motor_node.s"

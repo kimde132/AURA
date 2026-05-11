@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.infrastructure.database import mongodb, mysql, redis
+from app.infrastructure.mqtt import client as mqtt
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +26,7 @@ async def lifespan(app: FastAPI):
         ("MongoDB", mongodb.connect),
         ("MySQL", mysql.connect),
         ("Redis", redis.connect),
+        ("MQTT", mqtt.connect),
     ):
         try:
             await connector()
@@ -37,6 +39,7 @@ async def lifespan(app: FastAPI):
         ("MongoDB", mongodb.disconnect),
         ("MySQL", mysql.disconnect),
         ("Redis", redis.disconnect),
+        ("MQTT", mqtt.disconnect),
     ):
         try:
             await disconnector()

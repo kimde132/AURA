@@ -2,8 +2,8 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>plotter_mqtt</name>
-  <version>0.0.1</version>
-  <description>MQTT bridge node for plotter using mosquitto</description>
+  <version>0.0.2</version>
+  <description>MQTT bridge + JSON action router for plotter (uses mosquitto C lib + nlohmann_json)</description>
   <maintainer email="ongjong521@gmail.com">s302</maintainer>
   <license>Apache-2.0</license>
 
@@ -11,6 +11,8 @@
 
   <depend>rclcpp</depend>
   <depend>std_msgs</depend>
+  <depend>std_srvs</depend>
+  <depend>geometry_msgs</depend>
 
   <export>
     <build_type>ament_cmake</build_type>

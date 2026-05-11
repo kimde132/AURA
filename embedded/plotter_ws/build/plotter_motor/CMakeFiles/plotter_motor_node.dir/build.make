@@ -83,62 +83,62 @@ CMakeFiles/plotter_motor_node.dir/src/plotter_motor_node.cpp.s: cmake_force
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/plotter_motor_node.dir/src/plotter_motor_node.cpp.s"
 	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/plotter_motor_node.cpp -o CMakeFiles/plotter_motor_node.dir/src/plotter_motor_node.cpp.s
 
-CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.o: CMakeFiles/plotter_motor_node.dir/flags.make
-CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.o: /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/can_interface.cpp
-CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.o: CMakeFiles/plotter_motor_node.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Building CXX object CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.o -MF CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.o.d -o CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.o -c /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/can_interface.cpp
+CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.o: CMakeFiles/plotter_motor_node.dir/flags.make
+CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.o: /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/esp_serial_client.cpp
+CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.o: CMakeFiles/plotter_motor_node.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor/CMakeFiles --progress-num=$(CMAKE_PROGRESS_2) "Building CXX object CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.o -MF CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.o.d -o CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.o -c /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/esp_serial_client.cpp
 
-CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/can_interface.cpp > CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.i
+CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/esp_serial_client.cpp > CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.i
 
-CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/can_interface.cpp -o CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.s
+CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/esp_serial_client.cpp -o CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.s
 
-CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.o: CMakeFiles/plotter_motor_node.dir/flags.make
-CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.o: /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/mks_protocol.cpp
-CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.o: CMakeFiles/plotter_motor_node.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Building CXX object CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.o -MF CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.o.d -o CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.o -c /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/mks_protocol.cpp
+CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.o: CMakeFiles/plotter_motor_node.dir/flags.make
+CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.o: /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/esp_serial_motor.cpp
+CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.o: CMakeFiles/plotter_motor_node.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor/CMakeFiles --progress-num=$(CMAKE_PROGRESS_3) "Building CXX object CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.o -MF CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.o.d -o CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.o -c /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/esp_serial_motor.cpp
 
-CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/mks_protocol.cpp > CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.i
+CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/esp_serial_motor.cpp > CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.i
 
-CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/mks_protocol.cpp -o CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.s
+CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/esp_serial_motor.cpp -o CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.s
 
-CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.o: CMakeFiles/plotter_motor_node.dir/flags.make
-CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.o: /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/axis_controller.cpp
-CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.o: CMakeFiles/plotter_motor_node.dir/compiler_depend.ts
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor/CMakeFiles --progress-num=$(CMAKE_PROGRESS_4) "Building CXX object CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.o"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.o -MF CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.o.d -o CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.o -c /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/axis_controller.cpp
+CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.o: CMakeFiles/plotter_motor_node.dir/flags.make
+CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.o: /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/corexy_controller.cpp
+CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.o: CMakeFiles/plotter_motor_node.dir/compiler_depend.ts
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --progress-dir=/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor/CMakeFiles --progress-num=$(CMAKE_PROGRESS_4) "Building CXX object CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.o"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -MD -MT CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.o -MF CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.o.d -o CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.o -c /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/corexy_controller.cpp
 
-CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.i: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.i"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/axis_controller.cpp > CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.i
+CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.i: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Preprocessing CXX source to CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.i"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -E /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/corexy_controller.cpp > CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.i
 
-CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.s: cmake_force
-	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.s"
-	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/axis_controller.cpp -o CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.s
+CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.s: cmake_force
+	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green "Compiling CXX source to assembly CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.s"
+	/usr/bin/c++ $(CXX_DEFINES) $(CXX_INCLUDES) $(CXX_FLAGS) -S /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_motor/src/corexy_controller.cpp -o CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.s
 
 # Object files for target plotter_motor_node
 plotter_motor_node_OBJECTS = \
 "CMakeFiles/plotter_motor_node.dir/src/plotter_motor_node.cpp.o" \
-"CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.o" \
-"CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.o" \
-"CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.o"
+"CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.o" \
+"CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.o" \
+"CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.o"
 
 # External object files for target plotter_motor_node
 plotter_motor_node_EXTERNAL_OBJECTS =
 
 plotter_motor_node: CMakeFiles/plotter_motor_node.dir/src/plotter_motor_node.cpp.o
-plotter_motor_node: CMakeFiles/plotter_motor_node.dir/src/can_interface.cpp.o
-plotter_motor_node: CMakeFiles/plotter_motor_node.dir/src/mks_protocol.cpp.o
-plotter_motor_node: CMakeFiles/plotter_motor_node.dir/src/axis_controller.cpp.o
+plotter_motor_node: CMakeFiles/plotter_motor_node.dir/src/esp_serial_client.cpp.o
+plotter_motor_node: CMakeFiles/plotter_motor_node.dir/src/esp_serial_motor.cpp.o
+plotter_motor_node: CMakeFiles/plotter_motor_node.dir/src/corexy_controller.cpp.o
 plotter_motor_node: CMakeFiles/plotter_motor_node.dir/build.make
 plotter_motor_node: /opt/ros/humble/lib/librclcpp.so
 plotter_motor_node: /opt/ros/humble/lib/libstd_srvs__rosidl_typesupport_fastrtps_c.so
@@ -205,19 +205,19 @@ plotter_motor_node: /opt/ros/humble/lib/librosidl_typesupport_introspection_c.so
 plotter_motor_node: /opt/ros/humble/lib/libstd_msgs__rosidl_typesupport_cpp.so
 plotter_motor_node: /opt/ros/humble/lib/libbuiltin_interfaces__rosidl_typesupport_cpp.so
 plotter_motor_node: /opt/ros/humble/lib/librosidl_typesupport_cpp.so
-plotter_motor_node: /opt/ros/humble/lib/libstd_msgs__rosidl_generator_py.so
 plotter_motor_node: /opt/ros/humble/lib/libgeometry_msgs__rosidl_typesupport_c.so
-plotter_motor_node: /opt/ros/humble/lib/libstd_msgs__rosidl_typesupport_c.so
 plotter_motor_node: /opt/ros/humble/lib/libgeometry_msgs__rosidl_generator_c.so
-plotter_motor_node: /opt/ros/humble/lib/libstd_msgs__rosidl_generator_c.so
+plotter_motor_node: /opt/ros/humble/lib/libstd_msgs__rosidl_generator_py.so
 plotter_motor_node: /opt/ros/humble/lib/libbuiltin_interfaces__rosidl_generator_py.so
+plotter_motor_node: /usr/lib/aarch64-linux-gnu/libpython3.10.so
+plotter_motor_node: /opt/ros/humble/lib/libstd_msgs__rosidl_typesupport_c.so
 plotter_motor_node: /opt/ros/humble/lib/libbuiltin_interfaces__rosidl_typesupport_c.so
+plotter_motor_node: /opt/ros/humble/lib/libstd_msgs__rosidl_generator_c.so
 plotter_motor_node: /opt/ros/humble/lib/libbuiltin_interfaces__rosidl_generator_c.so
 plotter_motor_node: /opt/ros/humble/lib/librosidl_typesupport_c.so
 plotter_motor_node: /opt/ros/humble/lib/librcpputils.so
 plotter_motor_node: /opt/ros/humble/lib/librosidl_runtime_c.so
 plotter_motor_node: /opt/ros/humble/lib/librcutils.so
-plotter_motor_node: /usr/lib/aarch64-linux-gnu/libpython3.10.so
 plotter_motor_node: CMakeFiles/plotter_motor_node.dir/link.txt
 	@$(CMAKE_COMMAND) -E cmake_echo_color --switch=$(COLOR) --green --bold --progress-dir=/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor/CMakeFiles --progress-num=$(CMAKE_PROGRESS_5) "Linking CXX executable plotter_motor_node"
 	$(CMAKE_COMMAND) -E cmake_link_script CMakeFiles/plotter_motor_node.dir/link.txt --verbose=$(VERBOSE)

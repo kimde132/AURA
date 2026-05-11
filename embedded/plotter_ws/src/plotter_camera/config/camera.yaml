@@ -11,10 +11,16 @@
       i_resolution: '720P'
       i_low_bandwidth: false
       i_publish_topic: true
+      r_set_man_focus: false
+    left:
+      i_resolution: '800P'
+    right:
+      i_resolution: '800P'
     stereo:
       i_publish_topic: true
       i_align_depth: true
       i_subpixel: true
+      i_extended_disp: true
       i_lr_check: true
       i_lrc_threshold: 5
       i_stereo_conf_threshold: 200

@@ -1,7 +1,10 @@
 # Plotter MQTT API 명세서
 
 > 백엔드 ↔ 임베디드(plotter) 사이 MQTT 통신 규약.  
-> 최종 업데이트: 2026-04-30
+> 최종 업데이트: 2026-05-10
+>
+> ⚠️ **TBD가 많은 라이브 문서**. 협의 진행되면 §6 체크리스트와 §7 이력을 갱신할 것.
+> 코드는 응답 형식이 바뀔 수 있으니 ROS 파라미터/JSON 구조로 분리해서 작성.
 
 ---
 
@@ -230,17 +233,22 @@
 
 ---
 
-### 5-8. `snap` — 카메라 스냅
+### 5-8. `snap` — 카메라 스냅 (AI Depth)
+
+> **변경**: depth는 OAK-D 하드웨어 stereo가 아닌 **Depth Anything V2 (AI)** 사용으로 결정.
+> `plotter_ai_depth` 패키지가 RGB+depth 페어를 생성.
 
 **요청 param**: `{}`
 
-**응답**
+**응답** (현재 임시 — 백엔드 협의로 변경 가능)
 ```json
 {
   "T_ID": "task-008",
   "bool": true,
-  "image_name": "image_005",
-  "ext": "jpg"
+  "image_name": "20260510143022",
+  "ext": "jpeg",
+  "depth_name": "20260510143022_depth",
+  "depth_ext": "png"
 }
 ```
 
@@ -248,14 +256,25 @@
 |---|---|---|
 | `T_ID` | string | 요청과 동일 |
 | `bool` | bool | 스냅 성공 여부 |
-| `image_name` | string | 저장된 이미지 파일 이름 (확장자 제외, 예: `image_005`) |
-| `ext` | string | 확장자 (예: `jpg`) |
+| `image_name` | string | RGB 파일 이름 (확장자 제외) — **timestamp 형식** `YYYYMMDDhhmmss` |
+| `ext` | string | RGB 확장자 (현재 `jpeg`) |
+| `depth_name` | string | Depth 파일 이름 (확장자 제외) — `<image_name>_depth` |
+| `depth_ext` | string | Depth 확장자 (현재 `png`, 16-bit metric mm) |
 
-> ⚠️ 추가 확인 필요:
-> - **depth 이미지 처리**: 현재 plotter_camera는 `image_NNN.jpg` + `image_NNN_depth.png` + `image_NNN_depth_vis.png` 3개 파일 저장. RGB만 응답할지, depth도 같이 알려줄지 확인 필요
-> - **이미지 본문 전송 여부**: 파일 경로/이름만 보낼지, base64로 본문도 보낼지
+**확정된 사항** ✅
+- 파일명 형식: `YYYYMMDDhhmmss` (timestamp)
+- RGB + depth 둘 다 사용 (응답에 두 파일 정보 모두 포함)
 
-**임베디드 매핑**: 현재 `snap.py`는 일회성 스크립트 → **상시 노드로 변경하고 트리거 토픽 구독 필요** (구현 예정).
+**미정 (백엔드 협의 필요)** ⚠️
+- 이미지 본문 전송 방식: 파일 이름? URL? base64? 외부 저장소(S3)?
+- `depth_vis.png` (JET 컬러맵 미리보기) 응답 포함 여부 (현재 미포함)
+- 자동 정리 정책 (현재 snapshot 폴더에 무한 누적)
+- 응답 필드 키 이름 (`depth_name` vs `depth_image_name` vs `depth.name` 등)
+
+**임베디드 매핑**: `plotter_ai_depth/snap_depth_node.py` (상시 노드) ✅
+- `/plotter/snap` 서비스 호출 → `std_srvs/Trigger`
+- `response.message`에 위 응답 JSON 인코딩
+- 모델 사전 로드로 첫 추론도 빠름 (~수 초)
 
 ---
 
@@ -328,8 +347,11 @@
 - [ ] **`goto_sec` 섹션 식별자 결합** — `"SECTION" + "1"` → `"SECTION1"`? 아니면 num 단독 사용?
 - [ ] **`type`이 "SECTION" 외 다른 값** 추가 예정인지
 - [x] **`stop.data` (type/num)** — 가까운 섹션 알고리즘으로 항상 채워서 응답 ✅
-- [ ] **`snap` depth 이미지** 정보 응답 포함 여부
-- [ ] **`snap` 이미지 본문 전송 방식** — 파일 경로? base64? URL?
+- [x] **`snap` 파일명 규칙** — `YYYYMMDDhhmmss` timestamp 사용 ✅
+- [x] **`snap` 응답 RGB + Depth 둘 다 포함** — 둘 다 사용하기로 결정 ✅
+- [ ] **`snap` 이미지 본문 전송 방식** — 파일 이름만? URL? base64? 외부 저장소?
+- [ ] **`snap` 응답 키 이름** — `depth_name`/`depth_ext` 사용 중. 다른 명명 협의?
+- [ ] **`snap` depth_vis 포함 여부** — 현재 미포함
 - [ ] **`add_sec` / `del_sec` / `sec_list` / `set_shelf` 파라미터 + 응답 확정**
 
 ### 운영
@@ -337,6 +359,8 @@
 - [ ] **state 주기 publish** 필요 여부, 주기
 - [ ] **event 토픽** 사용 여부 (도착/에러 알림 등)
 - [ ] **LWT** (online/offline 알림) 사용 여부
+- [ ] **`plotter/res` vs `plotter/status`** — 기존 plotter_mqtt 노드의 pub_topic 기본값이 `plotter/status`인데 API는 `plotter/res`. 둘 중 하나로 통일 필요. 임베디드 측은 launch에서 `plotter/res`로 override 가능.
+- [ ] **snapshot 자동 정리 정책** — 현재 `plotter_ai_depth/snapshot/` 무한정 누적. 디스크 관리 정책 미정.
 
 ---
 
@@ -349,3 +373,11 @@
 | 2026-04-30 | `goto_sec.type = "SECTION"`, `num = "1"` 형식 확정 |
 | 2026-04-30 | 응답(`plotter/res`) JSON 구조 추가 (action 1, 2, 7, 8, 9, 10) |
 | 2026-04-30 | 응답 모호점 정리: 1/2번 중복 의도 확정, 8번 `BOOL`→`bool` 오타, 10번 `bool` 위치 의도, snap 영문 키 확정, stop은 최근접 섹션 알고리즘 사용 |
+| 2026-05-10 | **snap 변경**: depth는 OAK-D 하드웨어가 아닌 **Depth Anything V2 (AI)** 사용 |
+| 2026-05-10 | snap 파일명 규칙 = `YYYYMMDDhhmmss` (timestamp) 확정 |
+| 2026-05-10 | snap 응답에 RGB + Depth 둘 다 포함 (`image_name`/`depth_name`) 확정 |
+| 2026-05-10 | snap 이미지 본문 전송 방식 / 자동 정리 정책 / 인증 / state·event 등 TBD 유지 |
+| 2026-05-10 | **`plotter_mqtt_router_node` 구현 완료** — Phase 3-A 5개 액션 라우팅 (`home`, `stop`, `get_position`, `goto_xy`, `snap`) |
+| 2026-05-10 | `goto_xy.dir` 일단 `"+x"/"-x"/"+y"/"-y"` 형식으로 구현. 백엔드 응답 다르면 라우터 1줄 수정 |
+| 2026-05-10 | `goto_xy` 도착 대기 미구현 — 즉시 `bool=true` 응답. 향후 state 추적으로 도착 확인 추가 예정 |
+| 2026-05-10 | `stop.data.type/num` 최근접 섹션 검색 stub — 현재 항상 `("SECTION", "1")` 응답 |

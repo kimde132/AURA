@@ -16,7 +16,7 @@ set(_plotter_mqtt_CONFIG_INCLUDED TRUE)
 
 # output package information
 if(NOT plotter_mqtt_FIND_QUIETLY)
-  message(STATUS "Found plotter_mqtt: 0.0.1 (${plotter_mqtt_DIR})")
+  message(STATUS "Found plotter_mqtt: 0.0.2 (${plotter_mqtt_DIR})")
 endif()
 
 # warn when using a deprecated package
