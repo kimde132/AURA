@@ -337,6 +337,23 @@ class InventoryRepository(InventoryRepositoryInterface):
         )
         return [dict(r) for r in result.mappings().all()]
 
+    # ===== MySQL: sections =====
+
+    async def find_sections(self, site_id: str) -> list[dict[str, Any]]:
+        """sections + zones JOIN 으로 section_id → 이름·zone 매핑 조회."""
+        result = await self.session.execute(
+            text("""
+                SELECT s.section_id, s.section_name,
+                       s.zone_id,    z.zone_name
+                FROM sections s
+                JOIN zones z ON z.zone_id = s.zone_id
+                WHERE s.site_id = :site_id AND s.is_active = TRUE
+                ORDER BY s.section_name
+            """),
+            {"site_id": site_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
     # ===== Scheduler 전용 =====
 
     async def find_all_batch_documents(self, site_id: str) -> list[dict[str, Any]]:

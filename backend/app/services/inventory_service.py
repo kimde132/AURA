@@ -22,50 +22,172 @@ class InventoryService(InventoryServiceInterface):
         site_id: str,
         zone_id: str | None = None,
         section_id: str | None = None,
+        search: str | None = None,
+        status: str | None = None,
+        sort_by: str = "capacity_rate",
+        order: str = "asc",
         page: int = 1,
         limit: int = 20,
+        lang: str = "ko",
     ) -> dict[str, Any]:
+        """재고 현황 목록.
+
+        흐름: fetch 전체 → enrich(SKU/Section/Capacity/Consumption)
+            → filter(search, status) → sort → paginate.
+        total_count 는 필터 적용 후 기준이다.
+        """
         docs = await self.repo.find_batch_documents(
             site_id, zone_id=zone_id, section_id=section_id
         )
-        total = len(docs)
-        skip = max(page - 1, 0) * limit
-        page_docs = docs[skip : skip + limit]
+        sku_ids = list({d["sku_id"] for d in docs})
 
-        sku_ids = list({d["sku_id"] for d in page_docs})
         skus = await self.repo.find_skus_by_ids(sku_ids)
         sku_map = {s["sku_id"]: s for s in skus}
 
         capacity_rows = await self.repo.find_capacity_settings(site_id)
         capacity_map = _index_capacity(capacity_rows)
 
+        sections = await self.repo.find_sections(site_id)
+        section_map = {s["section_id"]: s for s in sections}
+
         today = datetime.now(timezone.utc)
         consumption_map = await self._fetch_monthly_consumption(
             site_id, sku_ids, today.year, today.month
         )
 
-        items: list[dict[str, Any]] = []
-        for d in page_docs:
-            sku = sku_map.get(d["sku_id"], {})
-            cap = capacity_map.get((d["sku_id"], d["slot_id"]))
-            cap = cap or capacity_map.get((d["sku_id"], None), 0)
-            current = int(d.get("total_qty", 0))
-            safety = int(sku.get("safety_stock") or 0)
-            items.append({
-                "sku_id": d["sku_id"],
-                "sku_name": sku.get("sku_name", d["sku_id"]),
-                "slot_id": d["slot_id"],
-                "zone_id": d["zone_id"],
-                "current_qty": current,
-                "monthly_consumption": int(consumption_map.get(d["sku_id"], 0)),
-                "capacity": int(cap or 0),
-                "capacity_status": current - int(cap or 0),
-                "safety_stock": safety,
-                "shortage_qty": max(0, safety - current),
-                "fefo_status": d.get("fefo_status", "unknown"),
-                "last_updated_at": d.get("last_updated_at"),
-            })
-        return {"items": items, "total_count": total}
+        items = [
+            self._build_stock_item(d, sku_map, capacity_map, section_map,
+                                   consumption_map, lang)
+            for d in docs
+        ]
+
+        items = _filter_stock_items(items, search=search, status=status)
+        items = _sort_stock_items(items, sort_by=sort_by, order=order)
+
+        total = len(items)
+        skip = max(page - 1, 0) * limit
+        page_items = items[skip : skip + limit]
+        return {"items": page_items, "total_count": total}
+
+    async def get_stock_by_sku(
+        self,
+        site_id: str,
+        sku_id: str,
+        lang: str = "ko",
+    ) -> dict[str, Any]:
+        """단건 SKU 재고 조회.
+
+        SKU 가 여러 슬롯에 분포할 수 있으므로 수량은 슬롯 전체 합산,
+        위치(location_label)는 첫 슬롯 기준을 사용한다.
+        """
+        docs = await self.repo.find_batch_documents(site_id, sku_id=sku_id)
+        if not docs:
+            raise ValueError("해당 SKU 의 재고 정보가 없습니다.")
+
+        sku = await self.repo.get_sku(sku_id)
+        if not sku:
+            raise ValueError("SKU 마스터를 찾을 수 없습니다.")
+
+        capacity_rows = await self.repo.find_capacity_settings(site_id, sku_id=sku_id)
+        capacity_map = _index_capacity(capacity_rows)
+
+        sections = await self.repo.find_sections(site_id)
+        section_map = {s["section_id"]: s for s in sections}
+
+        today = datetime.now(timezone.utc)
+        consumption_map = await self._fetch_monthly_consumption(
+            site_id, [sku_id], today.year, today.month
+        )
+
+        # 수량 합산
+        current_qty = sum(int(d.get("total_qty", 0)) for d in docs)
+        # standard_qty: SKU 전체 기준 우선, 없으면 슬롯별 합산
+        standard_qty: int = capacity_map.get((sku_id, None)) or 0
+        if standard_qty == 0:
+            standard_qty = sum(
+                capacity_map.get((sku_id, d["slot_id"]), 0) for d in docs
+            )
+        standard_qty = int(standard_qty)
+        capacity_rate = (current_qty / standard_qty) if standard_qty > 0 else 0.0
+        stock_status = _classify_stock(current_qty, standard_qty)
+
+        first = docs[0]
+        sec_info = section_map.get(first.get("section_id"), {}) or {}
+        section_name = sec_info.get("section_name")
+        zone_name = sec_info.get("zone_name")
+
+        last_updated = max(
+            (d.get("last_updated_at") for d in docs if d.get("last_updated_at")),
+            default=None,
+        )
+
+        location_label = " / ".join(
+            p for p in (zone_name, section_name) if p
+        )
+
+        return {
+            "sku_id": sku_id,
+            "display_name": _resolve_display_name(sku, lang),
+            "slot_id": first.get("slot_id"),
+            "section_id": first.get("section_id"),
+            "section_name": section_name,
+            "zone_id": first.get("zone_id"),
+            "zone_name": zone_name,
+            "current_qty": current_qty,
+            "monthly_consumption": int(consumption_map.get(sku_id, 0)),
+            "standard_qty": standard_qty,
+            "capacity_rate": round(capacity_rate, 4),
+            "stock_status": stock_status,
+            "capacity_status": current_qty - standard_qty,
+            "safety_stock": int(sku.get("safety_stock") or 0),
+            "shortage_qty": max(0, int(sku.get("safety_stock") or 0) - current_qty),
+            "fefo_status": first.get("fefo_status", "unknown"),
+            "last_updated_at": last_updated,
+            # 단건 조회 추가 메타데이터
+            "category": sku.get("category"),
+            "supplier": None,                  # skus 테이블 미존재 컬럼 — 후속 작업에서 추가
+            "uom": sku.get("unit"),            # skus.unit → uom 매핑
+            "warehouse_id": site_id,           # 1 site = 1 warehouse 가정
+            "location_label": location_label,
+        }
+
+    def _build_stock_item(
+        self,
+        d: dict[str, Any],
+        sku_map: dict[str, dict[str, Any]],
+        capacity_map: dict[tuple[str, str | None], int],
+        section_map: dict[str, dict[str, Any]],
+        consumption_map: dict[str, int],
+        lang: str,
+    ) -> dict[str, Any]:
+        sku = sku_map.get(d["sku_id"], {})
+        standard_qty = capacity_map.get((d["sku_id"], d["slot_id"]))
+        if not standard_qty:
+            standard_qty = capacity_map.get((d["sku_id"], None), 0)
+        standard_qty = int(standard_qty or 0)
+        current = int(d.get("total_qty", 0))
+        capacity_rate = (current / standard_qty) if standard_qty > 0 else 0.0
+        sec_info = section_map.get(d.get("section_id"), {}) or {}
+        safety = int(sku.get("safety_stock") or 0)
+        return {
+            "sku_id": d["sku_id"],
+            "display_name": _resolve_display_name(sku, lang),
+            "slot_id": d["slot_id"],
+            "section_id": d.get("section_id"),
+            "section_name": sec_info.get("section_name"),
+            "zone_id": d["zone_id"],
+            "zone_name": sec_info.get("zone_name"),
+            "current_qty": current,
+            "monthly_consumption": int(consumption_map.get(d["sku_id"], 0)),
+            "standard_qty": standard_qty,
+            "capacity_rate": round(capacity_rate, 4),
+            "stock_status": _classify_stock(current, standard_qty),
+            "capacity_status": current - standard_qty,
+            "safety_stock": safety,
+            "shortage_qty": max(0, safety - current),
+            "fefo_status": d.get("fefo_status", "unknown"),
+            "last_updated_at": d.get("last_updated_at"),
+        }
 
     async def get_batches(
         self,
@@ -259,12 +381,76 @@ class InventoryService(InventoryServiceInterface):
 
 
 def _index_capacity(rows: list[dict[str, Any]]) -> dict[tuple[str, str | None], int]:
-    """(sku_id, slot_id) → standard_qty. slot_id=None이면 SKU 전체 기준 행.
-
-    DB 컬럼은 capacity_settings.standard_qty이며, /inventory/stock 응답은
-    하위호환을 위해 'capacity' 키로 노출한다.
-    """
+    """(sku_id, slot_id) → standard_qty. slot_id=None 이면 SKU 전체 기준 행."""
     out: dict[tuple[str, str | None], int] = {}
     for r in rows:
         out[(r["sku_id"], r.get("slot_id"))] = int(r.get("standard_qty") or 0)
     return out
+
+
+def _resolve_display_name(sku: dict[str, Any], lang: str) -> str:
+    """Accept-Language 분기 — en 이면 sku_name_en, 아니면 sku_name. 둘 다 없으면 sku_id."""
+    if lang == "en":
+        return sku.get("sku_name_en") or sku.get("sku_name") or sku.get("sku_id", "")
+    return sku.get("sku_name") or sku.get("sku_id", "")
+
+
+def _classify_stock(qty: int, standard_qty: int) -> str:
+    """capacity_rate 기반 6단계 분류 (ADR-012 정합).
+
+    standard_qty 가 0 이면 절대 수량으로만 판단.
+    """
+    if standard_qty <= 0:
+        return "out_of_stock" if qty == 0 else "normal"
+    if qty == 0:
+        return "out_of_stock"
+    rate = qty / standard_qty
+    if rate < 0.20:
+        return "critical"
+    if rate < 0.70:
+        return "warning"
+    if rate < 0.95:
+        return "watch"
+    if rate <= 1.05:
+        return "normal"
+    return "overstock"
+
+
+_STOCK_SORT_KEYS = {"capacity_rate", "current_qty", "display_name"}
+
+
+def _filter_stock_items(
+    items: list[dict[str, Any]],
+    *,
+    search: str | None,
+    status: str | None,
+) -> list[dict[str, Any]]:
+    """search 는 sku_id/display_name 부분일치(대소문자 무시), status 는 csv 멤버십."""
+    out = items
+    if search:
+        kw = search.lower()
+        out = [
+            it for it in out
+            if kw in (it.get("sku_id") or "").lower()
+            or kw in (it.get("display_name") or "").lower()
+        ]
+    if status:
+        wanted = {s.strip() for s in status.split(",") if s.strip()}
+        if wanted:
+            out = [it for it in out if it.get("stock_status") in wanted]
+    return out
+
+
+def _sort_stock_items(
+    items: list[dict[str, Any]],
+    *,
+    sort_by: str,
+    order: str,
+) -> list[dict[str, Any]]:
+    key = sort_by if sort_by in _STOCK_SORT_KEYS else "capacity_rate"
+    reverse = (order or "").lower() == "desc"
+    if key == "display_name":
+        items.sort(key=lambda it: (it.get("display_name") or "").lower(), reverse=reverse)
+    else:
+        items.sort(key=lambda it: it.get(key) or 0, reverse=reverse)
+    return items

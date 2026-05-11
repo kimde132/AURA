@@ -22,3 +22,6 @@ class AuthServiceInterface(ABC):
     async def change_password(
         self, user_id: str, current_password: str, new_password: str
     ) -> None: ...
+
+    @abstractmethod
+    async def get_me(self, user_id: str) -> dict[str, Any]: ...

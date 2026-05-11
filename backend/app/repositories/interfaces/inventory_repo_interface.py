@@ -154,6 +154,13 @@ class InventoryRepositoryInterface(ABC):
     @abstractmethod
     async def find_zones(self, site_id: str) -> list[dict[str, Any]]: ...
 
+    # ===== MySQL: sections =====
+
+    @abstractmethod
+    async def find_sections(self, site_id: str) -> list[dict[str, Any]]:
+        """section_id → section_name + zone 정보 매핑용. sections JOIN zones."""
+        ...
+
     # ===== Scheduler 전용 =====
 
     @abstractmethod

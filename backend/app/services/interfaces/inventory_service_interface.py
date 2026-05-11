@@ -13,8 +13,21 @@ class InventoryServiceInterface(ABC):
         site_id: str,
         zone_id: str | None = None,
         section_id: str | None = None,
+        search: str | None = None,
+        status: str | None = None,
+        sort_by: str = "capacity_rate",
+        order: str = "asc",
         page: int = 1,
         limit: int = 20,
+        lang: str = "ko",
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_stock_by_sku(
+        self,
+        site_id: str,
+        sku_id: str,
+        lang: str = "ko",
     ) -> dict[str, Any]: ...
 
     @abstractmethod
