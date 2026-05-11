@@ -70,9 +70,10 @@ User Management
 
 ```text
 User Management
-Company Management
 ─ Account Profile (좌측 하단)
 ```
+
+> 11 Company Management는 Post-MVP 이연 (§16 + `pending §2.29`). MVP는 슈퍼 어드민이 User Management만 다룸 (운영 관리자 / 현장 관리자 / AI 모니터 계정 생성 + 권한 부여 + Account Profile 조회).
 
 ### AI / 시스템 모니터링 담당자
 
@@ -105,7 +106,7 @@ AI Monitoring Console
 | 08 | AI Monitoring Console | 모니터링 담당자 | **Grafana 위임** (`pending §3.20`). frontend 진입점만 책임 |
 | 09 | Account Profile | 공통 (4 role 모두) | 신규 설계 필요 |
 | 10 | User Management | 운영 / 슈퍼 어드민 | 신규 설계 필요 |
-| 11 | Company Management | 슈퍼 어드민 | 신규 설계 필요 |
+| 11 | Company Management | 슈퍼 어드민 | 🔵 **Post-MVP** (multi-tenant 확장 시점에 진입, `pending §2.29`) |
 
 ## 5. 00 Auth
 
@@ -941,27 +942,47 @@ Account Profile
 │  └─ last login
 └─ row 액션: Detail / Edit Permissions / Disable
 
-10-2 Invite User Modal
-├─ email input
-├─ role selector (현장 / 운영 — 본인 Scope에 따라 옵션 제한)
-├─ scope assignment (회사 / 창고 / Zone)
-├─ invitedBy / expiresAt
-└─ Send invitation
+10-2 Invite User Modal (= Create User 흐름)
+├─ Request state
+│  ├─ username input (실제 로그인 ID — backend `users.username` 컬럼)
+│  ├─ email input
+│  ├─ role selector (본인 권한 이하 옵션만 — ops_manager는 field_manager까지)
+│  ├─ scope assignment — 부여자 / 대상 role 조합에 따라 UI 분기 (§15-4 참고)
+│  └─ Create button
+└─ Submitted state (backend `POST /admin/users` 응답 받은 후)
+   ├─ 임시 비밀번호 표시 (큰 글씨, 한 번만 표시 — DB는 bcrypt hash라 이후 조회 불가)
+   ├─ 복사 버튼 + (선택) 인쇄용 print view
+   ├─ 안내: "운영자가 사용자에게 직접 전달해주세요. 닫으면 다시 확인할 수 없습니다."
+   └─ Close (confirmation 한 번 — "비밀번호 복사 / 전달 완료하셨나요?")
 
 10-3 User Detail
-├─ 사용자 기본 정보
-├─ 현재 권한 / 접근 Scope
-├─ 권한 변경 이력 (changedBy, changedAt, beforeRole, afterRole)
+├─ 사용자 기본 정보 (username, email, role, is_active, last_login_at, created_at)
+├─ 현재 권한 / 접근 Scope (zone 목록 — backend `GET /admin/users/{id}/permissions`)
 └─ Edit Permissions / Disable User
 
 10-4 Permission Assignment
-├─ targetUserId
-├─ roleCode
-├─ companyId / regionId / warehouseIds / zoneIds 선택
+├─ targetUserId (대상 사용자 표기)
+├─ targetUserRole (대상 사용자 role 표시)
+├─ scope assignment — **대상 role에 따라 UI 분기 (role-based scope picker)**:
+│   · 대상 = `field_manager` → zone 다중 선택 체크박스 (본인 scope 이하만)
+│   · 대상 = `ops_manager`  → warehouse 다중 선택 (자동으로 그 warehouse 안 모든 zone 권한 부여)
+│   · 대상 = `super_admin`  → scope assignment 영역 자체 숨김 (super_admin은 site 전체 default 권한, scope 부여 불필요)
+│   · 대상 = `ai_monitor`   → scope picker 대신 "AI Monitoring Console 접근권" 단일 토글
 └─ Save / Cancel
 ```
 
-운영 관리자는 본인 Scope 이하의 현장 관리자만 초대/권한 부여 가능. 슈퍼 어드민은 전체 Scope를 다룹니다. 현장 재고 관리자는 창고 2개 이상을 배정받지 않습니다.
+**권한 모델 정합** (Backend `zone_permissions` 단일 모델):
+
+backend는 zone 단위 권한만 저장 (`POST /admin/users/{id}/permissions { zone_ids: [...] }`). region / warehouse 단위 권한 모델 별도로 없음. 따라서:
+
+- frontend가 대상 role에 따라 다른 scope picker UI를 보여주되,
+- warehouse 선택 시 그 안의 zone_ids[]로 frontend에서 expand해서 backend 호출.
+- 즉 **UI는 role-based 분기 / backend 모델은 zone 단위 단일**.
+
+운영 흐름:
+- 운영 관리자가 현장 관리자 권한 부여 → zone 단위 (운영자 본인 scope 안의 zone만 옵션 노출)
+- 슈퍼 어드민이 운영 관리자 권한 부여 → warehouse 단위 (frontend가 자동으로 그 안 zone들 모두 부여)
+- 현장 재고 관리자는 창고 2개 이상을 배정받지 않습니다.
 
 ### 화면 이동
 
@@ -972,7 +993,9 @@ Account Profile
 | Edit Permissions | 10-4 Permission Assignment | `targetUserId` |
 | Disable | 확인 모달 + 본 화면 복귀 | `userId` |
 
-## 16. 11 Company Management
+## 16. 11 Company Management 🔵 Post-MVP
+
+> **Post-MVP 이연 결정 (2026-05-11)**: site-001 단일 운영 환경에선 company 도메인 자체가 운영 가치 ↓. backend 도메인 전무 (모델 / 테이블 / endpoint 다 신설 필요). v1 안정화 + multi-tenant 확장 필요 시점에 진입. 자세한 사유 / 장단점은 `pending §2.29` 참고. 본 §16은 향후 설계 참고용 보존.
 
 ### 16.1 화면 목적
 

@@ -140,7 +140,58 @@ POST /auth/password-reset-requests
 
 → §3.1의 `/auth/me` endpoint로 해결 가능. 별도 요청 X.
 
-### 3.4 Logout 동작 확인 — 추가 요청 없음
+### 3.4 `display_name` (실명) 컬럼 추가 정책 — 🟡 1차 합의
+
+#### 왜 필요한가
+
+사용자 식별 정보 — UI 가독성에 직결되는 항목입니다. 표시되는 영역:
+- 09 Account Profile (본인 이름 표시)
+- 10 User Management List (운영자가 사용자 식별)
+- 좌측 하단 사이드바 user profile entry
+- TopBar / 알림 등 사용자 이름이 들어가는 모든 영역
+
+#### 현재 갭
+
+backend `users` 테이블에 `username` 컬럼 1개만 있고, **실명 표시용 별도 컬럼 없음**. 현재 상태:
+
+- `username` = 로그인 ID 역할 (예: `admin`, `kim123`)
+- 실명(예: `홍길동`, `김보경`)은 별도 저장 X
+
+#### 대안 비교
+
+| 옵션 | 장점 | 단점 |
+|---|---|---|
+| **A**: backend `users` 테이블에 `display_name` (또는 `full_name`) 컬럼 추가 | 로그인 ID와 실명 분리 (전통적 회사 시스템 패턴) / UI 가독성 ↑ (`홍길동` 또는 `홍길동 (kim123)` 표시) / 동명이인 username 구별 가능 / 다국어 표시 가능 (`Accept-Language`로 한글/영문 분기, 99_api §3) | DDL 변경 + `POST /admin/users` body에 `display_name` 필드 추가 + 운영자가 사용자 생성 시 실명 입력 |
+| **B**: `username`을 그대로 name으로 활용 | backend 변경 X / 단순 / MVP 빠름 | username이 `admin` / `kim123` 같이 기계적이면 UI 어색 / 동명이인 username 구별 어려움 / 실명 추적 불가 |
+
+#### Frontend 의견
+
+**옵션 A 권장**. 운영자 / 사용자 모두 UI에서 인식 가능한 표시명이 필요합니다 (영업/운영 환경에선 username으로 누가 누군지 즉시 인식 어려움).
+
+다만 backend 부담 / MVP 일정 고려해서 backend dev 의견 따름. 옵션 B로 가더라도 frontend는 `username`을 화면 표시명으로 그대로 사용해서 진행 가능.
+
+#### 옵션 A 채택 시 제안 schema
+
+```json
+{
+  "user_id": "user-001",
+  "username": "kim123",          // 로그인 ID (변경 불가)
+  "display_name": "김보경",        // 표시명 (Accept-Language로 한글/영문 분기 가능)
+  "email": "...",
+  "role": "ops_manager",
+  ...
+}
+```
+
+영향 받는 endpoint:
+- `GET /auth/me` (§3.1) — 사용자 본인 표시명
+- `GET /admin/users` (users_request §3.2) — 운영자가 보는 user list
+- `POST /admin/users` (요청 body에 `display_name` 추가)
+- `PATCH /admin/users/{id}` (수정 가능 여부 결정)
+
+---
+
+### 3.5 Logout 동작 확인 — 추가 요청 없음
 
 `POST /auth/logout`이 토큰을 Redis blacklist 처리 ([deps.py](../../../../backend/app/core/deps.py) 확인). frontend는 호출 후 localStorage 토큰 제거 + `/login` redirect.
 
@@ -165,6 +216,7 @@ POST /auth/password-reset-requests
 |---|---|---|
 | 3.1 `/auth/me` 신설 (또는 login 응답 확장) | — | ⏳ |
 | 3.2 `POST /auth/password-reset-requests` 신설 | — | ⏳ |
+| 3.4 `display_name` 컬럼 추가 (옵션 A) vs `username` 활용 (옵션 B) | — | ⏳ |
 
 ---
 
@@ -173,6 +225,7 @@ POST /auth/password-reset-requests
 | 우선순위 | 항목 | 차단 영향 |
 |---|---|---|
 | 🔴 즉시 | §3.1 user/accessScope 응답 (`/auth/me` 또는 login 응답 확장) | 00 Login + 09 Account Profile 작업 차단 |
+| 🟡 1차 | §3.4 `display_name` 컬럼 정책 결정 | 09 Account / 10 User Mgmt UI 표시 정책 (옵션 B로 가도 frontend는 진행 가능) |
 | 🔵 Post-MVP | §3.2 password-reset-requests | 임시 비밀번호 발급 정책(자동 vs 수동) 미정. MVP는 frontend mock으로 대체 가능 |
 
 ---

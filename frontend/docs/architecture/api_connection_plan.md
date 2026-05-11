@@ -375,17 +375,17 @@ Phase 7 (실 API 전환) 진입 시 본 문서의 매핑대로 다음 파일들�
 | 02-1 | SKU List | ✅ 확정 | ⏳ [`api_feedback/backend_inventory_request.md §3.1~3.2`](api_feedback/backend_inventory_request.md) | backend 회신 대기 |
 | 02-2 | SKU Detail | 🟡 정책 확정 / Stitch 작성 대상 | ⏳ inventory_request §3.3 (단건) + §3.5 (trend) + alerts_request §3.1~3.2 | backend 회신 대기 |
 | 02-3 | Refill Request Modal | 🟡 정책 확정 / Stitch 작성 대상 | ⏳ inventory_request §3.4 | backend 회신 대기 |
-| 03-1 | Zone Overview | 🟠 재설계 필요 | ❌ 대조 안 됨 | layout 확정 후 inventory_request §4로 추가 |
-| 03-2 | Zone Detail | 🟠 재설계 필요 | ❌ 대조 안 됨 | 위와 동일 |
-| 03-3 | Section Detail | 🟠 재설계 필요 | ❌ 대조 안 됨 | 위와 동일 |
+| 03-1 | Zone Overview | ✅ 확정 | ⏳ [`api_feedback/backend_zone_request.md §3.1`](api_feedback/backend_zone_request.md) | backend 회신 대기 |
+| 03-2 | Zone Detail | ✅ 확정 | ⏳ [`api_feedback/backend_zone_request.md §3.2`](api_feedback/backend_zone_request.md) | backend 회신 대기 (Section 좌표는 §3.5 Post-MVP) |
+| 03-3 | Section Detail | ✅ 확정 | ⏳ [`api_feedback/backend_zone_request.md §3.3, §3.4`](api_feedback/backend_zone_request.md) | backend 회신 대기 (events section_id query 포함) |
 | 04 | Validity Tracking | 🟠 재설계 필요 | ❌ 대조 안 됨 | layout 확정 후 `backend_validity_request.md` 신설 |
 | 05 | Alert List | 🟠 재설계 필요 | ⏳ [`api_feedback/backend_alerts_request.md §3.3`](api_feedback/backend_alerts_request.md) (Phase 5) | layout 확정 + Phase 5 진입 시 |
 | 06 | Alert Settings | 🟠 재설계 필요 | ⏳ alerts_request §3.5 placeholder | 위와 동일 |
 | 07 | Operational Stats | 🟠 재설계 필요 | ❌ 대조 안 됨 | Post-MVP 후보 검토 |
 | 08 | AI Monitoring Console | 🟢 Grafana 위임 | — | frontend 진입점만 |
 | 09 | Account Profile | 🟦 신규 설계 필요 | ⏳ [`api_feedback/backend_account_request.md §3.3`](api_feedback/backend_account_request.md) | `/auth/me` 회신 후 layout 설계 |
-| 10 | User Management | 🟦 신규 설계 필요 | ❌ 대조 안 됨 | `backend_users_request.md` 신설 |
-| 11 | Company Management | 🟦 신규 설계 필요 | ❌ 대조 안 됨 | 위와 동일 (또는 분리) |
+| 10 | User Management | 🟦 신규 설계 필요 | ⏳ [`api_feedback/backend_users_request.md`](api_feedback/backend_users_request.md) | backend 회신 대기 |
+| 11 | Company Management | 🔵 **Post-MVP 이연** (pending §2.29) | — | multi-tenant 확장 시점에 진입 |
 
 ### 7.1 갭 우선순위 (행동 가능한 항목)
 
@@ -404,7 +404,8 @@ Phase 7 (실 API 전환) 진입 시 본 문서의 매핑대로 다음 파일들�
 | `api_feedback/backend_inventory_request.md` | 02 SKU + 03 Zone (예정) | ⏳ 회신 대기 |
 | `api_feedback/backend_alerts_request.md` | 05 Alert + 06 Alert Settings + 02-2 관련 알림 | ⏳ 회신 대기 |
 | `api_feedback/backend_account_request.md` | 00 Auth + 09 Account Profile | ⏳ 회신 대기 |
+| `api_feedback/backend_zone_request.md` | 03 Zone (Overview / Detail / Section Detail) | ⏳ 회신 대기 |
 | `api_feedback/backend_validity_request.md` (예정) | 04 Validity Tracking | layout 확정 후 |
-| `api_feedback/backend_users_request.md` (예정) | 10 User Management + 11 Company Management | 신규 설계 후 |
+| `api_feedback/backend_users_request.md` | 10 User Management (11은 Post-MVP 이연) | ⏳ 회신 대기 |
 
 > 예상 총 도메인 요청서: **6개** (이미 3개 작성/진행). 각 페이지마다 분리하지 않고 도메인 묶음으로 관리해서 backend dev 부담 ↓.

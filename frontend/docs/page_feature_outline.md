@@ -219,6 +219,8 @@ Zone 화면은 SKU 수량 목록이 아니라 공간 기반 재고 상태와 현
 
 ### 03-1 Zone Overview - All Zones
 
+> 2026-05-10 Track 1 decision: Zone Overview cards show current zone risk summary, and the lower list is `Recent Zone Events` for zone/section activity history. It is not a duplicate Dashboard/SKU stock watchlist.
+
 - 운영 관리자가 여러 Zone을 한 번에 비교하는 통합 보기.
 - TopBar ScopeSelector에서 Zone이 `All Zones`일 때만 표시. 특정 Zone이 선택되어 있으면 Inventory > Zone 진입 시 03-2 Zone Detail을 바로 표시.
 - Zone 카드: zoneName, sectionCount, status, belowStandardSkuCount, lowStockSectionCount.

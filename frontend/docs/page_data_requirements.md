@@ -265,6 +265,8 @@ Zone / Section은 공간 기반 재고 상태와 현장 이벤트 이력을 담�
 
 ### 03-1 Zone Overview - All Zones
 
+> 2026-05-10 Track 1 decision: Zone Overview lower list is `Recent Zone Events`, not a duplicate stock watchlist. Zone cards carry current risk summary; the lower list carries recent zone/section activity.
+
 | 그룹 | 필드 | 설명 |
 |---|---|---|
 | Zone Card | `zoneId`, `zoneName`, `sectionCount`, `status`, `belowStandardSkuCount`, `lowStockSectionCount` | 통합 보기 |
@@ -310,6 +312,8 @@ Zone status는 포함 SKU 중 가장 높은 위험 상태를 대표 상태로 �
 ```
 
 ### 03-3 Section Detail
+
+> 2026-05-10 Track 1 decision: `Last Full Scan` is not required in MVP. `Last Updated` or latest event time is enough. `Request Refill` remains available through Section SKU List checkbox selection and the shared 02-3 modal.
 
 | 그룹 | 필드 | 설명 |
 |---|---|---|
@@ -518,6 +522,8 @@ UI에는 `Standard Qty`, `Capacity Standard`, `Safety Stock`, `Below standard`, 
 재고 운영 데이터(skuId, currentQty, standardQty 등)와 장비 원시 상태 데이터는 분리합니다. 분석 서버 outer envelope(`scan_id`, `target_item_id`, `retry_target_ids` 등)은 04 Validity Tracking 화면에 노출되지 않으며, Grafana(08)에서만 노출됩니다.
 
 ## 12. 09 Account Profile
+
+> 2026-05-10 Track 1 decision: keep Account Profile data minimal. Use existing auth/user fields where possible and do not request new presentation-only columns.
 
 | 그룹 | 필드 | 설명 |
 |---|---|---|

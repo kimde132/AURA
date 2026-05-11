@@ -424,6 +424,36 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - [ ] Post-MVP 바코드 스캐너 / 모바일 연동 (03번 명세 F-014 Post-MVP 아이디어)
 - [ ] 후면 입고 vs 수동 보정 시각적 구분 (`eventType: inbound_manual` vs `manual_correction`)
 
+### 2.29 11 Company Management — Post-MVP 이연 결정 (2026-05-11)
+
+11 Company Management 페이지(11-1 Company List / 11-2 Scope Mgmt / 11-3 Operator Assignment)를 **Post-MVP로 이연**.
+
+**결정 사유**:
+
+| 관점 | 평가 |
+|---|---|
+| Backend 도메인 상태 | ❌ `/companies/*` endpoint 전무. DDL / 모델 / repo / service / endpoint 모두 신설 필요 |
+| MVP 운영 환경 | site-001 단일 운영. company 개념 자체가 운영 가치 ↓ |
+| 데모 가치 | "Multi-tenant 시연" 불가 (DHL 어필 포인트 ↓), 다만 Track 1 일정 압박 ↑↑ |
+| 모델 복잡도 | company / region / warehouse / zone / section 4-level 트리 + Section 좌표 등록 도입 → 큰 작업 |
+
+**MVP 포함 장점**: 데모 시 Multi-tenant 시연 / 슈퍼 어드민 메뉴 풍부 / DHL 인계 어필
+**MVP 포함 단점**: backend 도메인 신설 + frontend 3 sub-page 신설 + v1 단일 site에서 실 사용 X
+**Post-MVP 이연 장점**: MVP 일정 압박 ↓ / v1 안정화 후 multi-tenant 확장 시점에 자연스럽게 진입
+**Post-MVP 이연 단점**: 슈퍼 어드민 메뉴 단순화 (User Mgmt만) / Multi-tenant 시연 불가
+
+**영향 범위 (반영 완료)**:
+- `page_layout_outline §4` 카탈로그 11 행 → 🔵 Post-MVP
+- `page_layout_outline §16` 11 섹션 → Post-MVP 라벨 + 보존 (향후 설계 참고용)
+- `page_layout_outline §3` 슈퍼 어드민 사이드바 → Company Management 제거
+- `api_connection_plan §7` 매트릭스 → 11 행 🔵
+- 추후 `backend_users_request.md`에선 11 제외하고 10 User Management만 다룸
+
+**Post-MVP 진입 트리거**:
+- multi-tenant 필요 (예: DHL이 여러 회사 동시 운영)
+- Site 추가 등록 흐름 필요
+- 운영자가 admin tool로 zone/section 직접 등록하는 흐름 필요 (현재는 backend seed 데이터)
+
 ### 2.28 Password Reset Request 정책 — 임시 비밀번호 발급 / 전달 흐름 (Post-MVP)
 
 00-2 Password Reset Request Modal에서 사용자가 이메일 입력 → 운영자에게 전달 → 임시 비밀번호 발급 흐름. 다음 정책 미정 상태로 **Post-MVP 후순위**:
