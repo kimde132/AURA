@@ -22,10 +22,15 @@ class AlertsRepository(AlertsRepositoryInterface):
         status: str | None = None,
         alert_type: str | None = None,
         severity: str | None = None,
+        sku_id: str | None = None,
+        section_id: str | None = None,
+        zone_id: str | None = None,
         skip: int = 0,
         limit: int = 20,
     ) -> list[dict[str, Any]]:
-        f = self._build_filter(site_id, status, alert_type, severity)
+        f = self._build_filter(
+            site_id, status, alert_type, severity, sku_id, section_id, zone_id,
+        )
         cursor = self.db.alerts.find(f).sort("created_at", -1).skip(skip).limit(limit)
         return await cursor.to_list(length=limit)
 
@@ -35,13 +40,30 @@ class AlertsRepository(AlertsRepositoryInterface):
         status: str | None = None,
         alert_type: str | None = None,
         severity: str | None = None,
+        sku_id: str | None = None,
+        section_id: str | None = None,
+        zone_id: str | None = None,
     ) -> int:
         return await self.db.alerts.count_documents(
-            self._build_filter(site_id, status, alert_type, severity)
+            self._build_filter(
+                site_id, status, alert_type, severity, sku_id, section_id, zone_id,
+            )
         )
 
-    async def count_unread(self, site_id: str) -> int:
-        return await self.db.alerts.count_documents({"site_id": site_id, "status": "unread"})
+    async def count_pending(self, site_id: str) -> int:
+        return await self.db.alerts.count_documents(
+            {"site_id": site_id, "status": "pending"}
+        )
+
+    async def count_in_process(self, site_id: str) -> int:
+        return await self.db.alerts.count_documents(
+            {"site_id": site_id, "status": "in_process"}
+        )
+
+    async def count_critical(self, site_id: str) -> int:
+        return await self.db.alerts.count_documents(
+            {"site_id": site_id, "severity": "critical"}
+        )
 
     async def get_alert(self, alert_id: str) -> dict[str, Any] | None:
         return await self.db.alerts.find_one({"alert_id": alert_id})
@@ -67,6 +89,9 @@ class AlertsRepository(AlertsRepositoryInterface):
         status: str | None,
         alert_type: str | None,
         severity: str | None,
+        sku_id: str | None = None,
+        section_id: str | None = None,
+        zone_id: str | None = None,
     ) -> dict[str, Any]:
         f: dict[str, Any] = {"site_id": site_id}
         if status:
@@ -75,4 +100,11 @@ class AlertsRepository(AlertsRepositoryInterface):
             f["alert_type"] = alert_type
         if severity:
             f["severity"] = severity
+        # target.* 는 alert insert 시점에 denormalize 된 값
+        if sku_id:
+            f["target.sku_id"] = sku_id
+        if section_id:
+            f["target.section_id"] = section_id
+        if zone_id:
+            f["target.zone_id"] = zone_id
         return f
