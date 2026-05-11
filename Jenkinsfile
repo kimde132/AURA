@@ -34,7 +34,7 @@ pipeline {
                       -t aura-frontend \
                       ${WORKSPACE}/frontend
 
-                    docker compose -f ${WORKSPACE}/docker-compose.yml up -d --build frontend
+                    docker compose -f ${WORKSPACE}/docker-compose.yml up -d --build nginx
                 '''
             }
         }

@@ -15,14 +15,13 @@ name: app
 
 services:
 
-  frontend:
+  nginx:
     image: aura-frontend
-    container_name: frontend
+    container_name: nginx
     ports:
       - "80:80"
       - "443:443"
     volumes:
-      # nginx 설정 — Jenkins Deploy Frontend 빌드와 무관하게 런타임 주입
       - /home/ubuntu/app/nginx:/etc/nginx/conf.d
       # Let's Encrypt 인증서 (read-only)
       - /etc/letsencrypt:/etc/letsencrypt:ro
