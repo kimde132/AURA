@@ -19,13 +19,14 @@ import { appStore } from './store/appStore.js';
 import { authStore } from './store/authStore.js';
 import { renderAppShell } from './components/common/Layout/AppShell.js';
 
-function boot() {
+async function boot() {
   // 1. appStore — 테마 / 언어 복원 (i18n 사전이 라우터 첫 렌더 전에 준비)
   appStore.init();
 
   // 2. authStore — URL 쿼리(?role=) 또는 localStorage 토큰 복원
+  //    hydrateFromStorage는 /auth/me 호출(async)이라 await 필수 — 안 그러면 router가 user=null로 첫 진입
   authStore.hydrateFromUrl();
-  authStore.hydrateFromStorage();
+  await authStore.hydrateFromStorage();
 
   // 3. AppShell 마운트 — Sidebar / TopBar / view-root wrapping
   renderAppShell();

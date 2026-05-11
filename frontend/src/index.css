@@ -946,3 +946,231 @@ code, pre {
 #temp-nav a:hover {
   background-color: var(--aura-dhl-red-soft);
 }
+
+/* ─── 00-1 Login (wireframe 정합) ──────────────────────── */
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background: var(--aura-surface-low);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 480px;
+  background: #fff;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.75rem;
+  padding: 2.5rem 2.25rem 2rem;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.login-card-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* sidebar brand 로고와 동일 스타일 — 노란 박스 + 이미지 */
+.login-logo {
+  width: 64px;
+  height: 64px;
+  background-color: var(--aura-dhl-yellow);
+  color: var(--aura-dhl-red);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  position: relative;
+  margin-bottom: 0.5rem;
+}
+.login-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.login-logo-fallback {
+  display: none;
+  font-family: 'Manrope', sans-serif;
+  font-weight: 900;
+  font-size: 2rem;
+  line-height: 1;
+}
+.login-logo.is-fallback .login-logo-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-title {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 800;
+  font-size: 1.5rem;
+  color: var(--aura-text);
+  margin: 0;
+}
+
+.login-subtitle {
+  color: var(--aura-text-muted);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.login-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.login-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--aura-text);
+}
+
+.login-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.login-input-icon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--aura-text-muted);
+  font-size: 1.1rem;
+  pointer-events: none;
+}
+
+.login-input {
+  width: 100%;
+  padding: 0.7rem 0.75rem 0.7rem 2.5rem;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.5rem;
+  font-size: 0.95rem;
+  color: var(--aura-text);
+  background: #fff;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+.login-input:focus {
+  outline: none;
+  border-color: var(--aura-dhl-yellow);
+  box-shadow: 0 0 0 3px rgba(255, 204, 0, 0.25);
+}
+.login-input:disabled {
+  background: var(--aura-surface-low);
+  color: var(--aura-text-muted);
+}
+.login-input::placeholder {
+  color: var(--aura-text-muted);
+}
+
+/* password visibility toggle */
+.login-input-toggle {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--aura-text-muted);
+  cursor: pointer;
+  padding: 0.25rem;
+  border-radius: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.login-input-toggle:hover {
+  color: var(--aura-text);
+  background: var(--aura-surface-high);
+}
+.login-input-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.login-input-toggle .material-symbols-outlined {
+  font-size: 1.1rem;
+}
+/* eye 아이콘 영역 만큼 input padding 확보 */
+.login-input-wrap:has(.login-input-toggle) .login-input {
+  padding-right: 2.5rem;
+}
+
+/* 에러 메시지 */
+.login-error {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--aura-dhl-red);
+  font-size: 0.85rem;
+  margin: -0.25rem 0;
+}
+.login-error .material-symbols-outlined {
+  font-size: 1rem;
+}
+
+/* Sign In 버튼 (DHL yellow + arrow) */
+.login-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background-color: var(--aura-dhl-yellow);
+  color: var(--aura-text);
+  border: none;
+  border-radius: 0.5rem;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color 0.12s, transform 0.05s;
+}
+.login-submit:hover:not(:disabled) {
+  background-color: #f5c500;
+}
+.login-submit:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.login-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.login-submit .material-symbols-outlined {
+  font-size: 1.2rem;
+}
+
+/* Request password reset 링크 (버튼이지만 링크 스타일) */
+.login-reset-link {
+  align-self: center;
+  background: none;
+  border: none;
+  color: var(--aura-text);
+  font-size: 0.85rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+}
+.login-reset-link:hover:not(:disabled) {
+  color: var(--aura-dhl-red);
+}
+.login-reset-link:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
