@@ -1,2 +1,0 @@
-Invoking command in '/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_mqtt': CMAKE_PREFIX_PATH=/opt/ros/humble /usr/bin/cmake /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_mqtt -DCMAKE_INSTALL_PREFIX=/home/s302/S14P31S302/embedded/plotter_ws/install/plotter_mqtt
-Invoked command in '/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_mqtt' returned '1': CMAKE_PREFIX_PATH=/opt/ros/humble /usr/bin/cmake /home/s302/S14P31S302/embedded/plotter_ws/src/plotter_mqtt -DCMAKE_INSTALL_PREFIX=/home/s302/S14P31S302/embedded/plotter_ws/install/plotter_mqtt

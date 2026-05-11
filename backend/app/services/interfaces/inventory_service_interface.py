@@ -36,7 +36,6 @@ class InventoryServiceInterface(ABC):
         site_id: str,
         zone_id: str | None = None,
         section_id: str | None = None,
-        slot_id: str | None = None,
         sku_id: str | None = None,
     ) -> dict[str, Any]: ...
 
@@ -58,7 +57,7 @@ class InventoryServiceInterface(ABC):
         self,
         site_id: str,
         sku_id: str,
-        slot_id: str,
+        section_id: str,
         adjusted_qty: int,
         reason: str,
         adjusted_by: str,
@@ -69,7 +68,7 @@ class InventoryServiceInterface(ABC):
         self,
         site_id: str,
         sku_id: str,
-        slot_id: str,
+        section_id: str,
         expiry_date: date,
         qty: int,
         registered_by: str,

@@ -73,7 +73,7 @@ class ExpiryService(ExpiryServiceInterface):
             items.append({
                 "sku_id": r["sku_id"],
                 "sku_name": sku_map.get(r["sku_id"], r["sku_id"]),
-                "slot_id": r["slot_id"],
+                "section_id": r.get("section_id"),
                 "batch_id": r["batch_id"],
                 "expiry_date": r["expiry_date"],
                 "days_remaining": days,
@@ -117,7 +117,7 @@ class ExpiryService(ExpiryServiceInterface):
             items.append({
                 "sku_id": r["sku_id"],
                 "sku_name": sku_map.get(r["sku_id"], r["sku_id"]),
-                "slot_id": r["slot_id"],
+                "section_id": r.get("section_id"),
                 "days_remaining": days,
                 "qty": int(r.get("qty", 0)),
                 "status": _classify(days),
@@ -183,7 +183,7 @@ class ExpiryService(ExpiryServiceInterface):
                 "event_id": e.get("event_id"),
                 "sku_id": e.get("sku_id"),
                 "sku_name": sku_map.get(e.get("sku_id"), e.get("sku_id", "")),
-                "slot_id": e.get("slot_id"),
+                "section_id": e.get("section_id"),
                 "zone_id": e.get("zone_id"),
                 "violation_type": e.get("event_type", "picking"),
                 "expected_expiry": _first_batch_expiry(e),
@@ -220,7 +220,7 @@ class ExpiryService(ExpiryServiceInterface):
             {
                 "event_id": e.get("event_id"),
                 "sku_name": sku_map.get(e.get("sku_id"), e.get("sku_id", "")),
-                "slot_id": e.get("slot_id"),
+                "section_id": e.get("section_id"),
                 "created_at": e.get("created_at"),
             }
             for e in violations_raw

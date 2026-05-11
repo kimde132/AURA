@@ -31,7 +31,6 @@ class InventoryRepository(InventoryRepositoryInterface):
         site_id: str,
         zone_id: str | None = None,
         section_id: str | None = None,
-        slot_id: str | None = None,
         sku_id: str | None = None,
     ) -> list[dict[str, Any]]:
         filter_: dict[str, Any] = {"site_id": site_id}
@@ -39,24 +38,22 @@ class InventoryRepository(InventoryRepositoryInterface):
             filter_["zone_id"] = zone_id
         if section_id:
             filter_["section_id"] = section_id
-        if slot_id:
-            filter_["slot_id"] = slot_id
         if sku_id:
             filter_["sku_id"] = sku_id
         cursor = self.db.batches.find(filter_)
         return await cursor.to_list(length=None)
 
     async def get_batch_document(
-        self, site_id: str, slot_id: str, sku_id: str
+        self, site_id: str, section_id: str, sku_id: str
     ) -> dict[str, Any] | None:
         return await self.db.batches.find_one(
-            {"site_id": site_id, "slot_id": slot_id, "sku_id": sku_id}
+            {"site_id": site_id, "section_id": section_id, "sku_id": sku_id}
         )
 
     async def replace_batches(
         self,
         site_id: str,
-        slot_id: str,
+        section_id: str,
         sku_id: str,
         batches: list[dict[str, Any]],
         total_qty: int,
@@ -64,7 +61,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         last_updated_at: datetime,
     ) -> None:
         await self.db.batches.update_one(
-            {"site_id": site_id, "slot_id": slot_id, "sku_id": sku_id},
+            {"site_id": site_id, "section_id": section_id, "sku_id": sku_id},
             {
                 "$set": {
                     "batches": batches,
@@ -79,20 +76,19 @@ class InventoryRepository(InventoryRepositoryInterface):
     async def push_batch(
         self,
         site_id: str,
-        slot_id: str,
+        section_id: str,
         sku_id: str,
         batch: dict[str, Any],
         zone_id: str,
-        section_id: str,
     ) -> None:
-        """슬롯·SKU 도큐먼트가 없으면 생성하면서 batches 배열에 push."""
+        """Section·SKU 도큐먼트가 없으면 생성하면서 batches 배열에 push."""
         await self.db.batches.update_one(
-            {"site_id": site_id, "slot_id": slot_id, "sku_id": sku_id},
+            {"site_id": site_id, "section_id": section_id, "sku_id": sku_id},
             {
                 "$push": {"batches": batch},
                 "$inc": {"total_qty": batch.get("qty", 0)},
                 "$set": {"last_updated_at": batch.get("registered_at")},
-                "$setOnInsert": {"zone_id": zone_id, "section_id": section_id, "created_at": batch.get("registered_at")},
+                "$setOnInsert": {"zone_id": zone_id, "created_at": batch.get("registered_at")},
             },
             upsert=True,
         )
@@ -272,16 +268,16 @@ class InventoryRepository(InventoryRepositoryInterface):
     # ===== MySQL: capacity_settings =====
 
     async def find_capacity_settings(
-        self, site_id: str, sku_id: str | None = None, slot_id: str | None = None
+        self, site_id: str, sku_id: str | None = None, section_id: str | None = None
     ) -> list[dict[str, Any]]:
-        sql = "SELECT sku_id, slot_id, standard_qty, updated_at FROM capacity_settings WHERE site_id = :site_id"
+        sql = "SELECT sku_id, section_id, standard_qty, updated_at FROM capacity_settings WHERE site_id = :site_id"
         params: dict[str, Any] = {"site_id": site_id}
         if sku_id:
             sql += " AND sku_id = :sku_id"
             params["sku_id"] = sku_id
-        if slot_id:
-            sql += " AND slot_id = :slot_id"
-            params["slot_id"] = slot_id
+        if section_id:
+            sql += " AND section_id = :section_id"
+            params["section_id"] = section_id
         result = await self.session.execute(text(sql), params)
         return [dict(r) for r in result.mappings().all()]
 

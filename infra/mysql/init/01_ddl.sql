@@ -90,33 +90,8 @@ CREATE TABLE IF NOT EXISTS plotter_sections (
 );
 
 -- ============================================================
--- 6. slots — Slot 정보
--- ============================================================
-CREATE TABLE IF NOT EXISTS slots (
-  slot_id            VARCHAR(36)  PRIMARY KEY,
-  section_id         VARCHAR(36)  NOT NULL,
-  zone_id            VARCHAR(36)  NOT NULL,
-  site_id            VARCHAR(36)  NOT NULL,
-  slot_name          VARCHAR(50)  NOT NULL,
-  position_x         INT,
-  position_y         INT,
-
-  start_x_mm         INT,
-  start_y_mm         INT,
-  start_z_mm         INT,
-  z_axis_baseline_mm INT,
-
-  is_active          BOOLEAN      NOT NULL DEFAULT TRUE,
-  created_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at         DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-
-  FOREIGN KEY (section_id) REFERENCES sections(section_id),
-  FOREIGN KEY (zone_id)    REFERENCES zones(zone_id),
-  FOREIGN KEY (site_id)    REFERENCES sites(site_id)
-);
-
--- ============================================================
--- 7. skus — SKU 마스터
+-- 6. skus — SKU 마스터
+-- (slots 테이블 제거됨 — section_id가 재고 관리 최소 단위)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS skus (
   sku_id       VARCHAR(36)   PRIMARY KEY,
@@ -143,7 +118,7 @@ CREATE TABLE IF NOT EXISTS skus (
 );
 
 -- ============================================================
--- 8. users — 사용자 계정
+-- 7. users — 사용자 계정
 -- ============================================================
 CREATE TABLE IF NOT EXISTS users (
   user_id        VARCHAR(36)  PRIMARY KEY,
@@ -164,7 +139,7 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 -- ============================================================
--- 9. zone_permissions — 사용자별 Zone 권한
+-- 8. zone_permissions — 사용자별 Zone 권한
 -- ============================================================
 CREATE TABLE IF NOT EXISTS zone_permissions (
   id         BIGINT      AUTO_INCREMENT PRIMARY KEY,
@@ -179,26 +154,27 @@ CREATE TABLE IF NOT EXISTS zone_permissions (
 );
 
 -- ============================================================
--- 10. capacity_settings — SKU별 기준 수량 설정
+-- 9. capacity_settings — SKU별 기준 수량 설정
+-- section_id NULL 이면 SKU 전체 기준
 -- ============================================================
 CREATE TABLE IF NOT EXISTS capacity_settings (
   id           BIGINT      AUTO_INCREMENT PRIMARY KEY,
   site_id      VARCHAR(36) NOT NULL,
   sku_id       VARCHAR(36) NOT NULL,
-  slot_id      VARCHAR(36),
-  standard_qty INT         NOT NULL,            -- capacity → standard_qty로 변경
+  section_id   VARCHAR(36),                     -- NULL 이면 SKU 전체 기준
+  standard_qty INT         NOT NULL,
   updated_by   VARCHAR(36) NOT NULL,
   updated_at   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   created_at   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-  UNIQUE KEY uq_site_sku_slot (site_id, sku_id, slot_id),
-  FOREIGN KEY (site_id) REFERENCES sites(site_id),
-  FOREIGN KEY (sku_id)  REFERENCES skus(sku_id),
-  FOREIGN KEY (slot_id) REFERENCES slots(slot_id)
+  UNIQUE KEY uq_site_sku_section (site_id, sku_id, section_id),
+  FOREIGN KEY (site_id)    REFERENCES sites(site_id),
+  FOREIGN KEY (sku_id)     REFERENCES skus(sku_id),
+  FOREIGN KEY (section_id) REFERENCES sections(section_id)
 );
 
 -- ============================================================
--- 11. alert_settings — 알림 임계값 설정
+-- 10. alert_settings — 알림 임계값 설정
 -- ============================================================
 CREATE TABLE IF NOT EXISTS alert_settings (
   id              BIGINT      AUTO_INCREMENT PRIMARY KEY,
@@ -216,7 +192,7 @@ CREATE TABLE IF NOT EXISTS alert_settings (
 );
 
 -- ============================================================
--- 12. monthly_consumption — SKU별 월간 소모량 집계
+-- 11. monthly_consumption — SKU별 월간 소모량 집계
 -- ============================================================
 CREATE TABLE IF NOT EXISTS monthly_consumption (
   id            BIGINT      AUTO_INCREMENT PRIMARY KEY,
@@ -234,7 +210,7 @@ CREATE TABLE IF NOT EXISTS monthly_consumption (
 );
 
 -- ============================================================
--- 13. kpi_snapshots — KPI 수치 이력
+-- 12. kpi_snapshots — KPI 수치 이력
 -- ============================================================
 CREATE TABLE IF NOT EXISTS kpi_snapshots (
   id                   BIGINT      AUTO_INCREMENT PRIMARY KEY,
@@ -255,7 +231,7 @@ CREATE TABLE IF NOT EXISTS kpi_snapshots (
 );
 
 -- ============================================================
--- 14. image_assets — S3 이미지 URL 관리
+-- 13. image_assets — S3 이미지 URL 관리
 -- ============================================================
 CREATE TABLE IF NOT EXISTS image_assets (
   id           BIGINT       AUTO_INCREMENT PRIMARY KEY,
@@ -271,7 +247,7 @@ CREATE TABLE IF NOT EXISTS image_assets (
 );
 
 -- ============================================================
--- 15. purchase_orders — 발주 문서 (Post-MVP)
+-- 14. purchase_orders — 발주 문서 (Post-MVP)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS purchase_orders (
   order_id      VARCHAR(36) PRIMARY KEY,
@@ -290,7 +266,7 @@ CREATE TABLE IF NOT EXISTS purchase_orders (
 );
 
 -- ============================================================
--- 16. purchase_order_items — 발주 항목 (Post-MVP)
+-- 15. purchase_order_items — 발주 항목 (Post-MVP)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS purchase_order_items (
   id                 BIGINT      AUTO_INCREMENT PRIMARY KEY,

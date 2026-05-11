@@ -10,7 +10,7 @@
 ✅ JWT 인증 (HTTPBearer)
 ✅ 다국어 지원 (Accept-Language, sku_name_en)
 ✅ Frontend API 피드백 반영 (dashboard 재설계, /scope/zones)
-✅ ADR 문서 (001-019)
+✅ ADR 문서 (001-020)
 ✅ API 설계 원칙 문서
 ✅ MongoDB 인덱스 (9개 컬렉션)
 ✅ FEFO 위반 감지 로직
@@ -62,6 +62,13 @@
    → 마이그레이션 스크립트 infra/mongodb/migrate_alerts_status.js
 ✅ alerts 컬렉션 severity/title 필드 누락 버그 수정
    → 496 작업에서 함께 해소 (모델 정의-실제 도큐먼트 정합)
+✅ slot_id 제거 및 section_id 리팩토링 (S14P31S302-522)
+   → slots 테이블 제거, section이 재고 관리 최소 단위
+   → batches/inventory_events/scan_logs slot_id → section_id
+   → capacity_settings.slot_id → section_id
+   → Redis stock_status 키 slot_id → section_id
+   → item_id 도입 (기업 분석 서버 감지 항목 임시 ID, target_slot_id → target_item_id)
+   → ADR-020
 ```
 
 ## 진행 중
@@ -108,6 +115,43 @@
    → backend_inventory_request.md
    → backend_alerts_request.md
    → backend_account_request.md
+
+⬜ sections 테이블 좌표 컬럼 추가 (S14P31S302-440 연계)
+   → x_mm, y_mm, z_mm (section 시작 좌표)
+   → image_roi_x1, y1, x2, y2 (드래그 ROI)
+   → camera_id
+   → other_api_spec.md §8, §14-1 기준
+
+⬜ Section 관리 API 구현
+   → POST /sections
+   → GET /sections
+   → GET /sections/{section_id}
+   → PUT /sections/{section_id}
+   → DELETE /sections/{section_id}
+   → other_api_spec.md §9 기준 (SSAFY 측 백엔드 구현 대상)
+
+⬜ 기업 분석 서버 outbound 페이로드 정합 및 구현
+   → POST /analyze/overview 전달 정보 확정
+     (scan_id, section_id, frame_id, image + 좌표/camera_id/calibration_id)
+   → POST /analyze/retry 전달 정보 확정
+     (scan_id, section_id, target_item_id, retry_count, image)
+   → 기업 측 확인 필요: 실제 API URL, 인증 방식 (API Key 등)
+   → AnalysisServerReal 구현 (현재 Mock만 존재)
+   → other_api_spec.md §10 기준
+
+⬜ next_action 전체 처리 로직 구현
+   → 현재: next_action 있으면 move 반복 (단순)
+   → 필요: SECTION_FINISH, NEXT_AREA, RETRY,
+     MOVE_FRONT/BACK/LEFT/RIGHT/UP/DOWN 명시적 처리
+   → other_api_spec.md §12 기준
+   → MotionService._run_scan 수정 필요
+
+⬜ 분석 서버 응답 페이로드 정합
+   → frame_id, target_item_id, retry_target_ids 등 추가 필드 처리
+   → AnalysisServerInterface.analyze() 시그니처 확장 필요
+   → other_api_spec.md §11 기준
+   → 기업 측 최종 응답 필드명 확정 후 진행
+     (item_id vs slot_id 용어 통일 포함)
 ```
 
 ## HW팀 의존 미결 사항
@@ -118,6 +162,10 @@
 
 ✅ 회복 알림 정책 — 현행 유지
    → 발송 없음 (ADR-012 정책 따름)
+
+⬜ sections 테이블 장비 좌표 실측
+   → x_mm, y_mm, z_mm 실제 값은 HW팀 장비 세팅 후 측정
+   → calibration_id 관리 방식 HW팀 협의 필요
 ```
 
 ## 프론트엔드 연동 필요 사항
@@ -147,4 +195,7 @@ session.commit()이 service 레이어에 있음
   → 향후 API key/mTLS 도입 필요
 models/inventory.py에 dashboard 모델 포함
   → models/dashboard.py 분리 권장
+AnalysisServerMock → Real 전환
+  → 현재 next_action=None 더미 반환
+  → 기업 분석 서버 URL/인증 확정 후 AnalysisServerReal 구현
 ```

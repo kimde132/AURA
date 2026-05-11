@@ -198,7 +198,7 @@ class AdminRepository(AdminRepositoryInterface):
         self, site_id: str, sku_id: str | None = None
     ) -> list[dict[str, Any]]:
         sql = """
-            SELECT cs.sku_id, s.sku_name, cs.slot_id, cs.standard_qty, cs.updated_at
+            SELECT cs.sku_id, s.sku_name, cs.section_id, cs.standard_qty, cs.updated_at
             FROM capacity_settings cs
             JOIN skus s ON s.sku_id = cs.sku_id
             WHERE cs.site_id = :site_id
@@ -215,14 +215,14 @@ class AdminRepository(AdminRepositoryInterface):
         self,
         site_id: str,
         sku_id: str,
-        slot_id: str | None,
+        section_id: str | None,
         standard_qty: int,
         updated_by: str,
     ) -> None:
         await self.session.execute(
             text("""
-                INSERT INTO capacity_settings (site_id, sku_id, slot_id, standard_qty, updated_by)
-                VALUES (:site_id, :sku_id, :slot_id, :standard_qty, :updated_by)
+                INSERT INTO capacity_settings (site_id, sku_id, section_id, standard_qty, updated_by)
+                VALUES (:site_id, :sku_id, :section_id, :standard_qty, :updated_by)
                 ON DUPLICATE KEY UPDATE
                     standard_qty = VALUES(standard_qty),
                     updated_by = VALUES(updated_by)
@@ -230,7 +230,7 @@ class AdminRepository(AdminRepositoryInterface):
             {
                 "site_id": site_id,
                 "sku_id": sku_id,
-                "slot_id": slot_id,
+                "section_id": section_id,
                 "standard_qty": standard_qty,
                 "updated_by": updated_by,
             },

@@ -9,14 +9,14 @@ db = db.getSiblingDB("aura");
 // ============================================================
 db.inventory_events.createIndex({ site_id: 1, created_at: -1 });
 db.inventory_events.createIndex({ sku_id: 1, created_at: -1 });
-db.inventory_events.createIndex({ slot_id: 1, created_at: -1 });
+db.inventory_events.createIndex({ section_id: 1, created_at: -1 });
 db.inventory_events.createIndex({ event_type: 1, created_at: -1 });
 print("inventory_events 인덱스 생성 완료");
 
 // ============================================================
 // 2. batches
 // ============================================================
-db.batches.createIndex({ site_id: 1, slot_id: 1 }, { unique: true });
+db.batches.createIndex({ site_id: 1, section_id: 1, sku_id: 1 }, { unique: true });
 db.batches.createIndex({ site_id: 1, sku_id: 1 });
 db.batches.createIndex({ "batches.expiry_date": 1 });
 db.batches.createIndex({ fefo_status: 1 });
@@ -51,7 +51,7 @@ print("alerts 인덱스 생성 완료");
 // ============================================================
 db.scan_logs.createIndex({ site_id: 1, created_at: -1 });
 db.scan_logs.createIndex({ failure_reason: 1, created_at: -1 });
-db.scan_logs.createIndex({ slot_id: 1, created_at: -1 });
+db.scan_logs.createIndex({ section_id: 1, created_at: -1 });
 db.scan_logs.createIndex({ item_id: 1, scan_id: 1 });
 print("scan_logs 인덱스 생성 완료");
 

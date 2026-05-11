@@ -254,6 +254,6 @@ class AnalyticsService(AnalyticsServiceInterface):
 
 def _format_inventory_desc(e: dict[str, Any]) -> str:
     return (
-        f"{e.get('sku_id', '')} ({e.get('slot_id', '')}) "
+        f"{e.get('sku_id', '')} ({e.get('section_id', '')}) "
         f"{e.get('event_type', '')} {e.get('delta_qty', 0)}"
     )

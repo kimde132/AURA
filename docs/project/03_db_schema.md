@@ -2,9 +2,9 @@
 
 ## MySQL (aura DB)
 
-### 테이블 목록 (16개)
+### 테이블 목록 (15개)
 ```
-sites, zones, sections, slots
+sites, zones, sections
 skus, users, zone_permissions
 capacity_settings, alert_settings
 monthly_consumption, kpi_snapshots
@@ -21,12 +21,16 @@ skus
 
 capacity_settings
   capacity → standard_qty (컬럼명 변경)
+  slot_id  → section_id   (ADR-020, slot 제거)
 
 plotters (신규, ADR-015)
   플로터 마스터 (이동형 OAK-D Pro 카메라)
 
 plotter_sections (신규, ADR-015)
   플로터-Section N:M 매핑 (priority 포함)
+
+slots (제거, ADR-020)
+  → section_id 가 재고 관리 최소 단위
 ```
 
 ### plotters 테이블 구조
@@ -78,7 +82,7 @@ sku-006: 세티리진 10mg / Cetirizine 10mg
 ### capacity_settings 초기값
 ```
 모든 SKU: standard_qty = 20 (sku-004, sku-005는 15)
-slot_id = NULL (SKU 전체 기준)
+section_id = NULL (SKU 전체 기준)
 ```
 
 ---
@@ -88,9 +92,9 @@ slot_id = NULL (SKU 전체 기준)
 ### 컬렉션 목록 (9개)
 ```
 inventory_events  → 재고 변동 이력
-batches           → 슬롯별 배치 현황 (FEFO)
+batches           → Section·SKU 단위 배치 현황 (FEFO)
 scan_sessions     → 스캔 세션
-scan_items        → 스캔 항목
+scan_items        → 스캔 항목 (분석 서버 item_id 단위, ADR-020)
 alerts            → 알림
 scan_logs         → 스캔 실패 로그
 motion_logs       → 모션 감지 로그
@@ -98,13 +102,12 @@ zone_access_events → Zone 접근 이벤트
 detection_metrics → AI 감지 메트릭 (TTL 30일)
 ```
 
-### batches 도큐먼트 구조
+### batches 도큐먼트 구조 (ADR-020 — slot_id 제거)
 ```json
 {
   "site_id": "site-001",
   "zone_id": "zone-A",
   "section_id": "sec-A1",
-  "slot_id": "slot-A1-1",
   "sku_id": "sku-001",
   "batches": [
     {
@@ -120,6 +123,7 @@ detection_metrics → AI 감지 메트릭 (TTL 30일)
   "last_updated_at": "..."
 }
 ```
+UNIQUE key: `(site_id, section_id, sku_id)` — 한 섹션에 같은 SKU 의 배치 묶음 1개.
 
 ### alerts 도큐먼트 구조
 ```json
@@ -127,10 +131,10 @@ detection_metrics → AI 감지 메트릭 (TTL 30일)
   "alert_id": "alert_xxx",
   "site_id": "site-001",
   "alert_type": "expiry_warning",
-  "status": "unread",
+  "status": "pending",
   "target": {
     "sku_id": "sku-001",
-    "slot_id": "slot-A1-1",
+    "section_id": "sec-A1",
     "batch_id": "batch-001",
     "days_remaining": 25
   },
@@ -144,6 +148,6 @@ detection_metrics → AI 감지 메트릭 (TTL 30일)
 expiry_status:{site_id}:{sku_id}:{batch_id}
   value: normal | expiry_warning | expiry_critical | expired
 
-stock_status:{site_id}:{sku_id}:{slot_id}
+stock_status:{site_id}:{sku_id}:{section_id}
   value: normal | watch | warning | critical | out_of_stock | overstock
 ```

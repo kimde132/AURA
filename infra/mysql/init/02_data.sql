@@ -53,30 +53,10 @@ VALUES
   ('plotter-001', 'sec-B1', 3),
   ('plotter-001', 'sec-B2', 4);
 
--- ============================================================
--- 6. slots — 각 Section당 3개 (섹션당 최대 3 SKU 규칙 기준)
--- ============================================================
-INSERT INTO slots (slot_id, section_id, zone_id, site_id, slot_name, position_x, position_y, is_active)
-VALUES
-  -- sec-A1
-  ('slot-A1-1', 'sec-A1', 'zone-A', 'site-001', 'A1-1', 1, 1, TRUE),
-  ('slot-A1-2', 'sec-A1', 'zone-A', 'site-001', 'A1-2', 2, 1, TRUE),
-  ('slot-A1-3', 'sec-A1', 'zone-A', 'site-001', 'A1-3', 3, 1, TRUE),
-  -- sec-A2
-  ('slot-A2-1', 'sec-A2', 'zone-A', 'site-001', 'A2-1', 1, 1, TRUE),
-  ('slot-A2-2', 'sec-A2', 'zone-A', 'site-001', 'A2-2', 2, 1, TRUE),
-  ('slot-A2-3', 'sec-A2', 'zone-A', 'site-001', 'A2-3', 3, 1, TRUE),
-  -- sec-B1
-  ('slot-B1-1', 'sec-B1', 'zone-B', 'site-001', 'B1-1', 1, 1, TRUE),
-  ('slot-B1-2', 'sec-B1', 'zone-B', 'site-001', 'B1-2', 2, 1, TRUE),
-  ('slot-B1-3', 'sec-B1', 'zone-B', 'site-001', 'B1-3', 3, 1, TRUE),
-  -- sec-B2
-  ('slot-B2-1', 'sec-B2', 'zone-B', 'site-001', 'B2-1', 1, 1, TRUE),
-  ('slot-B2-2', 'sec-B2', 'zone-B', 'site-001', 'B2-2', 2, 1, TRUE),
-  ('slot-B2-3', 'sec-B2', 'zone-B', 'site-001', 'B2-3', 3, 1, TRUE);
+-- (slots 시드 제거됨 — section_id 가 재고 관리 최소 단위)
 
 -- ============================================================
--- 7. skus — 가상 약품 마스터 6종
+-- 6. skus — 가상 약품 마스터 6종
 -- ============================================================
 INSERT INTO skus (sku_id, site_id, sku_code, sku_name, sku_name_en, category, unit, width_mm, depth_mm, height_mm, safety_stock, is_active)
 VALUES
@@ -88,7 +68,7 @@ VALUES
   ('sku-006', 'site-001', '8801234567006', '세티리진 10mg',    'Cetirizine 10mg',    '항히스타민', '정',  48.0, 32.0, 16.0, 5, TRUE);
 
 -- ============================================================
--- 8. users — 슈퍼어드민 계정
+-- 7. users — 슈퍼어드민 계정
 -- password: Admin1234! (bcrypt hash)
 -- ============================================================
 INSERT INTO users (user_id, site_id, username, display_name, email, password_hash, role, is_active, is_first_login)
@@ -105,7 +85,7 @@ VALUES (
 );
 
 -- ============================================================
--- 9. alert_settings — 기본 알림 임계값
+-- 8. alert_settings — 기본 알림 임계값
 -- ============================================================
 -- 유통기한 알림: 날짜 기반, 라벨로 표시 (expiry_warning → "유통기한 주의")
 -- 재고 알림: capacityRate 기반 6단계
@@ -132,9 +112,10 @@ VALUES
   ('site-001', 'ocr_accuracy_low', 80, 'percent', TRUE, 'user-001');
 
 -- ============================================================
--- 10. capacity_settings — 기본 Capacity 설정
+-- 9. capacity_settings — 기본 Capacity 설정
+-- section_id NULL 이면 SKU 전체 기준
 -- ============================================================
-INSERT INTO capacity_settings (site_id, sku_id, slot_id, standard_qty, updated_by)
+INSERT INTO capacity_settings (site_id, sku_id, section_id, standard_qty, updated_by)
 VALUES
   ('site-001', 'sku-001', NULL, 20, 'user-001'),
   ('site-001', 'sku-002', NULL, 20, 'user-001'),

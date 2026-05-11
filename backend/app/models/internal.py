@@ -15,8 +15,12 @@ from pydantic import BaseModel, ConfigDict
 
 
 class SlotResult(BaseModel):
-    """슬롯별 인식 결과 (분석 서버 → Backend)."""
-    slot_id: str
+    """분석 서버가 보고하는 item 단위 인식 결과.
+
+    section_id 가 어느 섹션 소속인지, item_id 가 그 섹션 내 임시 식별자(분석 서버 부여).
+    (구 slot_id 필드는 section_id 로 통일됨 — slot 개념 제거)
+    """
+    section_id: str
     item_id: int | None = None
     barcode: str | None = None
     ocr_text: str | None = None
@@ -29,8 +33,8 @@ class SlotResult(BaseModel):
 
 
 class SlotDepth(BaseModel):
-    """슬롯별 Depth 측정값 (mm)."""
-    slot_id: str
+    """Section 단위 Depth 측정값 (mm). 클래스명은 호환을 위해 유지."""
+    section_id: str
     depth_mm: float
 
 
@@ -51,7 +55,7 @@ class ScanResultRequest(BaseModel):
     next_action: str | None = None
     next_action_mm: float | None = None
     reason: str | None = None
-    target_slot_id: str | None = None
+    target_item_id: int | None = None    # 구 target_slot_id — 분석 서버 item 단위 추적
     read_success_count: int = 0
     read_fail_count: int = 0
     slot_results: list[SlotResult] = []
@@ -66,7 +70,7 @@ class FefoViolation(BaseModel):
 
     expected_*는 정렬 1순위(가장 짧은 expiry) 배치, actual_*는 실제 피킹된 배치.
     """
-    slot_id: str
+    section_id: str
     sku_id: str
     expected_batch_id: str
     expected_expiry: date

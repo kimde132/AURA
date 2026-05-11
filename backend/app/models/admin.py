@@ -109,7 +109,7 @@ class CreateSkuResponse(BaseModel):
 class CapacitySettingItem(BaseModel):
     sku_id: str
     sku_name: str
-    slot_id: str | None = None
+    section_id: str | None = None      # NULL 이면 SKU 전체 기준
     standard_qty: int
     updated_at: datetime
 
@@ -122,5 +122,5 @@ class CapacitySettingsResponse(BaseModel):
 
 class UpdateCapacityRequest(BaseModel):
     sku_id: str
-    slot_id: str | None = None
+    section_id: str | None = None      # NULL 이면 SKU 전체 기준
     standard_qty: int

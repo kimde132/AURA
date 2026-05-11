@@ -658,7 +658,7 @@ feature/* → 기능 개발 (feature/be-xxx, feature/fe-xxx)
 | `backend/` | ✅ EC2 자동 배포 | |
 | `frontend/` | ✅ EC2 자동 배포 | |
 | `ai/` | ❌ 배포 안함 | 온프레미스 PC |
-| `embedded/` | ❌ 배포 안함 | Raspberry Pi |
+| `onpremise/embedded/` | ❌ 배포 안함 | 온프레미스 노드 |
 | `docs/` | ❌ 배포 안함 | |
 
 ### GitLab Access Token 발급
