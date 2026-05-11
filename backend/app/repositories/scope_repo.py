@@ -43,7 +43,7 @@ class ScopeRepository(ScopeRepositoryInterface):
     async def find_capacity_settings(self, site_id: str) -> list[dict[str, Any]]:
         result = await self.session.execute(
             text("""
-                SELECT sku_id, slot_id, standard_qty, updated_at
+                SELECT sku_id, section_id, standard_qty, updated_at
                 FROM capacity_settings
                 WHERE site_id = :site_id
             """),

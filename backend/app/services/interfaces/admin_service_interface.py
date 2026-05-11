@@ -63,7 +63,7 @@ class AdminServiceInterface(ABC):
         self,
         site_id: str,
         sku_id: str,
-        slot_id: str | None,
+        section_id: str | None,
         standard_qty: int,
         updated_by: str,
     ) -> None: ...

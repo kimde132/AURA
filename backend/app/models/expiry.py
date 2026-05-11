@@ -15,7 +15,7 @@ ExpiryStatus = Literal["normal", "warning", "critical", "expired"]
 class ExpiryBatchItem(BaseModel):
     sku_id: str
     sku_name: str
-    slot_id: str
+    section_id: str
     batch_id: str
     expiry_date: date
     days_remaining: int
@@ -41,7 +41,7 @@ class RiskSummary(BaseModel):
 class RiskItem(BaseModel):
     sku_id: str
     sku_name: str
-    slot_id: str
+    section_id: str
     days_remaining: int
     qty: int
     status: ExpiryStatus
@@ -74,7 +74,7 @@ class FefoViolation(BaseModel):
     event_id: str
     sku_id: str
     sku_name: str
-    slot_id: str
+    section_id: str
     zone_id: str
     violation_type: str
     expected_expiry: date
@@ -92,7 +92,7 @@ class FefoViolationsResponse(BaseModel):
 class ZoneFefoViolation(BaseModel):
     event_id: str
     sku_name: str
-    slot_id: str
+    section_id: str
     created_at: datetime
 
 

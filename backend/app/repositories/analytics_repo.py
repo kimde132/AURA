@@ -201,7 +201,7 @@ class AnalyticsRepository(AnalyticsRepositoryInterface):
         if keyword:
             f["$or"] = [
                 {"sku_id": {"$regex": keyword, "$options": "i"}},
-                {"slot_id": {"$regex": keyword, "$options": "i"}},
+                {"section_id": {"$regex": keyword, "$options": "i"}},
             ]
         cursor = (
             self.db.inventory_events.find(f)
@@ -235,6 +235,6 @@ class AnalyticsRepository(AnalyticsRepositoryInterface):
         if keyword:
             f["$or"] = [
                 {"sku_id": {"$regex": keyword, "$options": "i"}},
-                {"slot_id": {"$regex": keyword, "$options": "i"}},
+                {"section_id": {"$regex": keyword, "$options": "i"}},
             ]
         return await self.db.inventory_events.count_documents(f)

@@ -77,8 +77,8 @@ class InventoryService(InventoryServiceInterface):
     ) -> dict[str, Any]:
         """단건 SKU 재고 조회.
 
-        SKU 가 여러 슬롯에 분포할 수 있으므로 수량은 슬롯 전체 합산,
-        위치(location_label)는 첫 슬롯 기준을 사용한다.
+        SKU 가 여러 섹션에 분포할 수 있으므로 수량은 섹션 전체 합산,
+        위치(location_label)는 첫 섹션 기준을 사용한다.
         """
         docs = await self.repo.find_batch_documents(site_id, sku_id=sku_id)
         if not docs:
@@ -101,11 +101,11 @@ class InventoryService(InventoryServiceInterface):
 
         # 수량 합산
         current_qty = sum(int(d.get("total_qty", 0)) for d in docs)
-        # standard_qty: SKU 전체 기준 우선, 없으면 슬롯별 합산
+        # standard_qty: SKU 전체 기준 우선, 없으면 섹션별 합산
         standard_qty: int = capacity_map.get((sku_id, None)) or 0
         if standard_qty == 0:
             standard_qty = sum(
-                capacity_map.get((sku_id, d["slot_id"]), 0) for d in docs
+                capacity_map.get((sku_id, d.get("section_id")), 0) for d in docs
             )
         standard_qty = int(standard_qty)
         capacity_rate = (current_qty / standard_qty) if standard_qty > 0 else 0.0
@@ -128,7 +128,6 @@ class InventoryService(InventoryServiceInterface):
         return {
             "sku_id": sku_id,
             "display_name": _resolve_display_name(sku, lang),
-            "slot_id": first.get("slot_id"),
             "section_id": first.get("section_id"),
             "section_name": section_name,
             "zone_id": first.get("zone_id"),
@@ -161,7 +160,7 @@ class InventoryService(InventoryServiceInterface):
         lang: str,
     ) -> dict[str, Any]:
         sku = sku_map.get(d["sku_id"], {})
-        standard_qty = capacity_map.get((d["sku_id"], d["slot_id"]))
+        standard_qty = capacity_map.get((d["sku_id"], d.get("section_id")))
         if not standard_qty:
             standard_qty = capacity_map.get((d["sku_id"], None), 0)
         standard_qty = int(standard_qty or 0)
@@ -172,7 +171,6 @@ class InventoryService(InventoryServiceInterface):
         return {
             "sku_id": d["sku_id"],
             "display_name": _resolve_display_name(sku, lang),
-            "slot_id": d["slot_id"],
             "section_id": d.get("section_id"),
             "section_name": sec_info.get("section_name"),
             "zone_id": d["zone_id"],
@@ -194,11 +192,10 @@ class InventoryService(InventoryServiceInterface):
         site_id: str,
         zone_id: str | None = None,
         section_id: str | None = None,
-        slot_id: str | None = None,
         sku_id: str | None = None,
     ) -> dict[str, Any]:
         docs = await self.repo.find_batch_documents(
-            site_id, zone_id=zone_id, section_id=section_id, slot_id=slot_id, sku_id=sku_id
+            site_id, zone_id=zone_id, section_id=section_id, sku_id=sku_id
         )
         sku_ids = list({d["sku_id"] for d in docs})
         skus = await self.repo.find_skus_by_ids(sku_ids)
@@ -210,9 +207,8 @@ class InventoryService(InventoryServiceInterface):
             for i, b in enumerate(batches):
                 b["is_priority"] = i == 0
             items.append({
-                "slot_id": d["slot_id"],
-                "zone_id": d["zone_id"],
                 "section_id": d["section_id"],
+                "zone_id": d["zone_id"],
                 "sku_id": d["sku_id"],
                 "sku_name": sku_map.get(d["sku_id"], d["sku_id"]),
                 "total_qty": int(d.get("total_qty", 0)),
@@ -252,14 +248,14 @@ class InventoryService(InventoryServiceInterface):
         self,
         site_id: str,
         sku_id: str,
-        slot_id: str,
+        section_id: str,
         adjusted_qty: int,
         reason: str,
         adjusted_by: str,
     ) -> dict[str, Any]:
-        doc = await self.repo.get_batch_document(site_id, slot_id, sku_id)
+        doc = await self.repo.get_batch_document(site_id, section_id, sku_id)
         if not doc:
-            raise ValueError("해당 슬롯·SKU 배치 정보를 찾을 수 없습니다.")
+            raise ValueError("해당 섹션·SKU 배치 정보를 찾을 수 없습니다.")
         before = int(doc.get("total_qty", 0))
         delta = adjusted_qty - before
         if delta > 0:
@@ -277,7 +273,7 @@ class InventoryService(InventoryServiceInterface):
 
         now = datetime.now(timezone.utc)
         await self.repo.replace_batches(
-            site_id, slot_id, sku_id, batches, adjusted_qty,
+            site_id, section_id, sku_id, batches, adjusted_qty,
             doc.get("fefo_status", "unknown"), now,
         )
         event_id = f"evt_manual_{uuid.uuid4().hex[:12]}"
@@ -286,8 +282,7 @@ class InventoryService(InventoryServiceInterface):
             "site_id": site_id,
             "event_type": "picking",
             "zone_id": doc["zone_id"],
-            "section_id": doc["section_id"],
-            "slot_id": slot_id,
+            "section_id": section_id,
             "sku_id": sku_id,
             "before_qty": before,
             "after_qty": adjusted_qty,
@@ -309,14 +304,14 @@ class InventoryService(InventoryServiceInterface):
         self,
         site_id: str,
         sku_id: str,
-        slot_id: str,
+        section_id: str,
         expiry_date: date,
         qty: int,
         registered_by: str,
     ) -> dict[str, Any]:
-        existing = await self.repo.get_batch_document(site_id, slot_id, sku_id)
+        existing = await self.repo.get_batch_document(site_id, section_id, sku_id)
         if not existing:
-            raise ValueError("슬롯 정보가 등록되어 있지 않습니다. 먼저 슬롯·SKU 매핑이 필요합니다.")
+            raise ValueError("섹션 정보가 등록되어 있지 않습니다. 먼저 섹션·SKU 매핑이 필요합니다.")
 
         now = datetime.now(timezone.utc)
         expiry_dt = datetime.combine(expiry_date, datetime.min.time(), tzinfo=timezone.utc)
@@ -339,7 +334,7 @@ class InventoryService(InventoryServiceInterface):
         batches.sort(key=lambda b: b["expiry_date"])
         new_total = sum(int(b["qty"]) for b in batches)
         await self.repo.replace_batches(
-            site_id, slot_id, sku_id, batches, new_total,
+            site_id, section_id, sku_id, batches, new_total,
             existing.get("fefo_status", "compliant"), now,
         )
 
@@ -349,8 +344,7 @@ class InventoryService(InventoryServiceInterface):
             "site_id": site_id,
             "event_type": "replenishment",
             "zone_id": existing["zone_id"],
-            "section_id": existing["section_id"],
-            "slot_id": slot_id,
+            "section_id": section_id,
             "sku_id": sku_id,
             "before_qty": int(existing.get("total_qty", 0)),
             "after_qty": new_total,
@@ -362,7 +356,7 @@ class InventoryService(InventoryServiceInterface):
         return {
             "batch_id": batch_id,
             "sku_id": sku_id,
-            "slot_id": slot_id,
+            "section_id": section_id,
             "expiry_date": expiry_date,
             "qty": qty,
             "registered_by": registered_by,
@@ -381,10 +375,10 @@ class InventoryService(InventoryServiceInterface):
 
 
 def _index_capacity(rows: list[dict[str, Any]]) -> dict[tuple[str, str | None], int]:
-    """(sku_id, slot_id) → standard_qty. slot_id=None 이면 SKU 전체 기준 행."""
+    """(sku_id, section_id) → standard_qty. section_id=None 이면 SKU 전체 기준 행."""
     out: dict[tuple[str, str | None], int] = {}
     for r in rows:
-        out[(r["sku_id"], r.get("slot_id"))] = int(r.get("standard_qty") or 0)
+        out[(r["sku_id"], r.get("section_id"))] = int(r.get("standard_qty") or 0)
     return out
 
 
