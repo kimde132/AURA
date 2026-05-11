@@ -79,6 +79,26 @@ class InventoryServiceInterface(ABC):
     ) -> dict[str, Any]: ...
 
     @abstractmethod
+    async def create_refill_requests(
+        self,
+        site_id: str,
+        sku_ids: list[str],
+        requested_qty: int,
+        reason: str | None,
+        requested_by: str,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def list_refill_requests(
+        self,
+        site_id: str,
+        statuses: list[str] | None = None,
+        page: int = 1,
+        limit: int = 20,
+        lang: str = "ko",
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
     async def manual_adjust(
         self,
         site_id: str,

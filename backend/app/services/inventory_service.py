@@ -13,6 +13,10 @@ from app.services.interfaces.inventory_service_interface import (
 )
 
 
+class OverstockValidationError(ValueError):
+    """overstock 상태 SKU에 대한 보충 요청 시 발생."""
+
+
 class InventoryService(InventoryServiceInterface):
     def __init__(self, repo: InventoryRepositoryInterface):
         self.repo = repo
@@ -342,6 +346,94 @@ class InventoryService(InventoryServiceInterface):
             "skus": skus_out,
             "open_alert_count": open_alert_count,
         }
+
+    async def create_refill_requests(
+        self,
+        site_id: str,
+        sku_ids: list[str],
+        requested_qty: int,
+        reason: str | None,
+        requested_by: str,
+    ) -> dict[str, Any]:
+        skus = await self.repo.find_skus_by_ids(sku_ids)
+        found_ids = {s["sku_id"] for s in skus}
+        missing = [sid for sid in sku_ids if sid not in found_ids]
+        if missing:
+            raise ValueError(f"존재하지 않는 SKU: {', '.join(missing)}")
+
+        all_docs = await self.repo.find_batch_documents(site_id)
+        cap_rows = await self.repo.find_capacity_settings(site_id)
+        cap_map = _index_capacity(cap_rows)
+        docs_by_sku: dict[str, list[dict[str, Any]]] = {}
+        for d in all_docs:
+            docs_by_sku.setdefault(d["sku_id"], []).append(d)
+
+        overstock_ids = []
+        for sku_id in sku_ids:
+            sku_docs = docs_by_sku.get(sku_id, [])
+            total_qty = sum(int(d.get("total_qty", 0)) for d in sku_docs)
+            std_qty = int(cap_map.get((sku_id, None)) or 0)
+            if std_qty == 0:
+                std_qty = sum(cap_map.get((sku_id, d.get("section_id")), 0) for d in sku_docs)
+            if _classify_stock(total_qty, std_qty) == "overstock":
+                overstock_ids.append(sku_id)
+
+        if overstock_ids:
+            raise OverstockValidationError(
+                f"overstock 상태 SKU는 보충 요청 불가: {', '.join(overstock_ids)}"
+            )
+
+        now = datetime.now(timezone.utc)
+        rows = []
+        request_ids = []
+        for sku_id in sku_ids:
+            req_id = str(uuid.uuid4())
+            request_ids.append(req_id)
+            rows.append({
+                "request_id": req_id,
+                "site_id": site_id,
+                "sku_id": sku_id,
+                "requested_qty": requested_qty,
+                "reason": reason,
+                "status": "pending",
+                "requested_by": requested_by,
+                "requested_at": now,
+            })
+
+        await self.repo.insert_refill_requests(rows)
+        return {
+            "request_ids": request_ids,
+            "sku_count": len(request_ids),
+            "status": "pending",
+            "created_at": now,
+        }
+
+    async def list_refill_requests(
+        self,
+        site_id: str,
+        statuses: list[str] | None = None,
+        page: int = 1,
+        limit: int = 20,
+        lang: str = "ko",
+    ) -> dict[str, Any]:
+        skip = max(page - 1, 0) * limit
+        rows = await self.repo.find_refill_requests(site_id, statuses=statuses, skip=skip, limit=limit)
+        total = await self.repo.count_refill_requests(site_id, statuses=statuses)
+        items = []
+        for row in rows:
+            items.append({
+                "request_id": row["request_id"],
+                "sku_id": row["sku_id"],
+                "display_name": _resolve_display_name(row, lang),
+                "requested_qty": row["requested_qty"],
+                "reason": row.get("reason"),
+                "status": row["status"],
+                "requested_by": row["requested_by"],
+                "requested_at": row["requested_at"],
+                "handled_by": row.get("handled_by"),
+                "handled_at": row.get("handled_at"),
+            })
+        return {"items": items, "total_count": total, "page": page, "limit": limit}
 
     async def get_stock_trend(
         self,

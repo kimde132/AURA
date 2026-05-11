@@ -129,9 +129,9 @@
    → 일자별 잔량 시계열 집계, inventory_events 기반
    → period=7d|30d, gap fill (carry-forward), qty ≥ 0 보장
 
-⬜ POST /refill-requests 신설
-   → DB 스키마 설계 필요, Phase 4 후반
-   → Jira 티켓 미생성 (후순위)
+✅ POST /refill-requests + GET /refill-requests 신설
+   → refill_requests 테이블 추가 (01_ddl.sql), overstock 422 검증
+   → sku_ids 배열 → row 분리 저장, status csv 필터, lang display_name
 
 ⬜ 프론트 API 요청서 합의 결과 §5 업데이트
    → backend_inventory_request.md

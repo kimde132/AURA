@@ -200,3 +200,24 @@ class InventoryRepositoryInterface(ABC):
 
     @abstractmethod
     async def find_alert_settings(self, site_id: str) -> list[dict[str, Any]]: ...
+
+    # ===== MySQL: refill_requests =====
+
+    @abstractmethod
+    async def insert_refill_requests(self, rows: list[dict[str, Any]]) -> None: ...
+
+    @abstractmethod
+    async def find_refill_requests(
+        self,
+        site_id: str,
+        statuses: list[str] | None = None,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def count_refill_requests(
+        self,
+        site_id: str,
+        statuses: list[str] | None = None,
+    ) -> int: ...

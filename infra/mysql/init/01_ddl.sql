@@ -280,3 +280,25 @@ CREATE TABLE IF NOT EXISTS purchase_order_items (
   FOREIGN KEY (order_id) REFERENCES purchase_orders(order_id),
   FOREIGN KEY (sku_id)   REFERENCES skus(sku_id)
 );
+
+-- ============================================================
+-- 16. refill_requests — 보충 요청
+-- status: pending | in_review | approved | rejected
+-- ============================================================
+CREATE TABLE IF NOT EXISTS refill_requests (
+  request_id    VARCHAR(36)   NOT NULL PRIMARY KEY,
+  site_id       VARCHAR(36)   NOT NULL,
+  sku_id        VARCHAR(36)   NOT NULL,
+  requested_qty INT           NOT NULL,
+  reason        TEXT          NULL,
+  status        VARCHAR(20)   NOT NULL DEFAULT 'pending',
+  requested_by  VARCHAR(36)   NOT NULL,
+  handled_by    VARCHAR(36)   NULL,
+  requested_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  handled_at    DATETIME      NULL,
+
+  FOREIGN KEY (site_id)      REFERENCES sites(site_id),
+  FOREIGN KEY (sku_id)       REFERENCES skus(sku_id),
+  FOREIGN KEY (requested_by) REFERENCES users(user_id),
+  FOREIGN KEY (handled_by)   REFERENCES users(user_id)
+);
