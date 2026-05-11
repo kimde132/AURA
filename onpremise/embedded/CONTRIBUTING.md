@@ -1,4 +1,4 @@
-# embedded/ 커밋 정책
+# onpremise/embedded/ 커밋 정책
 
 > 어떤 파일을 git에 올리고 어떤 파일은 올리지 말아야 하는지 정리한 문서.
 > 운영 매뉴얼은 `README.md`, 본 문서는 트래킹 규칙만 다룬다.
@@ -9,14 +9,14 @@
 
 | 영역 | 트래킹? | 비고 |
 |---|---|---|
-| `embedded/README.md`, `CONTRIBUTING.md` | ✅ | 본 문서 포함 |
-| `embedded/docs/**` | ✅ | API 명세 등 |
-| `embedded/device_control_api/app/**` | ✅ | FastAPI 소스 |
-| `embedded/device_control_api/Dockerfile`, `requirements.txt`, `.env.example` | ✅ | |
-| `embedded/plotter_ws/src/**` | ✅ | ROS2 패키지 소스·launch·config |
-| `embedded/plotter_ws/build/**` | ❌ | colcon 빌드 산출물 (자동 무시) |
-| `embedded/plotter_ws/install/**` | ❌ | colcon install 산출물 (자동 무시) |
-| `embedded/plotter_ws/log/**` | ❌ | colcon 빌드 로그 (자동 무시) |
+| `onpremise/embedded/README.md`, `CONTRIBUTING.md` | ✅ | 본 문서 포함 |
+| `onpremise/embedded/docs/**` | ✅ | API 명세 등 |
+| `onpremise/embedded/device_control_api/app/**` | ✅ | FastAPI 소스 |
+| `onpremise/embedded/device_control_api/Dockerfile`, `requirements.txt`, `.env.example` | ✅ | |
+| `onpremise/embedded/plotter_ws/src/**` | ✅ | ROS2 패키지 소스·launch·config |
+| `onpremise/embedded/plotter_ws/build/**` | ❌ | colcon 빌드 산출물 (자동 무시) |
+| `onpremise/embedded/plotter_ws/install/**` | ❌ | colcon install 산출물 (자동 무시) |
+| `onpremise/embedded/plotter_ws/log/**` | ❌ | colcon 빌드 로그 (자동 무시) |
 | `__pycache__/`, `*.pyc` | ❌ | 자동 무시 |
 | `venv/`, `.venv/` | ❌ | 자동 무시 |
 | `.env`, `*.local` | ❌ | 자동 무시 (비밀 값) |
@@ -25,10 +25,10 @@
 
 ## 1. ✅ 트래킹하는 것 (커밋 OK)
 
-### `embedded/docs/`
+### `onpremise/embedded/docs/`
 - `mqtt_api.md` 등 백엔드 협의·외부 인터페이스 문서
 
-### `embedded/device_control_api/`
+### `onpremise/embedded/device_control_api/`
 ADR-016 기준 별도 FastAPI 서버.
 
 ```
@@ -42,7 +42,7 @@ device_control_api/
 
 비밀이 들어가는 `.env` 자체는 절대 커밋하지 않는다 — `.env.example`만 트래킹.
 
-### `embedded/plotter_ws/src/`
+### `onpremise/embedded/plotter_ws/src/`
 ROS2 colcon 워크스페이스의 **소스 디렉토리**. 각 패키지마다:
 
 ```
@@ -68,9 +68,9 @@ plotter_motor/
 
 ### colcon 산출물 (가장 흔한 실수)
 ```
-embedded/plotter_ws/build/      — colcon build 출력 (CMake 캐시, 오브젝트 파일 등)
-embedded/plotter_ws/install/    — colcon install 결과 (setup.bash 등)
-embedded/plotter_ws/log/        — 빌드 로그
+onpremise/embedded/plotter_ws/build/      — colcon build 출력 (CMake 캐시, 오브젝트 파일 등)
+onpremise/embedded/plotter_ws/install/    — colcon install 결과 (setup.bash 등)
+onpremise/embedded/plotter_ws/log/        — 빌드 로그
 ```
 
 `colcon build` 를 돌리면 위 3개 디렉토리가 자동 생성된다. 이미 `.gitignore` 에 등록되어 있어 그냥 빌드해도 `git status` 에 안 나타난다.
@@ -94,7 +94,7 @@ pyvenv.cfg
 *.local
 ```
 
-루트 `.gitignore` 와 `embedded/` 영역에 모두 적용된다.
+루트 `.gitignore` 와 `onpremise/embedded/` 영역에 모두 적용된다.
 
 ---
 
@@ -102,7 +102,7 @@ pyvenv.cfg
 
 상태에 따라 트래킹 여부가 달라지는 파일들. 본 문서에서 한 번 결정해두고 일관되게 처리한다.
 
-### `embedded/plotter_ws/src/plotter_ai_depth/snapshot/`
+### `onpremise/embedded/plotter_ws/src/plotter_ai_depth/snapshot/`
 **현재 상태**: 27개 파일 트래킹 중 (jpeg/depth.png/depth_vis.png)
 **성격**: `/plotter/snap` 호출 시마다 동적 생성되는 산출물
 **README 명시**: "자동 정리 정책 ❌ (현재 무한정 누적)"
@@ -112,7 +112,7 @@ pyvenv.cfg
 
 **조치 시점**: AI 팀과 협의 후 별도 commit으로 정리 (본 문서로는 권장만).
 
-### `embedded/plotter_ws/src/plotter_section/config/sections.yaml`
+### `onpremise/embedded/plotter_ws/src/plotter_section/config/sections.yaml`
 **현재 상태**: 1개 트래킹 중
 **성격**: `autosave: true` 일 때 섹션 CRUD 호출마다 갱신됨
 
@@ -122,14 +122,14 @@ pyvenv.cfg
 
 **권장**: A 채택 (현재 상태 유지). 운영 중에 실수로 `git add` 하지 않도록 주의.
 
-### `embedded/plotter_ws/src/**/test/` 결과물
+### `onpremise/embedded/plotter_ws/src/**/test/` 결과물
 `pytest` / `colcon test` 산출물. `test/` 디렉토리 안의 **테스트 소스는 트래킹**, `.pytest_cache/` 같은 캐시는 무시.
 
 ---
 
 ## 4. 새 ROS2 패키지 추가 시 체크리스트
 
-`embedded/plotter_ws/src/<new_pkg>/` 추가할 때:
+`onpremise/embedded/plotter_ws/src/<new_pkg>/` 추가할 때:
 
 - [ ] `package.xml`, `CMakeLists.txt` (또는 `setup.py`) — 트래킹
 - [ ] 소스 디렉토리 (`<new_pkg>/`, `src/`, `include/`) — 트래킹
@@ -146,10 +146,10 @@ pyvenv.cfg
 
 ```bash
 # 1. .gitignore 에 경로 추가 (이미 있을 가능성 높음)
-#    예: embedded/plotter_ws/build/
+#    예: onpremise/embedded/plotter_ws/build/
 
 # 2. 인덱스에서만 제거 (디스크 파일 보존)
-git rm --cached -r embedded/plotter_ws/build embedded/plotter_ws/install embedded/plotter_ws/log
+git rm --cached -r onpremise/embedded/plotter_ws/build onpremise/embedded/plotter_ws/install onpremise/embedded/plotter_ws/log
 
 # 3. commit
 git commit -m "chore: ROS2 colcon 빌드 산출물 트래킹 해제"
@@ -173,13 +173,13 @@ __pycache__/
 .venv
 venv/
 
-### ROS2 / colcon workspace (embedded/plotter_ws) ###
-embedded/plotter_ws/build/
-embedded/plotter_ws/install/
-embedded/plotter_ws/log/
+### ROS2 / colcon workspace (onpremise/embedded/plotter_ws) ###
+onpremise/embedded/plotter_ws/build/
+onpremise/embedded/plotter_ws/install/
+onpremise/embedded/plotter_ws/log/
 ```
 
-`embedded/` 만의 별도 `.gitignore` 는 두지 않는다 — 루트에 집중하여 정책 분산을 방지.
+`onpremise/embedded/` 만의 별도 `.gitignore` 는 두지 않는다 — 루트에 집중하여 정책 분산을 방지.
 
 ---
 

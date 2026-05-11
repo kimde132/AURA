@@ -284,8 +284,8 @@ tmp/
 .claude/
 backend/venv/
 
-### ROS2 / colcon workspace (embedded/plotter_ws) ###
+### ROS2 / colcon workspace (onpremise/embedded/plotter_ws) ###
 # colcon build 산출물 — 빌드 시 재생성되므로 트래킹 금지
-embedded/plotter_ws/build/
-embedded/plotter_ws/install/
-embedded/plotter_ws/log/
+onpremise/embedded/plotter_ws/build/
+onpremise/embedded/plotter_ws/install/
+onpremise/embedded/plotter_ws/log/

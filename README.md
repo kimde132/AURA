@@ -8,7 +8,7 @@
 ```
 ai/
 backend/
-embedded/
+onpremise/embedded/
   ├── device_control_api/    ← Device Control API (FastAPI)
   │   ├── app/
   │   │   ├── main.py
