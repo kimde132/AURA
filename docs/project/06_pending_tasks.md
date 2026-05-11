@@ -10,7 +10,7 @@
 ✅ JWT 인증 (HTTPBearer)
 ✅ 다국어 지원 (Accept-Language, sku_name_en)
 ✅ Frontend API 피드백 반영 (dashboard 재설계, /scope/zones)
-✅ ADR 문서 (001-019)
+✅ ADR 문서 (001-020)
 ✅ API 설계 원칙 문서
 ✅ MongoDB 인덱스 (9개 컬렉션)
 ✅ FEFO 위반 감지 로직
@@ -62,6 +62,13 @@
    → 마이그레이션 스크립트 infra/mongodb/migrate_alerts_status.js
 ✅ alerts 컬렉션 severity/title 필드 누락 버그 수정
    → 496 작업에서 함께 해소 (모델 정의-실제 도큐먼트 정합)
+✅ slot_id 제거 및 section_id 리팩토링 (S14P31S302-522)
+   → slots 테이블 제거, section이 재고 관리 최소 단위
+   → batches/inventory_events/scan_logs slot_id → section_id
+   → capacity_settings.slot_id → section_id
+   → Redis stock_status 키 slot_id → section_id
+   → item_id 도입 (기업 분석 서버 감지 항목 임시 ID, target_slot_id → target_item_id)
+   → ADR-020
 ```
 
 ## 진행 중

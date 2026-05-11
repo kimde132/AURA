@@ -23,6 +23,7 @@
 | 017 | 저신뢰도 슬롯 처리 정책 | scan_logs 기록 후 스킵, pendingReview 미사용 |
 | 018 | Inventory API 명명 및 응답 정책 | display_name, standard_qty, stock_status 6단계, section/zone denormalize |
 | 019 | Alerts status 4단계 및 필드 정책 | pending/in_process/completed/cancelled, severity/title insert, target denormalize |
+| 020 | slot 개념 제거 및 section 단위 재고 관리 | slots 테이블 제거, section이 재고 최소 단위, item_id 도입 |
 
 ## 핵심 정책 결정
 
@@ -64,11 +65,12 @@ ko (기본) → sku_name
 응답 필드: display_name
 ```
 
-### slot vs section
+### 공간 계층 (ADR-020)
 ```
-slot: 백엔드 데이터 모델 전용
-화면 최소 공간 단위: section
-API 응답에서 slot_id 제외, section_id/section_name 포함
+Zone → Section → Batch (slot 레이어 제거)
+section: 재고 관리 / 플로터 담당 / 타이머 최소 단위
+화면 최소 공간 단위: section (ADR-011, ADR-018)
+item_id: 기업 분석 서버 감지 항목 임시 ID (scan_items 저장, retry 기준점)
 ```
 
 ### 알림 발송 조건
