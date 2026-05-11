@@ -27,6 +27,16 @@
 ✅ 저신뢰도 슬롯 처리 정책 ADR 문서화
    → ADR-017: confidence 80% 미만 scan_logs 기록 후 스킵
    → pendingReview 미사용 확정
+✅ 납품용 문서 구조 개편 및 최신화
+   → docs/ 한글 문서 → 영문명 재편 (00~05)
+   → 구버전 문서 22개 삭제, task_log.md 통합
+✅ Git/Jira 컨벤션 설정
+   → GIT_CONVENTION.md, TEAM_ONBOARDING.md 신규
+   → .gitlab/merge_request_templates/Default.md
+   → Jira 운영 규칙 추가 (티켓 기준, 상태 관리, 스프린트)
+✅ Jira 티켓 상태 최신화
+   → 완료 처리: 302, 306, 288, 432, 335 등
+   → 진행 중 변경: 314, 318, 322, 328
 ```
 
 ## 진행 중
@@ -39,6 +49,18 @@
    → 운영: 온프레미스, 개발: EC2 임시 배포
    → 골격 구현 완료 (Mock 모드 동작 확인)
    → Real 구현은 HW 연결 시점에 진행 예정
+
+🟡 프론트엔드 API 정합 작업 (FE 요청서 3개 기반)
+   → 488 [BE] Auth / Account Profile API 보강
+      - 489 GET /auth/me 신설
+   → 490 [BE] Inventory SKU 도메인 API 보강
+      - 491 GET /inventory/stock 파라미터 추가
+      - 492 GET /inventory/stock 응답 schema 보강
+      - 493 GET /inventory/stock/{sku_id} 단건 조회 신설
+   → 494 [BE] Alerts 도메인 API 보강
+      - 495 GET /alerts 파라미터 추가
+      - 496 GET /alerts 응답 schema 보강
+        + severity/title 필드 누락 버그 수정 포함
 ```
 
 ## 미결 사항
@@ -60,6 +82,19 @@
 
 ⬜ Grafana 대시보드 초기 설정
    → 데이터 쌓이면 구성
+
+⬜ GET /inventory/stock/{sku_id}/trend 신설
+   → 일자별 잔량 시계열 집계, inventory_events 기반
+   → Jira 티켓 미생성 (후순위)
+
+⬜ POST /refill-requests 신설
+   → DB 스키마 설계 필요, Phase 4 후반
+   → Jira 티켓 미생성 (후순위)
+
+⬜ 프론트 API 요청서 합의 결과 §5 업데이트
+   → backend_inventory_request.md
+   → backend_alerts_request.md
+   → backend_account_request.md
 ```
 
 ## HW팀 의존 미결 사항
@@ -99,4 +134,7 @@ session.commit()이 service 레이어에 있음
   → 향후 API key/mTLS 도입 필요
 models/inventory.py에 dashboard 모델 포함
   → models/dashboard.py 분리 권장
+alerts 컬렉션 severity/title 필드 누락
+  → alert_jobs.py + internal_service.py insert 시 미저장
+  → 496 작업에서 함께 수정 예정
 ```
