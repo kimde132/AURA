@@ -261,19 +261,20 @@ WHERE 절 한 줄 추가. 작업 부담 매우 작음.
 
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.1 `/scope/zones` 응답 보강 (section_count 실제 값 + low_stock_section_count + 명명 정합) | — | ⏳ |
+| 3.1 `/scope/zones` 응답 보강 (section_count 실제 값 + low_stock_section_count + 명명 정합) | — | ✅ 확정 — section_count 실제값, low_stock_section_count 신규, below_baseline_count → below_standard_sku_count rename |
 
 ### 5.2 03-2 Zone Detail (§3.2)
 
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.2 `GET /inventory/zones/{zone_id}/sections` 신설 + mainSku 선정 기준 합의 | — | ⏳ |
+| 3.2 `GET /inventory/zones/{zone_id}/sections` 신설 + mainSku 선정 기준 합의 | — | ✅ 확정 — main_sku 기각. section_name/total_qty/stock_status/capacity_rate/sku_count. Search로 SKU 탐색 분리 |
+| 3.3 Section 단건 조회 | — | ✅ 확정 — `GET /inventory/zones/{zone_id}/sections/{section_id}` 신설. skus[](최대 3개)/alerts[] 포함 |
 
 ### 5.3 03-3 Section Detail (§3.3, §3.4)
 
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.3 Section 단건 조회 — 옵션 B (§3.2 list 재활용) 권장. 옵션 A/C는 backend 의견 따름 | — | ⏳ |
+| 3.3 Section 단건 조회 — 옵션 B (§3.2 list 재활용) 권장. 옵션 A/C는 backend 의견 따름 | — | ✅ 확정 — 옵션 A 채택. `GET /inventory/zones/{zone_id}/sections/{section_id}` 신설 (§5.2 참조) |
 | 3.4 `/inventory/events`에 `section_id` query 추가 | — | ⏳ |
 
 ### 5.4 Post-MVP (§3.5)
@@ -301,3 +302,4 @@ WHERE 절 한 줄 추가. 작업 부담 매우 작음.
 | 일자 | 내용 | 작성자 |
 |---|---|---|
 | 2026-05-11 | 초안 작성 — 03 Zone 도메인 5건 정리 (§3.5는 Post-MVP) | Frontend (BK) |
+| 2026-05-11 | §5.1 Zone Overview 합의 반영, §5.2 Zone Detail 합의 반영 (main_sku 기각, Section 단건 조회 신설 확정) | Backend (DH) |

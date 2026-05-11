@@ -69,6 +69,12 @@
    → Redis stock_status 키 slot_id → section_id
    → item_id 도입 (기업 분석 서버 감지 항목 임시 ID, target_slot_id → target_item_id)
    → ADR-020
+✅ Jenkinsfile 프론트엔드 빌드 단계 추가
+   → node:20-alpine 컨테이너 빌드, dist/ 결과물만 복사, VITE 환경변수 주입
+✅ 재고 적재 정책 확정 (2026-05-11)
+   1. 같은 섹션에 최대 3개 SKU
+   2. 한 parcel에 label/barcode 1개
+   3. 열이 비뚤어지지 않게 적재
 ```
 
 ## 진행 중
@@ -85,6 +91,24 @@
 
 ## 미결 사항
 ```
+⬜ GET /inventory/zones/{zone_id}/sections 신설
+   → Section 카드 그리드용 (section_name, total_qty, stock_status, capacity_rate, sku_count)
+   → main_sku 기각 (최대 3 SKU 혼합 정책)
+
+⬜ GET /inventory/zones/{zone_id}/sections/{section_id} 신설
+   → 사이드 패널용 (skus[], alerts[] 포함)
+
+⬜ /scope/zones 응답 보강
+   → section_count 실제값 (현재 0 고정)
+   → low_stock_section_count 신규 필드
+   → below_baseline_count → below_standard_sku_count rename
+
+⬜ /admin/users 응답에 zone_permissions[] 추가
+   → N+1 방지, user-zone JOIN
+
+⬜ POST /admin/users/{id}/reset-password 신설
+   → 임시 비밀번호 재발급, create_user 패턴 재사용
+
 ⬜ depth_mm → after_qty 환산식 보정
    → 현재 round(depth_mm / sku.depth_mm) 단순화
    → slots.z_axis_baseline_mm 기반 정확한 계산은 HW 실측 후 보정 필요
