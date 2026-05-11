@@ -161,19 +161,15 @@
    → AnalysisServerReal 구현 (현재 Mock만 존재)
    → other_api_spec.md §10 기준
 
-⬜ next_action 전체 처리 로직 구현
-   → 현재: next_action 있으면 move 반복 (단순)
-   → 필요: SECTION_FINISH, NEXT_AREA, RETRY,
-     MOVE_FRONT/BACK/LEFT/RIGHT/UP/DOWN 명시적 처리
-   → other_api_spec.md §12 기준
-   → MotionService._run_scan 수정 필요
+✅ next_action 전체 처리 로직 구현
+   → SECTION_FINISH / RETRY / NEXT_AREA / MOVE_* 명시적 분기
+   → MAX_ITERATIONS=20 초과 시 강제 SECTION_FINISH
+   → MotionService._run_scan 전면 교체
 
-⬜ 분석 서버 응답 페이로드 정합
-   → frame_id, target_item_id, retry_target_ids 등 추가 필드 처리
-   → AnalysisServerInterface.analyze() 시그니처 확장 필요
-   → other_api_spec.md §11 기준
-   → 기업 측 최종 응답 필드명 확정 후 진행
-     (item_id vs slot_id 용어 통일 포함)
+✅ 분석 서버 응답 페이로드 정합 (Mock 기반)
+   → AnalysisServerInterface: analyze_overview / analyze_retry 분리
+   → AnalysisResponse / AnalysisItem Pydantic 모델 신규 (app/models/analysis.py)
+   → 기업 측 최종 필드명 확정 전: Mock 기준 운영
 
 ⬜ shot-image 이미지 본문 전송 방식 확정
    → 현재 snap MQTT 응답에서 파일명 수신 후 b"" 반환 (임시)
@@ -185,20 +181,18 @@
    → Real 모드에서 set_position() 호출 시 타임아웃 발생 예상
    → 임베디드 Phase 3-B 완료 후 연동 테스트 필요
 
-⬜ SKU 매핑 로직 구현 (08_enterprise_integration_spec.md §3)
-   → 분석 서버 응답의 barcode/ocr_text → skus 테이블 조회 → SKU 확정
-   → 매핑 우선순위: barcode 우선, 실패 시 ocr_text 보조 매핑
-   → barcode/OCR 판독 성공했으나 마스터 매칭 실패 시 UNKNOWN 처리
-   → read_success(판독 성공) / sku_identified(SKU 매핑 성공) 분리 관리
-   → InternalService barcode 기반 SKU 조회 로직과 정합 확인 필요
+✅ SKU 매핑 로직 구현 (Mock 기반)
+   → SiteConfigInterface / SiteConfigMock (app/mock/site_config_mock.py)
+   → barcode → sku_id 매핑, 실패 시 UNKNOWN (sku_identified=False)
+   → read_success / sku_identified 분리 관리
+   → skus 테이블 barcode 컬럼 DDL 추가 (01_ddl.sql)
+   → Real 모드: SiteConfigReal (HTTP → backend /internal/sku-lookup) 교체 예정
 
-⬜ scan_sessions / inventory_snapshots 집계 로직 구현 (08_enterprise_integration_spec.md §14, §21)
-   → SECTION_FINISH 수신 시 scan_items 집계
-   → section_total_quantity = identified_quantity + unknown_quantity
-   → SKU별 quantity, unknown_quantity 계산 및 검산
-   → inventory_snapshots 생성 (scan 완료 시점 스냅샷)
-   → 이전 snapshot 대비 SKU별 증가/감소량 계산
-   → scan_sessions 요약값 저장 (detected_item_count, read_success_count, read_fail_count)
+✅ scan_sessions / inventory_snapshots 집계 로직 구현
+   → ScanRepositoryMemory (app/repositories/scan_repo_memory.py)
+   → SECTION_FINISH 시 identified/unknown 집계 → finish_scan_session
+   → inventory_snapshots: SKU별 수량 스냅샷 → save_inventory_snapshots
+   → 최종 결과 backend POST /api/v1/internal/scan/result 전송
 
 ⬜ calibration_id 관리 방식 결정 및 구현 (08_enterprise_integration_spec.md §20)
    → 장비/카메라 보정값 저장 구조 결정 (DB 테이블 vs 정적 JSON 파일)
@@ -206,13 +200,10 @@
    → 분석 서버 호출 시 calibration_id 함께 전달
    → HW팀 실측값 공유 후 진행 가능
 
-⬜ retry 흐름 상태 관리 구현 (08_enterprise_integration_spec.md §17)
-   → overview_position 저장 (retry 후 복귀 기준점)
-   → retry_count 추적 (항목별 재촬영 횟수)
-   → FRONT 이동 거리 및 BACK/set-position 복귀 방식 결정
-   → retry 결과를 target_item_id 기준으로 기존 scan_items에 반영
-   → 계속 실패 시 UNKNOWN으로 확정 처리
-   → next_action 처리 로직(MotionService._run_scan)과 함께 구현
+✅ retry 흐름 상태 관리 구현
+   → _handle_retry: MAX_RETRY=3, target_item_id 기준 scan_items upsert
+   → retry 성공 시 즉시 return, 실패 시 UNKNOWN 확정
+   → retry 후 set_position(section_id)으로 overview 위치 복귀
 ```
 
 ## HW팀 의존 미결 사항

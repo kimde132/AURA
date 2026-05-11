@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS skus (
   depth_mm     DECIMAL(8,2),
   height_mm    DECIMAL(8,2),
 
+  barcode       VARCHAR(100)  NULL,                 -- 바코드 (분석 서버 → SKU 매핑용)
   safety_stock  INT           NOT NULL DEFAULT 0,
   warning_days  INT           NULL DEFAULT NULL,    -- NULL이면 alert_settings 기본값 사용
   critical_days INT           NULL DEFAULT NULL,    -- NULL이면 alert_settings 기본값 사용

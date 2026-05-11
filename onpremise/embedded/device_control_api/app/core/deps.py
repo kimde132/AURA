@@ -11,6 +11,12 @@ from app.services.plotter_service import PlotterService
 
 
 async def build_services(settings: Settings) -> dict[str, Any]:
+    from app.mock.site_config_mock import SiteConfigMock
+    from app.repositories.scan_repo_memory import ScanRepositoryMemory
+
+    scan_repo = ScanRepositoryMemory()
+    site_config = SiteConfigMock()
+
     if settings.DEVICE_MOCK_MODE:
         from app.mock.analysis_server_mock import AnalysisServerMock
         from app.mock.jetson_client_mock import JetsonClientMock
@@ -39,15 +45,17 @@ async def build_services(settings: Settings) -> dict[str, Any]:
             plotter_id=settings.MQTT_PLOTTER_ID,
             timeout=settings.MQTT_RESPONSE_TIMEOUT,
         )
-        analysis = AnalysisServerMock()   # TODO: AnalysisServerReal (HTTP 호출)
+        analysis = AnalysisServerMock()  # TODO: AnalysisServerReal (HTTP 호출)
 
     plotter_service = PlotterService(jetson)
-    motion_service = MotionService(jetson, analysis, settings)
+    motion_service = MotionService(jetson, analysis, settings, scan_repo, site_config)
 
     return {
         "mqtt": mqtt,
         "jetson": jetson,
         "analysis": analysis,
+        "scan_repo": scan_repo,
+        "site_config": site_config,
         "plotter_service": plotter_service,
         "motion_service": motion_service,
     }
