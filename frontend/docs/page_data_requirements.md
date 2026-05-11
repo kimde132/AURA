@@ -533,6 +533,8 @@ UI에는 `Standard Qty`, `Capacity Standard`, `Safety Stock`, `Below standard`, 
 
 ## 13. 10 User Management
 
+> 2026-05-11 decision: 10 User Management is user-centric. It owns account creation, role assignment, active/inactive state, and zone access assignment. Current backend supports this direction with admin user APIs and `zone_permissions`. Use `Add User` / `Create User` wording for MVP because there is no separate email invitation API yet.
+
 재고 운영 관리자(본인 Scope 이하)와 슈퍼 어드민(전체 Scope)이 접근.
 
 | 그룹 | 필드 | 설명 |
@@ -545,6 +547,8 @@ UI에는 `Standard Qty`, `Capacity Standard`, `Safety Stock`, `Below standard`, 
 현장 재고 관리자는 창고 2개 이상을 배정받지 않습니다.
 
 ## 14. 11 Company Management
+
+> 2026-05-11 decision: 11 Company Management is scope/facility-centric, not the primary user assignment page. It manages company/site, warehouse, zone, and section structure. MVP/Post-MVP status: current backend has facility tables but no Company/Scope CRUD APIs, so active create/edit/delete controls are Post-MVP unless Track2 adds APIs. 10 User Management remains the source of truth for user-to-zone permission editing.
 
 슈퍼 어드민 전용.
 

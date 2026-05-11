@@ -66,6 +66,68 @@ FROM users WHERE site_id = ... ORDER BY created_at DESC
 
 → 결정 기다림. 어느 옵션이든 frontend는 진행 가능.
 
+### 3.3 `POST /admin/users/{user_id}/reset-password` 신설 — 🟡 1차
+
+#### 왜 필요한가
+
+운영자가 User Management 화면에서 사용자 비밀번호를 재설정해주는 흐름.
+
+**전체 흐름**:
+1. 사용자가 비밀번호를 잊음 → 운영자에게 직접 연락 (전화 / 메신저)
+2. 운영자: 10-3 User Detail 우측 액션 패널에서 "Reset Password" 버튼 클릭
+3. Confirmation modal → 확인
+4. backend가 새 임시 비밀번호 발급 + 평문 응답 (생성 시 흐름과 동일 패턴)
+5. 운영자가 사용자에게 직접 전달
+
+→ 00-2 Password Reset Request Modal (사용자 측 self-service)은 자동화 없으면 Post-MVP. MVP는 운영자 reset 흐름이 현실적.
+
+#### 현재 갭
+
+backend `users` 관련 endpoint 중 비밀번호 재설정 전용 없음:
+- `PATCH /admin/users/{id}`는 일반 필드 부분 업데이트 (password_hash 직접 변경 보안상 권장 X)
+- 생성 시점엔 `POST /admin/users`에서 임시 비번 발급되지만, 기존 사용자에 대한 재설정 경로 없음
+
+#### 대안 비교
+
+| 옵션 | 장점 | 단점 |
+|---|---|---|
+| ❌ frontend가 PATCH로 password_hash 직접 전달 | 신설 X | 평문 비번을 frontend에서 해시화 / 보안 위험 |
+| ❌ 기존 `POST /admin/users` 재호출 (delete + create) | 신설 X | user_id 변경 (FK 깨짐) / 비현실적 |
+| ✅ **`POST /admin/users/{id}/reset-password` 신설** | 책임 분리 / 보안 (해시화 backend 전담) / 생성 시 임시 비번 발급 로직 재활용 가능 | 신규 endpoint 1건 |
+
+#### 제안 schema
+
+**Request**:
+```
+POST /admin/users/{user_id}/reset-password
+(body 없음 — 운영자 권한으로 비번 재발급 트리거)
+```
+
+**Response**:
+```json
+{
+  "success": true,
+  "data": {
+    "user_id": "user-001",
+    "username": "kim123",
+    "temporary_password": "x7B!q9Pa"   // 평문, 1회만 응답에 노출 (생성 시와 동일)
+  },
+  "message": null
+}
+```
+
+#### Frontend UX
+
+- 10-3 User Detail 우측 액션 패널에 "Reset Password" 버튼 추가 (`page_layout_outline §15` 갱신)
+- 클릭 → Confirmation modal ("OOO의 비밀번호를 재설정하시겠습니까?")
+- 확인 → backend 호출 → 응답에 임시 비번
+- 한 번만 표시 + 복사 + (선택) print + close confirmation
+- 운영자가 사용자에게 직접 전달 (생성 시 흐름과 동일)
+
+#### Backend 구현 힌트
+
+`admin_service.create_user`의 `temp_password = secrets.token_urlsafe(8)` + `password_hash = hash_password(...)` 패턴을 재사용. `is_first_login = True` 같이 설정해서 사용자가 다음 로그인 시 09 Account Profile에서 변경 권장 (MVP는 강제 X).
+
 ### 3.2 `/admin/users` 응답에 accessScope label 포함 — 🔴 즉시
 
 #### 왜 필요한가
@@ -170,6 +232,7 @@ backend는 `is_active: boolean`로 active / disabled 표현. layout의 `status` 
 | 항목 | 요청 | 결과 |
 |---|---|---|
 | 3.1 `display_name` 정책 — account_request §3.4에서 결정 | — | ⏳ (account에서 처리) |
+| 3.3 `POST /admin/users/{id}/reset-password` 신설 | — | ⏳ |
 | 3.2 `/admin/users` 응답에 `zone_permissions[]` 포함 | — | ⏳ |
 | 3.3 `is_active` boolean — frontend 매핑 | — | ✅ 변경 X |
 | 3.4 임시 비밀번호 응답 — 정책 명시 | — | ✅ 변경 X |
@@ -183,6 +246,7 @@ backend는 `is_active: boolean`로 active / disabled 표현. layout의 `status` 
 |---|---|---|
 | 🔴 즉시 | §3.2 accessScope label 응답 확장 | 10-1 User List N+1 호출 차단 |
 | 🟡 1차 | §3.1 `display_name` — account_request §3.4 결정 따름 | 10-1 User List 표시 가독성 (username 대체 가능) |
+| 🟡 1차 | §3.3 `reset-password` endpoint 신설 | 10-3 User Detail의 운영자 비밀번호 재설정 흐름 |
 | 🟢 후순위 | §3.3 status enum, §3.4 임시 비번, §3.5 Disable | 모두 frontend 자체 처리 / 정책 명시만 |
 | 🔵 Post-MVP | audit log (권한 변경 이력) | 운영 감사 추적 — MVP는 layout에서 제거 |
 
