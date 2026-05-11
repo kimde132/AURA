@@ -30,6 +30,9 @@ GET /dashboard/validity-list → 유통기한 임박 목록
 ## 재고
 ```
 GET  /inventory/stock    → 재고 현황
+GET  /inventory/stock/{sku_id} → 단건 SKU 재고 조회
+GET  /inventory/zones/{zone_id}/sections → section 카드 그리드
+GET  /inventory/zones/{zone_id}/sections/{section_id} → section 사이드 패널
 GET  /inventory/batches  → 배치 목록
 GET  /inventory/events   → 재고 이벤트 이력
 POST /inventory/manual   → 수동 재고 조정
@@ -77,6 +80,7 @@ GET /monitoring/system-logs   → 시스템 로그
 ```
 GET/POST   /admin/users
 PATCH      /admin/users/{user_id}
+POST       /admin/users/{user_id}/reset-password → 임시 비밀번호 재발급
 GET/POST/DELETE /admin/users/{user_id}/permissions
 GET/POST   /admin/skus
 GET/PATCH  /admin/capacity-settings

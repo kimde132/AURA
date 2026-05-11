@@ -114,6 +114,16 @@ fefo_compliant 필드: 피킹 시 동적 판정
 타임아웃 중간 스캔 (30초+): Post-MVP
 ```
 
+### Section Capacity/Status 정책
+```
+total_qty:     section 내 모든 SKU current_qty 합산
+standard_qty:  section 내 모든 SKU standard_qty 합산
+capacity_rate: total_qty / standard_qty  (standard_qty == 0 이면 0.0)
+stock_status:  section 내 SKU 중 worst-case 승격
+  심각도 순위: out_of_stock(0) > critical(1) > warning(2) > watch(3) > normal(4)
+  overstock는 위험 승격 대상 제외 (normal과 동급 취급)
+```
+
 ### 재고 적재 정책 (2026-05-11 확정)
 ```
 섹션당 최대 3개 SKU
