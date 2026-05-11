@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 
 AlertSeverity = Literal["info", "warning", "critical"]
-AlertStatus = Literal["unread", "read", "dismissed"]
+AlertStatus = Literal["pending", "in_process", "completed", "cancelled"]
 
 
 # ---------- GET /alerts ----------
@@ -25,7 +25,9 @@ class AlertItem(BaseModel):
 
 
 class AlertsListResponse(BaseModel):
-    unread_count: int
+    pending_count: int          # 구 unread_count — status=pending 건수
+    in_process_count: int       # status=in_process 건수
+    critical_count: int         # severity=critical 건수 (status 무관)
     items: list[AlertItem]
     total_count: int
 

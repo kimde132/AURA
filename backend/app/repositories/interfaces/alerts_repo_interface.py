@@ -14,6 +14,9 @@ class AlertsRepositoryInterface(ABC):
         status: str | None = None,
         alert_type: str | None = None,
         severity: str | None = None,
+        sku_id: str | None = None,
+        section_id: str | None = None,
+        zone_id: str | None = None,
         skip: int = 0,
         limit: int = 20,
     ) -> list[dict[str, Any]]: ...
@@ -25,10 +28,19 @@ class AlertsRepositoryInterface(ABC):
         status: str | None = None,
         alert_type: str | None = None,
         severity: str | None = None,
+        sku_id: str | None = None,
+        section_id: str | None = None,
+        zone_id: str | None = None,
     ) -> int: ...
 
     @abstractmethod
-    async def count_unread(self, site_id: str) -> int: ...
+    async def count_pending(self, site_id: str) -> int: ...
+
+    @abstractmethod
+    async def count_in_process(self, site_id: str) -> int: ...
+
+    @abstractmethod
+    async def count_critical(self, site_id: str) -> int: ...
 
     @abstractmethod
     async def get_alert(self, alert_id: str) -> dict[str, Any] | None: ...

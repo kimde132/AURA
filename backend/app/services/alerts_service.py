@@ -24,22 +24,40 @@ class AlertsService(AlertsServiceInterface):
         status: str | None = None,
         alert_type: str | None = None,
         severity: str | None = None,
+        sku_id: str | None = None,
+        section_id: str | None = None,
+        zone_id: str | None = None,
         page: int = 1,
         limit: int = 20,
     ) -> dict[str, Any]:
         skip = max(page - 1, 0) * limit
         items = await self.alerts_repo.find_alerts(
             site_id, status=status, alert_type=alert_type, severity=severity,
+            sku_id=sku_id, section_id=section_id, zone_id=zone_id,
             skip=skip, limit=limit,
         )
         total = await self.alerts_repo.count_alerts(
             site_id, status=status, alert_type=alert_type, severity=severity,
+            sku_id=sku_id, section_id=section_id, zone_id=zone_id,
         )
-        unread = await self.alerts_repo.count_unread(site_id)
-        return {"unread_count": unread, "items": items, "total_count": total}
+        pending = await self.alerts_repo.count_pending(site_id)
+        in_process = await self.alerts_repo.count_in_process(site_id)
+        critical = await self.alerts_repo.count_critical(site_id)
+        return {
+            "pending_count": pending,
+            "in_process_count": in_process,
+            "critical_count": critical,
+            "items": items,
+            "total_count": total,
+        }
 
     async def update_alert_status(self, alert_id: str, status: str) -> None:
-        read_at = datetime.now(timezone.utc) if status == "read" else None
+        # in_process 진입 시점을 read_at 으로 기록 (담당자 확인 시점 추적용)
+        read_at = (
+            datetime.now(timezone.utc)
+            if status in ("in_process", "completed")
+            else None
+        )
         ok = await self.alerts_repo.update_alert_status(alert_id, status, read_at)
         if not ok:
             raise ValueError("알림을 찾을 수 없습니다.")

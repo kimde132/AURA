@@ -13,6 +13,9 @@ class AlertsServiceInterface(ABC):
         status: str | None = None,
         alert_type: str | None = None,
         severity: str | None = None,
+        sku_id: str | None = None,
+        section_id: str | None = None,
+        zone_id: str | None = None,
         page: int = 1,
         limit: int = 20,
     ) -> dict[str, Any]: ...

@@ -34,6 +34,42 @@ async def set_status(redis: Any, key: str, value: str) -> None:
     await redis.set(key, value)
 
 
+# ===== 알림 라벨/심각도 매핑 (S14P31S302-496) =====
+#
+# alert insert 시 severity / title 을 함께 저장하여 응답 조회 시 denormalize 비용 제거.
+# title 은 한국어 라벨. 다국어 필요 시 프론트에서 alert_type 키로 i18n 분기.
+
+_ALERT_SEVERITY: dict[str, str] = {
+    "expiry_warning":  "warning",
+    "expiry_critical": "critical",
+    "expired":         "critical",
+    "stock_warning":   "warning",
+    "stock_critical":  "critical",
+    "out_of_stock":    "critical",
+    "stock_overstock": "info",
+    "fefo_violation":  "warning",
+}
+
+_ALERT_TITLE: dict[str, str] = {
+    "expiry_warning":  "유통기한 주의",
+    "expiry_critical": "유통기한 위험",
+    "expired":         "유통기한 만료",
+    "stock_warning":   "재고 주의",
+    "stock_critical":  "재고 위험",
+    "out_of_stock":    "재고 소진",
+    "stock_overstock": "재고 초과",
+    "fefo_violation":  "FEFO 위반",
+}
+
+
+def severity_for(alert_type: str) -> str:
+    return _ALERT_SEVERITY.get(alert_type, "info")
+
+
+def title_for(alert_type: str) -> str:
+    return _ALERT_TITLE.get(alert_type, alert_type)
+
+
 # ===== 분류 / 발송 조건 =====
 
 def _classify_stock(qty: int, standard_qty: int | None) -> str:
@@ -158,10 +194,15 @@ async def check_expiry_alerts(app: FastAPI) -> None:
             sku_ids = list({d["sku_id"] for d in batch_docs if d.get("sku_id")})
             skus = await repo.find_skus_with_expiry_settings(site_id, sku_ids)
             sku_map = {s["sku_id"]: s for s in skus}
+            # denormalize 용 — 알림 target 에 zone_name/section_name 포함시키기 위함
+            sections = await repo.find_sections(site_id)
+            section_map = {s["section_id"]: s for s in sections}
 
             for doc in batch_docs:
                 sku_id = doc.get("sku_id")
                 slot_id = doc.get("slot_id")
+                section_id = doc.get("section_id")
+                zone_id = doc.get("zone_id")
                 if not sku_id:
                     continue
                 sku = sku_map.get(sku_id, {})
@@ -194,14 +235,22 @@ async def check_expiry_alerts(app: FastAPI) -> None:
                             if new_status == "expired"
                             else f"유통기한 {days_remaining}일 남음"
                         )
+                        sec_info = section_map.get(section_id, {}) or {}
                         alert_doc = {
                             "alert_id": f"alert_{uuid.uuid4().hex[:12]}",
                             "site_id": site_id,
                             "alert_type": new_status,
-                            "status": "unread",
+                            "severity": severity_for(new_status),
+                            "title": title_for(new_status),
+                            "status": "pending",
                             "target": {
                                 "sku_id": sku_id,
+                                "display_name": sku.get("sku_name"),
                                 "slot_id": slot_id,
+                                "section_id": section_id,
+                                "section_name": sec_info.get("section_name"),
+                                "zone_id": zone_id,
+                                "zone_name": sec_info.get("zone_name"),
                                 "batch_id": batch_id,
                                 "expiry_date": expiry_local.isoformat(),
                                 "days_remaining": days_remaining,
@@ -249,10 +298,17 @@ async def check_stock_alerts(app: FastAPI) -> None:
             cap_map = {(r["sku_id"], r["slot_id"]): r["standard_qty"] for r in cap_rows}
 
             batch_docs = await repo.find_all_batch_documents(site_id)
+            sku_ids = list({d["sku_id"] for d in batch_docs if d.get("sku_id")})
+            skus = await repo.find_skus_by_ids(sku_ids)
+            sku_map = {s["sku_id"]: s for s in skus}
+            sections = await repo.find_sections(site_id)
+            section_map = {s["section_id"]: s for s in sections}
 
             for doc in batch_docs:
                 sku_id = doc.get("sku_id")
                 slot_id = doc.get("slot_id")
+                section_id = doc.get("section_id")
+                zone_id = doc.get("zone_id")
                 if not sku_id or not slot_id:
                     continue
                 qty = int(doc.get("total_qty", 0) or 0)
@@ -271,14 +327,24 @@ async def check_stock_alerts(app: FastAPI) -> None:
                         message = f"재고 과다 (현재 {qty}/{standard_qty})"
                     else:
                         message = f"재고 부족 (현재 {qty}/{standard_qty})"
+                    alert_type = alert_type_map[new_status]
+                    sku = sku_map.get(sku_id, {})
+                    sec_info = section_map.get(section_id, {}) or {}
                     alert_doc = {
                         "alert_id": f"alert_{uuid.uuid4().hex[:12]}",
                         "site_id": site_id,
-                        "alert_type": alert_type_map[new_status],
-                        "status": "unread",
+                        "alert_type": alert_type,
+                        "severity": severity_for(alert_type),
+                        "title": title_for(alert_type),
+                        "status": "pending",
                         "target": {
                             "sku_id": sku_id,
+                            "display_name": sku.get("sku_name"),
                             "slot_id": slot_id,
+                            "section_id": section_id,
+                            "section_name": sec_info.get("section_name"),
+                            "zone_id": zone_id,
+                            "zone_name": sec_info.get("zone_name"),
                             "current_qty": qty,
                             "standard_qty": standard_qty,
                             "capacity_rate": round(capacity_rate, 4),

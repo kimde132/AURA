@@ -133,8 +133,27 @@ class InternalService(InternalServiceInterface):
             if violation:
                 violations.append(violation)
 
-        for v in violations:
-            await self._insert_fefo_alert(site_id, v, now)
+        if violations:
+            # FEFO 위반 알림 denormalize 용 enrichment.
+            # section 은 요청당 1개로 고정이므로 단건 조회, SKU 는 위반 건수만큼 배치 조회.
+            sections = await self.inventory_repo.find_sections(site_id)
+            section_map = {s["section_id"]: s for s in sections}
+            sec_info = section_map.get(section_id, {}) or {}
+            sku_ids_with_violation = list({v["sku_id"] for v in violations})
+            sku_rows = await self.inventory_repo.find_skus_by_ids(sku_ids_with_violation)
+            sku_name_map = {s["sku_id"]: s.get("sku_name") for s in sku_rows}
+
+            for v in violations:
+                await self._insert_fefo_alert(
+                    site_id=site_id,
+                    zone_id=zone_id,
+                    section_id=section_id,
+                    section_name=sec_info.get("section_name"),
+                    zone_name=sec_info.get("zone_name"),
+                    display_name=sku_name_map.get(v["sku_id"]),
+                    v=v,
+                    now=now,
+                )
 
         total_items = (
             payload.get("read_success_count", 0)
@@ -388,17 +407,37 @@ class InternalService(InternalServiceInterface):
         return event_id, None
 
     async def _insert_fefo_alert(
-        self, site_id: str, v: dict[str, Any], now: datetime
+        self,
+        *,
+        site_id: str,
+        zone_id: str | None,
+        section_id: str | None,
+        section_name: str | None,
+        zone_name: str | None,
+        display_name: str | None,
+        v: dict[str, Any],
+        now: datetime,
     ) -> None:
+        """FEFO 위반 알림 insert (S14P31S302-496 정합).
+
+        severity=warning, title="FEFO 위반", status=pending, target denormalize.
+        """
         alert_id = f"alert_{uuid.uuid4().hex[:12]}"
         await self.alerts_repo.insert_alert({
             "alert_id": alert_id,
             "site_id": site_id,
             "alert_type": "fefo_violation",
-            "status": "unread",
+            "severity": "warning",
+            "title": "FEFO 위반",
+            "status": "pending",
             "target": {
-                "slot_id": v["slot_id"],
                 "sku_id": v["sku_id"],
+                "display_name": display_name,
+                "slot_id": v["slot_id"],
+                "section_id": section_id,
+                "section_name": section_name,
+                "zone_id": zone_id,
+                "zone_name": zone_name,
                 "expected_batch_id": v["expected_batch_id"],
                 "actual_batch_id": v["actual_batch_id"],
             },

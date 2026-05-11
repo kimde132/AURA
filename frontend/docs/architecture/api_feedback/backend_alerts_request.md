@@ -424,3 +424,4 @@ socket.on('alert', (payload) => {
 | 일자 | 내용 | 작성자 |
 |---|---|---|
 | 2026-05-10 | 초안 작성 — 02-2 SKU Detail 진입 위해 §3.1/§3.2 우선 정리. Phase 5/6 항목은 placeholder | Frontend (BK) |
+| 2026-05-11 | §5 합의 결과 갱신 — §3.1/§3.2.A~D/§3.4 ✅ 확정 (ADR-019, MongoDB 마이그레이션 완료). §3.2.D는 요청(옵션 2) vs 결과(자유 텍스트 유지)로 reverse. §3.6 Socket.io payload ✅ 확정 (alert 도큐먼트 그대로 emit). §3.3/§3.5 🟡 Phase 5 진입 시 확정 | Backend |
