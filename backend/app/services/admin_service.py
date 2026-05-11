@@ -17,8 +17,20 @@ class AdminService(AdminServiceInterface):
     # ===== users =====
 
     async def list_users(self, site_id: str) -> dict[str, Any]:
-        items = await self.repo.find_users(site_id)
-        return {"items": items}
+        users = await self.repo.find_users(site_id)
+        user_ids = [u["user_id"] for u in users]
+        perm_rows = await self.repo.find_zone_permissions_by_user_ids(user_ids)
+
+        perm_map: dict[str, list[dict[str, Any]]] = {u["user_id"]: [] for u in users}
+        for row in perm_rows:
+            uid = row["user_id"]
+            if uid in perm_map:
+                perm_map[uid].append({"zone_id": row["zone_id"], "zone_name": row["zone_name"]})
+
+        for u in users:
+            u["zone_permissions"] = perm_map.get(u["user_id"], [])
+
+        return {"items": users}
 
     async def create_user(
         self,
@@ -49,6 +61,19 @@ class AdminService(AdminServiceInterface):
         return {
             "user_id": user_id,
             "username": username,
+            "temporary_password": temp_password,
+        }
+
+    async def reset_password(self, user_id: str) -> dict[str, Any]:
+        user = await self.repo.get_user_by_id(user_id)
+        if not user:
+            raise ValueError("사용자를 찾을 수 없습니다.")
+        temp_password = secrets.token_urlsafe(8)
+        await self.repo.update_user_password(user_id, hash_password(temp_password), True)
+        await self.repo.session.commit()
+        return {
+            "user_id": user_id,
+            "username": user["username"],
             "temporary_password": temp_password,
         }
 

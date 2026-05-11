@@ -82,6 +82,22 @@
    → MQTT_PLOTTER_ID, MQTT_RESPONSE_TIMEOUT 환경변수 추가 (config.py, .env.example)
    → TimeoutError → HTTP 504 핸들러 (main.py)
    → Mock 모드 유지 (DEVICE_MOCK_MODE=true)
+✅ GET /inventory/zones/{zone_id}/sections 신설
+   → Section 카드 그리드용 (section_name, total_qty, standard_qty, capacity_rate, stock_status, sku_count)
+✅ GET /inventory/zones/{zone_id}/sections/{section_id} 신설
+   → 사이드 패널용 (skus[], open_alert_count from MongoDB alerts)
+✅ /scope/zones 응답 보강
+   → section_count 실제값 (sections 테이블 GROUP BY zone_id)
+   → low_stock_section_count 신규 필드 (section 단위 worst status < normal)
+   → below_baseline_count → below_standard_sku_count rename
+✅ GET /inventory/events section_id query 추가
+   → _build_event_filter, find_inventory_events, count_inventory_events 모두 반영
+✅ GET /admin/users 응답에 zone_permissions[] 추가
+   → find_zone_permissions_by_user_ids (IN 쿼리, 2회 총 쿼리로 N+1 해소)
+   → display_name 필드도 SELECT에 추가
+✅ POST /admin/users/{user_id}/reset-password 신설
+   → secrets.token_urlsafe(8) 임시 비번 생성, bcrypt hash 후 users.password_hash 업데이트
+   → is_first_login = True 재설정, 응답에 평문 1회 반환
 ```
 
 ## 진행 중
@@ -90,23 +106,6 @@
 
 ## 미결 사항
 ```
-⬜ GET /inventory/zones/{zone_id}/sections 신설
-   → Section 카드 그리드용 (section_name, total_qty, stock_status, capacity_rate, sku_count)
-   → main_sku 기각 (최대 3 SKU 혼합 정책)
-
-⬜ GET /inventory/zones/{zone_id}/sections/{section_id} 신설
-   → 사이드 패널용 (skus[], alerts[] 포함)
-
-⬜ /scope/zones 응답 보강
-   → section_count 실제값 (현재 0 고정)
-   → low_stock_section_count 신규 필드
-   → below_baseline_count → below_standard_sku_count rename
-
-⬜ /admin/users 응답에 zone_permissions[] 추가
-   → N+1 방지, user-zone JOIN
-
-⬜ POST /admin/users/{id}/reset-password 신설
-   → 임시 비밀번호 재발급, create_user 패턴 재사용
 
 ⬜ depth_mm → after_qty 환산식 보정
    → 현재 round(depth_mm / sku.depth_mm) 단순화

@@ -24,6 +24,9 @@ class AdminServiceInterface(ABC):
     @abstractmethod
     async def update_user(self, user_id: str, fields: dict[str, Any]) -> None: ...
 
+    @abstractmethod
+    async def reset_password(self, user_id: str) -> dict[str, Any]: ...
+
     # ===== zone_permissions =====
 
     @abstractmethod

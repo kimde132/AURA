@@ -56,6 +56,7 @@ class InventoryRepositoryInterface(ABC):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
+        section_id: str | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -70,6 +71,7 @@ class InventoryRepositoryInterface(ABC):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
+        section_id: str | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -158,6 +160,16 @@ class InventoryRepositoryInterface(ABC):
     async def find_sections(self, site_id: str) -> list[dict[str, Any]]:
         """section_id → section_name + zone 정보 매핑용. sections JOIN zones."""
         ...
+
+    @abstractmethod
+    async def find_sections_by_zone(
+        self, site_id: str, zone_id: str
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def count_open_alerts_for_section(
+        self, site_id: str, section_id: str
+    ) -> int: ...
 
     # ===== Scheduler 전용 =====
 

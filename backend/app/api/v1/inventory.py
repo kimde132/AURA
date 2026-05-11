@@ -82,10 +82,43 @@ async def get_batches(
     return SuccessResponse(data=data)
 
 
+@router.get("/zones/{zone_id}/sections", response_model=SuccessResponse)
+async def get_zone_sections(
+    zone_id: str,
+    user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(db, session).get_zone_sections(
+        site_id=user["site_id"], zone_id=zone_id, lang=lang,
+    )
+    return SuccessResponse(data=data)
+
+
+@router.get("/zones/{zone_id}/sections/{section_id}", response_model=SuccessResponse)
+async def get_zone_section_detail(
+    zone_id: str,
+    section_id: str,
+    user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(db, session).get_zone_section_detail(
+            site_id=user["site_id"], zone_id=zone_id, section_id=section_id, lang=lang,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
 @router.get("/events", response_model=SuccessResponse)
 async def get_events(
     sku_id: str | None = None,
     zone_id: str | None = None,
+    section_id: str | None = None,
     event_type: Literal["picking", "replenishment"] | None = None,
     start_date: datetime | None = None,
     end_date: datetime | None = None,
@@ -97,7 +130,8 @@ async def get_events(
 ):
     data = await _service(db, session).get_events(
         site_id=user["site_id"], sku_id=sku_id, zone_id=zone_id,
-        event_type=event_type, start_date=start_date, end_date=end_date,
+        section_id=section_id, event_type=event_type,
+        start_date=start_date, end_date=end_date,
         page=page, limit=min(limit, 100),
     )
     return SuccessResponse(data=data)
