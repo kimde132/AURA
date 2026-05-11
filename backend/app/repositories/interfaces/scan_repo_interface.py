@@ -39,6 +39,9 @@ class ScanRepositoryInterface(ABC):
         self, scan_id: int, item_id: int, set_fields: dict[str, Any]
     ) -> None: ...
 
+    @abstractmethod
+    async def find_scan_items(self, scan_id: int) -> list[dict[str, Any]]: ...
+
     # ===== scan_logs =====
 
     @abstractmethod
