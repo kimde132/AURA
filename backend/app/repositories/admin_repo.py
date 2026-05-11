@@ -35,8 +35,9 @@ class AdminRepository(AdminRepositoryInterface):
     async def get_user_by_id(self, user_id: str) -> dict[str, Any] | None:
         result = await self.session.execute(
             text("""
-                SELECT user_id, site_id, username, email, password_hash, role,
-                       is_active, is_first_login, last_login_at, created_at
+                SELECT user_id, site_id, username, display_name, email,
+                       password_hash, role, is_active, is_first_login,
+                       last_login_at, created_at
                 FROM users WHERE user_id = :user_id
             """),
             {"user_id": user_id},

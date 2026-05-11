@@ -1,0 +1,160 @@
+# 07. 주요 결정사항 요약
+
+## ADR 목록
+
+| # | 제목 | 결정 |
+|---|---|---|
+| 001 | 백엔드 아키텍처 | 헥사고날 → 3계층 전환 |
+| 002 | 인터페이스 추가 | Repository/Service ABC 인터페이스 |
+| 003 | DB 연결 방식 | 전역 변수 → app.state |
+| 004 | JWT 인증 | OAuth2PasswordBearer → HTTPBearer |
+| 005 | 대시보드 API | 7개 독립 엔드포인트 비동기 분리 |
+| 006 | API 버전 | /api/v1 유지 |
+| 007 | 공통 코드 테이블 | 미사용 (프론트 i18n 처리) |
+| 008 | MongoDB Replica Set | Change Stream 필수로 구성 |
+| 009 | Pushgateway | On-Premise 메트릭 Push 수신 |
+| 010 | Socket.io | WebSocket 대비 Room/재연결 장점 |
+| 011 | API 설계 결정 | meta 거부, is_stock_low 거부, 언어 A안 |
+| 012 | 알림 스케줄러 | SKU별 임계값 + site별 timezone |
+| 013 | FEFO 위반 감지 정책 | 피킹 위반 현황 존재 여부만 감지, 보충은 준수 가정 |
+| 014 | Device Control API 딜레이 정책 | Section 단위 타이머, 기본 5초, 재진입 시 HOME 복귀 |
+| 015 | 플로터-Section N:M 매핑 | plotters + plotter_sections 테이블, Rack 미도입 |
+| 016 | Device Control API 설계 | 엔드포인트 5개, AI추론/분석서버 호출 주체 분리, Mock 레이어 |
+| 017 | 저신뢰도 슬롯 처리 정책 | scan_logs 기록 후 스킵, pendingReview 미사용 |
+
+## 핵심 정책 결정
+
+### 재고 상태 6단계 (capacityRate 기준)
+```
+out_of_stock:  qty == 0
+critical:      0 < rate < 0.20
+warning:       0.20 <= rate < 0.70
+watch:         0.70 <= rate < 0.95
+normal:        0.95 <= rate <= 1.05  (알림 없음)
+overstock:     rate > 1.05
+```
+
+### 유통기한 알림 정책
+```
+SKU별 warning_days/critical_days 설정 가능
+NULL이면 alert_settings 기본값 (30일/7일) 사용
+날짜 기준, 라벨 표시 (프론트 i18n)
+```
+
+### 알림 중복 방지
+```
+Redis 이전 상태 저장
+상태 변화 시에만 알림 발송
+Socket.io emit은 Change Stream 단일 경로
+```
+
+### standard_coverage 계산식
+```
+sum(min(currentQty, standard_qty)) / sum(standard_qty)
+→ 상한 100% (overstock SKU 왜곡 방지)
+```
+
+### 언어 정책
+```
+Accept-Language 헤더로 분기
+en → sku_name_en
+ko (기본) → sku_name
+응답 필드: display_name
+```
+
+### slot vs section
+```
+slot: 백엔드 데이터 모델 전용
+화면 최소 공간 단위: section
+API 응답에서 slot_id 제외, section_id/section_name 포함
+```
+
+### 알림 발송 조건
+
+**유통기한**
+```
+normal → expiry_warning  : 발송
+normal → expiry_critical : 발송
+expiry_warning → expiry_critical : 발송
+any → expired : 발송
+회복 : 발송 없음
+```
+
+**재고**
+```
+watch → warning : 발송
+warning → critical : 발송
+critical → out_of_stock : 발송
+any → overstock : 발송
+normal, watch : 발송 없음
+회복 : 발송 없음
+```
+
+### FEFO 위반 감지 (피킹)
+```
+위반 조건: batch_1.qty == 0 이어야 하는데
+          after 스캔에서 해당 expiry 잔존 시 경고
+"누가"는 추적 안 함 → 위반 현황 존재 여부만 감지
+노이즈 필터: delta <= 1 이면 보류 (오탐 방지)
+fefo_compliant 필드: 피킹 시 동적 판정
+보충 위반: 감지 안 함 (이상적 준수 가정)
+```
+
+### Device Control 딜레이 정책
+```
+트리거 단위: Section
+조건: ROI 사람 == 0 AND 마지막 모션 후 N초
+기본값: 5초 (관리자 설정 가능: 3초/5초/직접 입력)
+재진입 시: 즉시 스캔 중단 → HOME 복귀 → 타이머 리셋
+스캔보다 사람 작업 우선 (병목 방지)
+타임아웃 중간 스캔 (30초+): Post-MVP
+```
+
+### 플로터 매핑 정책
+```
+타이머 단위: Section (플로터 담당 단위와 일치)
+plotters + plotter_sections (N:M, priority 포함)
+  → 플로터 1대 ↔ Section 여러 개
+  → Section 1개 ↔ 플로터 여러 대
+Camera-ROI 매핑: section_id 단위로 세분화
+권한 단위: zone 유지 (rack/section 권한 미도입)
+화면 최소 단위 section 유지 (plotter_id 응답 미노출)
+Rack 레이어 미도입 — plotters 매핑으로 대체
+```
+
+### Device Control API
+```
+온프레미스 배포, 개발 환경은 EC2 임시 배포
+호출 주체: AI 추론 서버(/motion/event), 기업 분석 서버(나머지 4개)
+딜레이 로직은 내부 비즈니스 로직 (ADR-014)
+Mock 레이어 인터페이스 추상화 (MQTT/Jetson/분석서버)
+S3 이미지/영상 저장: 미확정 (추후 추가 가능)
+```
+
+### 저신뢰도 슬롯 처리
+```
+confidence 80% 미만 → scan_logs 기록 + delta 계산 제외
+before 값 유지, 다음 스캔에서 자연스럽게 덮어씌워짐
+pendingReview 큐 미사용 (운영 복잡도/재고 오염 방지)
+```
+
+## 거부된 요청
+```
+meta envelope (§1.1): 프론트가 호출 시각 자체 기록
+is_stock_low boolean: 6단계로 충분
+피킹 배치 직접 추론: 다수 동시 피킹 시 신뢰도 없음
+보충 후 OCR 역추적: 보충은 FEFO 준수 가정으로 불필요
+```
+
+## API 설계 원칙 (주요)
+```
+1. 비율 필드는 0~1 범위 통일
+2. 표시용 응답은 ID + 이름 함께 (denormalize)
+3. 다국어는 Accept-Language 헤더
+4. 화면 최소 공간 단위 = section
+5. 재고 상태는 비율 기반 6단계
+6. 충족률 상한 100%
+7. 관련 데이터는 단일 엔드포인트 통합
+8. envelope 최소화
+9. 상태 라벨은 코드값, 번역은 프론트 i18n
+```

@@ -104,23 +104,54 @@ class ValidityListResponse(BaseModel):
 # ---------- GET /inventory/stock ----------
 
 class StockItem(BaseModel):
+    """재고 목록 항목.
+
+    - display_name: Accept-Language 헤더 기반 (sku_name_en or sku_name)
+    - standard_qty: capacity_settings.standard_qty (구 capacity)
+    - capacity_rate: current_qty / standard_qty (0 ~ 1+)
+    - stock_status: capacity_rate 기반 6단계 (StockStatus)
+    - capacity_status: current_qty - standard_qty (양수=초과, 음수=부족)
+    """
     sku_id: str
-    sku_name: str
+    display_name: str
     slot_id: str
+    section_id: str | None = None
+    section_name: str | None = None
     zone_id: str
+    zone_name: str | None = None
     current_qty: int
     monthly_consumption: int
-    capacity: int
+    standard_qty: int
+    capacity_rate: float
+    stock_status: StockStatus
     capacity_status: int
     safety_stock: int
     shortage_qty: int
     fefo_status: FefoStatus
-    last_updated_at: datetime
+    last_updated_at: datetime | None = None
 
 
 class StockListResponse(BaseModel):
     items: list[StockItem]
     total_count: int
+
+
+# ---------- GET /inventory/stock/{sku_id} ----------
+
+class StockDetail(StockItem):
+    """단건 SKU 재고 조회. StockItem 필드 + 추가 메타데이터.
+
+    - category : skus.category
+    - supplier : skus 테이블에 컬럼 없음 → 항상 null (후속 작업에서 컬럼 추가)
+    - uom      : skus.unit 매핑 (개/캡슐/정 등)
+    - warehouse_id : site_id 와 동일 (현 단계에서 1 site = 1 warehouse 가정)
+    - location_label : "{zone_name} / {section_name}"
+    """
+    category: str | None = None
+    supplier: str | None = None
+    uom: str | None = None
+    warehouse_id: str | None = None
+    location_label: str
 
 
 # ---------- GET /inventory/batches ----------

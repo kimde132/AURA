@@ -60,6 +60,10 @@ class ScanRepository(ScanRepositoryInterface):
             {"$set": set_fields, "$inc": {"retry_count": 1}},
         )
 
+    async def find_scan_items(self, scan_id: int) -> list[dict[str, Any]]:
+        cursor = self.db.scan_items.find({"scan_id": scan_id})
+        return await cursor.to_list(length=None)
+
     # ===== scan_logs =====
 
     async def insert_scan_log(self, log: dict[str, Any]) -> None:

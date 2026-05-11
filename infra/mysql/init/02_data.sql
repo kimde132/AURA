@@ -36,7 +36,25 @@ VALUES
   ('sec-B2', 'zone-B', 'site-001', 'SEC-B2', 'Zone B 2번 섹션', TRUE);
 
 -- ============================================================
--- 4. slots — 각 Section당 3개 (섹션당 최대 3 SKU 규칙 기준)
+-- 4. plotters — 플로터 1대 (개발/테스트용)
+-- ============================================================
+INSERT INTO plotters (plotter_id, site_id, plotter_name, status)
+VALUES
+  ('plotter-001', 'site-001', 'AURA 플로터 1호', 'offline');
+
+-- ============================================================
+-- 5. plotter_sections — plotter-001이 전체 Section 담당
+-- priority 순서대로 (낮을수록 우선순위 높음)
+-- ============================================================
+INSERT INTO plotter_sections (plotter_id, section_id, priority)
+VALUES
+  ('plotter-001', 'sec-A1', 1),
+  ('plotter-001', 'sec-A2', 2),
+  ('plotter-001', 'sec-B1', 3),
+  ('plotter-001', 'sec-B2', 4);
+
+-- ============================================================
+-- 6. slots — 각 Section당 3개 (섹션당 최대 3 SKU 규칙 기준)
 -- ============================================================
 INSERT INTO slots (slot_id, section_id, zone_id, site_id, slot_name, position_x, position_y, is_active)
 VALUES
@@ -58,7 +76,7 @@ VALUES
   ('slot-B2-3', 'sec-B2', 'zone-B', 'site-001', 'B2-3', 3, 1, TRUE);
 
 -- ============================================================
--- 5. skus — 가상 약품 마스터 6종
+-- 7. skus — 가상 약품 마스터 6종
 -- ============================================================
 INSERT INTO skus (sku_id, site_id, sku_code, sku_name, sku_name_en, category, unit, width_mm, depth_mm, height_mm, safety_stock, is_active)
 VALUES
@@ -70,14 +88,15 @@ VALUES
   ('sku-006', 'site-001', '8801234567006', '세티리진 10mg',    'Cetirizine 10mg',    '항히스타민', '정',  48.0, 32.0, 16.0, 5, TRUE);
 
 -- ============================================================
--- 6. users — 슈퍼어드민 계정
+-- 8. users — 슈퍼어드민 계정
 -- password: Admin1234! (bcrypt hash)
 -- ============================================================
-INSERT INTO users (user_id, site_id, username, email, password_hash, role, is_active, is_first_login)
+INSERT INTO users (user_id, site_id, username, display_name, email, password_hash, role, is_active, is_first_login)
 VALUES (
   'user-001',
   'site-001',
   'admin',
+  '관리자',
   'admin@aura.com',
   '$2b$12$8Y6FlmX7x0ViMnlY.FnHJ..LgVEOTP3lX5D4uZVgvlQGcRly5zQGq',
   'super_admin',
@@ -86,7 +105,7 @@ VALUES (
 );
 
 -- ============================================================
--- 7. alert_settings — 기본 알림 임계값
+-- 9. alert_settings — 기본 알림 임계값
 -- ============================================================
 -- 유통기한 알림: 날짜 기반, 라벨로 표시 (expiry_warning → "유통기한 주의")
 -- 재고 알림: capacityRate 기반 6단계
@@ -113,7 +132,7 @@ VALUES
   ('site-001', 'ocr_accuracy_low', 80, 'percent', TRUE, 'user-001');
 
 -- ============================================================
--- 8. capacity_settings — 기본 Capacity 설정
+-- 10. capacity_settings — 기본 Capacity 설정
 -- ============================================================
 INSERT INTO capacity_settings (site_id, sku_id, slot_id, standard_qty, updated_by)
 VALUES
