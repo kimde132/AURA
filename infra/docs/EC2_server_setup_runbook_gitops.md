@@ -24,7 +24,7 @@ S14P31S302/
 ├── backend/                  # FastAPI 소스 + Dockerfile
 ├── frontend/                 # Vanilla JS
 ├── ai/                       # 추론 서버 (온프레미스 PC 별도 배포)
-├── embedded/                 # Raspberry Pi 코드
+├── onpremise/embedded/       # Raspberry Pi 코드 + Device Control API
 ├── infra/
 │   ├── nginx/
 │   │   └── default.conf      # Nginx 설정
@@ -455,7 +455,7 @@ pipeline {
 | `backend/` | ✅ | EC2 Docker 재빌드 |
 | `frontend/` | ✅ | nginx 재시작 |
 | `ai/` | ❌ | 온프레미스 PC 별도 배포 |
-| `embedded/` | ❌ | Raspberry Pi 별도 배포 |
+| `onpremise/embedded/` | ❌ | 온프레미스 노드 별도 배포 |
 | `docs/` | ❌ | |
 
 ---

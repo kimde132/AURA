@@ -187,7 +187,7 @@ _run_scan
 
 ### 디렉토리 구조
 ```
-embedded/device_control_api/
+onpremise/embedded/device_control_api/
 ├── Dockerfile
 ├── requirements.txt
 ├── .env.example
@@ -230,7 +230,7 @@ DELAY_SECONDS=5.0                   # ADR-014 기본값
 
 ## 7. MQTT 토픽 (Jetson 측 인터페이스)
 
-상세는 `embedded/docs/mqtt_api.md` 참조. Mock 모드에서는 발행만 시뮬레이션.
+상세는 `onpremise/embedded/docs/mqtt_api.md` 참조. Mock 모드에서는 발행만 시뮬레이션.
 
 | 토픽 | 방향 | 용도 |
 |---|---|---|
@@ -270,7 +270,7 @@ JetsonClientMock은 `plotter/cmd`에 다음 action을 발행: `home`, `goto_xy`,
 
 ```yaml
 device_control:
-  build: ./embedded/device_control_api
+  build: ./onpremise/embedded/device_control_api
   container_name: device_control
   ports:
     - "8001:8001"
