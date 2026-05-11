@@ -383,34 +383,26 @@ socket.on('alert', (payload) => {
 
 ## 5. 합의 결과 (backend 회신 후 갱신)
 
-### 5.1 02-2 SKU Detail "관련 알림" (§3.1, §3.2, §3.4)
+### 5.1 02-2 SKU Detail "관련 알림" (§3.1, §3.2)
 
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.1 `GET /alerts`에 `sku_id` / `section_id` / `zone_id` query 추가 | — | ✅ 확정 — ADR-019 |
-| 3.2.A `status` 3단계 → 4단계 (`pending/in_process/completed/cancelled`) | — | ✅ 확정 — ADR-019. `unread→pending`, `read→in_process`, `dismissed→cancelled`. MongoDB 마이그레이션 완료 |
-| 3.2.B `priority` 개념 제거 + `severity` 단일 enum 통일 | — | ✅ 확정 — `severity` 3단계 단일 사용 (info/warning/critical) |
-| 3.2.C `target` dict denormalize (`display_name`, `zone_name`, `section_name`) + alert_type별 schema 가이드 | — | ✅ 확정 — ADR-019 |
-| 3.2.D 옵션 2 채택 — `title`/`message` 자유 텍스트 제거, `alert_type` + `target`만 (frontend i18n 활용) | — | ✅ 확정 — `title`/`message` 자유 텍스트 유지, frontend i18n 병행 |
-| 3.4 응답에 `in_process_count` + `critical_count` 추가 (Summary chips용) | — | ✅ 확정 — `pending_count` / `in_process_count` / `critical_count` 3종 응답 포함 |
+| 3.1 `GET /alerts`에 `sku_id` / `section_id` / `zone_id` query 추가 | — | ⏳ |
+| 3.2.A `status` 3단계 → 4단계 (`pending/in_process/completed/cancelled`) | — | ⏳ |
+| 3.2.B `priority` 개념 제거 + `severity` 단일 enum 통일 | — | ⏳ |
+| 3.2.C `target` dict denormalize (`display_name`, `zone_name`, `section_name`) + alert_type별 schema 가이드 | — | ⏳ |
+| 3.2.D 옵션 2 채택 — `title`/`message` 자유 텍스트 제거, `alert_type` + `target`만 (frontend i18n 활용) | — | ⏳ |
 
-### 5.2 05 Alert List (§3.3) — Phase 5 진입 시 추가
+### 5.2 05 Alert List (§3.3, §3.4) — Phase 5 진입 시 추가
 
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.3 추가 query 합의 (`status`, `alert_type`, `sku_id`, sort default 등) | — | 🟡 Phase 5 진입 시 확정 |
+| 3.3 추가 query 합의 (`status`, `alert_type`, `sku_id`, sort default 등) | — | ⏳ |
+| 3.4 응답에 `in_process_count` + `critical_count` 추가 (Summary chips용) | — | ⏳ |
 
 ### 5.3 06 Alert Settings (§3.5) — Phase 5 진입 시 추가
 
-| 항목 | 요청 | 결과 |
-|---|---|---|
-| 3.5 `/alerts/settings` schema | — | 🟡 Phase 5 진입 시 확정 — 현재 응답 shape 유지. `device_issue` / `abnormal_access` Post-MVP |
-
 ### 5.4 Phase 6 Socket.io payload (§3.6) — Phase 6 진입 시 추가
-
-| 항목 | 요청 | 결과 |
-|---|---|---|
-| 3.6 Socket.io `alert` payload | — | ✅ 확정 — §3.2 보강 후 alert 도큐먼트와 동일 shape로 emit. 별도 변환 없음 |
 
 ---
 
