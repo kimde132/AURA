@@ -74,3 +74,23 @@ class AuthService(AuthServiceInterface):
             user_id, hash_password(new_password), is_first_login=False
         )
         await self.repo.session.commit()
+
+    async def get_me(self, user_id: str) -> dict[str, Any]:
+        """현재 로그인 사용자 + 접근 가능 zone 목록 반환."""
+        user = await self.repo.get_user_by_id(user_id)
+        if not user:
+            raise ValueError("사용자를 찾을 수 없습니다.")
+        perms = await self.repo.find_user_zone_permissions(user_id)
+        return {
+            "user": {
+                "user_id": user["user_id"],
+                # display_name 우선, 없으면 username 으로 fallback
+                "name": user.get("display_name") or user["username"],
+                "email": user["email"],
+                "role": user["role"],
+            },
+            "access_scope": {
+                "site_id": user["site_id"],
+                "zone_ids": [p["zone_id"] for p in perms],
+            },
+        }

@@ -149,6 +149,7 @@ CREATE TABLE IF NOT EXISTS users (
   user_id        VARCHAR(36)  PRIMARY KEY,
   site_id        VARCHAR(36)  NOT NULL,
   username       VARCHAR(100) NOT NULL UNIQUE,
+  display_name   VARCHAR(100) NULL,
   email          VARCHAR(200) NOT NULL UNIQUE,
   password_hash  VARCHAR(255) NOT NULL,
   role           VARCHAR(50)  NOT NULL,

@@ -91,11 +91,12 @@ VALUES
 -- 8. users — 슈퍼어드민 계정
 -- password: Admin1234! (bcrypt hash)
 -- ============================================================
-INSERT INTO users (user_id, site_id, username, email, password_hash, role, is_active, is_first_login)
+INSERT INTO users (user_id, site_id, username, display_name, email, password_hash, role, is_active, is_first_login)
 VALUES (
   'user-001',
   'site-001',
   'admin',
+  '관리자',
   'admin@aura.com',
   '$2b$12$8Y6FlmX7x0ViMnlY.FnHJ..LgVEOTP3lX5D4uZVgvlQGcRly5zQGq',
   'super_admin',

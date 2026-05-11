@@ -70,3 +70,17 @@ async def change_password(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     return SuccessResponse(data=None)
+
+
+@router.get("/me", response_model=SuccessResponse)
+async def get_me(
+    user: dict = Depends(get_current_user),
+    session: AsyncSession = Depends(get_mysql_session),
+    redis: Redis = Depends(get_redis),
+):
+    service = AuthService(AdminRepository(session), redis)
+    try:
+        data = await service.get_me(user["sub"])
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return SuccessResponse(data=data)
