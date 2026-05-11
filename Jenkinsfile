@@ -27,7 +27,18 @@ pipeline {
             }
             steps {
                 sh '''
-                    cp -r ${WORKSPACE}/frontend/* /home/ubuntu/app/frontend/
+                    docker run --rm \
+                      -v ${WORKSPACE}/frontend:/app \
+                      -w /app \
+                      -e VITE_USE_MOCK=false \
+                      -e VITE_API_BASE_URL=https://k14s302.p.ssafy.io/api/v1 \
+                      -e VITE_SOCKET_URL=https://k14s302.p.ssafy.io \
+                      node:20-alpine \
+                      sh -c "npm ci && npm run build"
+
+                    rm -rf /home/ubuntu/app/frontend/*
+                    cp -r ${WORKSPACE}/frontend/dist/. /home/ubuntu/app/frontend/
+
                     docker compose -f ${WORKSPACE}/docker-compose.yml restart nginx
                 '''
             }
