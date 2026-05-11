@@ -699,5 +699,6 @@ curl -X POST 'https://k14s302.p.ssafy.io/api/v1/operation/plotter/cmd' \
 
 ## 외부 문서
 
+- **`CONTRIBUTING.md`** — git 트래킹 정책 (커밋 OK / 금지 영역, colcon 빌드 산출물 정리)
 - **`docs/mqtt_api.md`** — 백엔드와의 MQTT 통신 규약 (액션 10개)
 - **`~/arduino_projects/README.md`** — ESP32 + SERVO57D CAN 제어 셋업 기록 (트러블슈팅 포함)
