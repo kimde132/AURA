@@ -361,14 +361,14 @@ SKU List는 검색 / 필터 / 정렬이 핵심 UX입니다. 다음 파라미터 
 
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.1 search/status/sort query 파라미터 추가 | — | ⏳ |
-| 3.2 명명 통일 (`sku_name`→`display_name`, `capacity`→`standard_qty`) | — | ⏳ |
-| 3.2 응답 추가 필드 (`stock_status`, `capacity_rate`, `zone_name`, `section_id/name`) | — | ⏳ |
-| 3.2.1 `shortage_qty` 처리 — 본 단계엔 변경 없음. Post-MVP / Alert Settings 작업 시점에 재검토 | — | (이연) |
-| 3.3 단건 SKU 상세 endpoint (`GET /inventory/stock/{sku_id}` 신설) | — | ⏳ |
-| 3.4 POST /refill-requests 신설 | — | ⏳ |
-| 3.5 `GET /inventory/stock/{sku_id}/trend` 신설 (SKU Detail Stock Trend chart) | — | ⏳ |
-| 3.6 GET /refill-requests (후순위) | — | ⏳ |
+| 3.1 search/status/sort query 파라미터 추가 | — | ✅ 확정 — `search`, `status` (csv), `sort_by`, `order` 추가. 기본 정렬 `capacity_rate asc` |
+| 3.2 명명 통일 (`sku_name`→`display_name`, `capacity`→`standard_qty`) | — | ✅ 확정 — ADR-018 |
+| 3.2 응답 추가 필드 (`stock_status`, `capacity_rate`, `zone_name`, `section_id/name`) | — | ✅ 확정 — ADR-018 |
+| 3.2.1 `shortage_qty` 처리 — 본 단계엔 변경 없음. Post-MVP / Alert Settings 작업 시점에 재검토 | — | (이연) Post-MVP / Alert Settings 작업 시점 재검토 |
+| 3.3 단건 SKU 상세 endpoint (`GET /inventory/stock/{sku_id}` 신설) | — | ✅ 확정 — `category`, `supplier` (null), `uom`, `warehouse_id`, `location_label` 포함 |
+| 3.4 POST /refill-requests 신설 | — | 🟢 후순위 — DB 스키마 설계 필요, Phase 4 후반 |
+| 3.5 `GET /inventory/stock/{sku_id}/trend` 신설 (SKU Detail Stock Trend chart) | — | 🟢 후순위 — Phase 4 후반 |
+| 3.6 GET /refill-requests (후순위) | — | 🟢 후순위 — Phase 4 후반 |
 
 ### 5.2 03 Zone 페이지군 합의 결과
 
