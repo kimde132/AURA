@@ -1,1 +1,0 @@
-/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_motor/ament_cmake_core/plotter_motorConfig.cmake

@@ -1,4 +1,0 @@
-source;share/plotter_mqtt/local_setup.bash
-source;share/plotter_mqtt/local_setup.dsv
-source;share/plotter_mqtt/local_setup.sh
-source;share/plotter_mqtt/local_setup.zsh

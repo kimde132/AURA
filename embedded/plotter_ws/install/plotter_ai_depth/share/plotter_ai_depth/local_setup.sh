@@ -1,1 +1,0 @@
-/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_ai_depth/ament_cmake_environment_hooks/local_setup.sh
