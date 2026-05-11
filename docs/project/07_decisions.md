@@ -114,6 +114,14 @@ fefo_compliant 필드: 피킹 시 동적 판정
 타임아웃 중간 스캔 (30초+): Post-MVP
 ```
 
+### 재고 적재 정책 (2026-05-11 확정)
+```
+섹션당 최대 3개 SKU
+parcel당 label/barcode 1개
+열 정렬 유지 (라벨 잘림 판단 기준)
+Zone Detail main_sku 기각 (혼합 정책으로 대표 SKU 선정 기준 없음)
+```
+
 ### 플로터 매핑 정책
 ```
 타이머 단위: Section (플로터 담당 단위와 일치)
@@ -166,6 +174,7 @@ meta envelope (§1.1): 프론트가 호출 시각 자체 기록
 is_stock_low boolean: 6단계로 충분
 피킹 배치 직접 추론: 다수 동시 피킹 시 신뢰도 없음
 보충 후 OCR 역추적: 보충은 FEFO 준수 가정으로 불필요
+Zone Detail main_sku: 섹션당 최대 3 SKU 혼합 정책으로 대표 SKU 선정 기준 없음
 ```
 
 ## API 설계 원칙 (주요)

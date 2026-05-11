@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import Any, Callable
 
 
 class MqttPublisherInterface(ABC):
@@ -14,3 +14,8 @@ class MqttPublisherInterface(ABC):
 
     @abstractmethod
     async def publish(self, topic: str, payload: dict[str, Any]) -> None: ...
+
+    @abstractmethod
+    def set_response_callback(
+        self, callback: Callable[[dict[str, Any]], None]
+    ) -> None: ...
