@@ -1,9 +1,0 @@
-/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_camera/CMakeFiles/uninstall.dir
-/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_camera/CMakeFiles/plotter_camera_uninstall.dir
-/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_camera/CMakeFiles/test.dir
-/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_camera/CMakeFiles/edit_cache.dir
-/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_camera/CMakeFiles/rebuild_cache.dir
-/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_camera/CMakeFiles/list_install_components.dir
-/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_camera/CMakeFiles/install.dir
-/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_camera/CMakeFiles/install/local.dir
-/home/s302/S14P31S302/embedded/plotter_ws/build/plotter_camera/CMakeFiles/install/strip.dir

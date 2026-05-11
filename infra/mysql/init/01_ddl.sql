@@ -1,0 +1,304 @@
+-- ============================================================
+-- AURA MySQL DDL
+-- DB: History Store (마스터 데이터, 집계·이력, 정형 데이터)
+-- 실행 순서: 외래키 의존성 순서대로 작성
+-- ============================================================
+
+CREATE DATABASE IF NOT EXISTS aura CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE aura;
+
+-- ============================================================
+-- 1. sites — 현장(창고) 정보
+-- ============================================================
+CREATE TABLE IF NOT EXISTS sites (
+  site_id     VARCHAR(36)  PRIMARY KEY,
+  site_name   VARCHAR(100) NOT NULL,
+  address     VARCHAR(255),
+  timezone    VARCHAR(50)  NOT NULL DEFAULT 'Asia/Seoul',
+  is_active   BOOLEAN      NOT NULL DEFAULT TRUE,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- ============================================================
+-- 2. zones — Zone 정보
+-- ============================================================
+CREATE TABLE IF NOT EXISTS zones (
+  zone_id      VARCHAR(36)  PRIMARY KEY,
+  site_id      VARCHAR(36)  NOT NULL,
+  zone_name    VARCHAR(100) NOT NULL,
+  description  VARCHAR(255),
+
+  x_max_mm     INT,
+  y_max_mm     INT,
+  z_min_mm     INT,
+  z_max_mm     INT,
+  z_optimal_mm INT,
+
+  is_active    BOOLEAN      NOT NULL DEFAULT TRUE,
+  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (site_id) REFERENCES sites(site_id)
+);
+
+-- ============================================================
+-- 3. sections — Section 정보
+-- ============================================================
+CREATE TABLE IF NOT EXISTS sections (
+  section_id   VARCHAR(36)  PRIMARY KEY,
+  zone_id      VARCHAR(36)  NOT NULL,
+  site_id      VARCHAR(36)  NOT NULL,
+  section_name VARCHAR(100) NOT NULL,
+  description  VARCHAR(255),
+  is_active    BOOLEAN      NOT NULL DEFAULT TRUE,
+  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (zone_id) REFERENCES zones(zone_id),
+  FOREIGN KEY (site_id) REFERENCES sites(site_id)
+);
+
+-- ============================================================
+-- 4. plotters — 플로터(이동형 OAK-D Pro 카메라) 마스터
+-- ============================================================
+CREATE TABLE IF NOT EXISTS plotters (
+  plotter_id   VARCHAR(36)  PRIMARY KEY,
+  site_id      VARCHAR(36)  NOT NULL,
+  plotter_name VARCHAR(100) NOT NULL,
+  status       ENUM('idle', 'scanning', 'error', 'offline')
+                            NOT NULL DEFAULT 'offline',
+  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (site_id) REFERENCES sites(site_id)
+);
+
+-- ============================================================
+-- 5. plotter_sections — 플로터-Section N:M 매핑
+-- priority: 낮을수록 우선순위 높음 (동일 plotter 내에서만 의미)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS plotter_sections (
+  plotter_id VARCHAR(36) NOT NULL,
+  section_id VARCHAR(36) NOT NULL,
+  priority   INT         NOT NULL DEFAULT 1,
+  created_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  PRIMARY KEY (plotter_id, section_id),
+  FOREIGN KEY (plotter_id) REFERENCES plotters(plotter_id),
+  FOREIGN KEY (section_id) REFERENCES sections(section_id)
+);
+
+-- ============================================================
+-- 6. skus — SKU 마스터
+-- (slots 테이블 제거됨 — section_id가 재고 관리 최소 단위)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS skus (
+  sku_id       VARCHAR(36)   PRIMARY KEY,
+  site_id      VARCHAR(36)   NOT NULL,
+  sku_code     VARCHAR(100)  NOT NULL,
+  sku_name     VARCHAR(200)  NOT NULL,
+  sku_name_en  VARCHAR(200)  NULL,              -- 다국어 영문명 (Accept-Language: en)
+  category     VARCHAR(100),
+  unit         VARCHAR(50),
+
+  width_mm     DECIMAL(8,2),
+  depth_mm     DECIMAL(8,2),
+  height_mm    DECIMAL(8,2),
+
+  safety_stock  INT           NOT NULL DEFAULT 0,
+  warning_days  INT           NULL DEFAULT NULL,    -- NULL이면 alert_settings 기본값 사용
+  critical_days INT           NULL DEFAULT NULL,    -- NULL이면 alert_settings 기본값 사용
+  is_active    BOOLEAN        NOT NULL DEFAULT TRUE,
+  created_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  UNIQUE KEY uq_site_sku_code (site_id, sku_code),
+  FOREIGN KEY (site_id) REFERENCES sites(site_id)
+);
+
+-- ============================================================
+-- 7. users — 사용자 계정
+-- ============================================================
+CREATE TABLE IF NOT EXISTS users (
+  user_id        VARCHAR(36)  PRIMARY KEY,
+  site_id        VARCHAR(36)  NOT NULL,
+  username       VARCHAR(100) NOT NULL UNIQUE,
+  display_name   VARCHAR(100) NULL,
+  email          VARCHAR(200) NOT NULL UNIQUE,
+  password_hash  VARCHAR(255) NOT NULL,
+  role           VARCHAR(50)  NOT NULL,
+  is_active      BOOLEAN      NOT NULL DEFAULT TRUE,
+  is_first_login BOOLEAN      NOT NULL DEFAULT TRUE,
+  last_login_at  DATETIME,
+  created_by     VARCHAR(36),
+  created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (site_id) REFERENCES sites(site_id)
+);
+
+-- ============================================================
+-- 8. zone_permissions — 사용자별 Zone 권한
+-- ============================================================
+CREATE TABLE IF NOT EXISTS zone_permissions (
+  id         BIGINT      AUTO_INCREMENT PRIMARY KEY,
+  user_id    VARCHAR(36) NOT NULL,
+  zone_id    VARCHAR(36) NOT NULL,
+  granted_by VARCHAR(36) NOT NULL,
+  granted_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE KEY uq_user_zone (user_id, zone_id),
+  FOREIGN KEY (user_id) REFERENCES users(user_id),
+  FOREIGN KEY (zone_id) REFERENCES zones(zone_id)
+);
+
+-- ============================================================
+-- 9. capacity_settings — SKU별 기준 수량 설정
+-- section_id NULL 이면 SKU 전체 기준
+-- ============================================================
+CREATE TABLE IF NOT EXISTS capacity_settings (
+  id           BIGINT      AUTO_INCREMENT PRIMARY KEY,
+  site_id      VARCHAR(36) NOT NULL,
+  sku_id       VARCHAR(36) NOT NULL,
+  section_id   VARCHAR(36),                     -- NULL 이면 SKU 전체 기준
+  standard_qty INT         NOT NULL,
+  updated_by   VARCHAR(36) NOT NULL,
+  updated_at   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  created_at   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE KEY uq_site_sku_section (site_id, sku_id, section_id),
+  FOREIGN KEY (site_id)    REFERENCES sites(site_id),
+  FOREIGN KEY (sku_id)     REFERENCES skus(sku_id),
+  FOREIGN KEY (section_id) REFERENCES sections(section_id)
+);
+
+-- ============================================================
+-- 10. alert_settings — 알림 임계값 설정
+-- ============================================================
+CREATE TABLE IF NOT EXISTS alert_settings (
+  id              BIGINT      AUTO_INCREMENT PRIMARY KEY,
+  site_id         VARCHAR(36) NOT NULL,
+  alert_type      VARCHAR(50) NOT NULL,
+  threshold_value INT         NOT NULL,
+  threshold_unit  VARCHAR(20) NOT NULL,
+  is_active       BOOLEAN     NOT NULL DEFAULT TRUE,
+  updated_by      VARCHAR(36) NOT NULL,
+  updated_at      DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  created_at      DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE KEY uq_site_alert_type (site_id, alert_type),
+  FOREIGN KEY (site_id) REFERENCES sites(site_id)
+);
+
+-- ============================================================
+-- 11. monthly_consumption — SKU별 월간 소모량 집계
+-- ============================================================
+CREATE TABLE IF NOT EXISTS monthly_consumption (
+  id            BIGINT      AUTO_INCREMENT PRIMARY KEY,
+  site_id       VARCHAR(36) NOT NULL,
+  sku_id        VARCHAR(36) NOT NULL,
+  year          SMALLINT    NOT NULL,
+  month         TINYINT     NOT NULL,
+  total_qty     INT         NOT NULL DEFAULT 0,
+  picking_count INT         NOT NULL DEFAULT 0,
+  updated_at    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  UNIQUE KEY uq_site_sku_ym (site_id, sku_id, year, month),
+  FOREIGN KEY (site_id) REFERENCES sites(site_id),
+  FOREIGN KEY (sku_id)  REFERENCES skus(sku_id)
+);
+
+-- ============================================================
+-- 12. kpi_snapshots — KPI 수치 이력
+-- ============================================================
+CREATE TABLE IF NOT EXISTS kpi_snapshots (
+  id                   BIGINT      AUTO_INCREMENT PRIMARY KEY,
+  site_id              VARCHAR(36) NOT NULL,
+  snapshot_date        DATE        NOT NULL,
+  inventory_accuracy   DECIMAL(5,2),
+  fefo_compliance      DECIMAL(5,2),
+  ocr_success_rate     DECIMAL(5,2),
+  detection_accuracy   DECIMAL(5,2),
+  false_positive_rate  DECIMAL(5,2),
+  total_picking        INT,
+  total_replenishment  INT,
+  fefo_violation_count INT,
+  created_at           DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  UNIQUE KEY uq_site_date (site_id, snapshot_date),
+  FOREIGN KEY (site_id) REFERENCES sites(site_id)
+);
+
+-- ============================================================
+-- 13. image_assets — S3 이미지 URL 관리
+-- ============================================================
+CREATE TABLE IF NOT EXISTS image_assets (
+  id           BIGINT       AUTO_INCREMENT PRIMARY KEY,
+  site_id      VARCHAR(36)  NOT NULL,
+  asset_type   VARCHAR(50)  NOT NULL,
+  reference_id VARCHAR(100) NOT NULL,
+  s3_url       VARCHAR(500) NOT NULL,
+  file_size_kb INT,
+  created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  INDEX idx_reference (asset_type, reference_id),
+  FOREIGN KEY (site_id) REFERENCES sites(site_id)
+);
+
+-- ============================================================
+-- 14. purchase_orders — 발주 문서 (Post-MVP)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS purchase_orders (
+  order_id      VARCHAR(36) PRIMARY KEY,
+  site_id       VARCHAR(36) NOT NULL,
+  status        VARCHAR(20) NOT NULL DEFAULT 'pending',
+  total_items   INT         NOT NULL DEFAULT 0,
+  note          TEXT,
+  created_by    VARCHAR(36) NOT NULL,
+  reviewed_by   VARCHAR(36),
+  reviewed_at   DATETIME,
+  reject_reason TEXT,
+  created_at    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (site_id) REFERENCES sites(site_id)
+);
+
+-- ============================================================
+-- 15. purchase_order_items — 발주 항목 (Post-MVP)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS purchase_order_items (
+  id                 BIGINT      AUTO_INCREMENT PRIMARY KEY,
+  order_id           VARCHAR(36) NOT NULL,
+  sku_id             VARCHAR(36) NOT NULL,
+  recommended_qty    INT         NOT NULL,
+  approved_qty       INT,
+  estimated_stockout DATE,
+  created_at         DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (order_id) REFERENCES purchase_orders(order_id),
+  FOREIGN KEY (sku_id)   REFERENCES skus(sku_id)
+);
+
+-- ============================================================
+-- 16. refill_requests — 보충 요청
+-- status: pending | in_review | approved | rejected
+-- ============================================================
+CREATE TABLE IF NOT EXISTS refill_requests (
+  request_id    VARCHAR(36)   NOT NULL PRIMARY KEY,
+  site_id       VARCHAR(36)   NOT NULL,
+  sku_id        VARCHAR(36)   NOT NULL,
+  requested_qty INT           NOT NULL,
+  reason        TEXT          NULL,
+  status        VARCHAR(20)   NOT NULL DEFAULT 'pending',
+  requested_by  VARCHAR(36)   NOT NULL,
+  handled_by    VARCHAR(36)   NULL,
+  requested_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  handled_at    DATETIME      NULL,
+
+  FOREIGN KEY (site_id)      REFERENCES sites(site_id),
+  FOREIGN KEY (sku_id)       REFERENCES skus(sku_id),
+  FOREIGN KEY (requested_by) REFERENCES users(user_id),
+  FOREIGN KEY (handled_by)   REFERENCES users(user_id)
+);

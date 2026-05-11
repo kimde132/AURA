@@ -1,0 +1,121 @@
+"""재고 서비스 인터페이스."""
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from datetime import date, datetime
+from typing import Any
+
+
+class InventoryServiceInterface(ABC):
+    @abstractmethod
+    async def get_stock(
+        self,
+        site_id: str,
+        zone_id: str | None = None,
+        section_id: str | None = None,
+        search: str | None = None,
+        status: str | None = None,
+        sort_by: str = "capacity_rate",
+        order: str = "asc",
+        page: int = 1,
+        limit: int = 20,
+        lang: str = "ko",
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_stock_by_sku(
+        self,
+        site_id: str,
+        sku_id: str,
+        lang: str = "ko",
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_batches(
+        self,
+        site_id: str,
+        zone_id: str | None = None,
+        section_id: str | None = None,
+        sku_id: str | None = None,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_events(
+        self,
+        site_id: str,
+        sku_id: str | None = None,
+        zone_id: str | None = None,
+        section_id: str | None = None,
+        event_type: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        page: int = 1,
+        limit: int = 20,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_zone_sections(
+        self,
+        site_id: str,
+        zone_id: str,
+        lang: str = "ko",
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_zone_section_detail(
+        self,
+        site_id: str,
+        zone_id: str,
+        section_id: str,
+        lang: str = "ko",
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_stock_trend(
+        self,
+        site_id: str,
+        sku_id: str,
+        period: str = "7d",
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def create_refill_requests(
+        self,
+        site_id: str,
+        sku_ids: list[str],
+        requested_qty: int,
+        reason: str | None,
+        requested_by: str,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def list_refill_requests(
+        self,
+        site_id: str,
+        statuses: list[str] | None = None,
+        page: int = 1,
+        limit: int = 20,
+        lang: str = "ko",
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def manual_adjust(
+        self,
+        site_id: str,
+        sku_id: str,
+        section_id: str,
+        adjusted_qty: int,
+        reason: str,
+        adjusted_by: str,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def register_inbound(
+        self,
+        site_id: str,
+        sku_id: str,
+        section_id: str,
+        expiry_date: date,
+        qty: int,
+        registered_by: str,
+    ) -> dict[str, Any]: ...

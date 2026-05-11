@@ -1,0 +1,51 @@
+"""Device Control API 환경 설정.
+
+운영(온프레미스): MQTT 브로커/Jetson/분석 서버 실제 호스트
+개발(EC2 또는 로컬): Mock 모드로 단독 실행 가능
+
+`.env` 파일에서 값을 읽고, 없으면 docker-compose 기준 기본값 사용.
+"""
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    APP_NAME: str = "aura-device-control-api"
+    DEBUG: bool = True
+
+    # MQTT 브로커 (compose 내부에서는 "mosquitto", 온프레미스에서는 실제 호스트)
+    MQTT_BROKER_HOST: str = "mosquitto"
+    MQTT_BROKER_PORT: int = 1883
+    MQTT_PLOTTER_ID: str = "plotter-1"
+    MQTT_RESPONSE_TIMEOUT: float = 10.0
+
+    # Mock 토글: true 면 MQTT/Jetson/분석서버 Mock 구현체 주입
+    DEVICE_MOCK_MODE: bool = True
+
+    # 클라우드 백엔드 — 스캔 결과 POST 대상
+    BACKEND_URL: str = "http://backend:8000"
+
+    # 기업 분석 서버 — 이미지 분석 호출 대상
+    ANALYSIS_SERVER_URL: str = "http://analysis-server:8002"
+
+    # ADR-014 딜레이 정책
+    DELAY_SECONDS: float = 5.0
+    NOISE_DELTA_THRESHOLD: int = 1
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",
+    )
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()

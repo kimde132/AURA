@@ -283,4 +283,14 @@ tmp/
 
 ### Claude Code ###
 .claude/
+CLAUDE.local.md
 backend/venv/
+
+# Local agent working notes
+frontend/docs/bk_agent_working.md
+
+### ROS2 / colcon workspace (onpremise/embedded/plotter_ws) ###
+# colcon build 산출물 — 빌드 시 재생성되므로 트래킹 금지
+onpremise/embedded/plotter_ws/build/
+onpremise/embedded/plotter_ws/install/
+onpremise/embedded/plotter_ws/log/

@@ -1,0 +1,153 @@
+# 03. DB 스키마
+
+## MySQL (aura DB)
+
+### 테이블 목록 (15개)
+```
+sites, zones, sections
+skus, users, zone_permissions
+capacity_settings, alert_settings
+monthly_consumption, kpi_snapshots
+image_assets, purchase_orders, purchase_order_items
+plotters, plotter_sections
+```
+
+### 주요 변경사항
+```
+skus
+  + sku_name_en VARCHAR(200) NULL  (다국어)
+  + warning_days INT NULL          (SKU별 유통기한 경고 임계값, NULL=alert_settings 사용)
+  + critical_days INT NULL         (SKU별 유통기한 위험 임계값, NULL=alert_settings 사용)
+
+capacity_settings
+  capacity → standard_qty (컬럼명 변경)
+  slot_id  → section_id   (ADR-020, slot 제거)
+
+plotters (신규, ADR-015)
+  플로터 마스터 (이동형 OAK-D Pro 카메라)
+
+plotter_sections (신규, ADR-015)
+  플로터-Section N:M 매핑 (priority 포함)
+
+slots (제거, ADR-020)
+  → section_id 가 재고 관리 최소 단위
+```
+
+### plotters 테이블 구조
+```
+plotter_id    VARCHAR(36)  PK
+site_id       VARCHAR(36)  FK → sites
+plotter_name  VARCHAR(100) NOT NULL
+status        VARCHAR(20)  NOT NULL DEFAULT 'idle'
+                           -- idle | scanning | error | offline
+created_at    DATETIME
+updated_at    DATETIME
+```
+
+### plotter_sections 테이블 구조
+```
+id          BIGINT       PK (AUTO_INCREMENT)
+plotter_id  VARCHAR(36)  FK → plotters
+section_id  VARCHAR(36)  FK → sections
+priority    INT          NOT NULL DEFAULT 1
+                         -- 동일 Section 다수 플로터 담당 시 우선순위
+created_at  DATETIME
+
+UNIQUE KEY (plotter_id, section_id)
+```
+
+### alert_settings 초기값
+```
+expiry_warning:  30일
+expiry_critical: 7일
+stock_overstock: 105%
+stock_watch:     95%
+stock_warning:   70%
+stock_critical:  20%
+out_of_stock:    0 qty
+fps_low:         25fps
+ocr_accuracy_low: 80%
+```
+
+### skus 초기 데이터
+```
+sku-001: 아스피린 500mg / Aspirin 500mg
+sku-002: 타이레놀 500mg / Tylenol 500mg
+sku-003: 이부프로펜 200mg / Ibuprofen 200mg
+sku-004: 아목시실린 250mg / Amoxicillin 250mg
+sku-005: 오메프라졸 20mg / Omeprazole 20mg
+sku-006: 세티리진 10mg / Cetirizine 10mg
+```
+
+### capacity_settings 초기값
+```
+모든 SKU: standard_qty = 20 (sku-004, sku-005는 15)
+section_id = NULL (SKU 전체 기준)
+```
+
+---
+
+## MongoDB (aura DB)
+
+### 컬렉션 목록 (9개)
+```
+inventory_events  → 재고 변동 이력
+batches           → Section·SKU 단위 배치 현황 (FEFO)
+scan_sessions     → 스캔 세션
+scan_items        → 스캔 항목 (분석 서버 item_id 단위, ADR-020)
+alerts            → 알림
+scan_logs         → 스캔 실패 로그
+motion_logs       → 모션 감지 로그
+zone_access_events → Zone 접근 이벤트
+detection_metrics → AI 감지 메트릭 (TTL 30일)
+```
+
+### batches 도큐먼트 구조 (ADR-020 — slot_id 제거)
+```json
+{
+  "site_id": "site-001",
+  "zone_id": "zone-A",
+  "section_id": "sec-A1",
+  "sku_id": "sku-001",
+  "batches": [
+    {
+      "batch_id": "batch-001",
+      "expiry_date": "2026-06-01T00:00:00Z",
+      "qty": 5,
+      "registered_at": "...",
+      "source": "manual"
+    }
+  ],
+  "total_qty": 13,
+  "fefo_status": "compliant",
+  "last_updated_at": "..."
+}
+```
+UNIQUE key: `(site_id, section_id, sku_id)` — 한 섹션에 같은 SKU 의 배치 묶음 1개.
+
+### alerts 도큐먼트 구조
+```json
+{
+  "alert_id": "alert_xxx",
+  "site_id": "site-001",
+  "alert_type": "expiry_warning",
+  "status": "pending",
+  "target": {
+    "sku_id": "sku-001",
+    "section_id": "sec-A1",
+    "batch_id": "batch-001",
+    "days_remaining": 25
+  },
+  "message": "유통기한 25일 남음",
+  "created_at": "..."
+}
+```
+
+### Redis 상태 키
+```
+expiry_status:{site_id}:{sku_id}:{batch_id}
+  value: normal | expiry_warning | expiry_critical | expired
+
+stock_status:{site_id}:{sku_id}:{section_id}
+  value: normal | watch | warning | critical | out_of_stock | overstock
+```

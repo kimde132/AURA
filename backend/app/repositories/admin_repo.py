@@ -1,0 +1,291 @@
+"""관리자 도메인 Repository.
+
+MySQL users, zone_permissions, skus, capacity_settings, alert_settings CRUD.
+인증·권한 검사 로직은 service/deps에서 처리하며 여기서는 데이터 접근만 담당한다.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy import bindparam, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.repositories.interfaces.admin_repo_interface import AdminRepositoryInterface
+
+
+class AdminRepository(AdminRepositoryInterface):
+    def __init__(self, session: AsyncSession):
+        self.session = session
+
+    # ===== users =====
+
+    async def find_users(self, site_id: str) -> list[dict[str, Any]]:
+        result = await self.session.execute(
+            text("""
+                SELECT user_id, username, display_name, email, role, is_active,
+                       last_login_at, created_at
+                FROM users
+                WHERE site_id = :site_id
+                ORDER BY created_at DESC
+            """),
+            {"site_id": site_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
+    async def get_user_by_id(self, user_id: str) -> dict[str, Any] | None:
+        result = await self.session.execute(
+            text("""
+                SELECT user_id, site_id, username, display_name, email,
+                       password_hash, role, is_active, is_first_login,
+                       last_login_at, created_at
+                FROM users WHERE user_id = :user_id
+            """),
+            {"user_id": user_id},
+        )
+        row = result.mappings().first()
+        return dict(row) if row else None
+
+    async def get_user_by_username(self, username: str) -> dict[str, Any] | None:
+        result = await self.session.execute(
+            text("""
+                SELECT user_id, site_id, username, email, password_hash, role,
+                       is_active, is_first_login, last_login_at
+                FROM users WHERE username = :username
+            """),
+            {"username": username},
+        )
+        row = result.mappings().first()
+        return dict(row) if row else None
+
+    async def insert_user(self, user: dict[str, Any]) -> None:
+        await self.session.execute(
+            text("""
+                INSERT INTO users
+                  (user_id, site_id, username, email, password_hash, role,
+                   is_active, is_first_login, created_by)
+                VALUES
+                  (:user_id, :site_id, :username, :email, :password_hash, :role,
+                   :is_active, :is_first_login, :created_by)
+            """),
+            user,
+        )
+
+    async def update_user(self, user_id: str, fields: dict[str, Any]) -> int:
+        if not fields:
+            return 0
+        assignments = ", ".join(f"{k} = :{k}" for k in fields)
+        params = {**fields, "user_id": user_id}
+        result = await self.session.execute(
+            text(f"UPDATE users SET {assignments} WHERE user_id = :user_id"),
+            params,
+        )
+        return result.rowcount
+
+    async def update_user_password(
+        self, user_id: str, password_hash: str, is_first_login: bool
+    ) -> int:
+        result = await self.session.execute(
+            text("""
+                UPDATE users
+                SET password_hash = :password_hash, is_first_login = :is_first_login
+                WHERE user_id = :user_id
+            """),
+            {
+                "user_id": user_id,
+                "password_hash": password_hash,
+                "is_first_login": is_first_login,
+            },
+        )
+        return result.rowcount
+
+    async def update_last_login(self, user_id: str) -> None:
+        await self.session.execute(
+            text("UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE user_id = :user_id"),
+            {"user_id": user_id},
+        )
+
+    # ===== zone_permissions =====
+
+    async def find_zone_permissions_by_user_ids(
+        self, user_ids: list[str]
+    ) -> list[dict[str, Any]]:
+        if not user_ids:
+            return []
+        stmt = text("""
+            SELECT zp.user_id, zp.zone_id, z.zone_name
+            FROM zone_permissions zp
+            JOIN zones z ON z.zone_id = zp.zone_id
+            WHERE zp.user_id IN :user_ids
+        """).bindparams(bindparam("user_ids", expanding=True))
+        result = await self.session.execute(stmt, {"user_ids": list(user_ids)})
+        return [dict(r) for r in result.mappings().all()]
+
+    async def find_user_zone_permissions(self, user_id: str) -> list[dict[str, Any]]:
+        result = await self.session.execute(
+            text("""
+                SELECT zp.zone_id, z.zone_name
+                FROM zone_permissions zp
+                JOIN zones z ON z.zone_id = zp.zone_id
+                WHERE zp.user_id = :user_id
+            """),
+            {"user_id": user_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
+    async def insert_zone_permission(
+        self, user_id: str, zone_id: str, granted_by: str
+    ) -> None:
+        await self.session.execute(
+            text("""
+                INSERT IGNORE INTO zone_permissions (user_id, zone_id, granted_by)
+                VALUES (:user_id, :zone_id, :granted_by)
+            """),
+            {"user_id": user_id, "zone_id": zone_id, "granted_by": granted_by},
+        )
+
+    async def delete_zone_permission(self, user_id: str, zone_id: str) -> int:
+        result = await self.session.execute(
+            text("""
+                DELETE FROM zone_permissions
+                WHERE user_id = :user_id AND zone_id = :zone_id
+            """),
+            {"user_id": user_id, "zone_id": zone_id},
+        )
+        return result.rowcount
+
+    # ===== skus =====
+
+    async def find_skus(
+        self, site_id: str, keyword: str | None = None, skip: int = 0, limit: int = 20
+    ) -> list[dict[str, Any]]:
+        sql = """
+            SELECT sku_id, sku_code, sku_name, category, unit,
+                   width_mm, depth_mm, height_mm, safety_stock, is_active
+            FROM skus
+            WHERE site_id = :site_id
+        """
+        params: dict[str, Any] = {"site_id": site_id, "skip": skip, "limit": limit}
+        if keyword:
+            sql += " AND sku_name LIKE :kw"
+            params["kw"] = f"%{keyword}%"
+        sql += " ORDER BY created_at DESC LIMIT :limit OFFSET :skip"
+        result = await self.session.execute(text(sql), params)
+        return [dict(r) for r in result.mappings().all()]
+
+    async def count_skus(self, site_id: str, keyword: str | None = None) -> int:
+        sql = "SELECT COUNT(*) AS n FROM skus WHERE site_id = :site_id"
+        params: dict[str, Any] = {"site_id": site_id}
+        if keyword:
+            sql += " AND sku_name LIKE :kw"
+            params["kw"] = f"%{keyword}%"
+        result = await self.session.execute(text(sql), params)
+        row = result.mappings().first()
+        return int(row["n"]) if row else 0
+
+    async def insert_sku(self, sku: dict[str, Any]) -> None:
+        await self.session.execute(
+            text("""
+                INSERT INTO skus
+                  (sku_id, site_id, sku_code, sku_name, category, unit,
+                   width_mm, depth_mm, height_mm, safety_stock)
+                VALUES
+                  (:sku_id, :site_id, :sku_code, :sku_name, :category, :unit,
+                   :width_mm, :depth_mm, :height_mm, :safety_stock)
+            """),
+            sku,
+        )
+
+    async def update_sku(self, sku_id: str, fields: dict[str, Any]) -> int:
+        if not fields:
+            return 0
+        assignments = ", ".join(f"{k} = :{k}" for k in fields)
+        params = {**fields, "sku_id": sku_id}
+        result = await self.session.execute(
+            text(f"UPDATE skus SET {assignments} WHERE sku_id = :sku_id"),
+            params,
+        )
+        return result.rowcount
+
+    # ===== capacity_settings =====
+
+    async def find_capacity_settings(
+        self, site_id: str, sku_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        sql = """
+            SELECT cs.sku_id, s.sku_name, cs.section_id, cs.standard_qty, cs.updated_at
+            FROM capacity_settings cs
+            JOIN skus s ON s.sku_id = cs.sku_id
+            WHERE cs.site_id = :site_id
+        """
+        params: dict[str, Any] = {"site_id": site_id}
+        if sku_id:
+            sql += " AND cs.sku_id = :sku_id"
+            params["sku_id"] = sku_id
+        sql += " ORDER BY cs.updated_at DESC"
+        result = await self.session.execute(text(sql), params)
+        return [dict(r) for r in result.mappings().all()]
+
+    async def upsert_capacity(
+        self,
+        site_id: str,
+        sku_id: str,
+        section_id: str | None,
+        standard_qty: int,
+        updated_by: str,
+    ) -> None:
+        await self.session.execute(
+            text("""
+                INSERT INTO capacity_settings (site_id, sku_id, section_id, standard_qty, updated_by)
+                VALUES (:site_id, :sku_id, :section_id, :standard_qty, :updated_by)
+                ON DUPLICATE KEY UPDATE
+                    standard_qty = VALUES(standard_qty),
+                    updated_by = VALUES(updated_by)
+            """),
+            {
+                "site_id": site_id,
+                "sku_id": sku_id,
+                "section_id": section_id,
+                "standard_qty": standard_qty,
+                "updated_by": updated_by,
+            },
+        )
+
+    # ===== alert_settings =====
+
+    async def find_alert_settings(self, site_id: str) -> list[dict[str, Any]]:
+        result = await self.session.execute(
+            text("""
+                SELECT alert_type, threshold_value, threshold_unit, is_active
+                FROM alert_settings
+                WHERE site_id = :site_id
+                ORDER BY alert_type
+            """),
+            {"site_id": site_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
+    async def update_alert_setting(
+        self,
+        site_id: str,
+        alert_type: str,
+        threshold_value: int,
+        is_active: bool,
+        updated_by: str,
+    ) -> int:
+        result = await self.session.execute(
+            text("""
+                UPDATE alert_settings
+                SET threshold_value = :threshold_value,
+                    is_active = :is_active,
+                    updated_by = :updated_by
+                WHERE site_id = :site_id AND alert_type = :alert_type
+            """),
+            {
+                "site_id": site_id,
+                "alert_type": alert_type,
+                "threshold_value": threshold_value,
+                "is_active": is_active,
+                "updated_by": updated_by,
+            },
+        )
+        return result.rowcount

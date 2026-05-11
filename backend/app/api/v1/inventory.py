@@ -1,10 +1,239 @@
-"""재고 도메인 API 라우터."""
-from fastapi import APIRouter
+"""재고 API."""
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from motor.motor_asyncio import AsyncIOMotorDatabase
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.deps import (
+    get_current_user,
+    get_language,
+    get_mongo_db,
+    get_mysql_session,
+)
+from app.models.common import SuccessResponse
+from app.models.inventory import (
+    InboundCreateRequest,
+    ManualAdjustRequest,
+    RefillRequestCreateRequest,
+)
+from app.repositories.inventory_repo import InventoryRepository
+from app.services.inventory_service import InventoryService, OverstockValidationError
 
 router = APIRouter()
 
 
-@router.get("/")
-async def list_skus() -> dict:
-    # TODO: InventoryService와 연결하여 실제 목록 반환
-    return {"items": [], "total": 0}
+def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> InventoryService:
+    return InventoryService(InventoryRepository(db, session))
+
+
+@router.get("/stock", response_model=SuccessResponse)
+async def get_stock(
+    zone_id: str | None = None,
+    section_id: str | None = None,
+    search: str | None = None,
+    status: str | None = None,
+    sort_by: Literal["capacity_rate", "current_qty", "display_name"] = "capacity_rate",
+    order: Literal["asc", "desc"] = "asc",
+    page: int = 1,
+    limit: int = 20,
+    user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(db, session).get_stock(
+        site_id=user["site_id"], zone_id=zone_id, section_id=section_id,
+        search=search, status=status, sort_by=sort_by, order=order,
+        page=page, limit=limit, lang=lang,
+    )
+    return SuccessResponse(data=data)
+
+
+@router.get("/stock/{sku_id}/trend", response_model=SuccessResponse)
+async def get_stock_trend(
+    sku_id: str,
+    period: Literal["7d", "30d"] = "7d",
+    user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(db, session).get_stock_trend(
+            site_id=user["site_id"], sku_id=sku_id, period=period,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
+@router.get("/stock/{sku_id}", response_model=SuccessResponse)
+async def get_stock_by_sku(
+    sku_id: str,
+    user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(db, session).get_stock_by_sku(
+            site_id=user["site_id"], sku_id=sku_id, lang=lang,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
+@router.get("/batches", response_model=SuccessResponse)
+async def get_batches(
+    zone_id: str | None = None,
+    section_id: str | None = None,
+    sku_id: str | None = None,
+    user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(db, session).get_batches(
+        site_id=user["site_id"], zone_id=zone_id, section_id=section_id,
+        sku_id=sku_id,
+    )
+    return SuccessResponse(data=data)
+
+
+@router.get("/zones/{zone_id}/sections", response_model=SuccessResponse)
+async def get_zone_sections(
+    zone_id: str,
+    user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(db, session).get_zone_sections(
+        site_id=user["site_id"], zone_id=zone_id, lang=lang,
+    )
+    return SuccessResponse(data=data)
+
+
+@router.get("/zones/{zone_id}/sections/{section_id}", response_model=SuccessResponse)
+async def get_zone_section_detail(
+    zone_id: str,
+    section_id: str,
+    user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(db, session).get_zone_section_detail(
+            site_id=user["site_id"], zone_id=zone_id, section_id=section_id, lang=lang,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
+@router.get("/events", response_model=SuccessResponse)
+async def get_events(
+    sku_id: str | None = None,
+    zone_id: str | None = None,
+    section_id: str | None = None,
+    event_type: Literal["picking", "replenishment"] | None = None,
+    start_date: datetime | None = None,
+    end_date: datetime | None = None,
+    page: int = 1,
+    limit: int = 20,
+    user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(db, session).get_events(
+        site_id=user["site_id"], sku_id=sku_id, zone_id=zone_id,
+        section_id=section_id, event_type=event_type,
+        start_date=start_date, end_date=end_date,
+        page=page, limit=min(limit, 100),
+    )
+    return SuccessResponse(data=data)
+
+
+@router.post("/refill-requests", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+async def create_refill_requests(
+    req: RefillRequestCreateRequest,
+    user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(db, session).create_refill_requests(
+            site_id=user["site_id"],
+            sku_ids=req.sku_ids,
+            requested_qty=req.requested_qty,
+            reason=req.reason,
+            requested_by=user["sub"],
+        )
+    except OverstockValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
+@router.get("/refill-requests", response_model=SuccessResponse)
+async def list_refill_requests(
+    status_filter: str | None = Query(None, alias="status"),
+    page: int = 1,
+    limit: int = 20,
+    user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    statuses = [s.strip() for s in status_filter.split(",")] if status_filter else None
+    data = await _service(db, session).list_refill_requests(
+        site_id=user["site_id"],
+        statuses=statuses,
+        page=page,
+        limit=min(limit, 100),
+        lang=lang,
+    )
+    return SuccessResponse(data=data)
+
+
+@router.post("/manual", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+async def manual_adjust(
+    req: ManualAdjustRequest,
+    user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(db, session).manual_adjust(
+            site_id=user["site_id"],
+            sku_id=req.sku_id, section_id=req.section_id,
+            adjusted_qty=req.adjusted_qty, reason=req.reason,
+            adjusted_by=user["sub"],
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
+@router.post("/inbound", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+async def register_inbound(
+    req: InboundCreateRequest,
+    user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(db, session).register_inbound(
+            site_id=user["site_id"],
+            sku_id=req.sku_id, section_id=req.section_id,
+            expiry_date=req.expiry_date, qty=req.qty,
+            registered_by=user["sub"],
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    return SuccessResponse(data=data)

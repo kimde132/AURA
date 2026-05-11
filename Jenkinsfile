@@ -27,8 +27,14 @@ pipeline {
             }
             steps {
                 sh '''
-                    cp -r ${WORKSPACE}/frontend/* /home/ubuntu/app/frontend/
-                    docker compose -f ${WORKSPACE}/docker-compose.yml restart nginx
+                    docker build \
+                      --build-arg VITE_USE_MOCK=false \
+                      --build-arg VITE_API_BASE_URL=https://k14s302.p.ssafy.io/api/v1 \
+                      --build-arg VITE_SOCKET_URL=https://k14s302.p.ssafy.io \
+                      -t aura-frontend \
+                      ${WORKSPACE}/frontend
+
+                    docker compose -f ${WORKSPACE}/docker-compose.yml up -d --build nginx
                 '''
             }
         }
@@ -38,16 +44,21 @@ pipeline {
                 anyOf {
                     changeset "infra/**"
                     changeset "docker-compose.yml"
+                    triggeredBy 'UserIdCause'
                 }
             }
             steps {
                 sh '''
                     mkdir -p /home/ubuntu/app/mosquitto
                     mkdir -p /home/ubuntu/app/nginx
+                    mkdir -p /home/ubuntu/app/prometheus
+                    mkdir -p /home/ubuntu/app/grafana/provisioning
                     cp ${WORKSPACE}/infra/mosquitto/mosquitto.conf /home/ubuntu/app/mosquitto/mosquitto.conf
                     cp ${WORKSPACE}/infra/nginx/default.conf /home/ubuntu/app/nginx/default.conf
-                    docker compose -f ${WORKSPACE}/docker-compose.yml up -d --force-recreate nginx mosquitto
-        '''
+                    cp ${WORKSPACE}/infra/prometheus/prometheus.yml /home/ubuntu/app/prometheus/prometheus.yml
+                    cp -r ${WORKSPACE}/infra/grafana/provisioning/. /home/ubuntu/app/grafana/provisioning/
+                    docker compose -f ${WORKSPACE}/docker-compose.yml up -d --no-recreate
+                '''
             }
         }
     }

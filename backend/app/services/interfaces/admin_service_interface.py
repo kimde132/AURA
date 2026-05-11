@@ -1,0 +1,72 @@
+"""관리자 서비스 인터페이스."""
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from typing import Any
+
+
+class AdminServiceInterface(ABC):
+    # ===== users =====
+
+    @abstractmethod
+    async def list_users(self, site_id: str) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def create_user(
+        self,
+        username: str,
+        email: str,
+        role: str,
+        site_id: str,
+        created_by: str,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def update_user(self, user_id: str, fields: dict[str, Any]) -> None: ...
+
+    @abstractmethod
+    async def reset_password(self, user_id: str) -> dict[str, Any]: ...
+
+    # ===== zone_permissions =====
+
+    @abstractmethod
+    async def get_user_permissions(self, user_id: str) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def grant_zone_permissions(
+        self, user_id: str, zone_ids: list[str], granted_by: str
+    ) -> None: ...
+
+    @abstractmethod
+    async def revoke_zone_permission(self, user_id: str, zone_id: str) -> None: ...
+
+    # ===== skus =====
+
+    @abstractmethod
+    async def list_skus(
+        self,
+        site_id: str,
+        keyword: str | None = None,
+        page: int = 1,
+        limit: int = 20,
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def create_sku(self, site_id: str, sku_data: dict[str, Any]) -> dict[str, Any]: ...
+
+    # ===== capacity_settings =====
+
+    @abstractmethod
+    async def list_capacity_settings(
+        self, site_id: str, sku_id: str | None = None
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def update_capacity(
+        self,
+        site_id: str,
+        sku_id: str,
+        section_id: str | None,
+        standard_qty: int,
+        updated_by: str,
+    ) -> None: ...
