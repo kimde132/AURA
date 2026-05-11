@@ -23,9 +23,12 @@ def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> AlertsService:
 
 @router.get("", response_model=SuccessResponse)
 async def list_alerts(
-    status: Literal["unread", "read", "dismissed"] | None = None,
+    status: Literal["pending", "in_process", "completed", "cancelled"] | None = None,
     alert_type: str | None = None,
     severity: Literal["info", "warning", "critical"] | None = None,
+    sku_id: str | None = None,
+    section_id: str | None = None,
+    zone_id: str | None = None,
     page: int = 1,
     limit: int = 20,
     user: dict = Depends(get_current_user),
@@ -34,7 +37,8 @@ async def list_alerts(
 ):
     data = await _service(db, session).get_alerts(
         site_id=user["site_id"], status=status, alert_type=alert_type,
-        severity=severity, page=page, limit=limit,
+        severity=severity, sku_id=sku_id, section_id=section_id, zone_id=zone_id,
+        page=page, limit=limit,
     )
     return SuccessResponse(data=data)
 
