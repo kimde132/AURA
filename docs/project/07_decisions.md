@@ -24,6 +24,9 @@
 | 018 | Inventory API 명명 및 응답 정책 | display_name, standard_qty, stock_status 6단계, section/zone denormalize |
 | 019 | Alerts status 4단계 및 필드 정책 | pending/in_process/completed/cancelled, severity/title insert, target denormalize |
 | 020 | slot 개념 제거 및 section 단위 재고 관리 | slots 테이블 제거, section이 재고 최소 단위, item_id 도입 |
+| 021 | Section Capacity/Status 집계 정책 | worst-case 승격, 합산 기준 capacity_rate, overstock 제외 |
+| 022 | MQTT Real 연동 구조 | paho+Future 브리지, T_ID 매칭, 타임아웃 504 |
+| 023 | Frontend 빌드 구조 전환 | multi-stage Dockerfile, Jenkins docker build, nginx 서비스명 유지 |
 
 ## 핵심 정책 결정
 
@@ -112,6 +115,16 @@ fefo_compliant 필드: 피킹 시 동적 판정
 재진입 시: 즉시 스캔 중단 → HOME 복귀 → 타이머 리셋
 스캔보다 사람 작업 우선 (병목 방지)
 타임아웃 중간 스캔 (30초+): Post-MVP
+```
+
+### Section Capacity/Status 정책
+```
+total_qty:     section 내 모든 SKU current_qty 합산
+standard_qty:  section 내 모든 SKU standard_qty 합산
+capacity_rate: total_qty / standard_qty  (standard_qty == 0 이면 0.0)
+stock_status:  section 내 SKU 중 worst-case 승격
+  심각도 순위: out_of_stock(0) > critical(1) > warning(2) > watch(3) > normal(4)
+  overstock는 위험 승격 대상 제외 (normal과 동급 취급)
 ```
 
 ### 재고 적재 정책 (2026-05-11 확정)

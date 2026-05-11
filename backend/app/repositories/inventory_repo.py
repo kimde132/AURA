@@ -377,6 +377,44 @@ class InventoryRepository(InventoryRepositoryInterface):
             "status": {"$in": ["pending", "in_process"]},
         })
 
+    # ===== MongoDB: trend =====
+
+    async def get_sku_qty_before_date(
+        self, site_id: str, sku_id: str, before_date: datetime
+    ) -> int | None:
+        doc = await self.db.inventory_events.find_one(
+            {"site_id": site_id, "sku_id": sku_id, "created_at": {"$lt": before_date}},
+            sort=[("created_at", -1)],
+        )
+        return int(doc["after_qty"]) if doc else None
+
+    async def aggregate_sku_daily_trend(
+        self,
+        site_id: str,
+        sku_id: str,
+        start_date: datetime,
+        end_date: datetime,
+    ) -> list[dict[str, Any]]:
+        pipeline: list[dict[str, Any]] = [
+            {"$match": {
+                "site_id": site_id,
+                "sku_id": sku_id,
+                "created_at": {"$gte": start_date, "$lte": end_date},
+            }},
+            {"$group": {
+                "_id": {"$dateToString": {"format": "%Y-%m-%d", "date": "$created_at"}},
+                "inbound_qty": {"$sum": {"$cond": [
+                    {"$eq": ["$event_type", "replenishment"]}, "$delta_qty", 0
+                ]}},
+                "outbound_qty": {"$sum": {"$cond": [
+                    {"$eq": ["$event_type", "picking"]}, {"$abs": "$delta_qty"}, 0
+                ]}},
+                "last_after_qty": {"$last": "$after_qty"},
+            }},
+            {"$sort": {"_id": 1}},
+        ]
+        return await self.db.inventory_events.aggregate(pipeline).to_list(length=None)
+
     # ===== Scheduler 전용 =====
 
     async def find_all_batch_documents(self, site_id: str) -> list[dict[str, Any]]:
@@ -422,6 +460,66 @@ class InventoryRepository(InventoryRepositoryInterface):
             {"site_id": site_id},
         )
         return [dict(r) for r in result.mappings().all()]
+
+    # ===== MySQL: refill_requests =====
+
+    async def insert_refill_requests(self, rows: list[dict[str, Any]]) -> None:
+        await self.session.execute(
+            text("""
+                INSERT INTO refill_requests
+                  (request_id, site_id, sku_id, requested_qty, reason,
+                   status, requested_by, requested_at)
+                VALUES
+                  (:request_id, :site_id, :sku_id, :requested_qty, :reason,
+                   :status, :requested_by, :requested_at)
+            """),
+            rows,
+        )
+        await self.session.commit()
+
+    async def find_refill_requests(
+        self,
+        site_id: str,
+        statuses: list[str] | None = None,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> list[dict[str, Any]]:
+        base_sql = """
+            SELECT rr.request_id, rr.sku_id,
+                   s.sku_name, s.sku_name_en,
+                   rr.requested_qty, rr.reason,
+                   rr.status, rr.requested_by, rr.requested_at,
+                   rr.handled_by, rr.handled_at
+            FROM refill_requests rr
+            JOIN skus s ON s.sku_id = rr.sku_id
+            WHERE rr.site_id = :site_id
+        """
+        params: dict[str, Any] = {"site_id": site_id, "skip": skip, "limit": limit}
+        if statuses:
+            stmt = text(base_sql + " AND rr.status IN :statuses ORDER BY rr.requested_at DESC LIMIT :limit OFFSET :skip").bindparams(
+                bindparam("statuses", expanding=True)
+            )
+            params["statuses"] = statuses
+        else:
+            stmt = text(base_sql + " ORDER BY rr.requested_at DESC LIMIT :limit OFFSET :skip")
+        result = await self.session.execute(stmt, params)
+        return [dict(r) for r in result.mappings().all()]
+
+    async def count_refill_requests(
+        self,
+        site_id: str,
+        statuses: list[str] | None = None,
+    ) -> int:
+        params: dict[str, Any] = {"site_id": site_id}
+        if statuses:
+            stmt = text(
+                "SELECT COUNT(*) FROM refill_requests WHERE site_id = :site_id AND status IN :statuses"
+            ).bindparams(bindparam("statuses", expanding=True))
+            params["statuses"] = statuses
+        else:
+            stmt = text("SELECT COUNT(*) FROM refill_requests WHERE site_id = :site_id")
+        result = await self.session.execute(stmt, params)
+        return result.scalar() or 0
 
     # ===== helpers =====
 
