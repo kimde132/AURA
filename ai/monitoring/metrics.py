@@ -8,12 +8,7 @@ from prometheus_client import Counter, Gauge, Histogram, start_http_server
 _metrics_server_started = False
 _metrics_server_lock = Lock()
 
-
-ai_fps = Gauge(
-    "ai_fps",
-    "Deprecated. Do not use for FPS dashboards; use rate(processed_frames_total[1m]) instead.",
-)
-
+# Runtime metrics.
 ai_frame_process_seconds = Histogram(
     "ai_frame_process_seconds",
     "Total AI frame processing latency in seconds.",
@@ -114,11 +109,6 @@ candidate_filtered_count = Gauge(
     "Number of MediaPipe section candidates after duration/hit and final score filtering.",
 )
 
-candidate_final_count = Gauge(
-    "candidate_final_count",
-    "Number of final MediaPipe section candidates after score gap and max candidate limits.",
-)
-
 pose_candidate_section_count = Gauge(
     "pose_candidate_section_count",
     "Number of MediaPipe pose candidate sections before VLM merge.",
@@ -149,16 +139,12 @@ overlap_area_fallback_used = Gauge(
     "Whether scan_overlap_area fell back because no overlap sections were available. 1 means fallback used.",
 )
 
-top_section_score = Gauge(
-    "top_section_score",
-    "Deprecated compatibility gauge. Mirrors final_top_section_score at session completion.",
-)
-
 current_top_section_frame_score = Gauge(
     "current_top_section_frame_score",
     "Highest raw MediaPipe section score for the current frame/update.",
 )
 
+# Final metrics.
 final_top_section_score = Gauge(
     "final_top_section_score",
     "Highest final MediaPipe candidate section average score at session completion.",
@@ -194,6 +180,21 @@ vlm_queue_size = Gauge(
     "Current number of pending VLM analysis tasks.",
 )
 
+pending_vlm_tasks = Gauge(
+    "pending_vlm_tasks",
+    "Current number of queued or in-progress VLM analysis tasks.",
+)
+
+pending_event_count = Gauge(
+    "pending_event_count",
+    "Current number of events waiting for VLM finalization.",
+)
+
+finalized_event_count = Counter(
+    "finalized_event_count",
+    "Total number of finalized event JSON results saved.",
+)
+
 ai_pipeline_error_total = Counter(
     "ai_pipeline_error_total",
     "Total number of AI pipeline errors.",
@@ -212,11 +213,9 @@ def start_metrics_server(port: int = 9101) -> None:
 
 
 __all__ = [
-    "ai_fps",
     "ai_frame_process_seconds",
     "ai_pipeline_error_total",
     "candidate_filtered_count",
-    "candidate_final_count",
     "candidate_raw_count",
     "candidate_score_gap",
     "candidate_score_gap_cut_applied",
@@ -227,6 +226,9 @@ __all__ = [
     "overlap_area_fallback_used",
     "overlap_area_strategy_used",
     "overlap_candidate_section_count",
+    "finalized_event_count",
+    "pending_event_count",
+    "pending_vlm_tasks",
     "person_detected_total",
     "person_not_detected_total",
     "pose_candidate_section_count",
@@ -239,7 +241,6 @@ __all__ = [
     "start_metrics_server",
     "target_pose_fps",
     "target_yolo_fps",
-    "top_section_score",
     "vlm_candidate_section_count",
     "vlm_error_total",
     "vlm_queue_size",

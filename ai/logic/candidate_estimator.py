@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from logic.section_score_tracker import SectionScoreTracker
-from models.schemas import CandidateCell
 
 
 class CandidateEstimator:
@@ -36,6 +35,3 @@ class CandidateEstimator:
         self.tracker.reset()
         self.session_active = False
         self.session_started_at = None
-
-    def estimate(self, pose_result: dict) -> list[CandidateCell]:
-        return []

@@ -106,6 +106,7 @@ def main() -> None:
             log(f"Using camera input: index {args.camera_index}")
             log(f"Input properties: width={input_source.width}, height={input_source.height}, fps={input_source.fps:.2f}")
 
+        source_video_path, video_name = input_identity(args.source, args.video_path)
         base_dir = str(Path(__file__).resolve().parent)
         run_dir = create_run_dir(base_dir, args.source, args.video_path)
         config_path = write_run_config(
@@ -120,7 +121,11 @@ def main() -> None:
         prediction_logger = PredictionLogger(run_dir)
         log(f"Prediction log saved: {prediction_logger.path}")
 
-        pipeline = AIPipeline(run_dir=str(run_dir))
+        pipeline = AIPipeline(
+            run_dir=str(run_dir),
+            video_name=video_name,
+            source_video_path=source_video_path,
+        )
         frame_idx = 0
         if args.source == "video" and args.video_mode == "realtime-skip":
             if input_source.fps <= 0:
@@ -205,6 +210,8 @@ def main() -> None:
             )
     finally:
         if pipeline is not None:
+            if args.source == "video":
+                pipeline.wait_for_pending_vlm_tasks(timeout=300)
             pipeline.close()
         if prediction_logger is not None:
             prediction_logger.close()
@@ -221,6 +228,12 @@ def wait_for_fps_limit(fps_limit: float | None, frame_started_at: float) -> None
     remaining = frame_interval - elapsed
     if remaining > 0:
         time.sleep(remaining)
+
+
+def input_identity(source: str, video_path: str | None) -> tuple[str, str]:
+    if source == "video" and video_path:
+        return video_path, Path(video_path).name
+    return "camera", "camera"
 
 
 def wait_for_video_clock(frame_idx: int, video_start_wall_time: float, video_fps: float) -> None:

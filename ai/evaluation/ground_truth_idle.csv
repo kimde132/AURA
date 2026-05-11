@@ -1,4 +1,4 @@
-scenario,video_path,start_sec,end_sec,event_type,expected_section,expected_candidate_sections,expected_fallback,note
+scenario,video_path,start_sec,end_sec,event_type,expected_section,expected_candidate_sections,expected_fallback,note,legacy_status
 idle,./test_videos/idle.mp4,0.00,5.00,NO_EVENT,NONE,[],false,Empty or idle scene.
 idle,./test_videos/idle.mp4,5.00,10.00,NO_EVENT,NONE,[],false,No person detection expected.
 idle,./test_videos/idle.mp4,10.00,15.00,NO_EVENT,NONE,[],false,No section or VLM result expected.

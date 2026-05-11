@@ -19,7 +19,6 @@ from models.schemas import Detection
 from monitoring.metrics import (
     ai_frame_process_seconds,
     candidate_filtered_count,
-    candidate_final_count,
     candidate_raw_count,
     candidate_score_gap,
     candidate_score_gap_cut_applied,
@@ -27,9 +26,12 @@ from monitoring.metrics import (
     current_top_section_frame_score,
     final_candidate_section_count,
     final_top_section_score,
+    finalized_event_count,
     overlap_area_fallback_used,
     overlap_area_strategy_used,
     overlap_candidate_section_count,
+    pending_event_count,
+    pending_vlm_tasks,
     person_detected_total,
     person_not_detected_total,
     pose_candidate_section_count,
@@ -41,7 +43,6 @@ from monitoring.metrics import (
     roi_person_present,
     target_pose_fps as target_pose_fps_metric,
     target_yolo_fps as target_yolo_fps_metric,
-    top_section_score,
     vlm_candidate_section_count,
     yolo_active_inference_total,
     yolo_active_mode,
@@ -53,7 +54,7 @@ from monitoring.metrics import (
 from tools.vlm import setup_model
 from utils.logger import log
 from utils.video_recorder import VideoRecorder
-from utils.vlm_task import run_vlm_analysis
+from utils.vlm_task import get_pending_vlm_task_count, run_vlm_analysis, vlm_queue
 from utils.vlm_result import normalize_section_list
 import os
 import threading
@@ -63,7 +64,13 @@ class AIPipeline:
     DEFAULT_RECORDER_FPS = 5
     PENDING_EVENT_TIMEOUT_SECONDS = 120
 
-    def __init__(self, run_dir: str | None = None) -> None:
+    def __init__(
+        self,
+        run_dir: str | None = None,
+        *,
+        video_name: str = "camera",
+        source_video_path: str = "camera",
+    ) -> None:
         self.person_detector = PersonDetector()
         self.pose_estimator = PoseEstimator()
         self.roi_checker = ROIChecker()
@@ -105,6 +112,9 @@ class AIPipeline:
         self.pending_events: dict[str, dict] = {}
         self.pending_events_lock = threading.Lock()
         self.last_person_bbox_in_roi = None
+        self.video_name = video_name or "camera"
+        self.source_video_path = source_video_path or self.video_name
+        self.event_index_counter = 0
 
     @staticmethod
     def _duration_to_fps(duration: float) -> float:
@@ -237,6 +247,7 @@ class AIPipeline:
                 "created_at": now,
                 "status": "pending_vlm",
             }
+            pending_event_count.set(len(self.pending_events))
 
     def _cleanup_pending_events(self, now: float) -> None:
         expired_event_ids = []
@@ -246,6 +257,7 @@ class AIPipeline:
                 if age >= self.PENDING_EVENT_TIMEOUT_SECONDS:
                     expired_event_ids.append(event_id)
             expired_events = [self.pending_events.pop(event_id) for event_id in expired_event_ids]
+            pending_event_count.set(len(self.pending_events))
 
         for pending in expired_events:
             self._finalize_pending_event(
@@ -257,6 +269,7 @@ class AIPipeline:
     def _handle_vlm_complete(self, event_id: str, merge_result: dict) -> None:
         with self.pending_events_lock:
             pending = self.pending_events.pop(event_id, None)
+            pending_event_count.set(len(self.pending_events))
 
         if pending is None:
             log(f"[VLM] Completed event ignored because pending event was not found: {event_id}")
@@ -324,7 +337,43 @@ class AIPipeline:
             final_event["vlm_fallback_reason"] = fallback_reason
 
         self._save_final_event_result(final_event)
+        finalized_event_count.inc()
         log(f"[VLM] Finalized event={pending['event_id']} sections={self._format_candidate_ids(final_candidate_sections)}")
+
+    def pending_event_size(self) -> int:
+        with self.pending_events_lock:
+            return len(self.pending_events)
+
+    def wait_for_pending_vlm_tasks(self, timeout: float = 300.0, poll_interval: float = 1.0) -> bool:
+        deadline = time.monotonic() + timeout
+        log("[VLM] Waiting for pending VLM tasks before shutdown...")
+
+        while True:
+            pending_tasks = get_pending_vlm_task_count()
+            queued_tasks = vlm_queue.qsize()
+            pending_events = self.pending_event_size()
+            pending_vlm_tasks.set(pending_tasks)
+            pending_event_count.set(pending_events)
+
+            if pending_tasks == 0 and pending_events == 0:
+                log("[VLM] Pending VLM tasks drained. Final event results are saved.")
+                return True
+
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                log(
+                    "[VLM] Timeout while waiting for pending VLM tasks. "
+                    f"remaining_queue={queued_tasks}, pending_tasks={pending_tasks}, "
+                    f"pending_events={pending_events}"
+                )
+                return False
+
+            log(
+                "[VLM] Drain status: "
+                f"remaining_queue={queued_tasks}, pending_tasks={pending_tasks}, "
+                f"pending_events={pending_events}, timeout_remaining={remaining:.1f}s"
+            )
+            time.sleep(poll_interval if remaining > poll_interval else remaining)
 
     def _save_final_event_result(self, event_info: dict) -> None:
         os.makedirs(self.results_dir, exist_ok=True)
@@ -338,13 +387,11 @@ class AIPipeline:
         stats = getattr(self.candidate_estimator, "last_finish_stats", {}) or {}
         candidate_raw_count.set(int(stats.get("raw_count", len(candidates))))
         candidate_filtered_count.set(int(stats.get("filtered_count", len(candidates))))
-        candidate_final_count.set(len(candidates))
         candidate_score_gap_cut_applied.set(int(stats.get("score_gap_cut_applied", 0)) if candidates else 0)
         candidate_section_count.set(len(candidates))
         final_candidate_section_count.set(len(candidates))
 
         if not candidates:
-            top_section_score.set(0)
             final_top_section_score.set(0)
             candidate_score_gap.set(0)
             return
@@ -355,12 +402,10 @@ class AIPipeline:
             reverse=True,
         )
         if not scores:
-            top_section_score.set(0)
             final_top_section_score.set(0)
             candidate_score_gap.set(0)
             return
 
-        top_section_score.set(scores[0])
         final_top_section_score.set(scores[0])
 
         if len(scores) >= 2:
@@ -387,33 +432,6 @@ class AIPipeline:
 
     def _draw_state_panel(self, frame, dwell_time: float, overlap_ratio: float) -> None:
         return
-        cv2.putText(
-            frame,
-            f"ROI State: {self.roi_state.upper()}",
-            (20, 30),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.8,
-            (255, 255, 255),
-            2,
-        )
-        cv2.putText(
-            frame,
-            f"Dwell Time: {dwell_time:.2f}s",
-            (20, 60),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.8,
-            (255, 255, 255),
-            2,
-        )
-        cv2.putText(
-            frame,
-            f"Overlap Ratio: {overlap_ratio:.2f}",
-            (20, 90),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.8,
-            (255, 255, 255),
-            2,
-        )
 
     def _draw_detection(
         self,
@@ -634,7 +652,9 @@ class AIPipeline:
             candidate_sections = self.candidate_estimator.finish_session()
             self.motion_trigger.reset()
             event_id = self._new_event_id()
+            self.event_index_counter += 1
             event_info["event_id"] = event_id
+            event_info["event_index"] = self.event_index_counter
             pose_candidate_dicts = (
                 candidate_sections if event_info["approach_confirmed"] else []
             )
@@ -660,6 +680,8 @@ class AIPipeline:
             overlap_candidate_section_count.set(len(overlap_sections))
             overlap_area_strategy_used.set(0)
             overlap_area_fallback_used.set(0)
+            event_info["video_name"] = self.video_name
+            event_info["source_video_path"] = self.source_video_path
             if vlm_video_path:
                 self._store_pending_event(
                     event_id=event_id,
@@ -678,6 +700,12 @@ class AIPipeline:
                     pose_candidates=pose_candidate_sections,
                     all_sections=self._all_section_labels(),
                     overlap_sections=overlap_sections,
+                    event_metadata={
+                        "event_id": event_id,
+                        "event_index": event_info["event_index"],
+                        "video_name": self.video_name,
+                        "source_video_path": self.source_video_path,
+                    },
                     event_id=event_id,
                     on_complete=self._handle_vlm_complete,
                 )

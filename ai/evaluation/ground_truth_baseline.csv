@@ -1,0 +1,9 @@
+video_name,event_index,start_time,end_time,true_sections,true_action,notes
+01_baseline.mp4,1,00:18,00:24,S-1,pickup,00:20
+01_baseline.mp4,2,00:33,00:41,S-2,restock,00:37
+01_baseline.mp4,3,00:53,01:00,S-4,pickup,00:56
+01_baseline.mp4,4,01:16,01:25,S-3,restock,01:19
+01_baseline.mp4,5,01:32,01:40,S-1,pickup,01:35
+01_baseline.mp4,6,01:56,02:04,S-1,restock,02:01
+01_baseline.mp4,7,02:21,02:28,S-2,pickup,02:24
+01_baseline.mp4,8,02:37,02:41,S-1,restock,02:39

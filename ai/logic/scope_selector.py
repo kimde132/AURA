@@ -1,4 +1,8 @@
 # logic/scope_selector.py
+#
+# Deprecated runtime-unused module:
+# Kept as a compatibility placeholder for the old ScopeSelector flow.
+# TODO(deprecated): remove with TOP_N_CANDIDATES when the old scope path is deleted.
 
 from config.thresholds import TOP_N_CANDIDATES
 from models.schemas import CandidateCell

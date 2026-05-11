@@ -1,4 +1,4 @@
-scenario,video_path,start_sec,end_sec,event_type,expected_section,expected_candidate_sections,expected_fallback,note
+scenario,video_path,start_sec,end_sec,event_type,expected_section,expected_candidate_sections,expected_fallback,note,legacy_status
 fast_motion,./test_videos/fast_motion.mp4,0.00,1.50,ENTER,NONE,[],false,Fast entry into ROI.
 fast_motion,./test_videos/fast_motion.mp4,1.50,3.00,APPROACH_CONFIRMED,Sec 1,"[""Sec 1"",""Sec 2""]",false,Short and fast reach motion.
 fast_motion,./test_videos/fast_motion.mp4,3.00,4.50,EXIT,Sec 1,"[""Sec 1"",""Sec 2""]",false,Fast exit from ROI.

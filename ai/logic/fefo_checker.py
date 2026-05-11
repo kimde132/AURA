@@ -1,4 +1,7 @@
 # logic/fefo_checker.py
+#
+# Runtime unused / future domain placeholder:
+# The current AI pipeline does not import FEFO checks.
 
 from datetime import date
 

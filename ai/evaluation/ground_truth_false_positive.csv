@@ -1,4 +1,4 @@
-scenario,video_path,start_sec,end_sec,event_type,expected_section,expected_candidate_sections,expected_fallback,note
+scenario,video_path,start_sec,end_sec,event_type,expected_section,expected_candidate_sections,expected_fallback,note,legacy_status
 false_positive,./test_videos/false_positive.mp4,0.00,4.00,NO_EVENT,NONE,[],false,Background movement should not trigger person interaction.
 false_positive,./test_videos/false_positive.mp4,4.00,8.00,NO_EVENT,NONE,[],false,Object movement near shelf should not become a candidate section.
 false_positive,./test_videos/false_positive.mp4,8.00,10.00,NO_EVENT,NONE,[],false,No VLM call expected.

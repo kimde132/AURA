@@ -6,6 +6,7 @@ import threading
 import time
 
 from monitoring.metrics import (
+    pending_vlm_tasks,
     vlm_error_total,
     vlm_queue_size,
     vlm_request_seconds,
@@ -24,17 +25,24 @@ vlm_queue = queue.Queue()
 worker_thread = None
 
 
+def get_pending_vlm_task_count() -> int:
+    with vlm_queue.mutex:
+        return int(vlm_queue.unfinished_tasks)
+
+
 def vlm_worker(vlm_model, vlm_processor, result_dir):
     print("[VLM] Worker thread started. Waiting for tasks...")
     while True:
         callback = None
         event_id = None
+        event_metadata = {}
         video_path = None
         pose_candidates = []
         all_sections = []
         try:
             task_data = vlm_queue.get()
             vlm_queue_size.set(vlm_queue.qsize())
+            pending_vlm_tasks.set(get_pending_vlm_task_count())
             if task_data is None:
                 break
 
@@ -45,6 +53,7 @@ def vlm_worker(vlm_model, vlm_processor, result_dir):
                 all_sections,
                 overlap_sections,
                 event_id,
+                event_metadata,
                 callback,
             ) = _parse_task_data(task_data)
             print(f"\n[VLM] Processing task from queue: Person #{person_id}...")
@@ -56,6 +65,7 @@ def vlm_worker(vlm_model, vlm_processor, result_dir):
                 pose_candidates=pose_candidates,
                 all_sections=all_sections,
                 overlap_sections=overlap_sections,
+                event_metadata=event_metadata,
             )
             print(f"[VLM] Task complete: {os.path.splitext(os.path.basename(video_path))[0]}")
             try:
@@ -75,6 +85,7 @@ def vlm_worker(vlm_model, vlm_processor, result_dir):
                     video_base_name,
                     pose_candidates=pose_candidates,
                     all_sections=all_sections,
+                    event_metadata=event_metadata,
                     fallback_reason=str(e),
                 )
                 if callback is not None:
@@ -91,6 +102,7 @@ def vlm_worker(vlm_model, vlm_processor, result_dir):
 
             vlm_queue.task_done()
             vlm_queue_size.set(vlm_queue.qsize())
+            pending_vlm_tasks.set(get_pending_vlm_task_count())
 
 
 def run_vlm_analysis(
@@ -102,6 +114,7 @@ def run_vlm_analysis(
     pose_candidates=None,
     all_sections=None,
     overlap_sections=None,
+    event_metadata=None,
     event_id=None,
     on_complete=None,
 ):
@@ -122,11 +135,13 @@ def run_vlm_analysis(
             "pose_candidates": normalize_section_list(pose_candidates, all_sections),
             "all_sections": normalize_section_list(all_sections),
             "overlap_sections": normalize_section_list(overlap_sections, all_sections),
+            "event_metadata": event_metadata or {},
             "event_id": event_id,
             "on_complete": on_complete,
         }
     )
     vlm_queue_size.set(vlm_queue.qsize())
+    pending_vlm_tasks.set(get_pending_vlm_task_count())
     print(f"[VLM] Task added to queue for Person #{person_id}. Current queue size: {vlm_queue.qsize()}")
 
 
@@ -154,6 +169,7 @@ def run_vlm_analysis_sync(
             pose_candidates=pose_candidates,
             all_sections=all_sections,
             overlap_sections=overlap_sections,
+            event_metadata=None,
         )
         vlm_success_total.inc()
         return merge_payload
@@ -180,15 +196,16 @@ def _parse_task_data(task_data):
             normalize_section_list(all_sections),
             normalize_section_list(task_data.get("overlap_sections"), all_sections),
             task_data.get("event_id"),
+            dict(task_data.get("event_metadata") or {}),
             task_data.get("on_complete"),
         )
 
     if len(task_data) == 2:
         video_path, person_id = task_data
-        return video_path, person_id, [], [], [], None, None
+        return video_path, person_id, [], [], [], None, {}, None
 
     video_path, person_id, pose_candidates, all_sections, overlap_sections = task_data
-    return video_path, person_id, pose_candidates or [], all_sections or [], overlap_sections or [], None, None
+    return video_path, person_id, pose_candidates or [], all_sections or [], overlap_sections or [], None, {}, None
 
 
 def _analyze_and_merge(
@@ -199,6 +216,7 @@ def _analyze_and_merge(
     pose_candidates,
     all_sections,
     overlap_sections,
+    event_metadata=None,
 ):
     os.makedirs(result_dir, exist_ok=True)
     video_base_name = os.path.splitext(os.path.basename(video_path))[0]
@@ -253,6 +271,7 @@ def _analyze_and_merge(
         vlm_result=vlm_result,
         final_candidates=final_candidates,
         overlap_sections=overlap_sections,
+        event_metadata=event_metadata,
         fallback_used=fallback_used,
         fallback_reason=fallback_reason,
     )
@@ -265,12 +284,15 @@ def _save_merge_result(
     vlm_result,
     final_candidates,
     overlap_sections=None,
+    event_metadata=None,
     fallback_used=False,
     fallback_reason="",
 ):
     os.makedirs(result_dir, exist_ok=True)
     overlap_sections = normalize_section_list(overlap_sections)
+    event_metadata = dict(event_metadata or {})
     payload = {
+        **event_metadata,
         "pose_candidate_sections": normalize_section_list(pose_candidates),
         "vlm_candidate_sections": normalize_section_list(vlm_result["candidate_sections"]),
         "overlap_sections": overlap_sections,
@@ -301,6 +323,7 @@ def _save_default_result(
     video_base_name,
     pose_candidates=None,
     all_sections=None,
+    event_metadata=None,
     fallback_reason="",
 ):
     pose_candidates = normalize_section_list(pose_candidates, all_sections)
@@ -325,6 +348,7 @@ def _save_default_result(
         vlm_result=vlm_result,
         final_candidates=pose_candidates,
         overlap_sections=[],
+        event_metadata=event_metadata,
         fallback_used=True,
         fallback_reason=reason,
     )

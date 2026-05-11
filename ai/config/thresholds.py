@@ -8,6 +8,10 @@ EXIT_DWELL_SECONDS = 2.0
 YOLO_CONFIDENCE_THRESHOLD = 0.85
 OCR_CONFIDENCE_THRESHOLD = 0.80
 
+# Deprecated:
+# ScopeSelector is not imported by the current runtime pipeline.
+# TODO(deprecated):
+# Delete together with ScopeSelector when the old scope selection path is removed.
 TOP_N_CANDIDATES = 2
 
 POSE_VISIBILITY_THRESHOLD = 0.5
@@ -15,7 +19,9 @@ FRAME_SECTION_SCORE_THRESHOLD = 0.5
 REACH_SECTION_SCORE_THRESHOLD = 0.65
 MIN_CONTINUOUS_REACH_SECONDS = 0.3
 MIN_TOTAL_REACH_SECONDS = 0.5
-# Deprecated: final MediaPipe candidate count is capped by MAX_CANDIDATE_SECTIONS.
+# Deprecated:
+# This no longer controls the current candidate cut.
+# Use MAX_CANDIDATE_SECTIONS for the final MediaPipe candidate cap.
 CANDIDATE_SECTION_TOP_K = 3
 MIN_SECTION_HIT_COUNT = 3
 FINAL_SECTION_SCORE_THRESHOLD = 0.5

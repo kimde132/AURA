@@ -1,5 +1,0 @@
-scenario,video_path,start_sec,end_sec,event_type,expected_section,expected_candidate_sections,expected_fallback,note
-normal,./test_videos/normal.mp4,0.00,2.00,NO_EVENT,NONE,[],false,Person has not entered ROI yet.
-normal,./test_videos/normal.mp4,2.00,5.00,ENTER,NONE,[],false,Person enters the ROI.
-normal,./test_videos/normal.mp4,5.00,9.50,APPROACH_CONFIRMED,Sec 2,"[""Sec 2"",""Sec 1""]",false,Expected normal reach toward Sec 2.
-normal,./test_videos/normal.mp4,9.50,12.00,EXIT,Sec 2,"[""Sec 2"",""Sec 1""]",false,Person leaves after interaction.
