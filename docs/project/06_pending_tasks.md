@@ -10,7 +10,7 @@
 ✅ JWT 인증 (HTTPBearer)
 ✅ 다국어 지원 (Accept-Language, sku_name_en)
 ✅ Frontend API 피드백 반영 (dashboard 재설계, /scope/zones)
-✅ ADR 문서 (001-017)
+✅ ADR 문서 (001-019)
 ✅ API 설계 원칙 문서
 ✅ MongoDB 인덱스 (9개 컬렉션)
 ✅ FEFO 위반 감지 로직
@@ -37,6 +37,31 @@
 ✅ Jira 티켓 상태 최신화
    → 완료 처리: 302, 306, 288, 432, 335 등
    → 진행 중 변경: 314, 318, 322, 328
+✅ users display_name 컬럼 추가
+   → 01_ddl.sql + 02_data.sql (admin=관리자) + admin_repo SELECT 갱신
+✅ GET /auth/me 신설 (S14P31S302-489)
+   → user (user_id/name/email/role) + access_scope (site_id/zone_ids)
+   → display_name fallback (display_name → username)
+✅ GET /inventory/stock 파라미터 추가 (S14P31S302-491)
+   → search (sku_id/display_name 부분일치), status (csv)
+   → sort_by (capacity_rate/current_qty/display_name), order (asc/desc)
+✅ GET /inventory/stock 응답 보강 (S14P31S302-492)
+   → sku_name → display_name, capacity → standard_qty (rename)
+   → stock_status 6단계, capacity_rate float 추가
+   → section_id / section_name / zone_name denormalize
+✅ GET /inventory/stock/{sku_id} 단건 조회 신설 (S14P31S302-493)
+   → StockItem + category / supplier / uom / warehouse_id / location_label
+   → 다중 슬롯 SKU 시 qty 합산, 첫 슬롯 위치 사용
+✅ GET /alerts 파라미터 추가 (S14P31S302-495)
+   → sku_id / section_id / zone_id (target.* 필드 매칭)
+✅ GET /alerts 응답 보강 (S14P31S302-496)
+   → status 4단계 (pending/in_process/completed/cancelled)
+   → severity / title insert 시점 저장 (alert_jobs / internal_service)
+   → target denormalize: display_name / zone_name / section_name
+   → pending_count / in_process_count / critical_count 응답에 추가
+   → 마이그레이션 스크립트 infra/mongodb/migrate_alerts_status.js
+✅ alerts 컬렉션 severity/title 필드 누락 버그 수정
+   → 496 작업에서 함께 해소 (모델 정의-실제 도큐먼트 정합)
 ```
 
 ## 진행 중
@@ -49,18 +74,6 @@
    → 운영: 온프레미스, 개발: EC2 임시 배포
    → 골격 구현 완료 (Mock 모드 동작 확인)
    → Real 구현은 HW 연결 시점에 진행 예정
-
-🟡 프론트엔드 API 정합 작업 (FE 요청서 3개 기반)
-   → 488 [BE] Auth / Account Profile API 보강
-      - 489 GET /auth/me 신설
-   → 490 [BE] Inventory SKU 도메인 API 보강
-      - 491 GET /inventory/stock 파라미터 추가
-      - 492 GET /inventory/stock 응답 schema 보강
-      - 493 GET /inventory/stock/{sku_id} 단건 조회 신설
-   → 494 [BE] Alerts 도메인 API 보강
-      - 495 GET /alerts 파라미터 추가
-      - 496 GET /alerts 응답 schema 보강
-        + severity/title 필드 누락 버그 수정 포함
 ```
 
 ## 미결 사항
@@ -134,7 +147,4 @@ session.commit()이 service 레이어에 있음
   → 향후 API key/mTLS 도입 필요
 models/inventory.py에 dashboard 모델 포함
   → models/dashboard.py 분리 권장
-alerts 컬렉션 severity/title 필드 누락
-  → alert_jobs.py + internal_service.py insert 시 미저장
-  → 496 작업에서 함께 수정 예정
 ```

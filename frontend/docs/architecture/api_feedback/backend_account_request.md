@@ -214,8 +214,8 @@ backend `users` 테이블에 `username` 컬럼 1개만 있고, **실명 표시�
 
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.1 `/auth/me` 신설 (또는 login 응답 확장) | — | ⏳ |
-| 3.2 `POST /auth/password-reset-requests` 신설 | — | ⏳ |
+| 3.1 `/auth/me` 신설 (또는 login 응답 확장) | — | ✅ 확정 — `/auth/me` 별도 endpoint 신설 (B안 채택). `user` (user_id, name, email, role) + `access_scope` (site_id, zone_ids) 반환 |
+| 3.2 `POST /auth/password-reset-requests` 신설 | — | 🔵 Post-MVP — 임시 비밀번호 발급 정책 미정, MVP는 frontend mock으로 대체 |
 | 3.4 `display_name` 컬럼 추가 (옵션 A) vs `username` 활용 (옵션 B) | — | ⏳ |
 
 ---

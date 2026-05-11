@@ -21,6 +21,8 @@
 | 015 | 플로터-Section N:M 매핑 | plotters + plotter_sections 테이블, Rack 미도입 |
 | 016 | Device Control API 설계 | 엔드포인트 5개, AI추론/분석서버 호출 주체 분리, Mock 레이어 |
 | 017 | 저신뢰도 슬롯 처리 정책 | scan_logs 기록 후 스킵, pendingReview 미사용 |
+| 018 | Inventory API 명명 및 응답 정책 | display_name, standard_qty, stock_status 6단계, section/zone denormalize |
+| 019 | Alerts status 4단계 및 필드 정책 | pending/in_process/completed/cancelled, severity/title insert, target denormalize |
 
 ## 핵심 정책 결정
 
@@ -136,6 +138,24 @@ S3 이미지/영상 저장: 미확정 (추후 추가 가능)
 confidence 80% 미만 → scan_logs 기록 + delta 계산 제외
 before 값 유지, 다음 스캔에서 자연스럽게 덮어씌워짐
 pendingReview 큐 미사용 (운영 복잡도/재고 오염 방지)
+```
+
+### Inventory API 명명 (ADR-018)
+```
+display_name (Accept-Language 분기), standard_qty (legacy alias 해제)
+stock_status 6단계 enum, capacity_rate float
+section_id / section_name / zone_name denormalize
+GET /inventory/stock/{sku_id} 단건 조회 신설
+location_label 은 backend 제공 ("{zone_name} / {section_name}")
+```
+
+### Alerts 필드 정책 (ADR-019)
+```
+status 4단계: pending / in_process / completed / cancelled
+  (구 unread/read/dismissed 마이그레이션)
+severity / title insert 시점 저장 (alert_type 별 매핑)
+target denormalize: display_name / zone_name / section_name / slot_id
+응답 카운트: pending_count, in_process_count, critical_count
 ```
 
 ## 거부된 요청
