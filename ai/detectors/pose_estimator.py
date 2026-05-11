@@ -29,6 +29,12 @@ ARM_CONNECTIONS = [
     ("right_elbow", "right_wrist"),
 ]
 
+POSE_NUM_POSES = 1
+POSE_MIN_DETECTION_CONFIDENCE = 0.5
+POSE_MIN_PRESENCE_CONFIDENCE = 0.5
+POSE_MIN_TRACKING_CONFIDENCE = 0.5
+POSE_OUTPUT_SEGMENTATION_MASKS = False
+
 
 class PoseEstimator:
     def __init__(self) -> None:
@@ -69,11 +75,11 @@ class PoseEstimator:
         options = vision.PoseLandmarkerOptions(
             base_options=BaseOptions(model_asset_buffer=model_data),
             running_mode=vision.RunningMode.VIDEO,
-            num_poses=1,
-            min_pose_detection_confidence=0.5,
-            min_pose_presence_confidence=0.5,
-            min_tracking_confidence=0.5,
-            output_segmentation_masks=False,
+            num_poses=POSE_NUM_POSES,
+            min_pose_detection_confidence=POSE_MIN_DETECTION_CONFIDENCE,
+            min_pose_presence_confidence=POSE_MIN_PRESENCE_CONFIDENCE,
+            min_tracking_confidence=POSE_MIN_TRACKING_CONFIDENCE,
+            output_segmentation_masks=POSE_OUTPUT_SEGMENTATION_MASKS,
         )
         return vision.PoseLandmarker.create_from_options(options)
 

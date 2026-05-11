@@ -1,3 +1,7 @@
+# Standalone legacy utility:
+# Not imported by the current runtime pipeline. Keep out of runtime cleanup until
+# the old YOLOX/VLM calibration workflow is explicitly retired.
+
 import cv2
 import time
 import numpy as np

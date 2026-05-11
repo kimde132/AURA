@@ -1,4 +1,7 @@
 # detectors/tracker.py
+#
+# Runtime unused / future tracker placeholder:
+# The current pipeline selects a primary detection directly and does not import Tracker.
 
 from models.schemas import Detection, Track
 

@@ -1,0 +1,2 @@
+scenario,video_path,start_sec,end_sec,event_type,expected_section,expected_candidate_sections,expected_fallback,note,legacy_status
+normal,./test_videos/normal.mp4,0.00,0.00,NO_EVENT,NONE,[],NONE,Replace with real labeled intervals.

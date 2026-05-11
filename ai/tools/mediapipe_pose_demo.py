@@ -1,3 +1,6 @@
+# Standalone utility:
+# Manual MediaPipe camera demo. Not imported by the current runtime pipeline.
+
 import cv2
 import mediapipe as mp
 

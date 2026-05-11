@@ -1,0 +1,5 @@
+scenario,video_path,start_sec,end_sec,event_type,expected_section,expected_candidate_sections,expected_fallback,note,legacy_status
+stress,./test_videos/stress.mp4,0.00,2.00,ENTER,NONE,[],false,Busy scene starts with person entering ROI.
+stress,./test_videos/stress.mp4,2.00,5.00,APPROACH_CONFIRMED,Sec 4,"[""Sec 4"",""Sec 5"",""Sec 3""]",false,Multiple nearby candidate sections may be plausible.
+stress,./test_videos/stress.mp4,5.00,8.00,APPROACH_CONFIRMED,Sec 5,"[""Sec 5"",""Sec 4"",""Sec 6""]",false,Second rapid interaction in same clip.
+stress,./test_videos/stress.mp4,8.00,11.00,EXIT,Sec 5,"[""Sec 5"",""Sec 4"",""Sec 6""]",false,Exit after multiple interactions.

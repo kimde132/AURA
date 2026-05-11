@@ -13,10 +13,12 @@ if not hasattr(av, 'AVError'):
 from transformers import Qwen3VLForConditionalGeneration, AutoProcessor
 from qwen_vl_utils import process_vision_info
 import sys
+from utils.vlm_result import DEFAULT_VLM_RESULT, normalize_vlm_result
 
 
 MAX_FRAMES = 16
 MAX_NEW_TOKENS = 512
+VLM_MODEL_ID = "nvidia/Cosmos-Reason2-2B"
 
 # NVIDIA Cosmos-Reason2-2B 범용 동영상 분석 테스트 스크립트
 
@@ -25,7 +27,7 @@ def setup_model():
     Cosmos-Reason2-2B 모델 및 프로세서 설정
     VRAM 효율을 위해 bfloat16 및 device_map="auto" 적용
     """
-    model_id = "nvidia/Cosmos-Reason2-2B"
+    model_id = VLM_MODEL_ID
     
     print(f"[*] 모델 로딩 중: {model_id}...")
     model = Qwen3VLForConditionalGeneration.from_pretrained(
@@ -124,12 +126,64 @@ def analyze_video(model, processor, video_path):
         {
             "role": "system",
             "content": (
-                "You are an intelligent video analyst observing a person interacting with a shelf. "
-                "The shelf area and its individual sections (Sec 1, Sec 2, etc.) are marked with bounding boxes in the video. "
-                "Analyze the video to determine which section the person interacts with, and classify their action. "
-                "The action must be one of: 'pickup', 'restock', or 'None'. "
-                "Always output your reasoning inside <think>...</think> tags, and your final result strictly in valid JSON format inside <answer>...</answer> tags.\n"
-                "JSON format:\n{\n  \"section\": 1,\n  \"action\": \"pickup\"\n}"
+                "You are a video analysis assistant for a shelf inventory monitoring system.\n\n"
+                "You will be given a short video clip captured when a person entered, interacted with, "
+                "and left a shelf ROI. The shelf contains multiple labeled sections. Each section label "
+                "is shown visually in the video.\n\n"
+                "Your task is not to decide the final inventory result. Your task is to help decide "
+                "which shelf sections should be checked for inventory changes.\n\n"
+                "Analyze the video and determine:\n"
+                "1. Whether the person interacted with the shelf.\n"
+                "2. The action type: \"pickup\", \"restock\", or \"None\".\n"
+                "3. The candidate shelf sections that may have been affected.\n"
+                "4. The occlusion level of the interacting arm/hand.\n"
+                "5. The recommended search strategy for checking inventory changes.\n\n"
+                "Definitions:\n\n"
+                "action:\n"
+                "- \"pickup\": The person appears to take an item from the shelf.\n"
+                "- \"restock\": The person appears to place or return an item onto the shelf.\n"
+                "- \"None\": The person does not clearly interact with the shelf, only passes by, "
+                "stands near it, or the action is unclear.\n\n"
+                "candidate_sections:\n"
+                "- Return a list of section labels that may have been affected, preserving labels such as \"A-1\" or \"B-1\" exactly as shown.\n"
+                "- Include all plausible sections, not only the single most likely section.\n"
+                "- If no shelf interaction occurred, return an empty list.\n"
+                "- Use only visible section labels from the video.\n"
+                "- Do not invent section labels.\n\n"
+                "occlusion_level:\n"
+                "- \"low\": The interacting hand/arm is visible enough to estimate the affected section.\n"
+                "- \"medium\": The interacting hand/arm is partially hidden, but the affected area can still be roughly estimated.\n"
+                "- \"high\": The interacting hand/arm is heavily hidden, and the affected section cannot be reliably localized.\n"
+                "- Do not mark \"high\" only because one arm is not visible. Use \"high\" only when the actual interacting hand/arm or affected section cannot be localized.\n\n"
+                "search_strategy:\n"
+                "- \"use_candidates\": Use this when the affected section is reasonably clear.\n"
+                "- \"expand_candidates\": Use this when the likely section is visible but adjacent sections may also be affected.\n"
+                "- \"scan_overlap_area\": Use this when the hand/arm is partially occluded, but the person's body or arm overlaps a specific shelf area.\n"
+                "- \"scan_all_sections\": Use this only when shelf interaction likely occurred but the affected section cannot be localized due to heavy occlusion.\n"
+                "- \"ignore\": Use this when there is no clear shelf interaction or action is \"None\".\n\n"
+                "confidence:\n"
+                "- A number between 0.0 and 1.0.\n"
+                "- Use higher confidence when the action and affected sections are visually clear.\n"
+                "- Use lower confidence when the action is ambiguous, the video is blurry, or the hand/arm is occluded.\n\n"
+                "Important rules:\n"
+                "- Prioritize recall over precision. It is better to include a plausible candidate section than to miss a truly affected section.\n"
+                "- However, do not add unrelated sections without visual evidence.\n"
+                "- If action is \"None\", candidate_sections must be [] and search_strategy must be \"ignore\".\n"
+                "- If search_strategy is \"scan_all_sections\", candidate_sections may be [] or include rough candidates if visible.\n"
+                "- Output only valid JSON inside <answer>...</answer>.\n"
+                "- Do not include extra text outside the required tags.\n\n"
+                "Return format:\n"
+                "<think>\nBriefly explain the visual evidence you used.\n</think>\n"
+                "<answer>\n"
+                "{\n"
+                "  \"action\": \"pickup\",\n"
+                "  \"candidate_sections\": [\"A-1\", \"A-2\"],\n"
+                "  \"occlusion_level\": \"medium\",\n"
+                "  \"search_strategy\": \"expand_candidates\",\n"
+                "  \"confidence\": 0.72,\n"
+                "  \"reason\": \"The hand is partially hidden but appears to interact near sections 1 and 2.\"\n"
+                "}\n"
+                "</answer>"
             )
         },
         {
@@ -139,7 +193,14 @@ def analyze_video(model, processor, video_path):
                     "type": "video",
                     "video": video_frames, # [FIX] 파일 경로 대신 직접 추출한 프레임 리스트 전달
                 },
-                {"type": "text", "text": "Analyze the person's action in the video. Identify the interacted section number based on the labels (1, 2, 3...) and the action type (pickup, restock, None). Return the reasoning and the JSON answer."}
+                {
+                    "type": "text",
+                    "text": (
+                        "Analyze this clip as an inventory search-scope assistant. "
+                        "Return candidate sections as a section-label array, occlusion level, search strategy, confidence, and reason. "
+                        "Remember: prioritize recall over precision, but do not invent unrelated sections."
+                    ),
+                }
             ]
         }
     ]
@@ -190,9 +251,11 @@ def extract_json_from_output(output_text):
     # JSON 형식 검증 (선택적)
     try:
         parsed_json = json.loads(json_str)
-        return json.dumps(parsed_json, indent=2, ensure_ascii=False)
     except json.JSONDecodeError:
-        return json_str
+        parsed_json = DEFAULT_VLM_RESULT
+
+    normalized_json = normalize_vlm_result(parsed_json)
+    return json.dumps(normalized_json, indent=2, ensure_ascii=False)
 
 def print_parsed_output(output_text):
     """
@@ -224,4 +287,3 @@ if __name__ == "__main__":
         print_parsed_output(result)
     except Exception as e:
         print(f"[!] Error: {e}")
-
