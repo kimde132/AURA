@@ -92,6 +92,12 @@
    → below_baseline_count → below_standard_sku_count rename
 ✅ GET /inventory/events section_id query 추가
    → _build_event_filter, find_inventory_events, count_inventory_events 모두 반영
+✅ GET /admin/users 응답에 zone_permissions[] 추가
+   → find_zone_permissions_by_user_ids (IN 쿼리, 2회 총 쿼리로 N+1 해소)
+   → display_name 필드도 SELECT에 추가
+✅ POST /admin/users/{user_id}/reset-password 신설
+   → secrets.token_urlsafe(8) 임시 비번 생성, bcrypt hash 후 users.password_hash 업데이트
+   → is_first_login = True 재설정, 응답에 평문 1회 반환
 ```
 
 ## 진행 중
@@ -100,11 +106,6 @@
 
 ## 미결 사항
 ```
-⬜ /admin/users 응답에 zone_permissions[] 추가
-   → N+1 방지, user-zone JOIN
-
-⬜ POST /admin/users/{id}/reset-password 신설
-   → 임시 비밀번호 재발급, create_user 패턴 재사용
 
 ⬜ depth_mm → after_qty 환산식 보정
    → 현재 round(depth_mm / sku.depth_mm) 단순화

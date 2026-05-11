@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import bindparam, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.repositories.interfaces.admin_repo_interface import AdminRepositoryInterface
@@ -22,7 +22,7 @@ class AdminRepository(AdminRepositoryInterface):
     async def find_users(self, site_id: str) -> list[dict[str, Any]]:
         result = await self.session.execute(
             text("""
-                SELECT user_id, username, email, role, is_active,
+                SELECT user_id, username, display_name, email, role, is_active,
                        last_login_at, created_at
                 FROM users
                 WHERE site_id = :site_id
@@ -105,6 +105,20 @@ class AdminRepository(AdminRepositoryInterface):
         )
 
     # ===== zone_permissions =====
+
+    async def find_zone_permissions_by_user_ids(
+        self, user_ids: list[str]
+    ) -> list[dict[str, Any]]:
+        if not user_ids:
+            return []
+        stmt = text("""
+            SELECT zp.user_id, zp.zone_id, z.zone_name
+            FROM zone_permissions zp
+            JOIN zones z ON z.zone_id = zp.zone_id
+            WHERE zp.user_id IN :user_ids
+        """).bindparams(bindparam("user_ids", expanding=True))
+        result = await self.session.execute(stmt, {"user_ids": list(user_ids)})
+        return [dict(r) for r in result.mappings().all()]
 
     async def find_user_zone_permissions(self, user_id: str) -> list[dict[str, Any]]:
         result = await self.session.execute(

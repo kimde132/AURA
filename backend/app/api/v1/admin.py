@@ -52,6 +52,19 @@ async def create_user(
     return SuccessResponse(data=data)
 
 
+@router.post("/users/{user_id}/reset-password", response_model=SuccessResponse)
+async def reset_password(
+    user_id: str,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(session).reset_password(user_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
 @router.patch("/users/{user_id}", response_model=SuccessResponse)
 async def update_user(
     user_id: str,

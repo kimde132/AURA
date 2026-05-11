@@ -37,6 +37,11 @@ class AdminRepositoryInterface(ABC):
     async def find_user_zone_permissions(self, user_id: str) -> list[dict[str, Any]]: ...
 
     @abstractmethod
+    async def find_zone_permissions_by_user_ids(
+        self, user_ids: list[str]
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
     async def insert_zone_permission(
         self, user_id: str, zone_id: str, granted_by: str
     ) -> None: ...
