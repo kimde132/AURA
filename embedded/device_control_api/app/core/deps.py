@@ -21,12 +21,23 @@ async def build_services(settings: Settings) -> dict[str, Any]:
         jetson = JetsonClientMock(mqtt)
         analysis = AnalysisServerMock()
     else:
-        # 실제 구현체는 후속 작업.
-        # 인터페이스 시그니처는 동일하므로 여기서만 분기 추가하면 된다.
-        raise NotImplementedError(
-            "Real MQTT/Jetson/AnalysisServer clients are not implemented yet. "
-            "Set DEVICE_MOCK_MODE=true."
+        # MQTT 만 Real, Jetson / AnalysisServer 는 후속 작업까지 Mock 유지.
+        # JetsonClient Real 은 plotter/res 토픽 구독·응답 매칭 로직 필요,
+        # AnalysisServerClient Real 은 기업 분석 서버 HTTP 호출 구현 필요.
+        from app.mock.analysis_server_mock import AnalysisServerMock
+        from app.mock.jetson_client_mock import JetsonClientMock
+        from app.real.mqtt_publisher_real import MqttPublisherReal
+
+        import logging
+        logging.getLogger(__name__).warning(
+            "DEVICE_MOCK_MODE=false — MQTT 만 Real, Jetson/Analysis 는 Mock 유지"
         )
+        mqtt = MqttPublisherReal(
+            settings.MQTT_BROKER_HOST, settings.MQTT_BROKER_PORT,
+        )
+        await mqtt.connect()
+        jetson = JetsonClientMock(mqtt)   # TODO: JetsonClientReal (plotter/res 구독)
+        analysis = AnalysisServerMock()   # TODO: AnalysisServerReal (HTTP 호출)
 
     plotter_service = PlotterService(jetson)
     motion_service = MotionService(jetson, analysis, settings)
