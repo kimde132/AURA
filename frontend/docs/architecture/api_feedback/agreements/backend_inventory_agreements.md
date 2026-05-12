@@ -1,4 +1,4 @@
-# Inventory 도메인 — Backend API 요청서
+# Inventory 도메인 — Backend API Agreements
 
 > **작성**: Frontend (BK)
 > **최초 요청일**: 2026-05-09
@@ -81,11 +81,11 @@ Dashboard `top_attention_list` 합의 명명 vs `/inventory/stock` 현재 명명
 
 | 갭 | 출처 정책 | 정책 요지 |
 |---|---|---|
-| `sku_name` → `display_name` rename | [`99_api_design_decisions.md §3`](../../../../docs/99_api_design_decisions.md) | 다국어를 `Accept-Language` 헤더로 분기, API 응답은 `display_name` 단일 필드. 본문 예시에 `GET /api/v1/inventory/stock` 명시 |
-| `slot_id` 단독 → `section_id/name + zone_name` denormalize | [`99_api_design_decisions.md §4`](../../../../docs/99_api_design_decisions.md) | 화면 최소 공간 단위 = section. slot_id 화면 노출 금지 |
-| `stock_status` enum 미포함 | [`99_api_design_decisions.md §5`](../../../../docs/99_api_design_decisions.md) | 재고 상태는 `capacity_rate` 기반 6단계로 통일 |
-| 응답 통합 (관련 데이터 단일 endpoint) | [`99_api_design_decisions.md §7`](../../../../docs/99_api_design_decisions.md) | 같은 데이터 도메인은 단일 호출로 (Dashboard `/dashboard/capacity` 패턴 참고) |
-| `stock_status` 라벨은 코드값 | [`99_api_design_decisions.md §9`](../../../../docs/99_api_design_decisions.md) | backend는 enum 코드 (`warning`), 다국어 라벨은 frontend i18n 책임 |
+| `sku_name` → `display_name` rename | [`99_api_design_decisions.md §3`](../../../../../docs/99_api_design_decisions.md) | 다국어를 `Accept-Language` 헤더로 분기, API 응답은 `display_name` 단일 필드. 본문 예시에 `GET /api/v1/inventory/stock` 명시 |
+| `slot_id` 단독 → `section_id/name + zone_name` denormalize | [`99_api_design_decisions.md §4`](../../../../../docs/99_api_design_decisions.md) | 화면 최소 공간 단위 = section. slot_id 화면 노출 금지 |
+| `stock_status` enum 미포함 | [`99_api_design_decisions.md §5`](../../../../../docs/99_api_design_decisions.md) | 재고 상태는 `capacity_rate` 기반 6단계로 통일 |
+| 응답 통합 (관련 데이터 단일 endpoint) | [`99_api_design_decisions.md §7`](../../../../../docs/99_api_design_decisions.md) | 같은 데이터 도메인은 단일 호출로 (Dashboard `/dashboard/capacity` 패턴 참고) |
+| `stock_status` 라벨은 코드값 | [`99_api_design_decisions.md §9`](../../../../../docs/99_api_design_decisions.md) | backend는 enum 코드 (`warning`), 다국어 라벨은 frontend i18n 책임 |
 
 > 위 정책들은 99_api / 기능명세서에 이미 정리된 결정으로, 본 요청서는 inventory endpoint에 같은 기준으로 정합화하는 작업입니다.
 
@@ -199,7 +199,7 @@ SKU List는 검색 / 필터 / 정렬이 핵심 UX입니다. 다음 파라미터 
 
 #### 3.2.1 `shortage_qty` 처리 — 본 요청서 범위 외 (Post-MVP / Alert Settings 시점에 정리)
 
-현재 backend의 `shortage_qty = MAX(0, safety_stock - current_qty)` 공식은 [기능명세서 F-009 / F-013](../../../../docs/03_기능_명세.md)을 충실히 따른 결과입니다. Dashboard 합의에서 `standard_qty - current_qty` 의미가 도입되며 layer가 갈라졌지만 — **본 SKU List 단계에서는 화면에 부족량 수치 표기 안 함**.
+현재 backend의 `shortage_qty = MAX(0, safety_stock - current_qty)` 공식은 [기능명세서 F-009 / F-013](../../../../../docs/03_기능_명세.md)을 충실히 따른 결과입니다. Dashboard 합의에서 `standard_qty - current_qty` 의미가 도입되며 layer가 갈라졌지만 — **본 SKU List 단계에서는 화면에 부족량 수치 표기 안 함**.
 
 **결정**:
 - `shortage_qty` 응답 필드는 backend 현 상태(`MAX(0, safety_stock - current_qty)`) **그대로 유지** — 이름 변경 / 신규 키 요청 X
@@ -212,7 +212,7 @@ SKU List는 검색 / 필터 / 정렬이 핵심 UX입니다. 다음 파라미터 
 
 #### 왜 신설이 필요한가
 
-**현재 상태**: `GET /inventory/stock`에 `sku_id` 필터 없음 ([inventory.py:24-38](../../../../backend/app/api/v1/inventory.py#L24)). 단건 조회 경로가 없음.
+**현재 상태**: `GET /inventory/stock`에 `sku_id` 필터 없음 ([inventory.py:24-38](../../../../../backend/app/api/v1/inventory.py#L24)). 단건 조회 경로가 없음.
 
 **Frontend 사용처**:
 - 02-2 SKU Detail 페이지 진입 시 헤더 + 현재 상태 영역

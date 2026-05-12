@@ -261,20 +261,19 @@ WHERE 절 한 줄 추가. 작업 부담 매우 작음.
 
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.1 `/scope/zones` 응답 보강 (section_count 실제 값 + low_stock_section_count + 명명 정합) | — | ✅ 확정 — section_count 실제값, low_stock_section_count 신규, below_baseline_count → below_standard_sku_count rename |
+| 3.1 `/scope/zones` 응답 보강 (section_count 실제 값 + low_stock_section_count + 명명 정합) | — | ⏳ |
 
 ### 5.2 03-2 Zone Detail (§3.2)
 
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.2 `GET /inventory/zones/{zone_id}/sections` 신설 + mainSku 선정 기준 합의 | — | ✅ 확정 — main_sku 기각. section_name/total_qty/stock_status/capacity_rate/sku_count. Search로 SKU 탐색 분리 |
-| 3.3 Section 단건 조회 | — | ✅ 확정 — `GET /inventory/zones/{zone_id}/sections/{section_id}` 신설. skus[](최대 3개)/alerts[] 포함 |
+| 3.2 `GET /inventory/zones/{zone_id}/sections` 신설 + mainSku 선정 기준 합의 | — | ⏳ |
 
 ### 5.3 03-3 Section Detail (§3.3, §3.4)
 
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.3 Section 단건 조회 — 옵션 B (§3.2 list 재활용) 권장. 옵션 A/C는 backend 의견 따름 | — | ✅ 확정 — 옵션 A 채택. `GET /inventory/zones/{zone_id}/sections/{section_id}` 신설 (§5.2 참조) |
+| 3.3 Section 단건 조회 — 옵션 B (§3.2 list 재활용) 권장. 옵션 A/C는 backend 의견 따름 | — | ⏳ |
 | 3.4 `/inventory/events`에 `section_id` query 추가 | — | ⏳ |
 
 ### 5.4 Post-MVP (§3.5)
@@ -302,4 +301,112 @@ WHERE 절 한 줄 추가. 작업 부담 매우 작음.
 | 일자 | 내용 | 작성자 |
 |---|---|---|
 | 2026-05-11 | 초안 작성 — 03 Zone 도메인 5건 정리 (§3.5는 Post-MVP) | Frontend (BK) |
-| 2026-05-11 | §5.1 Zone Overview 합의 반영, §5.2 Zone Detail 합의 반영 (main_sku 기각, Section 단건 조회 신설 확정) | Backend (DH) |
+# Track1 feedback addendum - Zone Detail UI/API adjustment
+
+This addendum supersedes earlier `main_sku_id` / `main_sku_name` requests for MVP Zone Detail.
+
+## Updated Zone Detail purpose
+
+03-2 Zone Detail is a Section status overview page for one selected Zone.
+
+Primary question:
+- Which Section is currently risky?
+
+Secondary question:
+- If I need a specific SKU, which Section contains it?
+
+## Section card content
+
+Do not show `main_sku_id` / `main_sku_name` on the Section card in MVP.
+
+Reason:
+- A Section can contain up to 3 SKUs.
+- There is no stable representative SKU selection rule.
+- Showing one SKU on the card can mislead users into thinking the Section contains only that SKU.
+
+Section card should show only compact Section-level facts:
+- `section_id`
+- `section_name`
+- `total_qty`
+- `stock_status`
+- `capacity_rate`
+- `sku_count`
+
+## SKU search inside Zone Detail
+
+Use a top Search bar for the question: "Where is this SKU in the selected Zone?"
+
+MVP implementation:
+- Call existing `GET /inventory/stock?zone_id={zone_id}&search={query}`.
+- Frontend groups result rows by `section_id`.
+- Matching Section cards are highlighted or the grid is filtered.
+- Search result can show a small helper text such as `3 sections matched`.
+
+No new backend endpoint is required for basic SKU search if `/inventory/stock` already supports `zone_id` and `search`.
+
+## Section click side panel
+
+Section click should select the Section and update the right side panel.
+
+Side panel content:
+- Section name + status
+- Current Qty / Baseline with capacity bar
+- SKU List, showing all SKUs in the Section, max 3
+  - `sku_id`
+  - `display_name`
+  - `current_qty`
+- Related Alerts preview
+- `View Section Detail` button
+
+Do not include `Generate Restock Ticket` in MVP Zone Detail. It remains Post-MVP / Operational Stats territory.
+
+## API request adjustment
+
+Recommended Section grid endpoint:
+
+```text
+GET /inventory/zones/{zone_id}/sections
+```
+
+Required response fields:
+
+```json
+{
+  "sections": [{
+    "section_id": "sec-A1",
+    "section_name": "Sec-1",
+    "total_qty": 118,
+    "stock_status": "warning",
+    "capacity_rate": 0.79,
+    "sku_count": 2
+  }]
+}
+```
+
+Recommended Section detail endpoint:
+
+```text
+GET /inventory/zones/{zone_id}/sections/{section_id}
+```
+
+Required response fields:
+
+```json
+{
+  "section_id": "sec-A1",
+  "section_name": "Sec-1",
+  "total_qty": 162,
+  "standard_qty": 200,
+  "stock_status": "warning",
+  "capacity_rate": 0.81,
+  "skus": [
+    {"sku_id": "SKU-001", "display_name": "Aspirin 500mg", "current_qty": 118},
+    {"sku_id": "SKU-008", "display_name": "Aspirin 100mg", "current_qty": 44}
+  ],
+  "alerts": [
+    {"alert_id": "alert-001", "alert_type": "stock_shortage", "message": "32 units below baseline"}
+  ]
+}
+```
+
+---
