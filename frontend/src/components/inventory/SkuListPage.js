@@ -22,10 +22,16 @@
  */
 
 import { skuListStore } from '../../store/skuListStore.js';
+import { createRefillRequest } from '../../api/inventoryApi.js';
 import {
   stockStatusBadgeClass,
   stockStatusRank,
 } from '../../utils/statusDisplay.js';
+import {
+  mountRefillModal,
+  unmountRefillModal,
+  openRefillModal,
+} from './RefillRequestModal.js';
 
 const ROOT_ID    = 'sku-list-root';
 const PAGE_LIMIT = 10;
@@ -99,6 +105,17 @@ export default function SkuListPage() {
       unsubStore = skuListStore.subscribe(rerender);
       rerender();
 
+      // Refill modal — body에 1회 mount. submit 시 createRefillRequest 호출 후 결과를 modal에 전달
+      mountRefillModal({
+        onSubmit: async (payload) => {
+          const result = await createRefillRequest(payload);
+          // 제출 성공 시 선택 초기화 (다음 작업 흐름)
+          selectedIds = new Set();
+          rerender();
+          return result;
+        },
+      });
+
       const root = document.getElementById(ROOT_ID);
 
       // ── delegated click — page nav / checkbox / actions ──
@@ -150,12 +167,21 @@ export default function SkuListPage() {
           return;
         }
 
-        // Request Refill — modal 미구현 (Phase 4.3 후속)
+        // Request Refill — 02-3 modal 진입 (다중 선택)
         const refillBtn = e.target.closest('[data-action="refill"]');
         if (refillBtn) {
           if (selectedIds.size === 0) return;
-          // TODO Phase 4.3: 02-3 Refill Request Modal 진입
-          console.warn('[SkuList] Refill modal not implemented yet. Selected:', [...selectedIds]);
+          const items = (skuListStore.getState().data?.items ?? [])
+            .filter((r) => selectedIds.has(r.skuId))
+            .map((r) => ({
+              skuId:         r.skuId,
+              displayName:   r.displayName,
+              currentQty:    r.currentQty,
+              standardQty:   r.standardQty,
+              uom:           r.uom,
+              locationLabel: `${r.zoneName} / ${r.sectionName}`,
+            }));
+          openRefillModal(items);
           return;
         }
 
@@ -217,6 +243,7 @@ export default function SkuListPage() {
       if (root && inputHandler)  root.removeEventListener('input',  inputHandler);
       if (root && changeHandler) root.removeEventListener('change', changeHandler);
       clickHandler = inputHandler = changeHandler = null;
+      unmountRefillModal();
       skuListStore.reset();
     },
   };

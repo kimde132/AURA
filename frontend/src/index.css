@@ -1363,3 +1363,327 @@ code, pre {
   cursor: not-allowed;
   opacity: 0.5;
 }
+
+/* ─── Alert severity / status badge 색상 (ADR-019) ────── */
+.bg-severity-info     { background-color: #6b7280 !important; color: #fff; }
+.bg-severity-warning  { background-color: var(--status-warning) !important; color: #fff; }
+.bg-severity-critical { background-color: var(--status-critical) !important; color: #fff; }
+
+.bg-alert-status-pending    { background-color: var(--aura-dhl-red) !important; color: #fff; }
+.bg-alert-status-in_process { background-color: var(--aura-dhl-yellow) !important; color: var(--aura-text); }
+.bg-alert-status-completed  { background-color: #22c55e !important; color: #fff; }
+.bg-alert-status-cancelled  { background-color: var(--aura-surface-highest) !important; color: var(--aura-text-variant); }
+
+/* ─── 02-2 SKU Detail ─────────────────────────────────── */
+.sku-detail-page {
+  padding: 1.25rem 1.5rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.sku-detail-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--aura-text-variant);
+  text-decoration: none;
+  font-size: 0.875rem;
+  width: fit-content;
+}
+.sku-detail-back:hover { color: var(--aura-dhl-red); }
+.sku-detail-back .material-symbols-outlined { font-size: 1.1rem; }
+
+.sku-detail-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4rem 1rem;
+}
+
+/* Hero */
+.sku-detail-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.5rem;
+  background: #fff;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.75rem;
+  padding: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.sku-detail-hero-main {
+  flex: 1 1 auto;
+  min-width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.sku-detail-id {
+  font-size: 0.85rem;
+  color: var(--aura-text-muted);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.sku-detail-name {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--aura-text);
+  margin: 0;
+}
+
+.sku-detail-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--aura-text-variant);
+  font-size: 0.875rem;
+}
+
+.sku-detail-location {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.sku-detail-location .material-symbols-outlined { font-size: 1rem; }
+
+.sku-detail-hero-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  flex-shrink: 0;
+}
+
+.sku-detail-status-badge {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.3rem 0.6rem;
+}
+
+.sku-detail-capacity {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.sku-detail-capacity-pct {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 800;
+  font-size: 2rem;
+  line-height: 1;
+  color: var(--aura-text);
+}
+
+.sku-detail-capacity-qty {
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.sku-detail-refill {
+  padding: 0.5rem 1rem;
+  font-weight: 700;
+}
+
+/* Body grid */
+.sku-detail-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.sku-detail-card {
+  background: #fff;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.5rem;
+  padding: 1rem 1.25rem;
+}
+
+.sku-detail-card-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin: 0 0 0.75rem;
+  color: var(--aura-text);
+}
+
+.sku-detail-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.5rem;
+}
+
+.sku-detail-card-link {
+  color: var(--aura-dhl-red);
+  text-decoration: none;
+}
+.sku-detail-card-link:hover { text-decoration: underline; }
+
+.sku-detail-placeholder { background: var(--aura-surface-low); }
+
+/* Info */
+.sku-detail-info {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1rem;
+  margin: 0;
+  font-size: 0.875rem;
+}
+.sku-detail-info dt {
+  color: var(--aura-text-muted);
+  font-weight: 500;
+}
+.sku-detail-info dd {
+  margin: 0;
+  color: var(--aura-text);
+}
+
+/* Alerts list */
+.sku-detail-alerts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.sku-detail-alert {
+  padding: 0.6rem 0.75rem;
+  background: var(--aura-surface-low);
+  border-radius: 0.4rem;
+  border-left: 3px solid var(--aura-outline);
+}
+
+.sku-detail-alert-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.25rem;
+  flex-wrap: wrap;
+}
+
+.sku-detail-alert-head .badge {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.2rem 0.4rem;
+}
+
+.sku-detail-alert-title {
+  font-weight: 700;
+  font-size: 0.875rem;
+  color: var(--aura-text);
+  flex: 1 1 auto;
+}
+
+.sku-detail-alert-msg { margin-bottom: 0.15rem; }
+.sku-detail-alert-time { font-variant-numeric: tabular-nums; }
+
+.sku-detail-empty {
+  padding: 1rem;
+  text-align: center;
+  background: var(--aura-surface-low);
+  border-radius: 0.4rem;
+}
+
+@media (max-width: 992px) {
+  .sku-detail-body { grid-template-columns: 1fr; }
+}
+
+/* ─── 02-3 Refill Request Modal ───────────────────────────── */
+.refill-modal-items {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.4rem;
+}
+
+.refill-modal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.refill-modal-table thead th {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.7rem;
+  color: var(--aura-text-variant);
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--aura-outline);
+  background: var(--aura-surface-low);
+  text-align: left;
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.refill-modal-table tbody td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid rgba(25, 28, 30, 0.06);
+  vertical-align: middle;
+}
+
+.refill-modal-table tbody tr:last-child td { border-bottom: none; }
+
+.refill-modal-sku-id {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.75rem;
+  color: var(--aura-text-muted);
+}
+
+.refill-modal-sku-name {
+  font-weight: 600;
+  color: var(--aura-text);
+}
+
+.refill-qty-col { width: 110px; }
+
+.refill-qty-input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Success overlay */
+.refill-modal-success {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+
+.refill-modal-success-icon {
+  font-size: 2.5rem !important;
+  color: #22c55e;
+  flex-shrink: 0;
+}
+
+.refill-modal-success-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--aura-text);
+  margin: 0 0 0.25rem;
+}
+
+.refill-modal-success-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+}
+.refill-modal-success-meta dt {
+  color: var(--aura-text-muted);
+  font-weight: 500;
+}
+.refill-modal-success-meta dd {
+  margin: 0;
+  color: var(--aura-text);
+}

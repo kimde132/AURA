@@ -876,3 +876,142 @@ Clarification:
 - Track2 request target: support `section_id` query on `/alerts` or include normalized `target.section_id` / `location.section_id` filtering.
 
 - [ ] **Alert List section filter** — Section Detail `Related Alerts > View all alerts` requires `GET /alerts?section_id=...` or a normalized location filter. Without backend support, frontend must over-fetch by zone and client-side filter, which is inefficient and can be inaccurate with pagination.
+# Track1 note - Operational Stats MVP thin layout
+
+- [x] Operational Stats MVP uses the existing hand-drawn wireframe direction, but only with analytics-backed panels.
+- [x] Active `Export Report` / `Generate Report` is removed from MVP. Report export/generation is Post-MVP because `POST /reports` is not available.
+- [x] Top data controls are limited to Period selector + simple Filter button.
+- [x] Keep `Request List` and `Create Refill Request` as visible admin action entry buttons in MVP; actual request queue/submission APIs remain Post-MVP or enterprise integration.
+- [x] `SKU Consumption` is historical consumption/velocity based on `/analytics/consumption`, not time-series prediction or AI demand forecasting in MVP.
+- [x] MVP panels: KPI cards, Outbound Frequency Top 10, KPI Trend, SKU Consumption, Zone Activity, Recent Operational Events.
+- [ ] Post-MVP/API-needed: Field Request list content, refill/order request flow, decision candidates, report generation, inbound top aggregation.
+
+# Track1 note - User Management create account scope
+
+- [x] Account creation, role assignment, and access-scope assignment belong to 10 User Management in MVP.
+- [x] 11 Company Management remains facility/scope master data management, not the primary permission-assignment flow.
+- [x] Create Account should be a full-size modal/right drawer opened from 10-1 User List, not just a tiny modal, because initial role/scope assignment is required for real testing.
+- [x] 10-1 User List table should not show Email as a primary column; email belongs in the selected-user detail panel.
+- [x] 10-1 User List table should also omit Last Login / Created At / Updated At / Access Scope; these belong in the selected-user detail panel.
+- [x] User Detail should be a fixed right-side selected-user panel on desktop, not a modal opened for every row click.
+- [x] User status in MVP means backend `is_active` only. It is not attendance, workday presence, or online/offline state.
+- [x] Edit User / Edit Zone Access / Disable are separate focused modal/drawer/confirmation flows launched from the right detail panel.
+- [x] Remove Reset Password from 10 User Management MVP. `PATCH /auth/password` is self password change, not admin reset.
+- [x] Create Account success dialog shows returned `temporary_password` once and includes a Copy button.
+- [x] Field Manager and Ops Manager scope assignment uses hierarchical Company > Warehouse > Zone picker with All options, not a zone-only picker.
+- [x] Row kebab (`...`) actions are removed from desktop User Management MVP because the fixed right detail panel already owns Edit / Permission / Disable actions. Kebab is only a mobile/collapsed-panel fallback.
+- [x] Password flow distinction:
+  1. `PATCH /auth/password` = logged-in user's own password change; requires current password and belongs to Account/Profile.
+  2. `Request password reset` on Login = unauthenticated reset request flow; use existing auth endpoint if confirmed, otherwise Track2 should confirm/add `POST /auth/password-reset-requests`.
+  3. Admin reset/reissue temporary password is separate from self password change; do not fake it with `PATCH /auth/password`.
+- [x] Password reset API feedback is tracked separately in `frontend/docs/architecture/api_feedback/backend_password_reset_request.md`.
+- [x] User Management MVP does not show password reset requested time. If reset requests are shown later, show only a simple pending indicator/action.
+- [x] User Management TopBar scope is company-level only, e.g. `DHL`. Do not show `DHL > Singapore > Warehouse 1 > Zone A` on this page because user administration is company/account scoped.
+- [x] Scope picker is company-oriented in UI (`Company > Warehouse > Zone`), but current MVP has a fixed company/site context. Frontend expands warehouse/all selections into final `zone_ids[]` for backend `zone_permissions`.
+- [x] Do not show inline `Add Zone` inside the detail panel; zone chips are read-only and zone changes happen through Edit Zone Access.
+- [x] No hard Delete User in MVP. Use Disable/Enable through `is_active` so account history is preserved.
+- [ ] Track2 check: current `PATCH /admin/users/{user_id}` supports only `email` and `is_active`; role/display name/employee ID edits require backend expansion if needed.
+- [x] MVP API policy: load `GET /admin/users/{user_id}/permissions` only for the selected user detail panel, not for every table row.
+- [ ] Track2 check: if Access Scope must later appear in every User List row, request `access_scope_label` or `zone_permissions_summary` in `GET /admin/users`; otherwise frontend should only load permissions for the selected user detail panel.
+- [x] User Management sub-pages: 10-1 User List, 10-2 Create Account, 10-3 User Detail, 10-4 Edit Permissions.
+- [ ] Generate/review `10-1 User List` with the `Create Account` modal open in Stitch so account creation can be visually validated before implementation.
+- [ ] 11 Company Management can be brought back from Post-MVP only for company/site/warehouse/zone/section CRUD or scope master data APIs.
+
+---
+
+### 2.33 02-1 SKU List Status 필터 — 6단계 vs 그룹화 (현재 6단계 유지, 결정 보류)
+
+**현재 구현 (2026-05-11)**: 6단계 stockStatus enum을 그대로 dropdown으로 노출 (`All / Out of stock / Critical / Warning / Watch / Normal / Above standard`). layout_outline §02-1과 metric_definitions §5 정합.
+
+**고민 배경**:
+
+| 측면 | 6단계 그대로 | 그룹화 |
+|---|---|---|
+| **backend enum 정합** | ✅ 1:1 매핑, frontend 매핑 단계 0 | ❌ frontend에서 csv 매핑 필요 |
+| **운영자 인지 부담** | ↑ 7개 옵션 (All 포함) | ↓ 3~5개 |
+| **자주 쓰는 케이스** | "위험만 보기" → 3번 개별 필터 또는 csv 직접 입력 | 한 클릭 ("Needs attention") |
+| **단독 필터 빈도 예측** | `watch` / `normal` 단독은 거의 안 쓸 가능성 高 | 그룹이라 단독 케이스 자체 사라짐 |
+| **Dashboard Stock Watchlist와의 역할 분리** | SKU List가 정밀 진단 영역으로 차별화 가능 | Watchlist와 의도 중복 가능성 ↑ |
+| **layout outline §02-1 정합** | ✅ outline 명시 그대로 | ❌ outline 수정 필요 |
+
+**옵션**:
+
+- **(A) 6단계 그대로** (현재) — backend enum 1:1, 정밀 표현
+- **(B) 의미 그룹화** — 예시: `All / Needs attention(out_of_stock+critical+warning) / Watch / Normal / Overstock` → 5개
+- **(C) 다중 선택 chip** — chip toggle로 자유 조합, "All" 처리 정책 필요
+
+**참고 — Zone Detail 와이어프레임의 3색상 패턴**:
+
+Zone Detail은 이미 `Critical / Warning / Normal` **3색상**으로 section 상태 표시. SKU List도 같은 시각 언어로 그룹화하면 일관성 ↑.
+
+**결정 분기점**:
+
+1. **운영자 실 사용 패턴 확인** (demo 피드백) — `watch` / `normal` 단독 필터 실제로 쓰이는지
+2. **Dashboard Watchlist의 역할** — SKU List 필터가 그것과 중복인지, 보완인지
+3. **SKU Detail 페이지** — 정밀 상태(6단계) 표시는 SKU Detail에서 충분한지
+
+**현재 정책**: 6단계 그대로 유지. 결정 후 변경 가능.
+
+**결정 시 영향 범위**:
+
+- (B) 채택 시:
+  - `frontend/src/components/inventory/SkuListPage.js` STATUS_OPTIONS 매핑 변경 (csv → backend)
+  - `frontend/docs/page_layout_outline.md` §02-1 갱신
+  - `frontend/src/index.css` `.bg-status-*` 그룹 색상 매핑 (Zone Detail 3색 정합 검토)
+- (C) 채택 시:
+  - SKU List UI 재설계 (chip group)
+  - `frontend/src/components/inventory/SkuListPage.js` 다중 선택 상태 관리
+
+**관련 항목**:
+- `metric_definitions.md` §5 — 6단계 임계값 정의
+- `backend_inventory_request.md` §3.2 — backend `stock_status` enum 6단계 확정 (ADR-018)
+- Zone Detail 와이어프레임 (3색상 시각 언어)
+
+---
+
+### 2.34 super_admin 권한 정의 — IA 정의 (SaaS 시스템 관리자) 유지, 명명 변경 보류 (2026-05-12)
+
+**배경**: Phase 4 진입 시 super_admin 권한 의미에 대한 인식 차이 발견.
+
+| 관점 | 정의 |
+|---|---|
+| **자연어 해석** | super_admin = "최고 권한, 모든 접근 가능". dev/QA가 한 계정으로 모든 화면 확인 가능. 첫 직감. |
+| **현재 IA / `layout_outline §3` 정의** | super_admin = "시스템 관리자 — 회사 / 사용자 / 권한 관리만". 운영 데이터(dashboard / inventory / alerts 등) 영역 아님. SaaS 표준 패턴 정합. |
+
+→ **이름과 정의가 미스매치**. 자연어 해석은 "최고 권한"인데 IA 정의는 사실상 `system_admin` / `platform_admin` 의미.
+
+**결정 (2026-05-12)**: **IA 정의 그대로 유지**. 명명 변경 X. 의미만 팀 내에서 "SaaS 시스템 관리자"로 인지하고 진행.
+
+**결정 이유**:
+
+| 측면 | 평가 |
+|---|---|
+| 명명 변경 영향 범위 | backend DDL / 모델 / API / IA / wireframe / layout_outline / pending 다수 docs — 큰 작업 |
+| 운영 정의의 정합성 | SaaS 표준 패턴. 운영 환경에서 시스템 관리자가 운영 데이터에 접근 X = 보안/감사 측면 안전 |
+| 개발 편의 해결책 | mock 계정 (`field` / `ops` / `admin` / `ai`) + URL 쿼리(`?role=`) 이미 활성. dev/QA가 다른 role로 전환해 확인 가능 |
+| Demo 흐름 | 10·11 페이지 신설 후 super_admin이 user/scope 생성 → field/ops 계정 발급 → 그 계정으로 운영 영역 시연 |
+
+**현재 demo 한정 예외 (revert 대상)**:
+
+`feature/fe-layout-setup` master 머지본에 `DASHBOARD_ROLES_DEMO`(super_admin이 `/dashboard` 접근 임시 허용)가 들어가 있습니다 — commit `620b3ce`. 이는 backend field_manager 시드 계정이 없던 시점의 임시 조치. 10·11 페이지 신설 + field/ops 계정 발급 흐름 정착되면 revert 예정.
+
+**revert 범위** (10·11 페이지 완성 후):
+- `frontend/src/constants/routes.js` — `DASHBOARD_ROLES_DEMO` 제거, `/dashboard.requiresRoles: FIELD_OPS` 복귀
+- `frontend/src/constants/menu.js` — `ROLE.SUPER_ADMIN` 항목에서 dashboard 행 제거
+
+**후속 검토 (Post-MVP / 정책 분기점)**:
+
+- (a) 명명 변경 — `super_admin` → `system_admin` 또는 `platform_admin`
+- (b) `dev_admin` role 추가 — dev/QA 편의용 모든 권한 (4 → 5 role)
+- (c) super_admin에 dashboard 영구 접근 허용 — IA 변경, 운영 정의 약화
+
+**현재 상태 — 결정 분기점 트리거**:
+- 명명 ambiguity로 인한 운영자 혼란 발생 시 → (a)
+- dev/QA가 4 role mock 계정으로 부족 시 → (b)
+- 운영자가 super_admin도 회사 dashboard 봐야 한다는 피드백 시 → (c)
+
+**관련 항목**:
+- `layout_outline.md §3` — 4 role 사이드바 정의
+- `frontend/src/constants/routes.js` — `DASHBOARD_ROLES_DEMO` 임시 변경
+- `frontend/src/constants/menu.js` — super_admin 메뉴 임시 변경
+- `frontend/src/store/authStore.js` — mock 계정 정의 (4 role 모두 가능)

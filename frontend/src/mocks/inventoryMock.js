@@ -225,3 +225,18 @@ export function mockInventoryStockDetail(skuId) {
     location_label: `${raw.zone_name} / ${raw.section_name}`,
   });
 }
+
+// ─── POST /refill-requests ──────────────────────────────
+// 02-3 Refill Request Modal submit — backend §3.4 후순위, mock으로 시작
+//   payload: { items: [{ sku_id, requested_qty }, ...], reason?: string }
+//   response: { refill_request_id, submitted_at, items_count, status: 'pending' }
+export function mockCreateRefillRequest(payload) {
+  const items = Array.isArray(payload?.items) ? payload.items : [];
+  const id = 'refill-' + Math.random().toString(36).slice(2, 10);
+  return envelope({
+    refill_request_id: id,
+    submitted_at: new Date().toISOString(),
+    items_count: items.length,
+    status: 'pending',
+  });
+}

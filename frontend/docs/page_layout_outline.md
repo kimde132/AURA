@@ -599,6 +599,63 @@ API 확인:
 - `Generate Restock Ticket` is not part of MVP Zone Detail.
 - MVP does not require backend Section layout coordinate fields. Backend request candidates remain section-level stock summary, section-level event filtering, and event snapshot references.
 
+#### 03-2 Zone Detail final Track1 adjustment
+
+This supersedes the earlier representative-SKU tile rule for MVP.
+
+- Page purpose: Section status overview for the selected Zone. The user should quickly see which Section is risky.
+- MVP does not show SKU names on Section tiles.
+- Section tile content:
+  - `section_name`
+  - `total_qty`
+  - `stock_status` color/badge using backend enum values
+  - `sku_count`
+- Section tile does not show `main_sku`, `representative SKU`, or `Mixed Stock`.
+- Status labels should use the backend stock enum directly in user-facing title case:
+  - `normal` -> `Normal`
+  - `watch` -> `Watch`
+  - `warning` -> `Warning`
+  - `critical` -> `Critical`
+  - `out_of_stock` -> `Out of stock`
+  - `overstock` -> `Overstock`
+  - `empty` is frontend-derived from `total_qty === 0` and shown as a gray/dashed no-fill state.
+- Color mapping:
+  - `normal`: green
+  - `watch`: yellow
+  - `warning`: orange
+  - `critical`: red
+  - `out_of_stock`: stronger red
+  - `overstock`: blue/purple or neutral cool accent
+  - `empty`: gray / dashed / no fill
+- MVP removes Zone Detail search. SKU location search remains available through SKU List, and `GET /inventory/stock?zone_id=&search=` can be reused in Post-MVP if a `Find SKU in Zone` control is later added.
+- Tile click selects a Section and updates the right panel. It does not navigate immediately.
+- Right panel content:
+  - selected `section_name` + `stock_status`
+  - `Section Capacity`: `total_qty / standard_qty` + percent bar
+  - `SKU List`: up to 3 SKU rows with `sku_id`, `display_name`, `current_qty`, `stock_status`
+  - `Open Alerts`: count only, no alert message list
+  - `View Section Detail` button
+- `Section Capacity` and `stock_status` have different meanings:
+  - `capacity_rate` is section aggregate coverage: `sum(current_qty) / sum(standard_qty)`.
+  - `stock_status` is the worst SKU stock status in that Section.
+  - This avoids hiding a critical SKU inside a Section whose total aggregate capacity still looks acceptable.
+- `Open Alerts` count should mean unfinished actionable alerts for this Section, e.g. `status in pending | in_process` and `target.section_id == selected section_id`.
+- Device issue alerts are not shown in the Zone Detail side panel. Device issues belong in 05 Alert List / monitoring views.
+- Visual direction follows the compact second Stitch draft:
+  - No page-level `Generate Report` or `Refresh Data` actions on Zone Detail.
+  - No long description text under the page title.
+  - Main layout is `Section Layout grid + Selected Section side panel + Recent Section Events`.
+  - Section tiles stay mostly white/neutral, with status communicated by border, icon, text color, and very low-opacity background tint.
+  - Use light transparent status fills rather than heavy solid fills:
+    - warning/orange tint around 6-10% opacity
+    - critical/out_of_stock red tint around 6-10% opacity
+    - watch yellow tint around 6-10% opacity
+    - normal green tint around 4-8% opacity
+    - empty stays gray dashed/no-fill
+  - Selected tile uses a stronger border and slightly stronger tint, but should not become a fully colored card.
+  - The right side panel may use the same subtle status tint for the status badge only; the panel body remains white.
+  - Keep the visual density close to the second draft: compact tiles, clear side panel, and full-width event table.
+
 ```text
 Section Detail
 ├─ 상단: Section 정보 (Section명, Zone명, 대표 SKU, 상태)
@@ -866,6 +923,72 @@ frontend가 직접 구현해야 할 항목은 다음 중 하나입니다 (`pendi
 |---|---|---|
 | 좌측 메뉴 `AI Monitoring Console` | Grafana 대시보드 (외부 링크 또는 iframe) | — (Grafana 자체 인증 또는 SSO) |
 
+#### 07 Operational Stats final MVP adjustment
+
+Use the existing hand-drawn wireframe direction, but reduce it to analytics-backed MVP panels.
+
+MVP page role:
+- Operations manager analytics view.
+- Shows operational performance, flow, and recent events.
+- It is not a field request queue, order submission page, or AI report generation page in MVP.
+
+Top controls:
+- Keep two data controls:
+  - Period selector: Today / 7 Days / 30 Days / Month
+  - Filter button: opens simple filter panel if needed
+- Keep two admin action entry buttons as placeholders:
+  - `Request List`
+  - `Create Refill Request`
+- `Request List` and `Create Refill Request` are visible navigation/action affordances only in MVP. The actual request queue/submission APIs remain Post-MVP or enterprise integration candidates.
+- Place the admin action buttons on the right side of the top control band so the page still reads as an operations-manager workspace.
+- Remove active `Export Report` / `Generate Report`.
+- Report export/generation is Post-MVP because `POST /reports` is not available.
+
+MVP panels:
+- KPI cards:
+  - Total Picking
+  - Total Replenishment
+  - FEFO Compliance
+  - Inventory Accuracy
+- Outbound Frequency Top 10:
+  - sourced from `/analytics/outbound-frequency`
+  - list/bar hybrid panel
+- KPI Trend:
+  - sourced from `/analytics/kpi`
+  - line chart for inventory accuracy and FEFO compliance
+- SKU Consumption:
+  - sourced from `/analytics/consumption`
+  - this is historical consumption/velocity, not forecasting
+  - do not label it as AI prediction or demand forecast in MVP
+  - avoid Class A/B/C unless frontend has a clear deterministic rule
+- Zone Activity:
+  - sourced from `/analytics/zone-access`
+  - show access count, confirmed count, average dwell time, and optional simple status
+- Recent Operational Events:
+  - sourced from `/analytics/events`
+  - full-width table at the bottom
+
+Post-MVP / placeholder-only for MVP:
+- Field Request list content
+- Refill/order request submission flow
+- Decision Candidates
+- AI report generation
+- Export Report button
+- Inbound Top aggregation
+
+Panel layout should follow the provided wireframe:
+- top control band:
+  - left: Period selector
+  - right: Filter, Request List, Create Refill Request
+- four KPI cards
+- two-column analysis row:
+  - left wide: Outbound Frequency Top 10
+  - right narrow: KPI Trend
+- two-column second row:
+  - left: SKU Consumption
+  - right: Zone Activity
+- bottom full-width Recent Operational Events table
+
 ## 14. 09 Account Profile
 
 ### 14.1 화면 목적
@@ -998,6 +1121,146 @@ backend는 zone 단위 권한만 저장 (`POST /admin/users/{id}/permissions { z
 | Edit Permissions | 10-4 Permission Assignment | `targetUserId` |
 | Reset Password | Confirmation modal → 임시 비번 응답 표시 (한 번만) | `userId` (backend가 새 임시 비번 발급) |
 | Disable | 확인 모달 + 본 화면 복귀 | `userId` |
+
+#### 10 User Management account creation final MVP adjustment
+
+Account creation, role assignment, and access-scope assignment belong to 10 User Management in MVP.
+
+Reason:
+- 10 User Management is user/account-centric.
+- Current backend permission model is `zone_permissions(user_id, zone_id)`.
+- 11 Company Management is facility/scope master data management, not the source of truth for assigning permissions to a newly created user.
+
+Create Account modal should include:
+- Basic account fields:
+  - username or email, depending on backend field
+  - display name
+  - temporary password or generated initial password policy, if backend supports it
+- Role:
+  - field manager
+  - ops manager
+  - AI monitor
+  - super admin, if allowed by current user role
+- Scope assignment:
+  - field manager: hierarchical scope picker using Company > Warehouse > Zone, including `All` options where allowed
+  - ops manager: hierarchical scope picker using Company > Warehouse > Zone, including `All` options where allowed
+  - AI monitor: no stock scope picker; grant AI Monitoring Console access if supported
+  - super admin: no zone picker; site/global access by role policy
+- Submit result:
+  - create user
+  - assign role
+  - assign zone permissions
+  - show explicit success dialog, not a disappearing toast
+  - show returned `temporary_password` once with a `Copy` button
+
+11 Company Management may be brought back from Post-MVP only for company/site/warehouse/zone/section CRUD or scope master data. It should not replace the user creation and permission assignment flow.
+
+Recommended 10 User Management sub-pages:
+- `10-1 User List`: browse/search users, status, role, access scope summary.
+- `10-2 Create Account`: create a new account and assign initial role/scope. In MVP this is a full-size modal or right drawer launched from `10-1 User List`, not a tiny confirmation modal, because role/scope assignment is core to testing and operations.
+- `10-3 User Detail`: inspect one user's account, role, status, and assigned scopes.
+- `10-4 Edit Permissions`: update role/scope for an existing user.
+
+Implementation/testing note:
+- The page used to create test accounts in the real app is `10 User Management > User List > Create Account`.
+- Stitch / UI review must include the modal-open state over `10-1 User List`, because the shell, list context, and account creation form need to be checked together.
+- After submit, redirect to `10-3 User Detail` for the created user or show an explicit success dialog with `View User` / `Create Another`.
+- 11 Company Management is not needed to create user accounts for MVP testing.
+
+#### 10 User Management list/detail layout final adjustment
+
+TopBar scope:
+- User Management is a company/account administration page.
+- Show company-level scope only, e.g. `DHL`.
+- Do not show Warehouse / Zone breadcrumbs such as `DHL > Singapore > Warehouse 1 > Zone A` in this page header.
+- Site / Warehouse / Zone information belongs inside the user detail scope section or the Create/Edit Zone Access picker.
+
+10-1 User List should use a two-area desktop layout:
+- Left/main area: user list table.
+- Right fixed area: selected user detail panel.
+
+Table columns:
+- User: avatar/initials + display name + optional employee ID.
+- Role.
+- Account Status.
+- No Actions column in desktop MVP.
+
+Do not show Email, Last Login, Created At, Updated At, or Access Scope as primary table columns in MVP. These are detail-panel fields because they are useful after selecting a user but add width and repetition to the list. Email is shown in the selected user detail panel because most users share the same company email domain and email adds width without improving list scanning. Zone Access is shown only after row selection through `GET /admin/users/{user_id}/permissions`. Search may still match hidden email if the backend supports it, but the visible placeholder should prioritize `Search by name or username`.
+
+Account Status meaning:
+- MVP status is backend `is_active` only: Active / Disabled.
+- Do not use this field for attendance, shift status, online/offline presence, or "came to work today".
+- `last_login_at` may be shown in the selected-user detail panel as an activity clue, but it is not an online status.
+- Attendance / schedule / online presence would require separate backend support and is Post-MVP.
+
+Right selected-user detail panel:
+- Always reserve the right panel on desktop.
+- Default state: select a user from the list.
+- Row click selects a user and refreshes the panel; it does not open a modal.
+- Do not use row kebab (`...`) actions on desktop MVP because they duplicate the fixed detail panel actions. Kebab may be used only in narrow/mobile layouts where the detail panel collapses.
+- Panel content:
+  - avatar/initials
+  - display name
+  - role
+  - status badges
+  - email
+  - username
+  - site/warehouse, if available
+  - zone access chips
+  - last login / created at
+  - action buttons: Edit User, Edit Zone Access, Disable/Enable
+- On mobile/narrow viewport, the right panel can collapse into a drawer.
+
+Final visual baseline from Stitch review:
+- The default 10-1 User Management screen uses the no-reset state: company-only TopBar (`DHL`), compact summary cards, user table, and fixed right detail panel.
+- The right detail panel should not be pushed down by optional notices in the default state. The profile block should keep a stable vertical position across normal user selection.
+- If the selected user has a pending password reset request, show a compact conditional alert strip at the very top of the right detail panel.
+- The reset strip should be thin, approximately 48-64px high, with one-line content: icon, `Password reset requested`, and a short `Reset` action button.
+- Do not use a large yellow card above the profile. A tall reset card makes the panel feel shifted and reduces detail readability.
+- `Reset` in this strip is a conditional request-handling action only. It is not part of the default base action stack.
+- The base action stack remains: `Edit User`, `Edit Zone Access`, `Disable/Enable`.
+- Row overflow dots may appear as a secondary visual affordance in the table, but desktop MVP should not depend on them for primary edit/permission/disable flows. The fixed right detail panel owns those actions.
+
+Edit flows:
+- Edit User opens a focused modal/drawer for editable account fields. Current backend supports `email` and `is_active` via `PATCH /admin/users/{user_id}`. Role, display name, employee ID, and site transfer require backend expansion and should not be promised as MVP editable fields unless Track2 confirms them.
+- Edit Zone Access opens a modal/drawer with the role-based scope picker. The selected-user panel's zone chips are read-only; do not add a separate inline `Add Zone` action in the panel because it duplicates Edit Zone Access.
+- Edit Zone Access uses existing permission APIs: `GET /admin/users/{user_id}/permissions`, `POST /admin/users/{user_id}/permissions`, and `DELETE /admin/users/{user_id}/permissions/{zone_id}`.
+- Disable/Enable opens a confirmation modal.
+- There is no hard Delete User action in MVP. Account removal is represented by Disable (`is_active=false`) so audit/history and permission records are not destroyed.
+- After any edit, refresh the selected-user panel and the changed row.
+
+Current API request plan:
+- User list:
+  - `GET /admin/users`
+  - Available fields: `user_id`, `username`, `email`, `role`, `is_active`, `last_login_at`, `created_at`
+  - Frontend can compute summary cards from this list: active users, disabled users, ops managers, field managers.
+- Selected-user detail:
+  - Use the selected row data from `GET /admin/users`.
+  - Then call `GET /admin/users/{user_id}/permissions` for Zone Access.
+- User table Access Scope:
+  - Current `GET /admin/users` does not include zone permissions or an access-scope summary.
+  - MVP should either omit Access Scope from the table or show a lightweight role-derived placeholder.
+  - If Access Scope must appear in every row, Track2 should request an enriched list response such as `access_scope_label` or `zone_permissions_summary`; otherwise frontend must make one permission request per visible user row.
+- Add User:
+  - First call `POST /admin/users` with `username`, `email`, `role`, `site_id`.
+  - Response returns `user_id`, `username`, and `temporary_password`.
+  - If zones were selected, call `POST /admin/users/{user_id}/permissions` with `zone_ids`.
+  - Show the temporary password once in an explicit success dialog.
+- Edit User:
+  - Current `PATCH /admin/users/{user_id}` supports `email` and `is_active` only.
+  - Role, display name, employee ID, and site/warehouse transfer are not current MVP API fields.
+- Edit Zone Access:
+  - Read current zones with `GET /admin/users/{user_id}/permissions`.
+  - Add zones with `POST /admin/users/{user_id}/permissions`.
+  - Remove zones with `DELETE /admin/users/{user_id}/permissions/{zone_id}`.
+- Reset Password:
+  - Remove from 10 User Management MVP.
+  - `PATCH /auth/password` is for the currently logged-in user's own password change, not an admin reset flow.
+  - New account initial password is handled only in the Create Account success dialog via `temporary_password` + `Copy`.
+- Password reset request:
+  - Login screen `Request password reset` is a separate unauthenticated auth flow.
+  - If backend already provides this endpoint, frontend should use it. If not, Track2 should confirm/add `POST /auth/password-reset-requests`.
+  - User Management does not show requested time in MVP.
 
 ## 16. 11 Company Management 🔵 Post-MVP
 
