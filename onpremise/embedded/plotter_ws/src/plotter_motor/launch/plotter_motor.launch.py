@@ -34,8 +34,8 @@ def generate_launch_description():
             'device', default_value='/dev/ttyUSB0',
             description='ESP32 시리얼 디바이스'),
         DeclareLaunchArgument(
-            'speed', default_value='320',
-            description='기본 회전 속도 RPM (저속 테스트는 100 권장)'),
+            'speed', default_value='10',
+            description='기본 회전 속도 RPM. 하드웨어 보호 위해 10 고정 — 임의 상향 금지'),
 
         Node(
             package='plotter_motor',

@@ -59,7 +59,7 @@ embedded/
 ## 빌드 & 환경 설정
 
 ```bash
-cd /home/s302/S14P31S302/embedded/plotter_ws
+cd /home/s302/S14P31S302/onpremise/embedded/plotter_ws
 
 # 전체 빌드
 source /opt/ros/humble/setup.bash
@@ -85,7 +85,7 @@ groups | grep -q dialout || sudo usermod -aG dialout $USER  # 적용 위해 재�
 ls -l /dev/ttyUSB0   # 'crw-rw---- ... dialout ...' 이면 OK
 
 # 빌드 (C++ 코드 변경 시. Python/yaml/launch만 고쳤으면 생략 가능)
-cd ~/S14P31S302/embedded/plotter_ws
+cd ~/S14P31S302/onpremise/embedded/plotter_ws
 source /opt/ros/humble/setup.bash
 colcon build --symlink-install
 ```
@@ -93,7 +93,7 @@ colcon build --symlink-install
 ### 1. 매번 — 각 터미널 첫 줄
 ```bash
 source /opt/ros/humble/setup.bash
-source ~/S14P31S302/embedded/plotter_ws/install/setup.bash
+source ~/S14P31S302/onpremise/embedded/plotter_ws/install/setup.bash
 ```
 
 ### 2. 노드 띄우는 순서 (모터 동작 검증 최소 구성)

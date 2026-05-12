@@ -24,7 +24,7 @@ public:
   {
     declare_parameter<std::string>(
       "config_path",
-      "/home/s302/S14P31S302/embedded/plotter_ws/src/plotter_section/config/sections.yaml");
+      "/home/s302/S14P31S302/onpremise/embedded/plotter_ws/src/plotter_section/config/sections.yaml");
     declare_parameter<bool>("autosave", true);
 
     config_path_ = get_parameter("config_path").as_string();

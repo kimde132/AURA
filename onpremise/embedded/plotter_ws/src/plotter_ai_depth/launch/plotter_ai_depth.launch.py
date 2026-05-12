@@ -20,7 +20,7 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'snapshot_dir',
             default_value=(
-                '/home/s302/S14P31S302/embedded/plotter_ws/src/'
+                '/home/s302/S14P31S302/onpremise/embedded/plotter_ws/src/'
                 'plotter_ai_depth/snapshot'),
             description='Directory to save outputs'),
         DeclareLaunchArgument(

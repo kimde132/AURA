@@ -11,7 +11,7 @@ from rclpy.node import Node
 from sensor_msgs.msg import CompressedImage, Image
 
 DEFAULT_SNAPSHOT_DIR = Path(
-    '/home/s302/S14P31S302/embedded/plotter_ws/src/plotter_camera/snapshot'
+    '/home/s302/S14P31S302/onpremise/embedded/plotter_ws/src/plotter_camera/snapshot'
 )
 
 
