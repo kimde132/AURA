@@ -46,12 +46,13 @@ CREATE TABLE IF NOT EXISTS zones (
 -- 3. sections — Section 정보
 -- ============================================================
 CREATE TABLE IF NOT EXISTS sections (
-  section_id   VARCHAR(36)  PRIMARY KEY,
-  zone_id      VARCHAR(36)  NOT NULL,
-  site_id      VARCHAR(36)  NOT NULL,
-  section_name VARCHAR(100) NOT NULL,
-  description  VARCHAR(255),
-  is_active    BOOLEAN      NOT NULL DEFAULT TRUE,
+  section_id      VARCHAR(36)  PRIMARY KEY,
+  zone_id         VARCHAR(36)  NOT NULL,
+  site_id         VARCHAR(36)  NOT NULL,
+  section_name    VARCHAR(100) NOT NULL,
+  description     VARCHAR(255),
+  shelf_depth_mm  FLOAT        NULL COMMENT '선반 깊이(mm), Post-MVP depth 수량 계산용',
+  is_active       BOOLEAN      NOT NULL DEFAULT TRUE,
   created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
@@ -103,7 +104,7 @@ CREATE TABLE IF NOT EXISTS skus (
   unit         VARCHAR(50),
 
   width_mm     DECIMAL(8,2),
-  depth_mm     DECIMAL(8,2),
+  depth_mm     FLOAT        NULL COMMENT 'SKU 깊이(mm), Post-MVP depth 수량 계산용',
   height_mm    DECIMAL(8,2),
 
   barcode       VARCHAR(100)  NULL,                 -- 바코드 (분석 서버 → SKU 매핑용)
