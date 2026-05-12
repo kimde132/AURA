@@ -27,6 +27,7 @@
 | 021 | Section Capacity/Status 집계 정책 | worst-case 승격, 합산 기준 capacity_rate, overstock 제외 |
 | 022 | MQTT Real 연동 구조 | paho+Future 브리지, T_ID 매칭, 타임아웃 504 |
 | 023 | Frontend 빌드 구조 전환 | multi-stage Dockerfile, Jenkins docker build, nginx 서비스명 유지 |
+| 024 | 분석 서버 응답 처리 파이프라인 | analyze_overview/retry 분리, Mock 우선 구현, ScanRepositoryMemory, MAX_ITERATIONS=20 |
 
 ## 핵심 정책 결정
 
@@ -179,6 +180,20 @@ status 4단계: pending / in_process / completed / cancelled
 severity / title insert 시점 저장 (alert_type 별 매핑)
 target denormalize: display_name / zone_name / section_name / slot_id
 응답 카운트: pending_count, in_process_count, critical_count
+```
+
+### 분석 서버 연동 정책 (ADR-024)
+```
+AnalysisServerInterface: analyze_overview / analyze_retry 분리
+  (overview와 retry는 요청/응답 구조가 달라 단일 메서드로 표현 불가)
+기업 문서의 sku 필드 → 우리 시스템 sku_id로 통일 (매핑 후 채워넣는 구조)
+SKU 매핑 우선순위: barcode → skus.barcode 컬럼 조회, 실패 시 UNKNOWN
+  read_success(판독 성공) / sku_identified(SKU 매핑 성공) 분리 관리
+ScanRepository: Real 전환 전까지 in-memory (서버 재시작 시 초기화)
+  Real 전환 시 ScanRepositoryMongo로 interface 교체
+MAX_ITERATIONS=20: 무한루프 방지, 초과 시 강제 SECTION_FINISH + 에러 로그
+MAX_RETRY=3: retry 상한, 초과 시 UNKNOWN 확정
+AnalysisServerReal: 기업 측 API URL/인증 확정 후 구현 예정
 ```
 
 ## 거부된 요청

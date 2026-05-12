@@ -1,6 +1,7 @@
 """인증 서비스 - 로그인·로그아웃·비밀번호 변경."""
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timezone
 from typing import Any
 
@@ -93,4 +94,45 @@ class AuthService(AuthServiceInterface):
                 "site_id": user["site_id"],
                 "zone_ids": [p["zone_id"] for p in perms],
             },
+        }
+
+    async def create_password_reset_request(self, username_or_email: str) -> dict[str, Any]:
+        """비밀번호 리셋 요청 생성.
+
+        계정 존재 여부를 노출하지 않기 위해 사용자가 없어도 동일한 성공 응답 반환.
+        """
+        now = datetime.now(timezone.utc)
+        fake_response = {
+            "request_id": str(uuid.uuid4()),
+            "submitted_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        }
+
+        user = await self.repo.get_user_by_username_or_email(username_or_email)
+        if user is None:
+            return fake_response
+
+        user_id = user["user_id"]
+        existing = await self.repo.find_pending_reset_request_by_user_id(user_id)
+        if existing:
+            requested_at = existing["requested_at"]
+            if hasattr(requested_at, "strftime"):
+                submitted_at = requested_at.strftime("%Y-%m-%dT%H:%M:%SZ")
+            else:
+                submitted_at = str(requested_at)
+            return {
+                "request_id": existing["request_id"],
+                "submitted_at": submitted_at,
+            }
+
+        request_id = str(uuid.uuid4())
+        await self.repo.insert_password_reset_request({
+            "request_id": request_id,
+            "user_id": user_id,
+            "username_or_email": username_or_email,
+        })
+        await self.repo.session.commit()
+
+        return {
+            "request_id": request_id,
+            "submitted_at": now.strftime("%Y-%m-%dT%H:%M:%SZ"),
         }
