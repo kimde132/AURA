@@ -70,3 +70,15 @@ class AdminServiceInterface(ABC):
         standard_qty: int,
         updated_by: str,
     ) -> None: ...
+
+    # ===== password_reset_requests =====
+
+    @abstractmethod
+    async def list_password_reset_requests(
+        self, status: str, page: int, limit: int
+    ) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def complete_password_reset_request(
+        self, request_id: str, completed_by: str
+    ) -> dict[str, Any]: ...

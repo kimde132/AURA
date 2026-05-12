@@ -98,6 +98,13 @@
 ✅ POST /admin/users/{user_id}/reset-password 신설
    → secrets.token_urlsafe(8) 임시 비번 생성, bcrypt hash 후 users.password_hash 업데이트
    → is_first_login = True 재설정, 응답에 평문 1회 반환
+✅ 비밀번호 리셋 요청 API 신설 (password_reset_requests)
+   → DDL: password_reset_requests 테이블 추가 (01_ddl.sql)
+   → POST /auth/password-reset-requests (인증 없음, email enumeration 방어)
+     - 계정 존재 여부 무관 동일 응답, pending 중복 방지
+   → GET /admin/users/password-reset-requests (status/page/limit 필터, display_name join)
+   → PATCH /admin/users/password-reset-requests/{request_id} (completed 처리, 409 중복 방지)
+   → 3계층 구조: interface → repo → service → api 순으로 확장
 ```
 
 ## 진행 중

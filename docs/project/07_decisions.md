@@ -182,7 +182,7 @@ target denormalize: display_name / zone_name / section_name / slot_id
 응답 카운트: pending_count, in_process_count, critical_count
 ```
 
-### 분析 서버 연동 정책 (ADR-024)
+### 분석 서버 연동 정책 (ADR-024)
 ```
 AnalysisServerInterface: analyze_overview / analyze_retry 분리
   (overview와 retry는 요청/응답 구조가 달라 단일 메서드로 표현 불가)

@@ -303,3 +303,20 @@ CREATE TABLE IF NOT EXISTS refill_requests (
   FOREIGN KEY (requested_by) REFERENCES users(user_id),
   FOREIGN KEY (handled_by)   REFERENCES users(user_id)
 );
+
+-- ============================================================
+-- 17. password_reset_requests — 비밀번호 리셋 요청
+-- status: pending | completed
+-- ============================================================
+CREATE TABLE IF NOT EXISTS password_reset_requests (
+  request_id        VARCHAR(36)  NOT NULL PRIMARY KEY,
+  user_id           VARCHAR(36)  NULL,
+  username_or_email VARCHAR(255) NOT NULL,
+  status            VARCHAR(20)  NOT NULL DEFAULT 'pending',
+  requested_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  completed_at      DATETIME     NULL,
+  completed_by      VARCHAR(36)  NULL,
+
+  FOREIGN KEY (user_id)      REFERENCES users(user_id),
+  FOREIGN KEY (completed_by) REFERENCES users(user_id)
+);
