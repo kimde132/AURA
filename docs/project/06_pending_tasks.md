@@ -69,22 +69,51 @@
    → Redis stock_status 키 slot_id → section_id
    → item_id 도입 (기업 분석 서버 감지 항목 임시 ID, target_slot_id → target_item_id)
    → ADR-020
+✅ Jenkinsfile 프론트엔드 빌드 단계 추가
+   → node:20-alpine 컨테이너 빌드, dist/ 결과물만 복사, VITE 환경변수 주입
+✅ 재고 적재 정책 확정 (2026-05-11)
+   1. 같은 섹션에 최대 3개 SKU
+   2. 한 parcel에 label/barcode 1개
+   3. 열이 비뚤어지지 않게 적재
+✅ Device Control API MQTT Real 연동 구현
+   → MqttPublisherReal: plotter/res 구독 + on_message 콜백 구현
+   → JetsonClientReal 신규: T_ID 생성, Future 등록, paho 스레드 → asyncio 루프 브리지
+   → 확정 액션 6개 MQTT 발행/수신: home, stop, get_position, goto_xy, goto_sec, snap
+   → MQTT_PLOTTER_ID, MQTT_RESPONSE_TIMEOUT 환경변수 추가 (config.py, .env.example)
+   → TimeoutError → HTTP 504 핸들러 (main.py)
+   → Mock 모드 유지 (DEVICE_MOCK_MODE=true)
+✅ GET /inventory/zones/{zone_id}/sections 신설
+   → Section 카드 그리드용 (section_name, total_qty, standard_qty, capacity_rate, stock_status, sku_count)
+✅ GET /inventory/zones/{zone_id}/sections/{section_id} 신설
+   → 사이드 패널용 (skus[], open_alert_count from MongoDB alerts)
+✅ /scope/zones 응답 보강
+   → section_count 실제값 (sections 테이블 GROUP BY zone_id)
+   → low_stock_section_count 신규 필드 (section 단위 worst status < normal)
+   → below_baseline_count → below_standard_sku_count rename
+✅ GET /inventory/events section_id query 추가
+   → _build_event_filter, find_inventory_events, count_inventory_events 모두 반영
+✅ GET /admin/users 응답에 zone_permissions[] 추가
+   → find_zone_permissions_by_user_ids (IN 쿼리, 2회 총 쿼리로 N+1 해소)
+   → display_name 필드도 SELECT에 추가
+✅ POST /admin/users/{user_id}/reset-password 신설
+   → secrets.token_urlsafe(8) 임시 비번 생성, bcrypt hash 후 users.password_hash 업데이트
+   → is_first_login = True 재설정, 응답에 평문 1회 반환
+✅ 비밀번호 리셋 요청 API 신설 (password_reset_requests)
+   → DDL: password_reset_requests 테이블 추가 (01_ddl.sql)
+   → POST /auth/password-reset-requests (인증 없음, email enumeration 방어)
+     - 계정 존재 여부 무관 동일 응답, pending 중복 방지
+   → GET /admin/users/password-reset-requests (status/page/limit 필터, display_name join)
+   → PATCH /admin/users/password-reset-requests/{request_id} (completed 처리, 409 중복 방지)
+   → 3계층 구조: interface → repo → service → api 순으로 확장
 ```
 
 ## 진행 중
 ```
-🟡 Device Control API (온프레미스)
-   → 설계 확정 (ADR-016)
-   → 엔드포인트 5개: /motion/event, /move, /set-position, /get-position, /shot-image
-   → 딜레이 정책 ADR-014 기준 내부 비즈니스 로직으로 구현
-   → Mock 레이어 (MQTT/Jetson/분석서버 인터페이스 추상화)
-   → 운영: 온프레미스, 개발: EC2 임시 배포
-   → 골격 구현 완료 (Mock 모드 동작 확인)
-   → Real 구현은 HW 연결 시점에 진행 예정
 ```
 
 ## 미결 사항
 ```
+
 ⬜ depth_mm → after_qty 환산식 보정
    → 현재 round(depth_mm / sku.depth_mm) 단순화
    → slots.z_axis_baseline_mm 기반 정확한 계산은 HW 실측 후 보정 필요
@@ -103,13 +132,13 @@
 ⬜ Grafana 대시보드 초기 설정
    → 데이터 쌓이면 구성
 
-⬜ GET /inventory/stock/{sku_id}/trend 신설
+✅ GET /inventory/stock/{sku_id}/trend 신설
    → 일자별 잔량 시계열 집계, inventory_events 기반
-   → Jira 티켓 미생성 (후순위)
+   → period=7d|30d, gap fill (carry-forward), qty ≥ 0 보장
 
-⬜ POST /refill-requests 신설
-   → DB 스키마 설계 필요, Phase 4 후반
-   → Jira 티켓 미생성 (후순위)
+✅ POST /refill-requests + GET /refill-requests 신설
+   → refill_requests 테이블 추가 (01_ddl.sql), overstock 422 검증
+   → sku_ids 배열 → row 분리 저장, status csv 필터, lang display_name
 
 ⬜ 프론트 API 요청서 합의 결과 §5 업데이트
    → backend_inventory_request.md
@@ -139,19 +168,49 @@
    → AnalysisServerReal 구현 (현재 Mock만 존재)
    → other_api_spec.md §10 기준
 
-⬜ next_action 전체 처리 로직 구현
-   → 현재: next_action 있으면 move 반복 (단순)
-   → 필요: SECTION_FINISH, NEXT_AREA, RETRY,
-     MOVE_FRONT/BACK/LEFT/RIGHT/UP/DOWN 명시적 처리
-   → other_api_spec.md §12 기준
-   → MotionService._run_scan 수정 필요
+✅ next_action 전체 처리 로직 구현
+   → SECTION_FINISH / RETRY / NEXT_AREA / MOVE_* 명시적 분기
+   → MAX_ITERATIONS=20 초과 시 강제 SECTION_FINISH
+   → MotionService._run_scan 전면 교체
 
-⬜ 분석 서버 응답 페이로드 정합
-   → frame_id, target_item_id, retry_target_ids 등 추가 필드 처리
-   → AnalysisServerInterface.analyze() 시그니처 확장 필요
-   → other_api_spec.md §11 기준
-   → 기업 측 최종 응답 필드명 확정 후 진행
-     (item_id vs slot_id 용어 통일 포함)
+✅ 분석 서버 응답 페이로드 정합 (Mock 기반)
+   → AnalysisServerInterface: analyze_overview / analyze_retry 분리
+   → AnalysisResponse / AnalysisItem Pydantic 모델 신규 (app/models/analysis.py)
+   → 기업 측 최종 필드명 확정 전: Mock 기준 운영
+
+⬜ shot-image 이미지 본문 전송 방식 확정
+   → 현재 snap MQTT 응답에서 파일명 수신 후 b"" 반환 (임시)
+   → 파일명만 / URL / base64 / S3 중 결정 필요
+   → 확정 후 real/jetson_client_real.py shot_image() 교체 필요
+
+⬜ goto_sec Real 모드 연동 (임베디드 Phase 3-B 구현 대기)
+   → 임베디드 측 goto_sec 미구현 상태
+   → Real 모드에서 set_position() 호출 시 타임아웃 발생 예상
+   → 임베디드 Phase 3-B 완료 후 연동 테스트 필요
+
+✅ SKU 매핑 로직 구현 (Mock 기반)
+   → SiteConfigInterface / SiteConfigMock (app/mock/site_config_mock.py)
+   → barcode → sku_id 매핑, 실패 시 UNKNOWN (sku_identified=False)
+   → read_success / sku_identified 분리 관리
+   → skus 테이블 barcode 컬럼 DDL 추가 (01_ddl.sql)
+   → Real 모드: SiteConfigReal (HTTP → backend /internal/sku-lookup) 교체 예정
+
+✅ scan_sessions / inventory_snapshots 집계 로직 구현
+   → ScanRepositoryMemory (app/repositories/scan_repo_memory.py)
+   → SECTION_FINISH 시 identified/unknown 집계 → finish_scan_session
+   → inventory_snapshots: SKU별 수량 스냅샷 → save_inventory_snapshots
+   → 최종 결과 backend POST /api/v1/internal/scan/result 전송
+
+⬜ calibration_id 관리 방식 결정 및 구현 (08_enterprise_integration_spec.md §20)
+   → 장비/카메라 보정값 저장 구조 결정 (DB 테이블 vs 정적 JSON 파일)
+   → sections 테이블 camera_id 연계
+   → 분석 서버 호출 시 calibration_id 함께 전달
+   → HW팀 실측값 공유 후 진행 가능
+
+✅ retry 흐름 상태 관리 구현
+   → _handle_retry: MAX_RETRY=3, target_item_id 기준 scan_items upsert
+   → retry 성공 시 즉시 return, 실패 시 UNKNOWN 확정
+   → retry 후 set_position(section_id)으로 overview 위치 복귀
 ```
 
 ## HW팀 의존 미결 사항

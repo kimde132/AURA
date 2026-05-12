@@ -26,12 +26,16 @@ class ScopeService(ScopeServiceInterface):
         """zone 목록 + 각 zone의 worst stock_status 계산."""
         zones = await self.repo.find_zones(site_id)
         capacity_rows = await self.repo.find_capacity_settings(site_id)
+        section_counts = await self.repo.find_section_counts_by_zone(site_id)
 
-        # capacity_settings: SKU별 standard_qty 매핑
         std_per_sku: dict[str, int] = {}
+        cap_per_section: dict[tuple[str, str], int] = {}
         for row in capacity_rows:
-            sid = row["sku_id"]
-            std_per_sku[sid] = std_per_sku.get(sid, 0) + int(row.get("standard_qty") or 0)
+            sku_id = row["sku_id"]
+            sec_id = row["section_id"]
+            qty = int(row.get("standard_qty") or 0)
+            std_per_sku[sku_id] = std_per_sku.get(sku_id, 0) + qty
+            cap_per_section[(sku_id, sec_id)] = qty
 
         items: list[dict[str, Any]] = []
         for zone in zones:
@@ -54,12 +58,35 @@ class ScopeService(ScopeServiceInterface):
                 if _STATUS_RANK[status] < _STATUS_RANK[worst_status]:
                     worst_status = status
 
+            # low_stock_section_count: sections where worst per-section SKU status < normal
+            section_qty: dict[str, dict[str, int]] = {}
+            for d in docs:
+                sec_id = d.get("section_id", "")
+                sku_id = d["sku_id"]
+                if sec_id not in section_qty:
+                    section_qty[sec_id] = {}
+                section_qty[sec_id][sku_id] = (
+                    section_qty[sec_id].get(sku_id, 0) + int(d.get("total_qty", 0))
+                )
+            low_stock_section_count = 0
+            for sec_id, sku_qtys in section_qty.items():
+                sec_worst = "normal"
+                for sku_id, current in sku_qtys.items():
+                    std = cap_per_section.get((sku_id, sec_id), 0)
+                    rate = (current / std) if std else 0.0
+                    status = _classify_stock(current, rate)
+                    if _STATUS_RANK[status] < _STATUS_RANK[sec_worst]:
+                        sec_worst = status
+                if _STATUS_RANK[sec_worst] < _STATUS_RANK["normal"]:
+                    low_stock_section_count += 1
+
             items.append({
                 "zone_id": zone_id,
                 "zone_name": zone["zone_name"],
                 "status": worst_status,
-                "below_baseline_count": below_count,
-                "section_count": 0,  # 추후 구현
+                "below_standard_sku_count": below_count,
+                "section_count": section_counts.get(zone_id, 0),
+                "low_stock_section_count": low_stock_section_count,
             })
 
         return {"zones": items}

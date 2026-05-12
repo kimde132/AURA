@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     # MQTT 브로커 (compose 내부에서는 "mosquitto", 온프레미스에서는 실제 호스트)
     MQTT_BROKER_HOST: str = "mosquitto"
     MQTT_BROKER_PORT: int = 1883
+    MQTT_PLOTTER_ID: str = "plotter-1"
+    MQTT_RESPONSE_TIMEOUT: float = 10.0
 
     # Mock 토글: true 면 MQTT/Jetson/분석서버 Mock 구현체 주입
     DEVICE_MOCK_MODE: bool = True

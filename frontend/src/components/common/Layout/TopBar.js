@@ -16,6 +16,7 @@
 
 import { authStore } from '../../../store/authStore.js';
 import { appStore } from '../../../store/appStore.js';
+import { routes } from '../../../constants/routes.js';
 import {
   nameOfCustomer,
   nameOfRegion,
@@ -60,14 +61,28 @@ function pushLevel(levels, key, ids) {
   }
 }
 
+// 현재 hash path → routes 메타 → 허용 scope levels (없으면 모두 허용)
+function getAllowedScopeLevels() {
+  const raw = window.location.hash.replace(/^#\/?/, '') || 'login';
+  const [pathRaw] = raw.split('?');
+  const path = '/' + pathRaw.replace(/^\/+/, '');
+  const route = routes[path];
+  return route?.scopeLevels ?? null;   // null = 모두 허용
+}
+
 // ─── breadcrumb 데이터 ───────────────────────────────────
 function buildBreadcrumbLevels(accessScope) {
   if (!accessScope) return [];
+  const allowed = getAllowedScopeLevels();
   const levels = [];
-  pushLevel(levels, 'customer',  accessScope.customerIds);
-  pushLevel(levels, 'region',    accessScope.regionIds);
-  pushLevel(levels, 'warehouse', accessScope.warehouseIds);
-  pushLevel(levels, 'zone',      accessScope.zoneIds);
+  const tryPush = (key, ids) => {
+    if (allowed && !allowed.includes(key)) return;
+    pushLevel(levels, key, ids);
+  };
+  tryPush('customer',  accessScope.customerIds);
+  tryPush('region',    accessScope.regionIds);
+  tryPush('warehouse', accessScope.warehouseIds);
+  tryPush('zone',      accessScope.zoneIds);
   return levels;
 }
 
@@ -226,6 +241,9 @@ export function mountTopBar() {
   if (docClickHandler) document.removeEventListener('click', docClickHandler);
   docClickHandler = onDocClick;
   document.addEventListener('click', docClickHandler);
+
+  // 라우트 변경 시 scopeLevels 분기 갱신
+  window.addEventListener('hashchange', render);
 }
 
 export function unmountTopBar() {
@@ -235,4 +253,5 @@ export function unmountTopBar() {
   unsubApp = null;
   if (docClickHandler) document.removeEventListener('click', docClickHandler);
   docClickHandler = null;
+  window.removeEventListener('hashchange', render);
 }

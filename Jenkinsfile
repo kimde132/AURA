@@ -27,8 +27,14 @@ pipeline {
             }
             steps {
                 sh '''
-                    cp -r ${WORKSPACE}/frontend/* /home/ubuntu/app/frontend/
-                    docker compose -f ${WORKSPACE}/docker-compose.yml restart nginx
+                    docker build \
+                      --build-arg VITE_USE_MOCK=false \
+                      --build-arg VITE_API_BASE_URL=https://k14s302.p.ssafy.io/api/v1 \
+                      --build-arg VITE_SOCKET_URL=https://k14s302.p.ssafy.io \
+                      -t aura-frontend \
+                      ${WORKSPACE}/frontend
+
+                    docker compose -f ${WORKSPACE}/docker-compose.yml up -d --build nginx
                 '''
             }
         }

@@ -26,6 +26,10 @@ class ChangePasswordRequest(BaseModel):
     new_password: str
 
 
+class PasswordResetRequestCreate(BaseModel):
+    username_or_email: str
+
+
 @router.post("/login", response_model=SuccessResponse)
 async def login(
     req: LoginRequest,
@@ -70,6 +74,17 @@ async def change_password(
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
     return SuccessResponse(data=None)
+
+
+@router.post("/password-reset-requests", response_model=SuccessResponse)
+async def create_password_reset_request(
+    req: PasswordResetRequestCreate,
+    session: AsyncSession = Depends(get_mysql_session),
+    redis: Redis = Depends(get_redis),
+):
+    service = AuthService(AdminRepository(session), redis)
+    data = await service.create_password_reset_request(req.username_or_email)
+    return SuccessResponse(data=data)
 
 
 @router.get("/me", response_model=SuccessResponse)

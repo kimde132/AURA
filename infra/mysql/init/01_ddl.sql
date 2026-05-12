@@ -106,6 +106,7 @@ CREATE TABLE IF NOT EXISTS skus (
   depth_mm     DECIMAL(8,2),
   height_mm    DECIMAL(8,2),
 
+  barcode       VARCHAR(100)  NULL,                 -- 바코드 (분석 서버 → SKU 매핑용)
   safety_stock  INT           NOT NULL DEFAULT 0,
   warning_days  INT           NULL DEFAULT NULL,    -- NULL이면 alert_settings 기본값 사용
   critical_days INT           NULL DEFAULT NULL,    -- NULL이면 alert_settings 기본값 사용
@@ -279,4 +280,43 @@ CREATE TABLE IF NOT EXISTS purchase_order_items (
 
   FOREIGN KEY (order_id) REFERENCES purchase_orders(order_id),
   FOREIGN KEY (sku_id)   REFERENCES skus(sku_id)
+);
+
+-- ============================================================
+-- 16. refill_requests — 보충 요청
+-- status: pending | in_review | approved | rejected
+-- ============================================================
+CREATE TABLE IF NOT EXISTS refill_requests (
+  request_id    VARCHAR(36)   NOT NULL PRIMARY KEY,
+  site_id       VARCHAR(36)   NOT NULL,
+  sku_id        VARCHAR(36)   NOT NULL,
+  requested_qty INT           NOT NULL,
+  reason        TEXT          NULL,
+  status        VARCHAR(20)   NOT NULL DEFAULT 'pending',
+  requested_by  VARCHAR(36)   NOT NULL,
+  handled_by    VARCHAR(36)   NULL,
+  requested_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  handled_at    DATETIME      NULL,
+
+  FOREIGN KEY (site_id)      REFERENCES sites(site_id),
+  FOREIGN KEY (sku_id)       REFERENCES skus(sku_id),
+  FOREIGN KEY (requested_by) REFERENCES users(user_id),
+  FOREIGN KEY (handled_by)   REFERENCES users(user_id)
+);
+
+-- ============================================================
+-- 17. password_reset_requests — 비밀번호 리셋 요청
+-- status: pending | completed
+-- ============================================================
+CREATE TABLE IF NOT EXISTS password_reset_requests (
+  request_id        VARCHAR(36)  NOT NULL PRIMARY KEY,
+  user_id           VARCHAR(36)  NULL,
+  username_or_email VARCHAR(255) NOT NULL,
+  status            VARCHAR(20)  NOT NULL DEFAULT 'pending',
+  requested_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  completed_at      DATETIME     NULL,
+  completed_by      VARCHAR(36)  NULL,
+
+  FOREIGN KEY (user_id)      REFERENCES users(user_id),
+  FOREIGN KEY (completed_by) REFERENCES users(user_id)
 );

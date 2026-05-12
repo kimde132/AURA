@@ -2,7 +2,7 @@
 
 이 문서는 AURA v2 화면별 1차 레이아웃, UI 블록, 화면 이동 파라미터를 v2 페이지 번호 체계(00–11) 기준으로 정리합니다. **백엔드 / 디자이너에게 화면을 공유할 때의 단일 기준 문서**이며, Stitch / Figma 작업 진입 시 본 문서를 따릅니다.
 
-11장 와이어프레임 기준의 V1 보존본은 `frontend/docs/V1/page_layout_outline_v1.md`와 `frontend/docs/V1/wireframe_data_specification_v1.md`에서 확인합니다. 이전 v2 분리 문서였던 `wireframe_data_specification.md`의 내용은 본 문서로 통합되었습니다.
+이전 V0/V1 산출물은 [`version_history.md`](version_history.md) 참고 (보존본은 git history). 이전 v2 분리 문서였던 `wireframe_data_specification.md`의 내용은 본 문서로 통합되었습니다.
 
 ## 1. 레이아웃 설계 원칙
 

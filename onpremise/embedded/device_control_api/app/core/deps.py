@@ -11,6 +11,12 @@ from app.services.plotter_service import PlotterService
 
 
 async def build_services(settings: Settings) -> dict[str, Any]:
+    from app.mock.site_config_mock import SiteConfigMock
+    from app.repositories.scan_repo_memory import ScanRepositoryMemory
+
+    scan_repo = ScanRepositoryMemory()
+    site_config = SiteConfigMock()
+
     if settings.DEVICE_MOCK_MODE:
         from app.mock.analysis_server_mock import AnalysisServerMock
         from app.mock.jetson_client_mock import JetsonClientMock
@@ -21,31 +27,35 @@ async def build_services(settings: Settings) -> dict[str, Any]:
         jetson = JetsonClientMock(mqtt)
         analysis = AnalysisServerMock()
     else:
-        # MQTT 만 Real, Jetson / AnalysisServer 는 후속 작업까지 Mock 유지.
-        # JetsonClient Real 은 plotter/res 토픽 구독·응답 매칭 로직 필요,
-        # AnalysisServerClient Real 은 기업 분석 서버 HTTP 호출 구현 필요.
+        # MQTT + Jetson Real. AnalysisServer 는 기업 측 URL/인증 확정 후 Real 전환.
         from app.mock.analysis_server_mock import AnalysisServerMock
-        from app.mock.jetson_client_mock import JetsonClientMock
+        from app.real.jetson_client_real import JetsonClientReal
         from app.real.mqtt_publisher_real import MqttPublisherReal
 
         import logging
-        logging.getLogger(__name__).warning(
-            "DEVICE_MOCK_MODE=false — MQTT 만 Real, Jetson/Analysis 는 Mock 유지"
+        logging.getLogger(__name__).info(
+            "DEVICE_MOCK_MODE=false — MQTT + Jetson Real, Analysis Mock 유지"
         )
         mqtt = MqttPublisherReal(
             settings.MQTT_BROKER_HOST, settings.MQTT_BROKER_PORT,
         )
         await mqtt.connect()
-        jetson = JetsonClientMock(mqtt)   # TODO: JetsonClientReal (plotter/res 구독)
-        analysis = AnalysisServerMock()   # TODO: AnalysisServerReal (HTTP 호출)
+        jetson = JetsonClientReal(
+            mqtt,
+            plotter_id=settings.MQTT_PLOTTER_ID,
+            timeout=settings.MQTT_RESPONSE_TIMEOUT,
+        )
+        analysis = AnalysisServerMock()  # TODO: AnalysisServerReal (HTTP 호출)
 
     plotter_service = PlotterService(jetson)
-    motion_service = MotionService(jetson, analysis, settings)
+    motion_service = MotionService(jetson, analysis, settings, scan_repo, site_config)
 
     return {
         "mqtt": mqtt,
         "jetson": jetson,
         "analysis": analysis,
+        "scan_repo": scan_repo,
+        "site_config": site_config,
         "plotter_service": plotter_service,
         "motion_service": motion_service,
     }

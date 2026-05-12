@@ -56,6 +56,7 @@ class InventoryRepositoryInterface(ABC):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
+        section_id: str | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -70,11 +71,26 @@ class InventoryRepositoryInterface(ABC):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
+        section_id: str | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
         fefo_compliant: bool | None = None,
     ) -> int: ...
+
+    @abstractmethod
+    async def get_sku_qty_before_date(
+        self, site_id: str, sku_id: str, before_date: datetime
+    ) -> int | None: ...
+
+    @abstractmethod
+    async def aggregate_sku_daily_trend(
+        self,
+        site_id: str,
+        sku_id: str,
+        start_date: datetime,
+        end_date: datetime,
+    ) -> list[dict[str, Any]]: ...
 
     @abstractmethod
     async def aggregate_daily_fefo_compliance(
@@ -159,6 +175,16 @@ class InventoryRepositoryInterface(ABC):
         """section_id → section_name + zone 정보 매핑용. sections JOIN zones."""
         ...
 
+    @abstractmethod
+    async def find_sections_by_zone(
+        self, site_id: str, zone_id: str
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def count_open_alerts_for_section(
+        self, site_id: str, section_id: str
+    ) -> int: ...
+
     # ===== Scheduler 전용 =====
 
     @abstractmethod
@@ -174,3 +200,24 @@ class InventoryRepositoryInterface(ABC):
 
     @abstractmethod
     async def find_alert_settings(self, site_id: str) -> list[dict[str, Any]]: ...
+
+    # ===== MySQL: refill_requests =====
+
+    @abstractmethod
+    async def insert_refill_requests(self, rows: list[dict[str, Any]]) -> None: ...
+
+    @abstractmethod
+    async def find_refill_requests(
+        self,
+        site_id: str,
+        statuses: list[str] | None = None,
+        skip: int = 0,
+        limit: int = 20,
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def count_refill_requests(
+        self,
+        site_id: str,
+        statuses: list[str] | None = None,
+    ) -> int: ...

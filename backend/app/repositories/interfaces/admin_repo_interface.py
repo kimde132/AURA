@@ -37,6 +37,11 @@ class AdminRepositoryInterface(ABC):
     async def find_user_zone_permissions(self, user_id: str) -> list[dict[str, Any]]: ...
 
     @abstractmethod
+    async def find_zone_permissions_by_user_ids(
+        self, user_ids: list[str]
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
     async def insert_zone_permission(
         self, user_id: str, zone_id: str, granted_by: str
     ) -> None: ...
@@ -90,4 +95,31 @@ class AdminRepositoryInterface(ABC):
         threshold_value: int,
         is_active: bool,
         updated_by: str,
+    ) -> int: ...
+
+    # ===== password_reset_requests =====
+
+    @abstractmethod
+    async def get_user_by_username_or_email(self, identifier: str) -> dict[str, Any] | None: ...
+
+    @abstractmethod
+    async def find_pending_reset_request_by_user_id(self, user_id: str) -> dict[str, Any] | None: ...
+
+    @abstractmethod
+    async def insert_password_reset_request(self, data: dict[str, Any]) -> None: ...
+
+    @abstractmethod
+    async def find_password_reset_requests(
+        self, status: str, skip: int, limit: int
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def count_password_reset_requests(self, status: str) -> int: ...
+
+    @abstractmethod
+    async def get_password_reset_request_by_id(self, request_id: str) -> dict[str, Any] | None: ...
+
+    @abstractmethod
+    async def complete_password_reset_request(
+        self, request_id: str, completed_by: str
     ) -> int: ...

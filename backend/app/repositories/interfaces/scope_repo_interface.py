@@ -17,3 +17,6 @@ class ScopeRepositoryInterface(ABC):
 
     @abstractmethod
     async def find_capacity_settings(self, site_id: str) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def find_section_counts_by_zone(self, site_id: str) -> dict[str, int]: ...

@@ -50,3 +50,15 @@ class ScopeRepository(ScopeRepositoryInterface):
             {"site_id": site_id},
         )
         return [dict(r) for r in result.mappings().all()]
+
+    async def find_section_counts_by_zone(self, site_id: str) -> dict[str, int]:
+        result = await self.session.execute(
+            text("""
+                SELECT zone_id, COUNT(*) AS cnt
+                FROM sections
+                WHERE site_id = :site_id AND is_active = TRUE
+                GROUP BY zone_id
+            """),
+            {"site_id": site_id},
+        )
+        return {r["zone_id"]: int(r["cnt"]) for r in result.mappings().all()}

@@ -1,21 +1,39 @@
-"""기업 분석 서버 호출 인터페이스 (이미지 → 슬롯 분석 결과)."""
+"""기업 분석 서버 호출 인터페이스 (이미지 → 감지 결과)."""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any
+
+from app.models.analysis import AnalysisResponse
 
 
 class AnalysisServerInterface(ABC):
     @abstractmethod
-    async def analyze(self, image: bytes, section_id: str) -> dict[str, Any]:
-        """JPEG 이미지를 분석 서버에 보내고 결과 페이로드 반환.
+    async def analyze_overview(
+        self,
+        scan_id: str,
+        section_id: str,
+        frame_id: int,
+        image_data: bytes,
+    ) -> AnalysisResponse:
+        """Overview 촬영 이미지 분석.
 
-        반환 형식 (분석 서버 측 합의 후 확정):
-          {
-            "slot_results": [...],      # SlotResult 배열
-            "slot_depth":   [...],      # SlotDepth 배열
-            "next_action":  str | None, # 추가 이동 방향 (None 이면 종료)
-            "next_action_mm": int | None,
-          }
+        반환: AnalysisResponse (mode="overview")
+        next_action: SECTION_FINISH | RETRY | NEXT_AREA | MOVE_*
+        """
+        ...
+
+    @abstractmethod
+    async def analyze_retry(
+        self,
+        scan_id: str,
+        section_id: str,
+        target_item_id: int,
+        retry_count: int,
+        image_data: bytes,
+    ) -> AnalysisResponse:
+        """특정 item_id 재촬영 분석.
+
+        반환: AnalysisResponse (mode="retry")
+        read_success / item 필드 중심
         """
         ...

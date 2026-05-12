@@ -97,39 +97,48 @@ export const routes = {
   },
 
   // ─── 10 User Management — ops_manager + super_admin ──
+  // scopeLevels: ['customer'] — 회사 내 직원 단위라 TopBar에 customer만 표시
   '/users': {
     component: () => import('../components/users/UserListPage.js'),
     requiresAuth: true, requiresRoles: OPS_SUPER, requiresScope: null, layout: 'app',
+    scopeLevels: ['customer'],
   },
   '/users/invite': {
     component: () => import('../components/users/InviteUserPage.js'),
     requiresAuth: true, requiresRoles: OPS_SUPER, requiresScope: null, layout: 'app',
+    scopeLevels: ['customer'],
   },
   // #/users/detail?id=user-001
   '/users/detail': {
     component: () => import('../components/users/UserDetailPage.js'),
     requiresAuth: true, requiresRoles: OPS_SUPER, requiresScope: null, layout: 'app',
+    scopeLevels: ['customer'],
   },
   // #/users/permissions?id=user-001
   '/users/permissions': {
     component: () => import('../components/users/PermissionAssignmentPage.js'),
     requiresAuth: true, requiresRoles: OPS_SUPER, requiresScope: null, layout: 'app',
+    scopeLevels: ['customer'],
   },
 
   // ─── 11 Company Management — super_admin 전용 ──────
+  // scopeLevels: ['customer'] — 회사 자체를 관리하는 페이지
   '/companies': {
     component: () => import('../components/companies/CompanyListPage.js'),
     requiresAuth: true, requiresRoles: [ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app',
+    scopeLevels: ['customer'],
   },
   // #/companies/scopes?id=company-001
   '/companies/scopes': {
     component: () => import('../components/companies/CompanyScopePage.js'),
     requiresAuth: true, requiresRoles: [ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app',
+    scopeLevels: ['customer'],
   },
   // #/companies/operators?id=company-001
   '/companies/operators': {
     component: () => import('../components/companies/OperatorAssignmentPage.js'),
     requiresAuth: true, requiresRoles: [ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app',
+    scopeLevels: ['customer'],
   },
 
   // ─── 시스템 ────────────────────────────────────────

@@ -17,8 +17,20 @@ class AdminService(AdminServiceInterface):
     # ===== users =====
 
     async def list_users(self, site_id: str) -> dict[str, Any]:
-        items = await self.repo.find_users(site_id)
-        return {"items": items}
+        users = await self.repo.find_users(site_id)
+        user_ids = [u["user_id"] for u in users]
+        perm_rows = await self.repo.find_zone_permissions_by_user_ids(user_ids)
+
+        perm_map: dict[str, list[dict[str, Any]]] = {u["user_id"]: [] for u in users}
+        for row in perm_rows:
+            uid = row["user_id"]
+            if uid in perm_map:
+                perm_map[uid].append({"zone_id": row["zone_id"], "zone_name": row["zone_name"]})
+
+        for u in users:
+            u["zone_permissions"] = perm_map.get(u["user_id"], [])
+
+        return {"items": users}
 
     async def create_user(
         self,
@@ -49,6 +61,19 @@ class AdminService(AdminServiceInterface):
         return {
             "user_id": user_id,
             "username": username,
+            "temporary_password": temp_password,
+        }
+
+    async def reset_password(self, user_id: str) -> dict[str, Any]:
+        user = await self.repo.get_user_by_id(user_id)
+        if not user:
+            raise ValueError("사용자를 찾을 수 없습니다.")
+        temp_password = secrets.token_urlsafe(8)
+        await self.repo.update_user_password(user_id, hash_password(temp_password), True)
+        await self.repo.session.commit()
+        return {
+            "user_id": user_id,
+            "username": user["username"],
             "temporary_password": temp_password,
         }
 
@@ -125,3 +150,50 @@ class AdminService(AdminServiceInterface):
     ) -> None:
         await self.repo.upsert_capacity(site_id, sku_id, section_id, standard_qty, updated_by)
         await self.repo.session.commit()
+
+    # ===== password_reset_requests =====
+
+    async def list_password_reset_requests(
+        self, status: str, page: int, limit: int
+    ) -> dict[str, Any]:
+        skip = max(page - 1, 0) * limit
+        items = await self.repo.find_password_reset_requests(status, skip, limit)
+        total = await self.repo.count_password_reset_requests(status)
+
+        def _fmt(dt: Any) -> str | None:
+            if dt is None:
+                return None
+            if hasattr(dt, "strftime"):
+                return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+            return str(dt)
+
+        for item in items:
+            item["requested_at"] = _fmt(item.get("requested_at"))
+            item["completed_at"] = _fmt(item.get("completed_at"))
+
+        return {"items": items, "total_count": total}
+
+    async def complete_password_reset_request(
+        self, request_id: str, completed_by: str
+    ) -> dict[str, Any]:
+        req = await self.repo.get_password_reset_request_by_id(request_id)
+        if req is None:
+            raise ValueError("not_found")
+        if req["status"] == "completed":
+            raise ValueError("already_completed")
+
+        await self.repo.complete_password_reset_request(request_id, completed_by)
+        await self.repo.session.commit()
+
+        updated = await self.repo.get_password_reset_request_by_id(request_id)
+        completed_at = updated["completed_at"]
+        if hasattr(completed_at, "strftime"):
+            completed_at = completed_at.strftime("%Y-%m-%dT%H:%M:%SZ")
+        else:
+            completed_at = str(completed_at)
+
+        return {
+            "request_id": request_id,
+            "status": "completed",
+            "completed_at": completed_at,
+        }

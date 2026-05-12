@@ -1,6 +1,6 @@
 ﻿# Frontend 아키텍처 계획서 (계층 분리 + Mock-First)
 
-> **버전 표기에 대해**: 본 문서는 현시점 진행 중인 두 번째 아키텍처 반복(내부적으로 "v2"라 부르는) 기준으로 작성되었습니다. 다만 폴더/파일 경로에는 버전 prefix를 사용하지 않고 그대로 `src/`, `docs/`를 사용합니다. 이전 프로토타입은 `src-v1/`로 동결되어 있고, 그 스냅샷은 `docs/V1/implementation_snapshot.md`에 남아 있습니다.
+> **버전 표기에 대해**: 본 문서는 현시점 진행 중인 두 번째 아키텍처 반복(내부적으로 "v2"라 부르는) 기준으로 작성되었습니다. 다만 폴더/파일 경로에는 버전 prefix를 사용하지 않고 그대로 `src/`, `docs/`를 사용합니다. 이전 프로토타입은 `src-v1/`로 동결되어 있고, 버전별 요약은 [`docs/version_history.md`](../version_history.md) 참고 (V0/V1 보존본은 git history).
 >
 > **문서 목적**: 백엔드 API가 준비되기 전에 UI를 먼저 만들 수 있도록, **Mock 데이터로 동작하다가 API 한 줄 교체로 실서비스에 연결**되는 4계층 구조를 설계한다.
 >
@@ -130,7 +130,7 @@ mocks/inventoryMock.js           mocks/inventoryMock.js
 
 ## 3. 페이지 ↔ 컴포넌트 ↔ 데이터 도메인 매핑
 
-> 도메인 분할 기준은 **v2 페이지 카탈로그 00–11** ([README §v2 페이지 번호 체계](../README.md), [role_based_ia.md](../role_based_ia.md))를 따른다. V1의 11장 와이어프레임 매핑은 본 문서에서 더 이상 기준점이 아니며 [V1/](../V1/) 보존본에서만 참조한다.
+> 도메인 분할 기준은 **v2 페이지 카탈로그 00–11** ([README §v2 페이지 번호 체계](../README.md), [role_based_ia.md](../role_based_ia.md))를 따른다. V1의 11장 와이어프레임 매핑은 본 문서에서 더 이상 기준점이 아니며 git history 참조.
 >
 > - **컴포넌트 폴더**는 페이지 단위로 1:1에 가깝게 분할 (단, 같은 도메인의 list/detail/section drill-down은 한 폴더에 묶음)
 > - **Store/API/Mock**은 데이터 도메인 단위로 분할 (페이지 간 데이터 공유 시 중복 방지)

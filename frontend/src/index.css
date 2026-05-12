@@ -1687,3 +1687,512 @@ code, pre {
   margin: 0;
   color: var(--aura-text);
 }
+
+/* ─── 10 User Management ─────────────────────────────────── */
+.user-mgmt-page {
+  padding: 1.25rem 1.5rem 2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.user-mgmt-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.user-mgmt-add-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 700;
+}
+.user-mgmt-add-btn .material-symbols-outlined { font-size: 1.1rem; }
+
+/* KPI row */
+.user-mgmt-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+}
+
+.user-mgmt-kpi-card {
+  background: #fff;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+
+.user-mgmt-kpi-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--aura-text-muted);
+}
+
+.user-mgmt-kpi-value {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 800;
+  font-size: 1.5rem;
+  color: var(--aura-text);
+  line-height: 1.1;
+  margin-top: 0.25rem;
+}
+
+/* Toolbar */
+.user-mgmt-toolbar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  background: #fff;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.5rem;
+  padding: 0.5rem;
+}
+
+.user-mgmt-search {
+  position: relative;
+  flex: 1 1 280px;
+  min-width: 200px;
+}
+.user-mgmt-search .material-symbols-outlined {
+  position: absolute;
+  left: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--aura-text-muted);
+  font-size: 1.1rem;
+  pointer-events: none;
+}
+.user-mgmt-search input { padding-left: 2rem; }
+
+.user-mgmt-filter { width: auto; min-width: 140px; }
+
+/* Body grid */
+.user-mgmt-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 0.8fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+/* 좌측 column (KPI + toolbar + table) — wireframe 정합 */
+.user-mgmt-left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.user-mgmt-list {
+  background: #fff;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+
+.user-mgmt-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem 1rem;
+}
+
+/* Table */
+.user-mgmt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.user-mgmt-table thead th {
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.7rem;
+  color: var(--aura-text-variant);
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--aura-outline);
+  background: var(--aura-surface-low);
+  text-align: left;
+}
+.user-mgmt-table tbody td {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid rgba(25, 28, 30, 0.06);
+  vertical-align: middle;
+}
+.user-mgmt-table tbody tr:last-child td { border-bottom: none; }
+
+.user-mgmt-row { cursor: pointer; transition: background-color 0.12s; }
+.user-mgmt-row:hover { background: var(--aura-surface-low); }
+.user-mgmt-row.is-selected {
+  background: var(--aura-dhl-red-soft);
+  box-shadow: inset 4px 0 0 var(--aura-dhl-red);
+}
+
+.user-mgmt-row-user { display: flex; align-items: center; gap: 0.6rem; }
+.user-mgmt-avatar {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: var(--aura-surface-highest);
+  color: var(--aura-text-variant);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 0.75rem;
+  flex-shrink: 0;
+}
+.user-mgmt-row-name { font-weight: 700; color: var(--aura-text); font-size: 0.875rem; }
+.user-mgmt-row-id   { font-size: 0.7rem; color: var(--aura-text-muted); font-family: 'JetBrains Mono', monospace; }
+
+.user-mgmt-status {
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.user-mgmt-status.is-active   { color: #15803d; }
+.user-mgmt-status.is-disabled { color: var(--aura-text-muted); }
+
+.user-mgmt-empty {
+  padding: 3rem 1rem;
+}
+
+/* Detail panel */
+.user-mgmt-detail {
+  background: #fff;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.5rem;
+  padding: 1rem 1.25rem 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 580px;   /* empty/selected 둘 다 충분한 높이 보장 */
+}
+
+.user-mgmt-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--aura-outline);
+}
+.user-mgmt-detail-header-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--aura-text-muted);
+}
+
+/* user 미선택 시 가로/세로 중앙 정렬 */
+.user-mgmt-detail-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--aura-text-muted);
+  padding: 2rem 1rem;
+}
+.user-mgmt-detail-empty .material-symbols-outlined {
+  font-size: 2.5rem !important;
+  color: var(--aura-text-muted);
+}
+
+/* Reset request yellow strip */
+.user-mgmt-reset-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: rgba(255, 204, 0, 0.18);
+  border: 1px solid rgba(255, 204, 0, 0.5);
+  border-radius: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--aura-text);
+}
+.user-mgmt-reset-strip .material-symbols-outlined {
+  font-size: 1.1rem;
+  color: #b45309;
+}
+
+.user-mgmt-detail-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--aura-outline);
+}
+.user-mgmt-avatar-lg {
+  width: 64px; height: 64px;
+  border-radius: 50%;
+  background: var(--aura-surface-highest);
+  color: var(--aura-text-variant);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 1.4rem;
+}
+.user-mgmt-detail-name {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 800;
+  font-size: 1.25rem;
+  margin: 0;
+  color: var(--aura-text);
+}
+.user-mgmt-detail-role {
+  color: var(--aura-text-muted);
+  font-size: 0.85rem;
+}
+
+.user-mgmt-detail-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.user-mgmt-detail-section-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--aura-text-muted);
+  margin: 0;
+}
+
+.user-mgmt-detail-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+.user-mgmt-detail-grid dt { color: var(--aura-text-muted); }
+.user-mgmt-detail-grid dd { margin: 0; color: var(--aura-text); text-align: right; }
+
+.user-mgmt-zone-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--aura-text-muted);
+  margin-bottom: 0.3rem;
+}
+.user-mgmt-zone-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.user-mgmt-zone-chip {
+  background: var(--aura-dhl-red-soft);
+  color: var(--aura-dhl-red);
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.user-mgmt-detail-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.5rem;
+}
+.user-mgmt-detail-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+.user-mgmt-detail-actions .material-symbols-outlined { font-size: 1.1rem; }
+
+@media (max-width: 1100px) {
+  .user-mgmt-body { grid-template-columns: 1fr; }
+  .user-mgmt-kpi-row { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ─── 10-2 Add User Modal ────────────────────────────────── */
+.add-user-scope {
+  background: var(--aura-surface-low);
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.5rem;
+  padding: 0.75rem 1rem;
+}
+.add-user-scope.is-disabled { opacity: 0.55; }
+
+.add-user-scope-grid {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1fr) minmax(160px, 1.5fr);
+  gap: 0.75rem;
+}
+
+.add-user-scope-col {
+  background: #fff;
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.4rem;
+  padding: 0.5rem 0.75rem;
+}
+.add-user-scope-col-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--aura-text-muted);
+  margin-bottom: 0.3rem;
+}
+.add-user-scope-col-value {
+  font-weight: 600;
+  color: var(--aura-text);
+  font-size: 0.875rem;
+}
+
+.add-user-scope-zone-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.add-user-scope-zone-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+.add-user-scope.is-disabled .add-user-scope-zone-row { cursor: not-allowed; }
+
+/* Warehouse row — Ops Manager 일괄 토글용 */
+.add-user-scope-warehouse-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.add-user-scope.is-disabled .add-user-scope-warehouse-row { cursor: not-allowed; }
+
+/* Account Created success state */
+.add-user-success-icon {
+  width: 64px; height: 64px;
+  border-radius: 0.75rem;
+  background: rgba(212, 5, 17, 0.08);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 0.75rem;
+}
+.add-user-success-icon .material-symbols-outlined {
+  font-size: 2rem !important;
+  color: var(--aura-dhl-red);
+}
+
+.add-user-success-title {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 800;
+  font-size: 1.3rem;
+  color: var(--aura-text);
+  margin: 0 0 0.25rem;
+}
+
+.add-user-credentials {
+  background: var(--aura-surface-low);
+  border: 1px solid var(--aura-outline);
+  border-radius: 0.4rem;
+  padding: 0.75rem 1rem;
+}
+.add-user-credentials-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--aura-text-muted);
+  margin-bottom: 0.4rem;
+}
+.add-user-credentials-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0;
+  padding: 0.25rem 0;
+  border-bottom: 1px solid rgba(25, 28, 30, 0.06);
+}
+.add-user-credentials-row:last-child { border-bottom: none; }
+.add-user-credentials-row dt {
+  color: var(--aura-text-muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.add-user-credentials-row dd {
+  margin: 0;
+  font-weight: 700;
+  color: var(--aura-text);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.95rem;
+}
+.add-user-temp-pwd {
+  background: transparent;
+  padding: 0;
+  color: var(--aura-text);
+}
+[data-action="add-user-copy-pwd"].is-copied { color: #22c55e !important; }
+
+/* ─── TempPasswordModal (Reset 결과) ─────────────────────── */
+.temp-pwd-icon {
+  width: 64px; height: 64px;
+  border-radius: 0.75rem;
+  background: rgba(255, 204, 0, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 0.75rem;
+}
+.temp-pwd-icon .material-symbols-outlined {
+  font-size: 2rem !important;
+  color: #b45309;
+}
+
+.temp-pwd-title {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 800;
+  font-size: 1.3rem;
+  color: var(--aura-text);
+  margin: 0 0 0.25rem;
+}
+
+[data-action="temp-pwd-copy"].is-copied { color: #22c55e !important; }
+
+/* ─── DisableConfirmModal ─────────────────────────────── */
+.disable-confirm-icon {
+  width: 64px; height: 64px;
+  border-radius: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 0.75rem;
+}
+.disable-confirm-icon.is-danger {
+  background: rgba(212, 5, 17, 0.08);
+}
+.disable-confirm-icon.is-danger .material-symbols-outlined {
+  font-size: 2rem !important;
+  color: var(--aura-dhl-red);
+}
+.disable-confirm-icon.is-success {
+  background: rgba(34, 197, 94, 0.12);
+}
+.disable-confirm-icon.is-success .material-symbols-outlined {
+  font-size: 2rem !important;
+  color: #15803d;
+}
+
+.disable-confirm-title {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 800;
+  font-size: 1.3rem;
+  color: var(--aura-text);
+  margin: 0 0 0.25rem;
+}

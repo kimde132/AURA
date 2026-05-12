@@ -25,15 +25,13 @@
 
 ### 2.1 추가 필요 페이지 — 와이어프레임 / 역할별 차이
 
-> 페이지 카탈로그 등재와 인증 흐름은 §3.1로 이동. 남은 작업은 실제 와이어프레임 산출과 역할별 분기 결정.
+> 00 Auth 와이어프레임은 §3.1 완료. 남은 작업은 신규 페이지 와이어프레임 산출과 역할별 분기 결정.
 
 실제 와이어프레임 (Stitch / Figma) 생성:
 
-- [x] 00-1 Login 와이어프레임 — 중앙 카드형 로그인 패널 확정
-- [x] 00-2 Password Reset Request Modal 와이어프레임 — 이메일 입력 request state + submitted state 확정
 - [ ] 09 Account Profile 와이어프레임 (좌측 하단 사용자 영역 진입)
 - [ ] 10-1 User List, 10-2 Invite User, 10-3 User Detail, 10-4 Permission Assignment 와이어프레임
-- [ ] 11-1 Company List, 11-2 Scope Management, 11-3 Operator Assignment 와이어프레임
+- [ ] 11-1 Company List, 11-2 Scope Management, 11-3 Operator Assignment 와이어프레임 (Post-MVP 이연이지만 향후 참고)
 
 역할별 화면 분기:
 
@@ -57,140 +55,11 @@
 
 - [ ] `Operational Stats`의 한국어/영어 표기 확정 (현재 영어 유지 후보)
 
-### 2.4 SKU / Batch / Slot — 잔여
+### 2.9 Capacity / Standard Qty — 잔여
 
-> 도메인 정의 / UI 결정 / 백엔드 연결 / OCR 입력 협의는 모두 §3.4 (2026-05-06 SSAFY 연동 PDF 기준)로 이동. 본 항목에는 잔여 미결정만 남김.
+> Capacity 의미·라벨·Dashboard 카드 표시값 등 7개 항목은 §3.9 / §3.19에 통합됨.
 
-> 기존에 있던 "AI Monitoring Console 분석 서버 원본 응답 패널 설계"는 §2.20 Grafana 위임 결정으로 폐기되었습니다.
-
-- (현재 잔여 항목 없음 — Lot/Batch 번호 생성 흐름은 §2.18 F-014 MVP 입고 등록과 연결)
-
-권장 방향:
-
-- SKU Detail에는 "nearest expiry" 또는 "validity summary"를 표시합니다.
-- 상세 유통기한 목록은 Validity Tracking으로 drill-down합니다.
-- 백엔드 데이터는 SKU 단일 필드가 아니라 `expiryLots[]`, `validityItems[]`, `batchItems[]` 형태를 고려합니다.
-
-### 2.5 SKU List 페이지네이션 잔여
-
-- [x] MVP page size는 10 고정. 사용자가 20/50으로 변경하는 page size selector는 Post-MVP에서 재검토
-- [x] 정렬 옵션 최종 확정. 기본 정렬은 `capacityRate asc`. MVP 보조 정렬은 `skuId`, `currentQty`를 노출. `zone` 정렬과 `productName` 정렬은 Post-MVP에서 재검토
-
-### 2.6 List 필터링 / 정렬 / 검색 기준
-
-- [x] SKU List 필터 기준 확정 — MVP toolbar는 `searchQuery`, `stockStatus`만 둔다. `stockStatus`는 dropdown. Zone/Section은 TopBar Scope와 Location 컬럼에서 확인하고, SKU List 내부 Zone 필터는 두지 않는다. `section`, `category` 필터는 MVP에서 제외
-- [x] Validity List 필터 기준 확정 — D-7, D-30, expired, zone, SKU. 필요 시 row 상세에서 section 확인
-- [x] Alert List 필터 기준 확정 — type, alertStatus, priority, location, createdAt
-- [x] 정렬 기준 확정 — **SKU List 기본 정렬 = `capacityRate` 작은순(asc)** (위험도 높은 순: out_of_stock → critical → warning → watch → normal, overstock은 별도/후순위). Sort UI의 MVP 옵션은 `capacityRate`, `skuId`, `currentQty`. `zone`, `productName`은 Post-MVP, `updatedAt`은 목록 컬럼에서 제거되어 제외. Alert List: `priority` + createdAt 우선
-- [x] SKU List 컬럼 1차 확정 — `checkbox`, `SKU ID`, `Product Name`, `Qty`, `Capacity Rate`, `Location`, `Status`. `Qty`는 현재 수량 숫자만 표시하고, `Status`는 badge만 표시. `Last Updated`와 row별 `Actions` 컬럼은 목록에서 제외하고 Detail에서 확인
-- [x] SKU List row interaction 1차 확정 — 전체 row click은 오클릭 가능성이 있어 사용하지 않음. `SKU ID` 또는 `Product Name`만 상세 링크로 사용하고 checkbox는 선택 전용
-- [x] SKU List 최근 변화 판단 위치 확정 — 목록에서는 `Last Updated`를 제거하고, SKU Detail의 `Stock Trend`와 `Recent Stock Events`에서 최근 입고/출고/스캔/수동 보정을 구분해 확인
-- [x] 검색 자동완성 범위 1차 확정 — SKU ID, product name, display name, location. MVP는 일반 API 검색으로 시작
-- [x] Elastic Search 도입 범위 / MVP 포함 여부 결정 — MVP 제외, Post-MVP 검색 품질 고도화 후보
-
-권장 방향:
-
-- MVP에서는 일반 API 검색과 필터를 먼저 정의합니다.
-- Elasticsearch는 요구사항 명세의 로그/키워드 검색 고도화 후보와 연결됩니다. MVP에서는 MongoDB 텍스트 인덱스 또는 일반 API 검색으로 충분히 시작하고, Post-MVP에서 검색 품질, 자동완성, 로그 검색 범위가 커질 때 도입합니다.
-
-### 2.7 선택박스 / Bulk Action 용도
-
-- [x] Inventory SKU List 선택박스 동작 확정
-  - SKU List 왼쪽에 checkbox를 둔다
-  - 선택한 SKU가 있을 때만 `Request Refill` 활성화
-  - 다중 SKU `Request Refill` 허용
-  - 서로 다른 zone / section의 SKU도 하나의 요청으로 묶을 수 있음
-  - `overstock` SKU는 선택 불가. checkbox는 disabled로만 표시하고, 화면에 별도 설명 문구/tooltip을 노출하지 않음. 규칙은 metric/page rule 문서에만 둔다
-  - 요청 제출 성공 시 toast가 아니라 확인형 overlay/dialog로 request success 상태를 표시하고 사용자가 OK를 눌러 닫음
-- [x] Validity List 선택박스 제거
-  - MVP에는 Validity List bulk action이 없음
-  - 일괄 확인 / 일괄 폐기·출고 요청 / FEFO 대상 다중 선택을 제공하지 않으므로 checkbox를 두지 않음
-  - row click 또는 SKU/Lot 링크로 개별 상세 확인
-- [x] Alert List 선택박스 제거 / 개별 처리 확정
-  - MVP에서는 Alert를 checkbox로 다중 선택하지 않음
-  - 각 Alert는 row click 후 상세에서 개별 처리
-  - 완료 / 취소 / 처리중 전환은 근거 확인 후 alert 단위로 수행
-  - 제한적 bulk(`assign to me`, `mark as in_process`)는 Post-MVP 검토 후보일 뿐, 구현 예정으로 확정하지 않음
-- [x] 각 리스트의 선택박스 제거 화면 확정
-  - Inventory SKU List: checkbox 유지, multi-SKU Request Refill 용도
-  - Validity List: checkbox 제거
-  - Alert List: checkbox 제거
-
-권장 방향:
-
-- 선택박스는 반드시 bulk action과 연결된 경우에만 유지합니다.
-- 단순 상세보기 목적이면 row click 또는 detail button을 사용합니다.
-
-### 2.8 Status 값 통일 잔여
-
-- [x] Zone/Section 상태값이 SKU 상태값을 어떻게 집계하는지 정의 — 포함 SKU 중 가장 높은 위험 상태를 대표 상태로 사용 (`out_of_stock` > `critical` > `warning` > `watch` > `normal`). Overstock은 별도 축으로 분리해서 카운트
-- [x] Alert status와 stock status를 분리해서 정의
-  - Alert status: `pending`, `in_process`, `completed`, `cancelled`
-  - Stock status: `normal`, `watch`, `warning`, `critical`, `out_of_stock`, `overstock` (MVP 6단계, 2026-05-07 갱신)
-- [x] **Overstock 도입 결정 (2026-05-06)** — 클라이언트 PoC 협의 인용("스페이스가 돈", "넘친다라는 걸 알려줘야지", "0이 되는 게 제일 좋잖아요") 기반. Pharma WMS 표준 ±5% (`capacityRate > 1.05`)를 MVP 기본값으로 채택. `normal` 구간은 `0.95 ~ 1.05`로 좁아짐
-- [x] **MVP overstock 처리 = 시각 + 액션 차단**: SKU List / Detail에 Orange 배지 + `Above standard +N` 텍스트, Request Refill 버튼·checkbox 비활성화로 잘못된 보충 요청 차단. 별도 Alert 생성 안 함. Dashboard에서는 Capacity 카드 / SKU List `stockStatus=overstock` 필터로 확인하고 Stock Watchlist에는 포함하지 않음
-- [x] **Overstock Alert 도입은 Post-MVP**: 알림은 그 자체로 의미가 아니라 "알림 → 운영 액션" 흐름이 필요. 운영자가 overstock 상황에서 취할 수 있는 행동(반품 / 폐기 / 이송 / 가격 조정 등)은 외부 시스템 연동 또는 별도 워크플로우 필요 → Post-MVP 시점에 알림 흐름과 운영 액션을 함께 재고
-- [x] **임계값 운영 설정 조정도 Post-MVP**: SKU별 / 카테고리별 임계값(±2% ~ ±15%) 조정 UI는 Alert Settings 확장으로 Post-MVP 도입
-- [x] **`watch` 재도입 결정 (2026-05-07)** — MVP에서 `watch`를 `0.7 <= capacityRate < 0.95` 구간으로 사용. `warning`이 0.2~0.95 전체를 흡수하면 범위가 너무 넓어지므로, `watch`는 즉시 보충보다 관찰 / 추이 확인 단계로 분리
-- [x] **Dashboard Stock Watchlist 유지, API는 `/dashboard/capacity`로 통합 (2026-05-07, 2026-05-08 레이아웃/필터 재확정)** — UI 카드명은 `Stock Watchlist`로 두고, 별도 `/dashboard/watchlist` endpoint는 폐기. `/dashboard/capacity`의 `alertSummary` + `topAttentionList`로 구성. 본 카드는 SKU 재고 부족 후보(`out_of_stock`, `critical`, `warning`)를 긴급도순으로 제한 노출한다. `watch`는 관찰 단계로 Dashboard 첫 화면 Stock Watchlist에는 표시하지 않고 SKU List / Alert List 상세 필터에서 확인. 기기 이상 / 이상 행동은 05 Alert List에서, 유통기한 위험은 Validity Top List에서 확인. Dashboard 첫 화면의 본문 카드는 Inbound/Outbound Top 5, Validity Top List, Stock Watchlist 3개로 고정하고 `Recent Alerts` 별도 카드는 두지 않음. 카드 클릭 시 05 Alert List(`alertType=stock_shortage` + stockStatus 필터/정렬 자동 적용)로 이동
-- [x] **watch는 MVP enum으로 확정** — Post-MVP에서는 watch 도입 여부가 아니라 Alert List 안에서 watch 항목을 Watchlist 형태로 그룹핑할지 검토
-- [x] Alert List 표시/보관 정책 1차 확정
-  - Dashboard / Stock Watchlist / SKU Detail의 `Refill needed` 문구는 조치가 필요한 현재 항목을 보여주는 표시 문구
-  - 사용자가 확인하거나 처리하면 해당 화면의 현재 조치 목록에서는 사라지거나 상태가 변경될 수 있음
-  - 단, Alert List에는 이력이 남아야 하며 `alertStatus`가 `completed` 또는 `cancelled`로 변경되어 조회 가능해야 함
-  - 즉 "화면에서 사라짐"은 삭제가 아니라 현재 미처리 목록에서 제외되는 의미
-- [x] 색상 기준 통일 — `normal` green, `watch` muted orange/yellow, `warning` orange, `critical/out_of_stock` red, `overstock` orange. Alert `priority=critical`도 red 계열 강조
-- [x] 필터에서 사용하는 값과 화면 표시 문구 매핑 표 작성
-
-권장 방향:
-
-- 상태값의 기준은 `metric_definitions.md`에서 관리합니다.
-- 페이지별 문서에는 해당 상태값을 어디에 보여주는지만 적습니다.
-- 재고 상태, 유통기한 상태, Alert 처리 상태, Alert 우선순위는 서로 다른 필드로 분리합니다.
-- Alert List에서 `critical`은 우선순위/필터 값이고, 재고의 `critical`은 수량 상태입니다. UI에서는 혼선을 줄이기 위해 조치 문구를 `Refill needed`로 통일합니다.
-
-| 구분 | 내부값 | 화면 문구 | 의미 |
-|---|---|---|---|
-| 재고 상태 | `out_of_stock` | Refill needed | 현재 수량 0 |
-| 재고 상태 | `critical` | Refill needed | 기준 대비 20% 미만 |
-| 재고 상태 | `warning` | Low capacity | 기준 대비 20% 이상 70% 미만 |
-| 재고 상태 | `watch` | Watch | 기준 대비 70% 이상 95% 미만. 관찰 / 추이 확인 |
-| 재고 상태 | `normal` | Normal | 기준 수량 ±5% 이내 (95%~105%) |
-| 재고 상태 | `overstock` | Above standard | 기준 초과 (105% 초과). MVP는 Refill 비활성화, Alert는 Post-MVP |
-| Alert 처리 상태 | `pending`, `in_process`, `completed`, `cancelled` | Pending / In process / Completed / Cancelled | 알림 처리 흐름 |
-| Alert 우선순위 | `low`, `medium`, `high`, `critical` | Low / Medium / High / Critical | 업무 처리 긴급도 |
-
-> 2026-05-07 기준 `watch`는 MVP enum입니다. Post-MVP에서는 Alert List에서 watch 항목을 별도 Watchlist 그룹으로 보여줄지 여부만 재검토합니다.
-
-### 2.9 Capacity / Standard Qty 표시 기준
-
-- [x] `Capacity`의 최종 의미를 화면 기준으로 다시 점검 — 물리적 적재율이 아니라 기준 수량 대비 현재 재고 상태
-- [x] `Standard Qty`와 `Capacity`의 관계를 사용자에게 어떻게 설명할지 결정 — `Standard Qty`는 기준 수량, `Capacity`는 그 기준 대비 현재 상태
-- [x] `baseline` 단어가 wireframe / layout 문서 / 데이터 명세에 남아 있는지 재점검 — 내부 계산 필드 `baselineQty`만 허용
-- [x] 화면에서는 `baseline` 대신 `Standard Qty / Capacity Standard / Below standard / Low capacity / Refill needed` 사용 검수
-- [x] Dashboard Capacity 카드 표시값 확정 — `76% vs standard`, `8 SKUs below standard`. `8 below standard`는 `warning + critical + out_of_stock`, `3 urgent`는 `critical + out_of_stock`. `watch`는 첫 화면 요약에서 제외. `totalShortageQty`는 첫 화면 KPI에서는 제외
-- [x] Capacity가 낮을 때 Stock Watchlist에 어떻게 노출되는지 정의 — Dashboard `Stock Watchlist` 카드에 `urgentCount` + `topAttentionList`로 노출. row 후보는 `out_of_stock → critical → warning` 순이며 SKU명 + 부족량 문구(예: `Aspirin 500mg` / `450 short` 또는 `below standard`)를 기본으로 둠. `critical/out_of_stock`은 Alert priority `critical`로 승격. 카드 클릭 시 05 Alert List로 이동
 - [ ] **`inventory_snapshots` 기반 "이전 scan 대비 SKU별 변화량" Dashboard 표시 위치** — SSAFY 연동 PDF Section 22 권장 표시값(전체 변화량, SKU별 증가/감소량) 참고. Capacity 카드 / Stock Watchlist / Inbound·Outbound 카드 / 별도 영역 중 어디에 둘지 결정
-
-권장 방향:
-
-- `Capacity`는 "Standard Qty 대비 현재 재고 상태"로 유지합니다.
-- `critical`은 재고 상태값일 때 기준 수량의 20% 미만, Alert 우선순위일 때 가장 높은 긴급도입니다.
-- `Refill needed`는 사용자에게 보여주는 조치 문구입니다.
-
-### 2.10 OCR / 분석 서버 응답 — UI 노출 정책 잔여
-
-> 응답 schema 자체와 SKU 매핑 책임 분리는 2026-05-06 SSAFY 연동 PDF로 확정 (§3.10 참고). 본 항목에는 화면 노출/표시 정책 잔여만 남김.
-
-- [x] **`read_method` (barcode / ocr) Validity Tracking row 노출 여부** — 기본 목록 컬럼에는 노출하지 않고 row 상세/보조 정보로 표시. `read_method`는 "이 Batch/Lot이 barcode로 읽혔는지 OCR로 읽혔는지"를 나타내는 추적 정보이며, 운영자가 매번 봐야 하는 기본 재고 컬럼은 아님
-- [x] **`UNKNOWN` (`sku_identified=false`) 항목 표시 정책**:
-  - SKU List 기본 목록에는 노출하지 않음
-  - Validity Tracking 기본 목록에는 SKU가 확정된 Batch/Lot만 노출
-  - `read_success=true & sku_identified=false`는 검토 대기 큐 후보로 관리하고, F-014 입고 등록 / 관리자 보조 흐름과 연결
-  - `read_success=false & sku_identified=false`는 UNKNOWN retry/보류 대상으로 보고 Grafana/관리자 보조 화면에서 확인
-- (보류) `confidence` 별도 도입 여부 — `read_success` + `sku_identified` 분리 관리로 §3.10에서 결정. 운영 중 추가 신뢰도 신호가 필요해지면 재검토
-- (보류) `slot_depth` — 백엔드 내부 처리 (Jetson에서 Cloud FastAPI로 직접 전송 가능성). frontend 화면 노출 없음
-- (보류) crop image, requiresReview — 분석 서버 응답에 명시되지 않음. frontend에서 우선 사용 안 함
 
 ### 2.20 AI Monitoring Console = Grafana 위임 후속 작업
 
@@ -363,21 +232,19 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - [ ] 재고 이벤트의 정확도와 신뢰도 표시 여부
 - [ ] Inventory Detail 또는 Section Detail에서 이벤트 타임라인을 어디까지 보여줄지
 
-### 2.14 Alert 상세 정책
+### 2.14 Alert 상세 정책 — 잔여
+
+> 상태 전환 / `cancelled` 사용 기준은 §3.14로 통합.
 
 - [ ] 현장 재고 관리자와 재고 운영 관리자의 Alert 처리 권한을 동일하게 둘지
-- [x] `pending`, `in_process`, `completed`, `cancelled` 상태 전환 규칙 1차 확정 — `pending` → `in_process` → `completed`, 잘못 생성되었거나 처리 불필요로 판단된 경우 `cancelled`
-- [x] `cancelled` 사용 기준 1차 확정 — 오탐, 중복 Alert, 이미 다른 요청으로 처리 중인 항목, 운영자가 조치 불필요로 판정한 항목
 - [ ] Alert 상세에서 snapshot을 필수로 보여줄지
 - [ ] 처리 메모, 담당자, 처리 시간 필드가 필요한지
 
-### 2.15 Refill / Request MVP 범위
+### 2.15 Refill / Request MVP 범위 — 잔여
 
-> 현재 발주 API 연동은 MVP에 포함하지 않고, 버튼과 placeholder 흐름만 둡니다.
+> Request Refill 정책 / 발주 필드 후보는 §3.15·§3.20으로 통합. MVP 발주 API 연동 없음 (Post-MVP).
 
-- [x] `Request Refill`, `Generate Restock Ticket` 버튼 클릭 시 MVP에서 저장할 데이터가 있는지 1차 확정 — `Request Refill`은 현장 요청 큐/Field Request 후보로 저장 가능, `Generate Restock Ticket` 또는 Operational Stats의 `발주하기`는 Post-MVP placeholder
 - [ ] 운영 관리자의 Field Requests를 1차 구현에서 실제 데이터로 둘지, 화면 placeholder로 둘지
-- [x] 추후 발주 API 연동 시 필요한 요청 필드 1차 메모 — `orderRequestId`, `skuId`, `requestedQty`, `reason`, `requestedBy`, `requestedAt`, `approvalStatus`, `externalOrderId`, `apiStatus`
 - [ ] 선택박스 기반 다중 요청과 단일 SKU 요청을 모두 지원할지
 
 ### 2.16 v2 문서 동기화 잔여
@@ -386,37 +253,10 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - [ ] wireframe overview 산출물 (`AURA_wireframe_flow.pdf`, `aura_wireframe_overview_updated.docx`) v2 기준 재생성 필요 여부 결정
 - [ ] §4 반영 위치 표의 통합 전 파일명(`wireframe_data_specification.md`, `data_specification.md`) 행 단위 갱신은 일괄로 미루고, 신규 항목 추가 시점부터 새 파일명으로 기록
 
-### 2.17 문서 상호보완성 — 잔여 정합성 점검
+### 2.18 F-014 입고 등록 — Post-MVP 입력 UI 잔여
 
-- [x] `metric_definitions.md` §3 "화면 표시 용어 추천"을 `Standard Qty / Capacity / Below standard / Low capacity / Refill needed` 중심으로 단순화
-- [x] `metric_definitions.md` 상태값(`normal/watch/warning/critical/out_of_stock`)과 `page_data_requirements.md` 상태값 정렬 — `page_data_requirements.md`의 `below_target/low_stock/empty` 제거
-- [x] Stock status 화면 노출용 vs 내부 판정값 매핑 표 단일화
+> MVP 범위(SKU List 상단 `신규 입고` 버튼만, 별도 02-4 페이지 X)는 §3.18 확정. 본 항목은 Post-MVP 입력 UI 설계 잔여만 유지.
 
-#### 2.17.1 Pending 문서 자체 정합성 검증 결과 (2026-05-07)
-
-> 2026-05-07: pending 문서 ↔ 다른 v2 문서(metric / data_req / page_layout / page_feature / 재고용어) 정합성 전수 점검을 수행했습니다. 데이터 / 결정 자체는 모두 정확하게 동기화되어 있으며, 아래는 cosmetic 수준의 잔재 정리 항목입니다.
-
-**검증된 동기화 (4개 영역, 모두 일치):**
-
-- [x] stockStatus enum 5단계: metric §5 ↔ data_req §1 line 21 ↔ pending §3.8 매핑 표 — 3곳 동일
-- [x] Dashboard Stock Watchlist 카드: page_layout 01 Dashboard ↔ data_req §4 ↔ page_feature 01 ↔ api_connection_plan §1.2 — 4곳 동일 (`/dashboard/capacity` 통합)
-- [x] SKU List 정렬(`capacityRate` asc): pending §3.5 ↔ page_layout 02-1 ↔ data_req §5 ↔ metric §7 — 4곳 동일
-- [x] 분석 서버 응답 schema(`items[]`): data_req §7 ↔ pending §3.10 ↔ checklist §5.4 ↔ page_layout 04 — 4곳 동일
-
-**남은 cosmetic 잔재 (3개, 처리 우선순위 낮음):**
-
-- [ ] **§2.5 정렬 옵션 [ ] 항목** — "정렬 기본값 / 정렬 옵션 (SKU ID 순, 상태값 순, 수량 순, 최신 업데이트 순 후보)"가 §2.5에 미결정으로 남아 있으나 §2.6 line 84에서 `capacityRate` 작은순(asc)으로 이미 결정됨. 해당 항목 [x] 처리 또는 §3.5로 이력 이동 필요 (중복 결정 정리)
-- [ ] **§2.8 / §2.9의 [x]만 남은 잔여 섹션** — 모든 항목이 [x] 완료 상태인데 `잔여` 섹션 제목 아래에 위치. 일관성을 위해 §3.8 / §3.9로 이력 이동 권장. 단 user 의도가 "원래 미결정이었던 영역의 결과를 함께 표시"라면 그대로 둠
-- [ ] **§2.4 "현재 잔여 항목 없음" 표기** — SKU/Batch/Slot 잔여 섹션에 미결정 항목 0개. 섹션 자체를 제거하고 §3.4만 유지하거나, 안내문 1줄 + 권장 방향만 두는 형태로 단순화 가능
-
-처리 시점: P0/P1 작업 사이 여유 시간 또는 다음 doc 동기화 사이클에서 일괄 처리 (외부 의존성 없음, 5분 내 처리 가능).
-
-### 2.18 F-014 입고 등록 — MVP 버튼 위치 / Post-MVP 입력 UI
-
-> 2026-05-08 Track 1 재결정: F-014 입고 등록은 MVP에서 실제 입력 폼을 확정하지 않고, **SKU List 상단 액션 버튼 위치만** 둡니다. 입고는 사용자가 직접 입력해 DB에 저장하는 성격이고 일괄 입력 가능성이 높으므로, SKU Detail에서 SKU별로 하나씩 입력하기보다 SKU List에서 진입하는 흐름을 우선합니다. 구체 입력 방식은 Post-MVP에서 별도 설계합니다.
-
-- [x] MVP 버튼 위치: `02-1 SKU List` 상단 액션 영역에 `신규 입고` 버튼 배치
-- [x] 별도 02-4 페이지는 MVP에 추가하지 않음. 별도 페이지는 Post-MVP 후보
 - [ ] Post-MVP 입력 방식 결정: 바코드만 입력할지, batchId + expiryDate + qty를 입력할지, CSV/일괄 입력을 둘지
 - [ ] Post-MVP 신규 배치 생성 또는 동일 유통기한 배치 합산 처리 흐름
 - [ ] 저장 후 F-019 이벤트 로그와 F-009 재고 현황 즉시 갱신 방식
@@ -447,7 +287,7 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - `page_layout_outline §16` 11 섹션 → Post-MVP 라벨 + 보존 (향후 설계 참고용)
 - `page_layout_outline §3` 슈퍼 어드민 사이드바 → Company Management 제거
 - `api_connection_plan §7` 매트릭스 → 11 행 🔵
-- 추후 `backend_users_request.md`에선 11 제외하고 10 User Management만 다룸
+- 추후 `backend_user_management_request.md` (통합 요청서)에선 11 제외하고 10 User Management만 다룸
 
 **Post-MVP 진입 트리거**:
 - multi-tenant 필요 (예: DHL이 여러 회사 동시 운영)
@@ -470,7 +310,7 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - 00-2 Password Reset Request Modal 동작 (실 호출 vs mock submit)
 - Phase 7 실 인증 연결 시점에 위 정책 모두 결정 필요
 
-관련 요청서: [`api_feedback/backend_account_request.md §3.2`](architecture/api_feedback/backend_account_request.md)
+관련 합의서: [`api_feedback/agreements/backend_account_agreements.md §3.2`](architecture/api_feedback/agreements/backend_account_agreements.md)
 
 ### 2.27 Frontend 폴더 구조 — Phase 진입 시점별 추가 검토
 
@@ -510,6 +350,93 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 
 - F-005 FEFO 준수율 도넛 / F-018 종합 운영 통계 (꺾은선·Bar·도넛) / F-036 OCR 분포 히스토그램 / F-037 Detection 정확도 — Chart.js로 가능
 - F-017 히트맵 — Chart.js matrix 플러그인 검증 필요. 안 되면 D3.js 또는 ECharts 도입 결정
+
+### 2.33 02-1 SKU List Status 필터 — 6단계 vs 그룹화 (현재 6단계 유지, 결정 보류)
+
+**현재 구현 (2026-05-11)**: 6단계 stockStatus enum을 그대로 dropdown으로 노출 (`All / Out of stock / Critical / Warning / Watch / Normal / Above standard`). layout_outline §02-1과 metric_definitions §5 정합.
+
+**옵션**:
+
+- **(A) 6단계 그대로** (현재) — backend enum 1:1, 정밀 표현
+- **(B) 의미 그룹화** — 예시: `All / Needs attention(out_of_stock+critical+warning) / Watch / Normal / Overstock` → 5개
+- **(C) 다중 선택 chip** — chip toggle로 자유 조합, "All" 처리 정책 필요
+
+**결정 분기점**:
+
+1. 운영자 실 사용 패턴 (`watch` / `normal` 단독 필터 사용 빈도)
+2. Dashboard Watchlist와의 역할 분리/중복
+3. SKU Detail 페이지의 정밀 상태 표시 충분성
+
+**참고**: Zone Detail은 이미 `Critical / Warning / Normal` 3색상 시각 언어 사용 — SKU List 그룹화 시 일관성 ↑
+
+**관련 항목**:
+- `metric_definitions.md` §5 — 6단계 임계값 정의
+- `backend_inventory_agreements.md §3.2` — ADR-018
+
+### 2.34 super_admin 권한 정의 — IA 정의 (SaaS 시스템 관리자) 유지 (2026-05-12)
+
+**결정**: super_admin = "시스템 관리자(회사/사용자/권한 관리만)". 운영 데이터(dashboard / inventory / alerts) 접근 X = SaaS 표준 정합. 명명 변경 보류 — backend / IA / docs 영향 범위 큼.
+
+**현재 demo 한정 예외 (revert 대상)**: `DASHBOARD_ROLES_DEMO` (commit `620b3ce`) — super_admin이 `/dashboard` 접근 임시 허용. backend field_manager 시드 미비 시점 임시 조치. 10·11 페이지 신설 + field/ops 계정 흐름 정착되면 revert.
+
+**revert 범위**:
+- `frontend/src/constants/routes.js` — `DASHBOARD_ROLES_DEMO` 제거, `/dashboard.requiresRoles: FIELD_OPS` 복귀
+- `frontend/src/constants/menu.js` — `ROLE.SUPER_ADMIN` 항목에서 dashboard 행 제거
+
+**후속 정책 분기 (Post-MVP 트리거)**:
+
+- (a) 명명 변경 → `super_admin` → `system_admin` (운영자 혼란 시)
+- (b) `dev_admin` role 추가 → dev/QA 편의용 (4 role mock 부족 시)
+- (c) super_admin에 dashboard 영구 접근 허용 → IA 변경 (운영 피드백 시)
+
+### 2.36 10 Edit User Modal — 수정 가능 필드 확장 검토 (2026-05-12)
+
+**현재**: backend `UpdateUserRequest`는 `email`, `is_active`만 허용. `is_active`는 Disable User 버튼이 별도 담당이므로 본 modal에서 의미 있는 수정 필드는 email 1개. `username` / `role` 수정 불가.
+
+**확장 후보**:
+
+| 후보 | DB 컬럼 | 우선순위 |
+|---|---|---|
+| `display_name` (실명) | ✅ `users.display_name` 있음 | 🟡 가성비 ↑ |
+| `phone` / `department` | ❌ 없음 | 🟢 Post-MVP |
+
+**중복 영역**: `backend_account_agreements §3.4`에 display_name 컬럼 추가 요청 — 회신 미확인(❓). 본 modal의 display_name 수정 가능 여부는 §3.4 회신에 종속.
+
+**현재 결정**: email만으로 진행. 확장은 §3.4 회신 후 (a) 일괄 합의 / (b) 단독 요청 / (c) 보류 분기.
+
+**현재 frontend 정합 처리**:
+- `EditUserModal.js` — email input + username/role read-only
+- `UserListPage` detail panel — `displayName ?? username` fallback 고려
+
+**관련 항목**:
+- LoginPage wireframe ↔ backend 불일치: wireframe은 Email 라벨이지만 backend `/auth/login`은 username 필드 (실제 로그인 키)
+- username 영구 식별자 정책 (backend `UpdateUserRequest`에 username 필드 없음)
+- `backend_account_agreements §3.4` display_name 컬럼 추가
+
+### 2.37 TopBar Scope Breadcrumb — 페이지별 depth 정책 (2026-05-12)
+
+**배경**: 기존 가정 "TopBar scope breadcrumb은 모든 페이지 동일 depth"는 페이지별 backend API scope 단위 차이 (10 User Management = `site_id` 기반) 때문에 깨짐. 페이지별 `routes.js scopeLevels` 메타로 분기.
+
+**현재 적용**:
+
+| 페이지 | `scopeLevels` | 사유 |
+|---|---|---|
+| 10 User Management | `['customer']` | `/admin/users`는 `site_id` 기반 |
+| 11 Company Management | `['customer']` | 회사 자체 관리 |
+| 그 외 (Dashboard / SKU / Zone / Validity / Alerts) | (메타 없음 → 모두 허용) | zone 단위 API |
+
+**후속 검토**:
+
+| 페이지 | 분기 |
+|---|---|
+| 07 Operational Stats | `/analytics/*` warehouse vs zone depth 결정 |
+| 09 Account Profile | `/auth/me`는 scope 무의미 — `scopeLevels: []` (hide) vs 그대로 표시? |
+
+**현재 영향**: fetch 영향 X (TopBar는 디스플레이만). Phase 3+ scopeStore 승격 시 페이지별 store query 트리거 흐름 설계.
+
+**구현 위치**:
+- `frontend/src/constants/routes.js` — `scopeLevels: ['customer']` 메타
+- `frontend/src/components/common/Layout/TopBar.js` — `getAllowedScopeLevels()` + hashchange listener
 
 ---
 
@@ -605,22 +532,53 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 
 ### 3.5 SKU List 페이지네이션
 
-- [x] 한 페이지당 기본 row 수는 10개로 시작
+- [x] 한 페이지당 기본 row 수는 10개로 시작 (Post-MVP: page size selector 재검토)
 - [x] `Showing {start} to {end} of {totalCount} results` 표시 방식 (page_layout_outline.md §1)
-- [x] backend API 요청 파라미터 후보 정의 (`page`, `pageSize`, `totalCount`, `sortKey`, `searchQuery`, `statusFilter`) — data_specification.md §6
+- [x] backend API 요청 파라미터 후보 정의 (`page`, `pageSize`, `totalCount`, `sortKey`, `searchQuery`, `statusFilter`)
+- [x] MVP 보조 정렬 옵션: `capacityRate`, `skuId`, `currentQty`. `zone` / `productName`은 Post-MVP
+
+### 3.6 List 필터링 / 정렬 / 검색 기준
+
+- [x] SKU List 필터: MVP toolbar = `searchQuery` + `stockStatus` dropdown. Zone/Section은 TopBar Scope·Location 컬럼으로 확인. SKU List 내부 Zone 필터 / `section` / `category`는 MVP 제외
+- [x] Validity List 필터: D-7, D-30, expired, zone, SKU. Section은 row 상세에서 확인
+- [x] Alert List 필터: type, alertStatus, priority, location, createdAt
+- [x] 정렬 기준: SKU List 기본 = `capacityRate asc` (out_of_stock → critical → warning → watch → normal). Alert List = `priority` + createdAt 우선
+- [x] SKU List 컬럼 1차: `checkbox`, `SKU ID`, `Product Name`, `Qty`, `Capacity Rate`, `Location`, `Status`. `Last Updated`·row `Actions`는 Detail에서 확인
+- [x] SKU List row interaction: 전체 row click 미사용 (오클릭 회피). `SKU ID` / `Product Name`만 상세 링크, checkbox는 선택 전용
+- [x] SKU List 최근 변화 판단: 목록에서 `Last Updated` 제거. SKU Detail의 `Stock Trend` + `Recent Stock Events`로 확인
+- [x] 검색 자동완성 범위: SKU ID, product name, display name, location. MVP는 일반 API 검색
+- [x] Elastic Search: MVP 제외, Post-MVP 검색 품질 고도화 후보
 
 ### 3.7 선택박스 / Bulk Action
 
-- [x] `02-3_refill_request_modal`은 Figma / Stitch 화면 캡처 및 프로토타입 연결 단위로 유지
-  - 독립 메뉴 페이지가 아니라 `02-1_sku_list` 또는 `02-2_sku_detail`에서 `Request Refill` 클릭 시 뜨는 modal state
-  - 프로토타입에서는 별도 화면 번호로 관리하되, IA / 실제 라우팅에서는 독립 페이지로 보지 않음
-  - 선택된 SKU 목록, 요청 수량, 요청 사유, 요청자, 요청 시각, 제출/취소 액션을 포함
+- [x] `02-3_refill_request_modal`은 Figma / Stitch 화면 캡처 단위로 유지. IA / 라우팅 독립 페이지 X. 02-1 또는 02-2에서 `Request Refill` 클릭 시 뜨는 modal state. 선택 SKU + 요청 수량 / 사유 / 요청자 / 시각 + 제출/취소 액션 포함
+- [x] Inventory SKU List checkbox: multi-SKU Request Refill 용도. 서로 다른 zone/section의 SKU도 묶음 허용. `overstock` SKU는 disabled (별도 tooltip/문구 없음). 제출 성공은 toast 아닌 확인형 overlay/dialog
+- [x] Validity List / Alert List checkbox 제거 — MVP에 bulk action 없음. row click으로 개별 상세 진입
+- [x] 원칙: 선택박스는 bulk action과 연결될 때만 유지. 단순 상세보기는 row click / detail button 사용
 
 ### 3.8 Status 값 통일
 
-- [x] SKU 재고 상태값 권장안 확정 — `normal`, `watch`, `warning`, `critical`, `out_of_stock`, `overstock`
-- [x] 화면 표시 문구 권장안 확정 — Normal, Below standard, Low capacity, Refill needed
-- [x] `Urgent refill` 제거 — `critical`과 `out_of_stock` 모두 사용자 조치 문구는 `Refill needed`로 통일. 긴급성은 `priority = critical`, 색상, 정렬 우선순위로 표현
+- [x] SKU 재고 상태값 확정 — `normal`, `watch`, `warning`, `critical`, `out_of_stock`, `overstock` (MVP 6단계)
+- [x] 화면 표시 문구 — Normal / Watch / Low capacity / Refill needed / Above standard. `Urgent refill` 제거 — `critical` + `out_of_stock` 모두 `Refill needed` + `priority=critical` + 색상으로 표현
+- [x] Zone/Section 상태값 = 포함 SKU 중 최고 위험 상태 (`out_of_stock` > `critical` > `warning` > `watch` > `normal`). Overstock은 별도 축으로 카운트
+- [x] Alert status (`pending / in_process / completed / cancelled`)와 Stock status는 별도 필드
+- [x] Overstock 도입 (2026-05-06) — Pharma WMS 표준 ±5% (`capacityRate > 1.05`). MVP 처리 = 시각 + 액션 차단 (Orange 배지 + Refill disabled). 별도 Alert / 임계값 운영 UI는 Post-MVP
+- [x] `watch` 재도입 (2026-05-07) — `0.7 <= capacityRate < 0.95`. 즉시 보충보다 관찰 / 추이 확인. Dashboard Stock Watchlist에는 미노출 (out_of_stock + critical + warning만)
+- [x] Dashboard Stock Watchlist 유지, API는 `/dashboard/capacity` 통합 (`/dashboard/watchlist` 폐기). 카드 클릭 → 05 Alert List(stock_shortage 필터)
+- [x] Alert List 보관 정책 — `Refill needed` 문구는 미처리 항목 표시이며, 처리 시 화면에서 사라지되 Alert List 이력에는 `completed`/`cancelled`로 보관
+- [x] 색상 통일 — `normal` green, `watch` muted orange/yellow, `warning` orange, `critical/out_of_stock` red, `overstock` orange
+- [x] 필터값 ↔ 화면 문구 매핑 표 (아래)
+
+| 구분 | 내부값 | 화면 문구 | 의미 |
+|---|---|---|---|
+| 재고 상태 | `out_of_stock` | Refill needed | 현재 수량 0 |
+| 재고 상태 | `critical` | Refill needed | 기준 대비 20% 미만 |
+| 재고 상태 | `warning` | Low capacity | 기준 대비 20%~70% |
+| 재고 상태 | `watch` | Watch | 70%~95% (관찰) |
+| 재고 상태 | `normal` | Normal | 95%~105% |
+| 재고 상태 | `overstock` | Above standard | 105% 초과. MVP는 Refill 비활성화 |
+| Alert 처리 상태 | `pending`/`in_process`/`completed`/`cancelled` | Pending / In process / Completed / Cancelled | 알림 처리 흐름 |
+| Alert 우선순위 | `low`/`medium`/`high`/`critical` | Low / Medium / High / Critical | 업무 처리 긴급도 |
 
 ### 3.9 Capacity / Standard Qty
 
@@ -723,6 +681,24 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] crop image, requiresReview — 분석 서버 응답에 명시 없음. frontend에서 우선 사용 안 함 (§2.10 보류 항목)
 - [x] slot_depth — 백엔드 내부 처리(Jetson → Cloud FastAPI 직접 전송 가능성). frontend 노출 없음
 
+### 3.14 Alert 상세 정책 (확정분)
+
+- [x] 상태 전환 규칙: `pending` → `in_process` → `completed`. 잘못 생성 / 처리 불필요 시 `cancelled`
+- [x] `cancelled` 사용 기준: 오탐 / 중복 / 이미 다른 요청으로 처리 중 / 운영자 조치 불필요 판정
+
+### 3.15 Refill / Request MVP 범위 (확정분)
+
+- [x] `Request Refill` = MVP 현장 요청 큐/Field Request 후보. `Generate Restock Ticket` / Operational Stats `발주하기`는 Post-MVP placeholder
+- [x] Post-MVP 발주 API 연동 시 요청 필드 후보: `orderRequestId`, `skuId`, `requestedQty`, `reason`, `requestedBy`, `requestedAt`, `approvalStatus`, `externalOrderId`, `apiStatus`
+
+### 3.17.1 Pending 문서 자체 정합성 (2026-05-07 audit, 2026-05-13 cleanup 완료)
+
+- [x] stockStatus enum 6단계: metric §5 ↔ data_req §1 ↔ pending §3.8 매핑 표 — 일치
+- [x] Dashboard Stock Watchlist 카드: page_layout / data_req / page_feature / api_connection_plan — 일치 (`/dashboard/capacity` 통합)
+- [x] SKU List 정렬 (`capacityRate` asc): pending §3.5·§3.6 ↔ page_layout 02-1 ↔ data_req §5 ↔ metric §7 — 일치
+- [x] 분석 서버 응답 schema (`items[]`): data_req §7 ↔ pending §3.10 ↔ checklist §5.4 ↔ page_layout 04 — 일치
+- [x] cosmetic 잔재 정리 (2026-05-13) — §2.4·§2.5·§2.6·§2.7·§2.8·§2.10·§2.17 100% [x] 섹션 §3으로 이동 및 축약. §2.1·§2.9·§2.14·§2.15·§2.18 mixed 섹션에서 [x] 항목 §3으로 분리.
+
 ### 3.20 AI Monitoring Console = Grafana 위임
 
 - [x] **AI Monitoring Console (08)은 Grafana로 위임** — frontend가 직접 5 패널을 설계하지 않음. Camera Status / Scan Progress / Plotter Position / Performance & Telemetry / Detection·Motion Events / System Logs는 모두 Grafana 대시보드에서 노출
@@ -796,7 +772,7 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 
 ---
 
-### 3.20 SKU Detail / Request Refill 정책 확정 (2026-05-09)
+### 3.22 SKU Detail / Request Refill 정책 확정 (2026-05-09)
 
 - [x] SKU Detail header는 Option B로 확정. `Status Badge`와 `Capacity Rate`를 가장 크게 강조하고, `Current Qty / Standard Qty`는 묶어서 표시한다.
 - [x] `Location`은 동일 크기 KPI 카드가 아니라 hero header 안의 chip/metadata block으로 배치한다.
@@ -904,7 +880,7 @@ Clarification:
   1. `PATCH /auth/password` = logged-in user's own password change; requires current password and belongs to Account/Profile.
   2. `Request password reset` on Login = unauthenticated reset request flow; use existing auth endpoint if confirmed, otherwise Track2 should confirm/add `POST /auth/password-reset-requests`.
   3. Admin reset/reissue temporary password is separate from self password change; do not fake it with `PATCH /auth/password`.
-- [x] Password reset API feedback is tracked separately in `frontend/docs/architecture/api_feedback/backend_password_reset_request.md`.
+- [x] Password reset API feedback is tracked as `frontend/docs/architecture/api_feedback/requests/backend_user_management_request.md §3.3` (consolidated into User Management 통합 요청서).
 - [x] User Management MVP does not show password reset requested time. If reset requests are shown later, show only a simple pending indicator/action.
 - [x] User Management TopBar scope is company-level only, e.g. `DHL`. Do not show `DHL > Singapore > Warehouse 1 > Zone A` on this page because user administration is company/account scoped.
 - [x] Scope picker is company-oriented in UI (`Company > Warehouse > Zone`), but current MVP has a fixed company/site context. Frontend expands warehouse/all selections into final `zone_ids[]` for backend `zone_permissions`.
@@ -916,102 +892,3 @@ Clarification:
 - [x] User Management sub-pages: 10-1 User List, 10-2 Create Account, 10-3 User Detail, 10-4 Edit Permissions.
 - [ ] Generate/review `10-1 User List` with the `Create Account` modal open in Stitch so account creation can be visually validated before implementation.
 - [ ] 11 Company Management can be brought back from Post-MVP only for company/site/warehouse/zone/section CRUD or scope master data APIs.
-
----
-
-### 2.33 02-1 SKU List Status 필터 — 6단계 vs 그룹화 (현재 6단계 유지, 결정 보류)
-
-**현재 구현 (2026-05-11)**: 6단계 stockStatus enum을 그대로 dropdown으로 노출 (`All / Out of stock / Critical / Warning / Watch / Normal / Above standard`). layout_outline §02-1과 metric_definitions §5 정합.
-
-**고민 배경**:
-
-| 측면 | 6단계 그대로 | 그룹화 |
-|---|---|---|
-| **backend enum 정합** | ✅ 1:1 매핑, frontend 매핑 단계 0 | ❌ frontend에서 csv 매핑 필요 |
-| **운영자 인지 부담** | ↑ 7개 옵션 (All 포함) | ↓ 3~5개 |
-| **자주 쓰는 케이스** | "위험만 보기" → 3번 개별 필터 또는 csv 직접 입력 | 한 클릭 ("Needs attention") |
-| **단독 필터 빈도 예측** | `watch` / `normal` 단독은 거의 안 쓸 가능성 高 | 그룹이라 단독 케이스 자체 사라짐 |
-| **Dashboard Stock Watchlist와의 역할 분리** | SKU List가 정밀 진단 영역으로 차별화 가능 | Watchlist와 의도 중복 가능성 ↑ |
-| **layout outline §02-1 정합** | ✅ outline 명시 그대로 | ❌ outline 수정 필요 |
-
-**옵션**:
-
-- **(A) 6단계 그대로** (현재) — backend enum 1:1, 정밀 표현
-- **(B) 의미 그룹화** — 예시: `All / Needs attention(out_of_stock+critical+warning) / Watch / Normal / Overstock` → 5개
-- **(C) 다중 선택 chip** — chip toggle로 자유 조합, "All" 처리 정책 필요
-
-**참고 — Zone Detail 와이어프레임의 3색상 패턴**:
-
-Zone Detail은 이미 `Critical / Warning / Normal` **3색상**으로 section 상태 표시. SKU List도 같은 시각 언어로 그룹화하면 일관성 ↑.
-
-**결정 분기점**:
-
-1. **운영자 실 사용 패턴 확인** (demo 피드백) — `watch` / `normal` 단독 필터 실제로 쓰이는지
-2. **Dashboard Watchlist의 역할** — SKU List 필터가 그것과 중복인지, 보완인지
-3. **SKU Detail 페이지** — 정밀 상태(6단계) 표시는 SKU Detail에서 충분한지
-
-**현재 정책**: 6단계 그대로 유지. 결정 후 변경 가능.
-
-**결정 시 영향 범위**:
-
-- (B) 채택 시:
-  - `frontend/src/components/inventory/SkuListPage.js` STATUS_OPTIONS 매핑 변경 (csv → backend)
-  - `frontend/docs/page_layout_outline.md` §02-1 갱신
-  - `frontend/src/index.css` `.bg-status-*` 그룹 색상 매핑 (Zone Detail 3색 정합 검토)
-- (C) 채택 시:
-  - SKU List UI 재설계 (chip group)
-  - `frontend/src/components/inventory/SkuListPage.js` 다중 선택 상태 관리
-
-**관련 항목**:
-- `metric_definitions.md` §5 — 6단계 임계값 정의
-- `backend_inventory_request.md` §3.2 — backend `stock_status` enum 6단계 확정 (ADR-018)
-- Zone Detail 와이어프레임 (3색상 시각 언어)
-
----
-
-### 2.34 super_admin 권한 정의 — IA 정의 (SaaS 시스템 관리자) 유지, 명명 변경 보류 (2026-05-12)
-
-**배경**: Phase 4 진입 시 super_admin 권한 의미에 대한 인식 차이 발견.
-
-| 관점 | 정의 |
-|---|---|
-| **자연어 해석** | super_admin = "최고 권한, 모든 접근 가능". dev/QA가 한 계정으로 모든 화면 확인 가능. 첫 직감. |
-| **현재 IA / `layout_outline §3` 정의** | super_admin = "시스템 관리자 — 회사 / 사용자 / 권한 관리만". 운영 데이터(dashboard / inventory / alerts 등) 영역 아님. SaaS 표준 패턴 정합. |
-
-→ **이름과 정의가 미스매치**. 자연어 해석은 "최고 권한"인데 IA 정의는 사실상 `system_admin` / `platform_admin` 의미.
-
-**결정 (2026-05-12)**: **IA 정의 그대로 유지**. 명명 변경 X. 의미만 팀 내에서 "SaaS 시스템 관리자"로 인지하고 진행.
-
-**결정 이유**:
-
-| 측면 | 평가 |
-|---|---|
-| 명명 변경 영향 범위 | backend DDL / 모델 / API / IA / wireframe / layout_outline / pending 다수 docs — 큰 작업 |
-| 운영 정의의 정합성 | SaaS 표준 패턴. 운영 환경에서 시스템 관리자가 운영 데이터에 접근 X = 보안/감사 측면 안전 |
-| 개발 편의 해결책 | mock 계정 (`field` / `ops` / `admin` / `ai`) + URL 쿼리(`?role=`) 이미 활성. dev/QA가 다른 role로 전환해 확인 가능 |
-| Demo 흐름 | 10·11 페이지 신설 후 super_admin이 user/scope 생성 → field/ops 계정 발급 → 그 계정으로 운영 영역 시연 |
-
-**현재 demo 한정 예외 (revert 대상)**:
-
-`feature/fe-layout-setup` master 머지본에 `DASHBOARD_ROLES_DEMO`(super_admin이 `/dashboard` 접근 임시 허용)가 들어가 있습니다 — commit `620b3ce`. 이는 backend field_manager 시드 계정이 없던 시점의 임시 조치. 10·11 페이지 신설 + field/ops 계정 발급 흐름 정착되면 revert 예정.
-
-**revert 범위** (10·11 페이지 완성 후):
-- `frontend/src/constants/routes.js` — `DASHBOARD_ROLES_DEMO` 제거, `/dashboard.requiresRoles: FIELD_OPS` 복귀
-- `frontend/src/constants/menu.js` — `ROLE.SUPER_ADMIN` 항목에서 dashboard 행 제거
-
-**후속 검토 (Post-MVP / 정책 분기점)**:
-
-- (a) 명명 변경 — `super_admin` → `system_admin` 또는 `platform_admin`
-- (b) `dev_admin` role 추가 — dev/QA 편의용 모든 권한 (4 → 5 role)
-- (c) super_admin에 dashboard 영구 접근 허용 — IA 변경, 운영 정의 약화
-
-**현재 상태 — 결정 분기점 트리거**:
-- 명명 ambiguity로 인한 운영자 혼란 발생 시 → (a)
-- dev/QA가 4 role mock 계정으로 부족 시 → (b)
-- 운영자가 super_admin도 회사 dashboard 봐야 한다는 피드백 시 → (c)
-
-**관련 항목**:
-- `layout_outline.md §3` — 4 role 사이드바 정의
-- `frontend/src/constants/routes.js` — `DASHBOARD_ROLES_DEMO` 임시 변경
-- `frontend/src/constants/menu.js` — super_admin 메뉴 임시 변경
-- `frontend/src/store/authStore.js` — mock 계정 정의 (4 role 모두 가능)

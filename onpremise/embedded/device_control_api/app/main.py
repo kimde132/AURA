@@ -7,7 +7,8 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from app.api.v1.router import router as v1_router
 from app.core.config import settings
@@ -26,6 +27,14 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="AURA Device Control API", lifespan=lifespan)
 app.include_router(v1_router)
+
+
+@app.exception_handler(TimeoutError)
+async def mqtt_timeout_handler(_request: Request, exc: TimeoutError) -> JSONResponse:
+    return JSONResponse(
+        status_code=504,
+        content={"success": False, "message": str(exc)},
+    )
 
 
 @app.get("/")

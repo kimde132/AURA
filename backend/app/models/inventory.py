@@ -232,6 +232,43 @@ class ManualAdjustResponse(BaseModel):
     created_at: datetime
 
 
+# ---------- POST /inventory/refill-requests ----------
+
+class RefillRequestCreateRequest(BaseModel):
+    sku_ids: list[str]
+    requested_qty: int
+    reason: str | None = None
+
+
+class RefillRequestCreateResponse(BaseModel):
+    request_ids: list[str]
+    sku_count: int
+    status: str
+    created_at: datetime
+
+
+# ---------- GET /inventory/refill-requests ----------
+
+class RefillRequestItem(BaseModel):
+    request_id: str
+    sku_id: str
+    display_name: str
+    requested_qty: int
+    reason: str | None = None
+    status: str
+    requested_by: str
+    requested_at: datetime
+    handled_by: str | None = None
+    handled_at: datetime | None = None
+
+
+class RefillRequestListResponse(BaseModel):
+    items: list[RefillRequestItem]
+    total_count: int
+    page: int
+    limit: int
+
+
 # ---------- POST /inventory/inbound ----------
 
 class InboundCreateRequest(BaseModel):

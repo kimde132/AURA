@@ -1,6 +1,6 @@
 # Page Feature Outline (v2)
 
-이 문서는 AURA v2 화면의 기능 범위, 사용자 행동, drill-down 흐름을 v2 페이지 번호 체계(00–11) 기준으로 정리합니다. 11장 와이어프레임 기준의 V1 보존본은 `frontend/docs/V1/page_feature_outline_v1.md`에서 확인합니다.
+이 문서는 AURA v2 화면의 기능 범위, 사용자 행동, drill-down 흐름을 v2 페이지 번호 체계(00–11) 기준으로 정리합니다. 이전 V0/V1 산출물은 [`version_history.md`](version_history.md) 참고 (보존본은 git history).
 
 ## 1. 기본 원칙
 

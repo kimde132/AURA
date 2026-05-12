@@ -152,8 +152,7 @@ async function doSubmit() {
 function renderShell() {
   return `
     <div class="modal fade" id="${REFILL_MODAL_ID}" tabindex="-1"
-         aria-labelledby="${REFILL_MODAL_ID}-title" aria-hidden="true"
-         data-bs-backdrop="static" data-bs-keyboard="false">
+         aria-labelledby="${REFILL_MODAL_ID}-title" aria-hidden="true">
       <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content" id="${REFILL_MODAL_ID}-content"></div>
       </div>

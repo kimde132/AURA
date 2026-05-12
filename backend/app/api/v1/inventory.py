@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,9 +15,13 @@ from app.core.deps import (
     get_mysql_session,
 )
 from app.models.common import SuccessResponse
-from app.models.inventory import InboundCreateRequest, ManualAdjustRequest
+from app.models.inventory import (
+    InboundCreateRequest,
+    ManualAdjustRequest,
+    RefillRequestCreateRequest,
+)
 from app.repositories.inventory_repo import InventoryRepository
-from app.services.inventory_service import InventoryService
+from app.services.inventory_service import InventoryService, OverstockValidationError
 
 router = APIRouter()
 
@@ -46,6 +50,23 @@ async def get_stock(
         search=search, status=status, sort_by=sort_by, order=order,
         page=page, limit=limit, lang=lang,
     )
+    return SuccessResponse(data=data)
+
+
+@router.get("/stock/{sku_id}/trend", response_model=SuccessResponse)
+async def get_stock_trend(
+    sku_id: str,
+    period: Literal["7d", "30d"] = "7d",
+    user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(db, session).get_stock_trend(
+            site_id=user["site_id"], sku_id=sku_id, period=period,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
     return SuccessResponse(data=data)
 
 
@@ -82,10 +103,43 @@ async def get_batches(
     return SuccessResponse(data=data)
 
 
+@router.get("/zones/{zone_id}/sections", response_model=SuccessResponse)
+async def get_zone_sections(
+    zone_id: str,
+    user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(db, session).get_zone_sections(
+        site_id=user["site_id"], zone_id=zone_id, lang=lang,
+    )
+    return SuccessResponse(data=data)
+
+
+@router.get("/zones/{zone_id}/sections/{section_id}", response_model=SuccessResponse)
+async def get_zone_section_detail(
+    zone_id: str,
+    section_id: str,
+    user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(db, session).get_zone_section_detail(
+            site_id=user["site_id"], zone_id=zone_id, section_id=section_id, lang=lang,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
 @router.get("/events", response_model=SuccessResponse)
 async def get_events(
     sku_id: str | None = None,
     zone_id: str | None = None,
+    section_id: str | None = None,
     event_type: Literal["picking", "replenishment"] | None = None,
     start_date: datetime | None = None,
     end_date: datetime | None = None,
@@ -97,8 +151,52 @@ async def get_events(
 ):
     data = await _service(db, session).get_events(
         site_id=user["site_id"], sku_id=sku_id, zone_id=zone_id,
-        event_type=event_type, start_date=start_date, end_date=end_date,
+        section_id=section_id, event_type=event_type,
+        start_date=start_date, end_date=end_date,
         page=page, limit=min(limit, 100),
+    )
+    return SuccessResponse(data=data)
+
+
+@router.post("/refill-requests", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+async def create_refill_requests(
+    req: RefillRequestCreateRequest,
+    user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(db, session).create_refill_requests(
+            site_id=user["site_id"],
+            sku_ids=req.sku_ids,
+            requested_qty=req.requested_qty,
+            reason=req.reason,
+            requested_by=user["sub"],
+        )
+    except OverstockValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
+@router.get("/refill-requests", response_model=SuccessResponse)
+async def list_refill_requests(
+    status_filter: str | None = Query(None, alias="status"),
+    page: int = 1,
+    limit: int = 20,
+    user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    statuses = [s.strip() for s in status_filter.split(",")] if status_filter else None
+    data = await _service(db, session).list_refill_requests(
+        site_id=user["site_id"],
+        statuses=statuses,
+        page=page,
+        limit=min(limit, 100),
+        lang=lang,
     )
     return SuccessResponse(data=data)
 
