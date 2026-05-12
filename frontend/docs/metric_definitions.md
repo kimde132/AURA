@@ -180,16 +180,23 @@ Dashboard Capacity 카드의 `8 SKUs below standard`는 `dashboardBelowStandardC
 - **`warning` 상한 0.7** — 기준 대비 70% 미만부터 보충 검토가 필요한 부족 상태로 봅니다. 같은 1개 부족이라도 SKU별 기준 수량이 다르므로 절대 수량이 아니라 `capacityRate` 기반 상대 비율을 채택합니다.
 - **`Overstock Alert` 도입은 Post-MVP** — MVP에서는 시각 표시(badge / 색상)와 Request Refill 버튼 비활성화로 처리합니다 (§6 참고).
 
-### Industry Standard 참고
+### Industry Standard 참고 (Buffer 폭 비교)
 
-| Buffer 폭 | 일반적 도메인 | AURA 채택 |
-|---|---|---|
-| ±2% | 제약, 고가품 (Cycle counting ISO) | (참고) |
-| **±5% (1.05)** | **의약품, 식품 (Pharma WMS 표준)** | **✅ MVP 채택** |
-| ±10% (1.10) | 일반 소매, FMCG | (참고) |
-| ±15~20% | 비핵심 부자재, 안정 수요 저가품 | (해당 없음) |
+`overstock` / `normal` 임계값을 결정할 때 참고한 일반 도메인별 기준입니다.
 
-자세한 비교는 `재고 관리 용어.md` §4의 "Industry Standard 표"를 참고합니다.
+| Buffer 폭 | 일반적 사용 도메인 | 특징 | AURA 적용 |
+|---|---|---|---|
+| ±2% | 제약, 의료기기, 고가 보석 | 매우 빡빡. Cycle counting ISO 표준이 ±2% 정도 | (참고) — MVP에는 너무 빡빡 |
+| **±5% (1.05)** | **의약품, 식품 (유통기한 민감), 중간 가격대 소모품** | **Pharma WMS에서 자주 쓰는 정확도 KPI 임계값** | **✅ MVP 채택** |
+| ±10% (1.10) | 일반 소매, FMCG (Fast Moving Consumer Goods), 비유통기한 품목 | 운영 현실성 우선. 가장 흔한 default | (참고) — 의약품 도메인엔 헐거움 |
+| ±15~20% | 비핵심 부자재, 안정 수요 저가품 | 알림 빈도 최소화 우선 | (해당 없음) |
+
+**채택 근거**:
+- AURA 고객사 도메인 = 의약품 중심 (Aspirin, Tylenol, Cefixime 등)
+- 의약품은 유통기한 민감 → 초과 보유 = expiry risk 동반 → 조기 감지 필요
+- ±10%는 의약품 KPI로 헐거우므로 ±5%가 적합
+- ±2%는 카메라 인식 오차 + 운영 현실(±수개 변동) 고려 시 알림 과다
+- SKU별 / 카테고리별 임계값 조정은 **Post-MVP 운영 설정**에서 도입 (`pending §3.8`)
 
 예시:
 

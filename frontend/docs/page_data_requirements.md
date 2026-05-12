@@ -1,6 +1,6 @@
 # Page Data Requirements (v2)
 
-이 문서는 AURA v2 페이지 구현에 필요한 데이터 그룹과 필드를 v2 페이지 번호 체계(00–11) 기준으로 정리합니다. 11장 와이어프레임 기준의 V1 보존본은 `frontend/docs/V1/page_data_requirements_v1.md` / `frontend/docs/V1/data_specification_v1_wireframe.md`에서 확인합니다.
+이 문서는 AURA v2 페이지 구현에 필요한 데이터 그룹과 필드를 v2 페이지 번호 체계(00–11) 기준으로 정리합니다. 이전 V0/V1 산출물은 [`version_history.md`](version_history.md) 참고 (보존본은 git history).
 
 - 이 문서는 **프론트 UI/UX 시선의 내부 카탈로그** 입니다. 페이지별 필요 필드 + API 후보 + JSON 예시를 함께 둡니다.
 - 백엔드 전달용 정식 명세는 본 문서가 안정화된 후 별도 분리하거나 백엔드 요청 시점에 추출합니다. 이전 분리 문서였던 `data_specification.md`의 내용은 본 문서로 통합되었습니다.

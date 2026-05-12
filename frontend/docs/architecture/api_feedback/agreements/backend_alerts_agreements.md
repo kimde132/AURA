@@ -1,15 +1,15 @@
-# Alerts 도메인 — Backend API 요청서
+# Alerts 도메인 — Backend API Agreements
 
 > **작성**: Frontend (BK)
 > **최초 요청일**: 2026-05-10
 > **Swagger**: https://k14s302.p.ssafy.io/api/v1/docs
 > **커버 페이지**: 05 Alert List + 06 Alert Settings + 02-2 SKU Detail의 "관련 알림" 영역 + TopBar NotificationBell (Phase 5+ 도입)
 > **참고 문서**:
-> - [page_data_requirements.md §7~9](../../page_data_requirements.md) (Alert List / Alert Settings 데이터)
-> - [page_layout_outline.md §10~11](../../page_layout_outline.md) (UI 블록)
-> - [backend_dashboard_agreements.md](../backend_dashboard_agreements.md) (선례 패턴)
-> - [99_api_design_decisions.md](../../../../docs/99_api_design_decisions.md) (backend ADR)
-> - [docs/adr/adr_012_alert_scheduler_policy.md](../../../../docs/adr/adr_012_alert_scheduler_policy.md) (알림 스케줄러)
+> - [page_data_requirements.md §7~9](../../../page_data_requirements.md) (Alert List / Alert Settings 데이터)
+> - [page_layout_outline.md §10~11](../../../page_layout_outline.md) (UI 블록)
+> - [backend_dashboard_agreements.md](backend_dashboard_agreements.md) (선례 패턴)
+> - [99_api_design_decisions.md](../../../../../docs/99_api_design_decisions.md) (backend ADR)
+> - [docs/adr/adr_012_alert_scheduler_policy.md](../../../../../docs/adr/adr_012_alert_scheduler_policy.md) (알림 스케줄러)
 
 본 문서는 Alerts 도메인 페이지 작업 진입을 위해 backend에 요청하는 API 보강 사항을 정리합니다. 합의된 내용은 §5에 결과로 갱신 → 단일 진실 소스.
 
@@ -22,7 +22,7 @@
 
 ## 1. 현재 보유 endpoint (확인 완료, 2026-05-10)
 
-[backend/app/api/v1/alerts.py](../../../../backend/app/api/v1/alerts.py) 기준:
+[backend/app/api/v1/alerts.py](../../../../../backend/app/api/v1/alerts.py) 기준:
 
 | Endpoint | Method | 현재 query / body | 용도 |
 |---|---|---|---|
@@ -31,11 +31,11 @@
 | `/alerts/settings` | GET | — | 알림 설정 조회 |
 | `/alerts/settings/{alert_type}` | PATCH | body: threshold_value, is_active | alert_type별 설정 변경 |
 
-추가로 [adr_012_alert_scheduler_policy](../../../../docs/adr/adr_012_alert_scheduler_policy.md) 기반:
+추가로 [adr_012_alert_scheduler_policy](../../../../../docs/adr/adr_012_alert_scheduler_policy.md) 기반:
 - 알림은 backend 스케줄러가 자동 생성 → alerts 컬렉션 insert → Socket.io emit (`'alert'` 이벤트)
 - alert_type: `expiry_warning` / `expiry_critical` / `stock_low` / `stock_shortage` / `stock_empty` / `fefo_violation`
 
-### 1.1 `/alerts` 현재 응답 shape ([alerts.py 모델](../../../../backend/app/models/alerts.py) 분석 결과)
+### 1.1 `/alerts` 현재 응답 shape ([alerts.py 모델](../../../../../backend/app/models/alerts.py) 분석 결과)
 
 ```json
 {
@@ -144,7 +144,7 @@ backend 현재 `unread / read / dismissed` (3단계)는 "본 적 있나 / 없나
 | `device_issue` | `device_id`, `device_name`, `device_type` (`camera` / `plotter`), `zone_id`, `zone_name`, `issue_code` (`stream_timeout` / `heartbeat_lost` 등) |
 | `abnormal_access` 🔵 | `zone_id`, `zone_name`, `section_id`, `section_name`, `snapshot_url`, `event_id`, `detected_at` |
 
-> 🔵 **`abnormal_access` 알림은 Post-MVP** ([기능명세서 F-022](../../../../docs/03_기능_명세.md) 명시). 본 alert 응답 schema 결정은 미리 해두되, 활성화는 Post-MVP에서. `detected_action` (picking / placing / abnormal) / `confidence` 같은 행동 분석 정보는 alert layer가 아니라 **03 Zone/Section Detail의 행동 이벤트 row** ([page_data_requirements §8](../../page_data_requirements.md))에 들어감. 03 Zone 작업 진입 시점에 별도 정리.
+> 🔵 **`abnormal_access` 알림은 Post-MVP** ([기능명세서 F-022](../../../../../docs/03_기능_명세.md) 명시). 본 alert 응답 schema 결정은 미리 해두되, 활성화는 Post-MVP에서. `detected_action` (picking / placing / abnormal) / `confidence` 같은 행동 분석 정보는 alert layer가 아니라 **03 Zone/Section Detail의 행동 이벤트 row** ([page_data_requirements §8](../../../page_data_requirements.md))에 들어감. 03 Zone 작업 진입 시점에 별도 정리.
 
 `Any` dict 유지하되 alert_type별 어떤 필드가 들어가는지 backend 코드/문서로 사전 정의. frontend는 alert_type 보고 type-safe하게 target 매핑.
 
@@ -312,7 +312,7 @@ Layout outline §10 상단에 **Summary chips** 표시 — 운영자가 알림 �
 
 ### 3.5 `/alerts/settings` 응답 schema — 06 Alert Settings 페이지 (Phase 5)
 
-[page_layout_outline §11 (Alert Settings)](../../page_layout_outline.md) 기준 두 영역:
+[page_layout_outline §11 (Alert Settings)](../../../page_layout_outline.md) 기준 두 영역:
 
 **Stock Thresholds** (SKU별 기준치):
 ```json
@@ -357,7 +357,7 @@ Layout outline §10 상단에 **Summary chips** 표시 — 운영자가 알림 �
 
 ### 3.6 Socket.io `alert` 이벤트 payload 확정 (Phase 6)
 
-[adr_010_socketio](../../../../docs/adr/adr_010_socketio.md) + [adr_012_alert_scheduler_policy](../../../../docs/adr/adr_012_alert_scheduler_policy.md) 기반 — Phase 6 socket 활성화 시 받는 push 이벤트:
+[adr_010_socketio](../../../../../docs/adr/adr_010_socketio.md) + [adr_012_alert_scheduler_policy](../../../../../docs/adr/adr_012_alert_scheduler_policy.md) 기반 — Phase 6 socket 활성화 시 받는 push 이벤트:
 
 ```javascript
 socket.on('alert', (payload) => {
