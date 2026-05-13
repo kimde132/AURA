@@ -28,6 +28,7 @@
 | 022 | MQTT Real 연동 구조 | paho+Future 브리지, T_ID 매칭, 타임아웃 504 |
 | 023 | Frontend 빌드 구조 전환 | multi-stage Dockerfile, Jenkins docker build, nginx 서비스명 유지 |
 | 024 | 분석 서버 응답 처리 파이프라인 | analyze_overview/retry 분리, Mock 우선 구현, ScanRepositoryMemory, MAX_ITERATIONS=20 |
+| 025 | 선반 진열 정책 및 재고 계산 방식 확정 | MVP 한 층 진열 확정, 바코드/OCR 역할 재정의, depth Post-MVP 실측 조건부 검토, DDL 사전 확장 |
 
 ## 핵심 정책 결정
 
