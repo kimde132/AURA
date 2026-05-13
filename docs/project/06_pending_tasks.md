@@ -117,6 +117,14 @@
    → device_control_api config DEVICE_ID → CAMERA_ID
    → relay payload: camera_id 전송, zone_id 제거
      exit → ZONE_EXIT, motion → ROI_ENTER (roi_id=section_id), enter → 생략
+✅ 온프레미스 아키텍처 확정 및 통신 구조 설계 (ADR-026)
+   → AI 서버 단일 창구 원칙: Device Control API만 통신
+   → Device Control API 게이트웨이 역할 확정
+     (ZONE_EXIT/ROI_ENTER relay → 클라우드 POST /events/access)
+   → camera_id + roi_id → zone_id 매핑 구조 확정 (ADR-026)
+   → camera_roi_mappings 테이블 신설 (01_ddl.sql)
+   → POST /events/access 클라우드 백엔드 신설
+   → /motion/event relay 로직 추가 (Device Control API)
 ```
 
 ## 진행 중
@@ -125,6 +133,26 @@
 
 ## 미결 사항
 ```
+
+⬜ camera_roi_mappings 서버 DB 수동 반영
+   → CREATE TABLE camera_roi_mappings 실행 필요
+   → 시드 데이터 INSERT 필요 (fixed-camera-01 / roi-01 → zone-A)
+
+⬜ AI 서버 /motion/event 호출 구현 (AI팀 작업 대기)
+   → ai_api_reply.md 전달 완료
+   → CAMERA_ID 환경변수 추가 필요
+   → pipeline.py EXIT 확정 / ROI_ENTER 확정 시점에 호출 추가
+
+⬜ Mosquitto + Device Control API 온프레미스 노트북 이전 (운영 환경)
+   → 현재 EC2 임시 배포 상태
+   → 노트북 배포 시 .env 변경 필요
+     DEVICE_CONTROL_URL=http://localhost:8001
+     BACKEND_URL=https://k14s302.p.ssafy.io/api/v1
+     MQTT_BROKER_HOST=localhost
+
+⬜ snap 이미지 전송 방식 확정
+   → 현재 jetson_client_real.py shot_image() b"" 반환 (TBD)
+   → MQTT 바이너리 / HTTP multipart / 공유 파일시스템 중 결정 필요
 
 ⬜ Depth Anything V2 Metric Indoor 실측 테스트 (Post-MVP 블로커)
    → 카메라 거리 20~30cm 근거리 환경에서 정확도 검증

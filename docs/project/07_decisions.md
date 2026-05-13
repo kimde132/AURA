@@ -29,6 +29,7 @@
 | 023 | Frontend 빌드 구조 전환 | multi-stage Dockerfile, Jenkins docker build, nginx 서비스명 유지 |
 | 024 | 분석 서버 응답 처리 파이프라인 | analyze_overview/retry 분리, Mock 우선 구현, ScanRepositoryMemory, MAX_ITERATIONS=20 |
 | 025 | 선반 진열 정책 및 재고 계산 방식 확정 | MVP 한 층 진열 확정, 바코드/OCR 역할 재정의, depth Post-MVP 실측 조건부 검토, DDL 사전 확장 |
+| 026 | 온프레미스 통신 아키텍처 확정 | AI 서버 단일 창구(Device Control API), camera_id+roi_id 매핑, relay 게이트웨이 |
 
 ## 핵심 정책 결정
 
@@ -156,6 +157,27 @@ Rack 레이어 미도입 — plotters 매핑으로 대체
 딜레이 로직은 내부 비즈니스 로직 (ADR-014)
 Mock 레이어 인터페이스 추상화 (MQTT/Jetson/분석서버)
 S3 이미지/영상 저장: 미확정 (추후 추가 가능)
+```
+
+### 온프레미스 통신 아키텍처 (ADR-026)
+```
+역할 분리:
+  AI 서버:            감지/판단 전담. Device Control API 단일 창구로만 통신
+  기업 분析 서버:     판단 전담. Device Control API로만 통신
+  Device Control API: 판단 없이 전달/제어 전담 (게이트웨이)
+    ZONE_EXIT/ROI_ENTER relay → 클라우드 POST /events/access
+    장비 제어 → MQTT → Jetson
+    스캔 결과 → 클라우드 POST /internal/scan/result
+  클라우드 백엔드:    저장/표시 전담. Device Control API 단일 소스
+
+camera_id + roi_id 매핑:
+  AI 서버는 camera_id, roi_id만 전송 (zone_id 불필요)
+  클라우드 백엔드가 camera_roi_mappings에서 zone_id, section_id 결정
+
+event_type 매핑:
+  exit            → ZONE_EXIT  (relay + 스캔 트리거)
+  motion_detected → ROI_ENTER  (relay + 스캔 트리거)
+  enter           → relay 없음 (로그만)
 ```
 
 ### 저신뢰도 슬롯 처리
