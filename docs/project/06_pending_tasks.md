@@ -105,6 +105,18 @@
    → GET /admin/users/password-reset-requests (status/page/limit 필터, display_name join)
    → PATCH /admin/users/password-reset-requests/{request_id} (completed 처리, 409 중복 방지)
    → 3계층 구조: interface → repo → service → api 순으로 확장
+✅ POST /events/access 신설 + Device Control API relay 추가 (camera_id 기반 매핑)
+   → DDL: camera_roi_mappings 테이블 추가 (17번, FK: site/zone/section)
+   → 02_data.sql: fixed-camera-01 / roi-01 → zone-A 기본 매핑 시드
+   → ZoneAccessEventRequest: event_type, camera_id, roi_id, timestamp
+     (zone_id 제거 — camera_roi_mappings에서 서버 측 조회)
+   → EventsRepository.find_camera_roi_mapping: camera_id+roi_id → zone_id/section_id/site_id
+   → EventsService: 매핑 None → ValueError("camera_roi_mapping not found")
+   → API 400 반환 시 {"success": false, "message": "camera_roi_mapping not found"}
+   → Socket.io emit "zone_access": zone_id/section_id/roi_id/timestamp
+   → device_control_api config DEVICE_ID → CAMERA_ID
+   → relay payload: camera_id 전송, zone_id 제거
+     exit → ZONE_EXIT, motion → ROI_ENTER (roi_id=section_id), enter → 생략
 ```
 
 ## 진행 중
@@ -114,9 +126,15 @@
 ## 미결 사항
 ```
 
-⬜ depth_mm → after_qty 환산식 보정
-   → 현재 round(depth_mm / sku.depth_mm) 단순화
-   → slots.z_axis_baseline_mm 기반 정확한 계산은 HW 실측 후 보정 필요
+⬜ Depth Anything V2 Metric Indoor 실측 테스트 (Post-MVP 블로커)
+   → 카메라 거리 20~30cm 근거리 환경에서 정확도 검증
+   → 허용 오차: SKU depth_mm의 50% 이내
+   → 성공 시: depth 기반 수량 계산 도입
+     (InternalService: section_total_quantity = 전면 감지 수 × depth_rows)
+   → 실패 시: 한 층 진열 정책 영구 확정
+
+❌ skus 테이블 depth_mm 컬럼 추가
+   → ADR-025로 폐기.
 
 ⬜ 보충 시 OCR expiry 페이로드 합의
    → SlotResult.expiry_date 필드 포함 여부 기업 분석 서버와 협의 필요
@@ -178,10 +196,9 @@
    → AnalysisResponse / AnalysisItem Pydantic 모델 신규 (app/models/analysis.py)
    → 기업 측 최종 필드명 확정 전: Mock 기준 운영
 
-⬜ shot-image 이미지 본문 전송 방식 확정
-   → 현재 snap MQTT 응답에서 파일명 수신 후 b"" 반환 (임시)
-   → 파일명만 / URL / base64 / S3 중 결정 필요
-   → 확정 후 real/jetson_client_real.py shot_image() 교체 필요
+❌ shot-image 이미지 본문 전송 방식 확정 (snap depth 관련 부분)
+   → depth 이미지 전송 불필요. RGB 이미지만 사용.
+   → 파일명만 / URL / base64 / S3 중 결정은 RGB 이미지 전달 방식으로 범위 축소 (미결 유지)
 
 ⬜ goto_sec Real 모드 연동 (임베디드 Phase 3-B 구현 대기)
    → 임베디드 측 goto_sec 미구현 상태

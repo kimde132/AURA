@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     # 클라우드 백엔드 — 스캔 결과 POST 대상
     BACKEND_URL: str = "http://backend:8000"
 
+    # 고정 카메라 장치 식별자 — /events/access relay 시 camera_id 필드에 사용
+    CAMERA_ID: str = "fixed-camera-01"
+
     # 기업 분석 서버 — 이미지 분석 호출 대상
     ANALYSIS_SERVER_URL: str = "http://analysis-server:8002"
 

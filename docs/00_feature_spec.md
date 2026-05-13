@@ -35,8 +35,8 @@
 - 고정 카메라: 통로·구역 전체 촬영, 사람 객체 탐지 및 모션 감지
 - 모션 추론 PC GPU: YOLO + MediaPipe로 Zone 진입 감지 및 접근 확정 판별
 - 장비 제어 FastAPI (우리 구현): 기업 분석 서버의 HTTP 호출을 받아 Jetson에 MQTT 명령 발행
-- Jetson + OAK-D Pro: 플로터 카메라 모터 제어 및 촬영 전담 (AI 추론 없음)
-- 기업 분석 서버: shot-image로 이미지 수신 후 OCR + Depth 기반 재고 변화 인식, next_action 반환
+- Jetson + RGB 카메라: 플로터 카메라 모터 제어 및 촬영 전담 (AI 추론 없음, OAK-D Pro 기각, ADR-025)
+- 기업 분석 서버: shot-image로 이미지 수신 후 바코드/OCR 판독 + next_action 기반 촬영 경로 제어
 
 **AWS Cloud**
 - FastAPI 백엔드: 재고 변화 데이터 수신·저장·서빙 (3계층: Router/Service/Repository)
@@ -77,7 +77,7 @@
 
 **MQTT 토픽 설계**: MVP는 현장 1개이나 납품 특성상 다중 현장 전사관리가 필요하다. {site_id}/topic 형태로 설계하여 현장 추가 시 설정 파일 수정만으로 확장한다.
 
-**분석 서버 역할 분리**: 기업 분석 서버는 OCR·바코드 인식과 next_action 계산을 전담(AI 로직). 장비 제어 FastAPI는 원근 보정(호모그래피, 순수 수학)과 MQTT 제어를 담당. 클라우드 백엔드는 barcode로 SKU 식별 후 부피 delta → 수량 delta 계산과 DB 반영을 담당한다.
+**분석 서버 역할 분리**: 기업 분석 서버는 OCR·바코드 인식과 next_action 계산을 전담(AI 로직). 장비 제어 FastAPI는 원근 보정(호모그래피, 순수 수학)과 MQTT 제어를 담당. 클라우드 백엔드는 barcode로 SKU 식별 후 전면 감지 수 기반 재고량 계산과 DB 반영을 담당한다. (Post-MVP: depth 실측 성공 시 depth 기반 수량 계산으로 전환, ADR-025 참조)
 
 ### 시스템 아키텍처 흐름
 
@@ -92,14 +92,15 @@
 [기업 분석 서버] ←─────────────────────────────────────┐
     분석 루프 주도                                      │
     shot-image / move HTTP 호출                        │
-    OCR + Depth 기반 재고 변화 인식                     │
+    바코드/OCR 판독 + next_action 기반 촬영 경로 제어    │
     next_action 반환                                    │
     ↓ HTTP                                             │
 [장비 제어 FastAPI (우리 구현)]                          │
     원근 보정 (호모그래피)                               │
     ↓ MQTT                                             │
-[Jetson → OAK-D Pro]                                  │
-    모터 제어·이동 / JPEG + Depth 촬영                  │
+[Jetson → 카메라]                                      │
+    모터 제어·이동 / JPEG 촬영                          │
+    (Post-MVP: Depth Anything V2 Metric Indoor 실측 성공 시 depth 추가)
     프레임 역전송 ──────────────────────────────────────┘
     ↓ HTTP POST (재고 변화 결과)
 
@@ -122,7 +123,7 @@
 | 구분 | 역할 | 하드웨어 | 위치 |
 |---|---|---|---|
 | 고정 카메라 | 구역 전체 촬영, 사람 진입·이탈·모션 감지 | IP 카메라 또는 OAK-D | 천장·벽면 고정 |
-| 플로터 카메라 | 선반 전면 근접 촬영, 재고 수량·유통기한·SKU 인식 | OAK-D Pro | Jetson 연결, 모터로 이동 |
+| 플로터 카메라 | 선반 전면 근접 촬영, 재고 수량·유통기한·SKU 인식 | RGB 카메라 (OAK-D Pro 기각 — 최소 거리 80cm 초과) | Jetson 연결, 모터로 이동 |
 
 ### 공간 계층 구조
 
@@ -131,7 +132,7 @@ Zone (물리 구역)
  └── Section (선반 구획)
       └── Batch (배치, 동일 SKU의 유통기한 단위)
 
-※ Slot 레이어 제거됨 (ADR-020) — depth 카메라로 칸 단위 구분 불가
+※ Slot 레이어 제거됨 (ADR-020) — section이 재고 관리 최소 단위
 ※ Rack 레이어 미도입 — plotters + plotter_sections 매핑으로 대체 (ADR-015)
 ```
 
@@ -145,7 +146,7 @@ Zone (물리 구역)
 
 - 분석 서버 응답의 `slot_results[].item_id` 로 전달
 - `scan_items` 컬렉션에 저장 (스캔 세션 단위 추적)
-- retry 시 `target_item_id` 로 재촬영 대상 지정 (구 `target_slot_id`)
+- retry 시 `target_item_id` 로 재촬영 대상 지정 (ADR-020, slots 테이블 제거로 item_id 도입)
 
 > `slot` 과는 다른 개념 — `slot` 은 물리 칸(제거됨), `item_id` 는 스캔 응답 내 항목 식별자.
 
@@ -175,13 +176,15 @@ Section A-3 / SKU-001 (아스피린 500mg)
 └── batch_3: expiry 2026-08-30, qty 3
 ```
 
-- 입고(보충): OCR로 인식한 유통기한으로 신규 배치 생성 또는 동일 유통기한 배치에 합산. 신규 배치는 항상 선반 뒤쪽에 넣는다고 가정한다
-- 출고(피킹): Depth로 수량 감소는 파악하나 어떤 배치가 나갔는지는 알 수 없다. FEFO 준수 가정 하에 가장 임박한 배치부터 차감한다
-- FEFO 위반: 보충 후 플로터 재촬영 시 앞쪽 유통기한이 뒤쪽보다 늦으면 위반 판정
+- 입고(보충): OCR로 인식한 유통기한으로 신규 배치 생성 또는 동일 유통기한 배치에 합산. 한 층 진열 정책(ADR-025)으로 앞/뒤 구분 없음. 신규 배치는 SKU별 묶음 진열 구역에 추가한다.
+- 출고(피킹): 플로터 스캔의 전면 감지 수 변화로 수량 감소 파악. FEFO 준수 가정 하에 가장 임박한 배치부터 차감한다.
+- FEFO 위반:
+  - MVP: 유통기한 OCR 인식 결과 기반으로 위반 판정 (한 층 진열 정책으로 앞/뒤 물리적 구분 없음, ADR-025)
+  - Post-MVP: depth 도입 시 앞쪽 유통기한이 뒤쪽보다 늦으면 위반 판정 (Depth Anything V2 Metric Indoor 실측 성공 시 적용)
 
 ### FEFO (First Expired, First Out)
 
-유통기한이 먼저 끝나는 상품을 먼저 출고하는 원칙. 선반 구조상 임박한 것이 앞에, 여유 있는 것이 뒤에 위치한다고 가정한다.
+유통기한이 먼저 끝나는 상품을 먼저 출고하는 원칙. 한 층 진열 정책으로 앞/뒤 물리적 구분 없음. 유통기한 OCR 인식 결과를 기반으로 FEFO 준수 여부를 판정한다. 플로터 스캔 시 유통기한이 가장 임박한 배치부터 피킹되도록 알림을 제공한다.
 
 ### ROI (Region of Interest)
 
@@ -193,11 +196,11 @@ SKU별로 관리자가 설정하는 적정 보유 수량 기준. 초기값은 �
 
 ### SKU 사이즈 마스터
 
-Depth 카메라 기반 수량 산출에 사용하는 물품 치수 정보(가로·세로·높이). 관리자가 SKU별로 등록하며, `부피 delta ÷ SKU 부피 = 수량 delta` 계산에 활용한다.
+SKU별 물품 치수 정보(가로·세로·높이·깊이). 관리자가 SKU별로 등록하며, MVP에서는 SKU 식별 및 진열 관리에 활용한다. Post-MVP에서 Depth Anything V2 Metric Indoor 실측 성공 시 depth_mm 기반 수량 계산(section_total_quantity = 전면 감지 수 × depth_rows)에 활용 예정.
 
-### pendingReview
+### pendingReview (ADR-017 — 미사용 확정)
 
-OCR Confidence Score 80% 미만 항목 또는 바코드 인식 실패 항목을 관리자 확인 대기 상태로 분류하는 큐. 자동화 정확도와 수동 보완을 병행하기 위해 사용한다.
+confidence 80% 미만 항목은 scan_logs에 기록 후 스킵한다. 관리자 확인 대기 큐(pendingReview)는 운영 복잡도 및 재고 오염 방지를 위해 미사용으로 확정됐다 (ADR-017).
 
 ---
 
@@ -212,7 +215,7 @@ Zone 진입 감지 + 모션 감지로 접근 확정
     ↓
 기업 분석 서버 주도로 플로터 이동·촬영 루프
     ↓
-Depth + OCR로 재고 변화 산출 (배치 단위)
+전면 바코드/OCR 인식 + 전면 카운팅 기반 재고 산출 (배치 단위)
     ↓
 피킹/보충 판별 → FEFO 검증 → 알림
     ↓
@@ -236,7 +239,6 @@ Phase 2 — Post-MVP
 | 기능 ID | 도메인 | 기능명 | MVP | Post-MVP |
 |---|---|---|:---:|:---:|
 | F-001 | 유통기한 관리 | 유통기한 결과 조회 (배치 단위) | ✓ | |
-| F-002 | 유통기한 관리 | 저신뢰 OCR 결과 조회 (pendingReview 큐) | ✓ | |
 | F-003 | 유통기한 관리 | 유통기한 기반 위험 SKU 분류 | ✓ | |
 | F-004 | 유통기한 관리 | 유통기한 임박 SKU 알림 | ✓ | |
 | F-005 | 유통기한 관리 | 유통기한 만료 SKU 경고 알림 | ✓ | |
@@ -287,7 +289,7 @@ Phase 2 — Post-MVP
 
 | 도메인 | 설명 | MVP | Post-MVP |
 |---|---|:---:|:---:|
-| 유통기한 관리 | OCR 기반 유통기한 인식·배치 관리·FEFO 검증·알림 | 9 | 0 |
+| 유통기한 관리 | OCR 기반 유통기한 인식·배치 관리·FEFO 검증·알림 | 8 | 0 |
 | 재고 관리 | SKU/배치별 재고 조회·변화 기록·Capacity 관리·입고 등록 | 8 | 0 |
 | 운영 인텔리전스 | 통계·KPI·Zone 분석·예측·발주·이상행동 | 4 | 6 |
 | AI 추론 엔진 | 객체 탐지·모션 감지·재고 변화 산출·FEFO 판별 | 8 | 0 |
@@ -302,7 +304,6 @@ HW 설치·환경 구성은 본문과 분리하여 **부록(하드웨어/인프�
 
 ### 유통기한 관리
 - F-001. 유통기한 결과 조회 (배치 단위)
-- F-002. 저신뢰 OCR 결과 조회 (pendingReview 큐)
 - F-003. 유통기한 기반 위험 SKU 분류
 - F-004. 유통기한 임박 SKU 알림
 - F-005. 유통기한 만료 SKU 경고 알림
@@ -377,7 +378,7 @@ HW 설치·환경 구성은 본문과 분리하여 **부록(하드웨어/인프�
 - OCR로 추출한 유통기한값을 SKU·슬롯과 매핑하여 배치 단위로 DB에 저장한다
 - 저장 구조 예시
   ```
-  slot_id: A-3 / sku_id: SKU-001
+  section_id: sec-A3 / sku_id: SKU-001
   ├── batch_id: B001, expiry: 2026-06-01, qty: 5
   ├── batch_id: B002, expiry: 2026-07-15, qty: 8
   └── batch_id: B003, expiry: 2026-08-30, qty: 3
@@ -385,24 +386,6 @@ HW 설치·환경 구성은 본문과 분리하여 **부록(하드웨어/인프�
 - 조회 시 SKU별로 배치 목록(유통기한·수량)을 유통기한 오름차순으로 정렬하여 표시한다
 - 최선순위 배치(가장 임박한 유통기한)를 강조 표시한다
 - 이전 인식값과 비교하여 배치 변경 이력을 제공한다
-
----
-
-## F-002. 저신뢰 OCR 결과 조회 (pendingReview 큐)
-
-**사용자:** 물류센터 운영 관리자, 현장 재고 관리 담당자
-
-### 요구사항
-사용자는 분석 서버가 반환한 confidence 값이 낮아 자동 처리가 불확실한 슬롯을 별도 목록으로 조회하고, 수동으로 유통기한 또는 SKU를 보정할 수 있어야 한다.
-
-### 기능 명세
-- 분석 서버 응답의 slot_results 중 confidence 80% 미만인 슬롯을 pendingReview 큐에 자동 등록한다
-- 바코드 인식 실패로 SKU 식별이 불가한 항목도 pendingReview 큐에 함께 등록한다
-- pendingReview 항목을 목록으로 조회하며, 품목명·위치(Zone/Section/slot_id)·인식값·confidence 점수를 표시한다
-- 관리자가 해당 항목을 직접 확인 후 유통기한 또는 SKU 값을 수동 입력하여 보정할 수 있다
-- 보정 완료 처리 시 pendingReview 상태가 해제되고 이력이 F-020(이벤트 로그)에 기록된다
-
-> OCR confidence 분포, 실패 패턴, 모델 성능 추적 등 AI 성능 로그는 F-036(OCR 정확도 시각화)에서 관리한다. 본 기능은 운영자가 불확실한 인식 결과를 보정하는 용도다.
 
 ---
 
@@ -520,10 +503,12 @@ HW 설치·환경 구성은 본문과 분리하여 **부록(하드웨어/인프�
 사용자는 약품 품목별로 현재 재고, 금월 소모량, 안전 재고 기준, 부족 수량, Capacity 대비 현황을 한 화면에서 테이블로 조회할 수 있어야 한다.
 
 ### 기능 명세
-- OAK-D Pro Depth 카메라 데이터와 YOLO 객체 인식 결과를 결합하여 SKU별 수량을 산출한다
-  - SKU별 물품 사이즈(가로·세로·높이)를 마스터 데이터로 등록한다
-  - Depth 카메라로 선반 내 공간 변화량을 측정하고 SKU 사이즈로 나누어 수량 변화를 산출한다
-  - YOLO 객체 인식 결과와 교차 검증하여 정확도를 높인다
+- 플로터 카메라가 선반 전면을 스캔하여 SKU별 수량을 산출한다
+  - 한 층 진열 정책(ADR-025): 전면 감지 수 = 실제 재고량
+  - 기업 측 분석 서버가 바코드/OCR 판독 → SKU 식별
+  - MVP에서는 전면 detected_item_count 기준으로 재고량 산출
+  - Post-MVP: Depth Anything V2 Metric Indoor 실측 성공 시
+    depth 기반 수량 계산으로 전환 (ADR-025 참조)
 - 아래 컬럼으로 구성된 SKU별 재고 현황 테이블을 제공한다
 
 | 컬럼 | 설명 | 산출 방식 |
@@ -540,6 +525,10 @@ HW 설치·환경 구성은 본문과 분리하여 **부록(하드웨어/인프�
 - Zone, Section 조건으로 필터링할 수 있다
 - MongoDB Change Stream을 통해 재고 변동 시 테이블을 실시간으로 갱신한다
 - Post-MVP: F-024 소비 패턴 예측 기능 완성 후 금월 예상 소모량 컬럼 및 Capacity 예측 조정 추천 기능을 추가한다
+
+**재고 추이 시계열 API (구현 완료)**
+- `GET /inventory/stock/{sku_id}/trend`: period=7d|30d 기반 일자별 잔량/입출고 시계열 반환
+  - inventory_events 기반 집계, gap fill (carry-forward), qty ≥ 0 보장
 
 ---
 
@@ -649,18 +638,22 @@ HW 설치·환경 구성은 본문과 분리하여 **부록(하드웨어/인프�
 - SKU를 선택하여 수량을 직접 입력하고 재고를 수정할 수 있다
 - 수정 시 수정자, 수정 시각, 수정 전·후 수량을 이벤트 로그(F-020)에 기록한다
 - 수동 보정 이력은 자동 인식 이력과 구분하여 조회할 수 있다
-- OCR pendingReview 항목을 확인 후 수동으로 유통기한 값을 입력하거나 수정할 수 있다
 
 **입고 등록 (MVP — 직접 입력)**
 
 플로터 카메라는 선반 정면만 촬영 가능하여 후면 입고를 자동 인식할 수 없다. MVP에서는 입고 담당자가 직접 입력하는 방식으로 처리한다.
 
-- 입고 등록 화면에서 SKU, 유통기한, 입고 수량, 슬롯 위치를 직접 입력한다
+- 입고 등록 화면에서 SKU, 유통기한, 입고 수량, section 위치를 직접 입력한다
 - 입력된 정보로 해당 SKU에 신규 배치를 생성하거나 동일 유통기한 배치에 수량을 합산한다
 - 입고 등록 완료 시 이벤트 로그(F-020)에 기록하고 F-010(재고 현황 대시보드)을 즉시 갱신한다
 - 입고 완료 후 플로터가 해당 섹션을 재촬영하여 OCR로 배치 등록값을 검증한다 (F-033 FEFO 검증 연계)
 
 > Post-MVP 아이디어: 입고 시 바코드 스캐너(또는 모바일) 연동으로 배치 자동 등록. 담당자가 바코드를 스캔하면 유통기한·SKU 정보가 자동 입력되어 수동 입력 오류를 줄인다.
+
+**보충 요청 API (구현 완료)**
+- `POST /refill-requests`: sku_ids 배열 → SKU별 row 분리 저장
+  - overstock 422, 없는 SKU 404
+- `GET /refill-requests`: status csv 필터, 페이지네이션, admin/ops_manager만 접근
 
 ---
 
@@ -954,7 +947,8 @@ ROI 겹침 30% 이상?
     ↓
 set-position → 해당 Section 시작점 이동
     ↓
-shot-image 호출 → JPEG + Depth 데이터 획득
+shot-image 호출 → JPEG 획득
+    (Post-MVP: Depth Anything V2 Metric Indoor 실측 성공 시 depth 추가, ADR-025)
     ↓
 분석 서버로 이미지 업로드
     ↓
@@ -969,7 +963,7 @@ next_action 있으면 move 호출 → 재촬영 반복
 
 **분석 서버 응답 구조**
 
-기업 측 기본 응답에 slot_results, slot_depth는 추가 협의 필요 항목이다.
+기업 측 기본 응답에 slot_results는 추가 협의 필요 항목이다.
 
 ```json
 {
@@ -978,31 +972,27 @@ next_action 있으면 move 호출 → 재촬영 반복
   "next_action": "MOVE_LEFT",
   "next_action_mm": 80,
   "reason": "retry_target_is_on_left_side",
-  "target_slot_id": 2,
+  "target_item_id": 2,
   "read_success_count": 7,
   "read_fail_count": 1,
   "slot_results": [
     {
-      "slot_id": 1,
+      "item_id": 1,
       "barcode": "880123",
       "ocr_text": "아스피린 500mg",
       "confidence": 0.94,
       "read_success": true
     }
   ],
-  "slot_depth": [
-    { "slot_id": 1, "depth_mm": 320 }
-  ]
 }
 ```
 
 **배치 단위 재고 반영 로직 (클라우드 백엔드 담당)**
 
 - barcode 값으로 SKU 마스터에서 제품 식별. barcode 인식 실패 시 ocr_text를 보조 수단으로 사용
-- confidence 80% 미만 슬롯은 pendingReview 큐에 등록 (F-002)
-- slot_depth Before/After 비교로 슬롯별 수량 delta 산출
-  - `부피 delta = (Before depth_mm - After depth_mm) × 슬롯 단면적`
-  - `수량 delta = 부피 delta ÷ SKU 사이즈`
+- confidence 80% 미만 항목은 scan_logs에 기록 후 스킵 (ADR-017)
+- 전면 detected_item_count 기반으로 재고량 산출
+  (Post-MVP: Depth Anything V2 Metric Indoor 실측 성공 시 depth 기반 수량 계산으로 전환, ADR-025)
 - 보충(수량 증가) 시: OCR로 인식한 유통기한으로 신규 배치 생성 또는 기존 배치에 수량 합산
 - 피킹(수량 감소) 시: FEFO 준수 가정 하에 가장 임박한 배치부터 수량 차감. 차감 후 qty=0 배치는 소진 처리
 - 산출된 배치별 수량 변화는 F-032(보충/피킹 행동 판단)과 F-016(재고 변화 기록)의 원천 데이터로 활용된다
@@ -1027,7 +1017,8 @@ next_action 있으면 move 호출 → 재촬영 반복
 
 **보충 판단 시**
 - 수량이 증가한 경우 보충으로 판단한다
-- 신규 배치는 항상 선반 뒤쪽에 넣는다고 가정한다
+- 한 층 진열 정책(ADR-025)으로 앞/뒤 구분 없음.
+  신규 배치는 SKU별 묶음 진열 구역에 추가한다.
 - OCR로 인식한 유통기한으로 신규 배치를 생성하거나 동일 유통기한 배치에 수량 합산한다
 - 보충 이탈 확정 후 플로터가 해당 섹션으로 이동하여 After 촬영을 수행한다 (전체 순찰 아님)
 - After OCR로 슬롯 내 배치 순서를 재확인하여 FEFO 위반 여부를 F-033에 전달한다
@@ -1056,14 +1047,9 @@ next_action 있으면 move 호출 → 재촬영 반복
   ```
 
 **보충 후 FEFO 검증**
-- 신규 배치는 항상 선반 뒤쪽에 넣는다고 가정하므로, 보충 후 슬롯 OCR에서 앞쪽 유통기한 < 뒤쪽 유통기한 순서인지 확인한다
-- After OCR 결과에서 앞쪽 슬롯의 유통기한이 뒤쪽보다 늦은 경우 FEFO 위반으로 판정한다
-  ```
-  예시
-  앞쪽: 2026-08-01 (늦음)
-  뒤쪽: 2026-06-01 (빠름)
-  → 임박한 것이 뒤에 있음 → FEFO 위반
-  ```
+- 한 층 진열 정책(ADR-025)으로 앞/뒤 물리적 구분 없음.
+  유통기한 OCR 인식 결과를 기반으로 FEFO 준수 여부를 판정한다.
+- After OCR에서 인식된 유통기한이 FEFO 순서(expiry 오름차순)와 다른 경우 위반으로 판정한다.
 
 **의심 위반 처리 (Post-MVP)**
 - After 촬영 confidence가 낮아 OCR 확인 불가한 경우 의심 위반으로 분류한다
@@ -1127,7 +1113,7 @@ next_action 있으면 move 호출 → 재촬영 반복
 - 임계값 이하 데이터를 시간 순으로 조회하여 실패 패턴을 분석할 수 있다
 - 저장된 비교 데이터를 시각화하여 정확도 추이를 확인할 수 있다
 
-> OCR confidence 80% 미만 슬롯의 운영자 보정 처리는 F-002(pendingReview 큐)에서 담당한다. 본 기능은 AI 성능 추적 용도다.
+> OCR confidence 80% 미만 항목은 scan_logs에 기록 후 스킵 처리 (ADR-017). 본 기능은 AI 성능 추적 용도다.
 
 ---
 
@@ -1193,6 +1179,10 @@ next_action 있으면 move 호출 → 재촬영 반복
 - 계정을 비활성화하여 로그인을 차단할 수 있다
 - 비활성화된 계정은 삭제되지 않고 이력이 보존된다
 
+**비밀번호 리셋 요청 관리 (어드민)**
+- `GET /admin/users/password-reset-requests`: 리셋 요청 큐 조회 (status 필터, 페이지네이션)
+- `PATCH /admin/users/password-reset-requests/{request_id}`: 요청 completed 처리
+
 ---
 
 ## F-041. 구역 권한 설정
@@ -1223,6 +1213,11 @@ next_action 있으면 move 호출 → 재촬영 반복
 - 최초 로그인 시 비밀번호 강제 변경을 요구한다
 - 이후에는 사용자가 선택적으로 비밀번호를 변경할 수 있으며, 변경 시 현재 비밀번호 확인 후 새 비밀번호를 설정한다
 
+**비밀번호 리셋 요청 (비로그인)**
+- `POST /auth/password-reset-requests`: 비로그인 사용자가 비밀번호 리셋 요청 등록
+  - 인증 불필요, email enumeration 방어 (계정 존재 여부 무관 동일 응답)
+  - pending 중복 요청 방지
+
 
 ---
 
@@ -1241,7 +1236,8 @@ next_action 있으면 move 호출 → 재촬영 반복
 | 로컬 Mosquitto 브로커 구성 및 토픽 설계 ({site_id}/topic) | 인프라 | 🔲 |
 | MongoDB EC2 자체 구축 + Replica Set + Change Stream 활성화 | 인프라 | 🔲 |
 | Zone / Camera-ROI 매핑 테이블 DB 스키마 설계 | 백엔드 | 🔲 |
-| SKU / Section / Slot / SKU 사이즈 마스터 데이터 등록 API | 백엔드 | 🔲 |
+| sections.shelf_depth_mm / skus.depth_mm FLOAT NULL 컬럼 추가 (Post-MVP depth 계산용, ADR-025) | 백엔드 | ✅ |
+| SKU / Section / SKU 사이즈 마스터 데이터 등록 API | 백엔드 | 🔲 |
 | Redis 구역 상태 캐시 및 중복 이벤트 방지 레이어 구성 | 백엔드 | 🔲 |
 | MongoDB Change Stream + Socket.io 실시간 Push 구조 구성 | 백엔드 | 🔲 |
 | 로그인 / JWT 인증 / 비밀번호 변경 (F-042) | 백엔드 | 🔲 |
@@ -1268,7 +1264,6 @@ next_action 있으면 move 호출 → 재촬영 반복
 | SKU별 재고 현황 대시보드 API (Capacity 포함) (F-010) | 백엔드 | 🔲 |
 | 배치 단위 입고 등록 API (F-017) | 백엔드 | 🔲 |
 | 재고 변화 이력 저장 및 조회 API (F-014, F-016) | 백엔드 | 🔲 |
-| 수동 재고 보정 API + pendingReview 큐 처리 (F-002, F-017) | 백엔드 | 🔲 |
 | 재고 소진 집계 API (F-013) | 백엔드 | 🔲 |
 | 재고 부족 감지 및 알림 발송 (F-015) | 백엔드 | 🔲 |
 | OCR 유통기한 인식 연동 및 배치 단위 저장 (F-001) | 백엔드 | 🔲 |
@@ -1285,7 +1280,7 @@ next_action 있으면 move 호출 → 재촬영 반복
 | Section별 배치 현황 표 + 검색/필터 (F-011) | 프론트 | 🔲 |
 | 재고 소진 추이 그래프 (F-013) | 프론트 | 🔲 |
 | 재고 변화 이력 조회 페이지 (F-014) | 프론트 | 🔲 |
-| 수동 재고 보정 UI + 입고 등록 + pendingReview 큐 (F-017) | 프론트 | 🔲 |
+| 수동 재고 보정 UI + 입고 등록 (F-017) | 프론트 | 🔲 |
 | 유통기한 조회 / 위험 SKU 분류 화면 (F-001, F-003) | 프론트 | 🔲 |
 | FEFO 준수율 시각화 / 위반 현황 Bar 차트 (F-006, F-007) | 프론트 | 🔲 |
 | ROI별 FEFO 준수율 조회 페이지 (F-009) | 프론트 | 🔲 |
@@ -1358,19 +1353,21 @@ next_action 있으면 move 호출 → 재촬영 반복
 
 ---
 
-## H-001. Jetson + OAK-D Pro 연결 및 MQTT 통신 구성
+## H-001. Jetson + 카메라 연결 및 MQTT 통신 구성
 
 **담당:** HW 담당자
 
 ### 요구사항
-시스템은 OAK-D Pro 카메라로부터 데이터를 실시간으로 수집하고 PC로 전송할 수 있어야 한다.
+시스템은 RGB 카메라로부터 JPEG 영상을 실시간으로 수집하고 PC로 전송할 수 있어야 한다.
 
 ### 구성 명세
-- OAK-D Pro를 Jetson에 연결하여 영상 + Depth 데이터를 수집한다
+- RGB 카메라를 Jetson에 연결하여 JPEG 영상을 수집한다
+  (OAK-D Pro 기각 — 최소 거리 80cm 초과, ADR-025)
 - 수집된 데이터를 MQTT로 PC에 전송한다
 - 카메라 역할 구분
   - 고정 카메라: Zone 진입·이탈 감지 전담
-  - 플로터 카메라 (OAK-D Pro): 재고 수량·유통기한·SKU 인식 전담
+  - 플로터 카메라 (RGB): 전면 바코드/OCR 인식, SKU 식별, FEFO 관리 전담
+    Post-MVP: Depth Anything V2 Metric Indoor 실측 성공 시 depth 데이터 추가
 
 ---
 
@@ -1402,7 +1399,7 @@ Zone 이탈 감지 (F-029)
     ↓
 set-position → Section 시작점 이동
     ↓
-shot-image → JPEG + Depth 획득
+shot-image → JPEG 획득
     ↓
 분석 서버로 이미지 업로드
     ↓
@@ -1410,12 +1407,12 @@ shot-image → JPEG + Depth 획득
     ├── next_action 있음 → move 호출 → shot-image 반복
     └── next_action 없음 → After 값 확정
     ↓
-최종 After 값 + Depth → 클라우드 백엔드 전송 (F-031)
+전면 감지 결과 → 클라우드 백엔드 전송 (F-031)
 ```
 
 ### 분석 서버 응답 구조
 
-slot_results, slot_depth는 기업 측과 추가 협의 필요 항목이다.
+slot_results는 기업 측과 추가 협의 필요 항목이다.
 
 ```json
 {
@@ -1424,29 +1421,26 @@ slot_results, slot_depth는 기업 측과 추가 협의 필요 항목이다.
   "next_action": "MOVE_LEFT",
   "next_action_mm": 80,
   "reason": "retry_target_is_on_left_side",
-  "target_slot_id": 2,
+  "target_item_id": 2,
   "read_success_count": 7,
   "read_fail_count": 1,
   "slot_results": [
     {
-      "slot_id": 1,
+      "item_id": 1,
       "barcode": "880123",
       "ocr_text": "아스피린 500mg",
       "confidence": 0.94,
       "read_success": true
     }
   ],
-  "slot_depth": [
-    { "slot_id": 1, "depth_mm": 320 }
-  ]
 }
 ```
 
 ### 내부 통신
 
 - PC → Jetson: MQTT (motor/cmd 토픽, 로컬 Mosquitto 브로커)
-- Jetson → OAK-D Pro: 촬영 트리거
-- Jetson → PC: JPEG + Depth 데이터 역전송
+- Jetson → 카메라: 촬영 트리거
+- Jetson → PC: JPEG 역전송
 - QoS 레벨: 1 (at least once)
 
 ---
