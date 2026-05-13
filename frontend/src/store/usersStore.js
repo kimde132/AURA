@@ -88,25 +88,22 @@ async function selectUser(userId) {
       error:         null,
     },
   });
-  try {
-    const [permRes, resetRes] = await Promise.all([
-      fetchUserPermissions(userId),
-      fetchUserResetRequests(userId),
-    ]);
-    inner.setState({
-      selected: {
-        userId,
-        permissions:   permRes.data,
-        resetRequests: resetRes.data,
-        isLoading:     false,
-        error:         null,
-      },
-    });
-  } catch (err) {
-    inner.setState({
-      selected: { ...inner.getState().selected, isLoading: false, error: err },
-    });
-  }
+  // Promise.allSettled — permissions와 resetRequests를 독립적으로 처리.
+  // resetRequests endpoint는 backend 회신 대기 중(api_feedback/requests §3.3)이라
+  // 404 가능. permissions만 critical로 취급.
+  const [permResult, resetResult] = await Promise.allSettled([
+    fetchUserPermissions(userId),
+    fetchUserResetRequests(userId),
+  ]);
+  inner.setState({
+    selected: {
+      userId,
+      permissions:   permResult.status === 'fulfilled' ? permResult.value.data : null,
+      resetRequests: resetResult.status === 'fulfilled' ? resetResult.value.data : null,
+      isLoading:     false,
+      error:         permResult.status === 'rejected' ? permResult.reason : null,
+    },
+  });
 }
 
 // Reset Password 등 작업 후 선택 user 새로고침
