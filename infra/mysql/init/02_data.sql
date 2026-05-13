@@ -123,3 +123,10 @@ VALUES
   ('site-001', 'sku-004', NULL, 15, 'user-001'),
   ('site-001', 'sku-005', NULL, 15, 'user-001'),
   ('site-001', 'sku-006', NULL, 20, 'user-001');
+
+-- ============================================================
+-- 10. camera_roi_mappings — 고정 카메라 ROI 기본 매핑
+-- ============================================================
+INSERT INTO camera_roi_mappings (site_id, camera_id, roi_id, zone_id, section_id, description)
+VALUES
+  ('site-001', 'fixed-camera-01', 'roi-01', 'zone-A', NULL, '기본 고정 카메라 ROI');

@@ -7,6 +7,7 @@ from app.api.v1 import (
     analytics,
     auth,
     dashboard,
+    events,
     expiry,
     internal,
     inventory,
@@ -25,3 +26,4 @@ api_router.include_router(alerts.router, prefix="/alerts", tags=["alerts"])
 api_router.include_router(monitoring.router, prefix="/monitoring", tags=["monitoring"])
 api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
 api_router.include_router(internal.router, prefix="/internal", tags=["internal"])
+api_router.include_router(events.router, tags=["events"])

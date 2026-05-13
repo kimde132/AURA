@@ -306,7 +306,29 @@ CREATE TABLE IF NOT EXISTS refill_requests (
 );
 
 -- ============================================================
--- 17. password_reset_requests — 비밀번호 리셋 요청
+-- 17. camera_roi_mappings — 고정 카메라 ROI → Zone/Section 매핑
+-- ============================================================
+CREATE TABLE IF NOT EXISTS camera_roi_mappings (
+  id          BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  site_id     VARCHAR(36)  NOT NULL,
+  camera_id   VARCHAR(100) NOT NULL COMMENT '고정 카메라 식별자',
+  roi_id      VARCHAR(100) NOT NULL COMMENT 'ROI 식별자',
+  zone_id     VARCHAR(36)  NOT NULL,
+  section_id  VARCHAR(36)  NULL COMMENT 'ROI가 특정 section과 매핑된 경우',
+  roi_coords  JSON         NULL COMMENT 'ROI 좌표 (x1, y1, x2, y2)',
+  description VARCHAR(200) NULL,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+                           ON UPDATE CURRENT_TIMESTAMP,
+
+  UNIQUE KEY uq_camera_roi (camera_id, roi_id),
+  FOREIGN KEY (site_id)    REFERENCES sites(site_id),
+  FOREIGN KEY (zone_id)    REFERENCES zones(zone_id),
+  FOREIGN KEY (section_id) REFERENCES sections(section_id)
+);
+
+-- ============================================================
+-- 18. password_reset_requests — 비밀번호 리셋 요청
 -- status: pending | completed
 -- ============================================================
 CREATE TABLE IF NOT EXISTS password_reset_requests (

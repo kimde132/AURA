@@ -105,6 +105,18 @@
    → GET /admin/users/password-reset-requests (status/page/limit 필터, display_name join)
    → PATCH /admin/users/password-reset-requests/{request_id} (completed 처리, 409 중복 방지)
    → 3계층 구조: interface → repo → service → api 순으로 확장
+✅ POST /events/access 신설 + Device Control API relay 추가 (camera_id 기반 매핑)
+   → DDL: camera_roi_mappings 테이블 추가 (17번, FK: site/zone/section)
+   → 02_data.sql: fixed-camera-01 / roi-01 → zone-A 기본 매핑 시드
+   → ZoneAccessEventRequest: event_type, camera_id, roi_id, timestamp
+     (zone_id 제거 — camera_roi_mappings에서 서버 측 조회)
+   → EventsRepository.find_camera_roi_mapping: camera_id+roi_id → zone_id/section_id/site_id
+   → EventsService: 매핑 None → ValueError("camera_roi_mapping not found")
+   → API 400 반환 시 {"success": false, "message": "camera_roi_mapping not found"}
+   → Socket.io emit "zone_access": zone_id/section_id/roi_id/timestamp
+   → device_control_api config DEVICE_ID → CAMERA_ID
+   → relay payload: camera_id 전송, zone_id 제거
+     exit → ZONE_EXIT, motion → ROI_ENTER (roi_id=section_id), enter → 생략
 ```
 
 ## 진행 중
