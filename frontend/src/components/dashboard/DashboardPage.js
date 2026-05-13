@@ -84,6 +84,8 @@ export default function DashboardPage() {
       root?.addEventListener('change', inputHandler);
 
       dashboardStore.fetchSummary(buildPeriodQuery(activePeriod, customRange));
+      // 실시간 갱신 — inventory_update 수신 시 lastParams로 fetchSummary 재호출 (debounce 300ms)
+      dashboardStore.subscribeSocket();
     },
 
     destroy() {
@@ -94,6 +96,7 @@ export default function DashboardPage() {
       if (root && inputHandler) root.removeEventListener('change', inputHandler);
       clickHandler = null;
       inputHandler = null;
+      dashboardStore.unsubscribeSocket();
       dashboardStore.reset();
     },
   };
