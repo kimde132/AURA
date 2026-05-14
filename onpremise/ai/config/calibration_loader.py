@@ -10,10 +10,15 @@ from utils.logger import log
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CALIBRATION_PATH = PROJECT_ROOT / "config" / "calibration.json"
-DEFAULT_PLOTTER = {
-    "bbox": [100, 100, 400, 400],
-    "points": [[100, 100], [400, 100], [400, 400], [100, 400]],
-}
+DEFAULT_PLOTTER_ID = "plotter-001"
+DEFAULT_PLOTTERS = [
+    {
+        "id": DEFAULT_PLOTTER_ID,
+        "type": "plotter",
+        "bbox": [100, 100, 400, 400],
+        "points": [[100, 100], [400, 100], [400, 400], [100, 400]],
+    }
+]
 
 
 def load_calibration() -> dict:
@@ -27,22 +32,33 @@ def load_calibration() -> dict:
         log(f"캘리브레이션 파일을 읽지 못했습니다. 기본 plotter/section을 사용합니다. 이유={error}")
         return _default_calibration()
 
-    if not _is_valid_calibration(data):
+    normalized = _normalize_calibration(data)
+    if not _is_valid_calibration(normalized):
         log("캘리브레이션 파일 형식이 올바르지 않습니다. 기본 plotter/section을 사용합니다.")
         return _default_calibration()
 
-    return {
-        "plotter": data["plotter"],
-        "sections": data.get("sections", []),
-    }
+    return normalized
 
 
-def save_calibration(plotter: dict, sections: list[dict]) -> None:
+def save_calibration(plotters: list[dict], sections: list[dict]) -> None:
     CALIBRATION_PATH.parent.mkdir(parents=True, exist_ok=True)
     data = {
-        "plotter": plotter,
-        "sections": sections,
+        "plotters": [
+            _serialize_region(plotter, region_type="plotter", fallback_id=_default_region_id("plotter", index + 1))
+            for index, plotter in enumerate(plotters)
+        ],
+        "sections": [
+            _serialize_region(section, region_type="section", fallback_id=_default_region_id("section", index + 1))
+            for index, section in enumerate(sections)
+        ],
     }
+    normalized = _normalize_calibration(data)
+    if not _is_valid_calibration(normalized):
+        raise ValueError(
+            "Calibration IDs must be non-empty and unique; sections must have a valid plotter_id."
+        )
+    data["plotters"].sort(key=lambda plotter: plotter["id"])
+    data["sections"].sort(key=lambda section: (section["plotter_id"], section["id"]))
 
     with CALIBRATION_PATH.open("w", encoding="utf-8") as file:
         json.dump(data, file, ensure_ascii=False, indent=2)
@@ -50,50 +66,133 @@ def save_calibration(plotter: dict, sections: list[dict]) -> None:
 
 def _default_calibration() -> dict:
     return {
-        "plotter": DEFAULT_PLOTTER,
+        "plotters": [dict(plotter) for plotter in DEFAULT_PLOTTERS],
         "sections": [
             {
-                "id": section["id"],
+                "id": _default_region_id("section", index + 1),
+                "type": "section",
+                "plotter_id": DEFAULT_PLOTTER_ID,
                 "bbox": section["bbox"],
                 "points": _bbox_to_points(section["bbox"]),
             }
-            for section in SECTIONS
+            for index, section in enumerate(SECTIONS)
         ],
     }
+
+
+def _normalize_calibration(data: Any) -> dict:
+    if not isinstance(data, dict):
+        return {}
+
+    plotters_value = data.get("plotters", [])
+    plotters = plotters_value if isinstance(plotters_value, list) else []
+    sections_value = data.get("sections", [])
+    sections = sections_value if isinstance(sections_value, list) else []
+    return {
+        "plotters": [
+            _normalize_region(
+                plotter,
+                region_type="plotter",
+                fallback_id=_default_region_id("plotter", index + 1),
+            )
+            for index, plotter in enumerate(plotters)
+        ],
+        "sections": [
+            _normalize_region(
+                section,
+                region_type="section",
+                fallback_id=_default_region_id("section", index + 1),
+            )
+            for index, section in enumerate(sections)
+        ],
+    }
+
+
+def _normalize_region(region: Any, *, region_type: str, fallback_id: str) -> dict:
+    if not isinstance(region, dict):
+        return {}
+
+    points = region.get("points")
+    bbox = region.get("bbox")
+    if not _is_valid_points(points) and _is_valid_bbox(bbox):
+        points = _bbox_to_points(bbox)
+    if _is_valid_points(points):
+        bbox = _points_to_bbox(points)
+
+    region_id = str(region.get("id") or fallback_id).strip()
+    region_type_value = str(region.get("type") or region_type).strip() or region_type
+    normalized = {
+        "id": region_id,
+        "type": region_type_value,
+        "bbox": bbox,
+        "points": points,
+    }
+    if region_type == "section":
+        normalized["plotter_id"] = str(region.get("plotter_id") or "").strip()
+    return normalized
+
+
+def _serialize_region(region: dict, *, region_type: str, fallback_id: str) -> dict:
+    normalized = _normalize_region(region, region_type=region_type, fallback_id=fallback_id)
+    serialized = {
+        "id": normalized["id"],
+        "type": normalized["type"],
+        "points": normalized["points"],
+    }
+    if region_type == "section":
+        serialized["plotter_id"] = normalized["plotter_id"]
+    return serialized
 
 
 def _is_valid_calibration(data: Any) -> bool:
     if not isinstance(data, dict):
         return False
 
-    plotter = data.get("plotter")
-    if not _is_valid_region(plotter):
+    plotters = data.get("plotters", [])
+    if not isinstance(plotters, list) or not plotters:
+        return False
+    if not all(_is_valid_plotter(plotter) for plotter in plotters):
         return False
 
     sections = data.get("sections", [])
     if not isinstance(sections, list):
         return False
+    if not all(_is_valid_section(section) for section in sections):
+        return False
 
-    return all(_is_valid_section(section) for section in sections)
+    ids = [plotter["id"] for plotter in plotters] + [section["id"] for section in sections]
+    if len(ids) != len(set(ids)):
+        return False
+
+    plotter_ids = {plotter["id"] for plotter in plotters}
+    return all(section["plotter_id"] in plotter_ids for section in sections)
+
+
+def _is_valid_plotter(plotter: Any) -> bool:
+    if not _is_valid_region(plotter):
+        return False
+    return plotter.get("type") == "plotter"
 
 
 def _is_valid_section(section: Any) -> bool:
-    if not isinstance(section, dict):
+    if not _is_valid_region(section):
         return False
-    if not isinstance(section.get("id"), str) or not section["id"]:
+    if section.get("type") != "section":
         return False
-    return _is_valid_region(section)
+    return isinstance(section.get("plotter_id"), str) and bool(section["plotter_id"].strip())
 
 
 def _is_valid_region(region: Any) -> bool:
     if not isinstance(region, dict):
+        return False
+    if not isinstance(region.get("id"), str) or not region["id"].strip():
         return False
 
     bbox = region.get("bbox")
     points = region.get("points")
     if not _is_valid_bbox(bbox):
         return False
-    if points is not None and not _is_valid_points(points):
+    if not _is_valid_points(points):
         return False
 
     return True
@@ -122,6 +221,20 @@ def _is_valid_points(points: Any) -> bool:
     return True
 
 
+def _default_region_id(region_type: str, index: int) -> str:
+    if region_type == "plotter":
+        return f"plotter-{index:03d}"
+    if region_type == "zone":
+        return f"zone-{index:03d}"
+    return f"S-{index:03d}"
+
+
 def _bbox_to_points(bbox: list[int]) -> list[list[int]]:
     x1, y1, x2, y2 = bbox
     return [[x1, y1], [x2, y1], [x2, y2], [x1, y2]]
+
+
+def _points_to_bbox(points: list[list[int]]) -> list[int]:
+    xs = [point[0] for point in points]
+    ys = [point[1] for point in points]
+    return [min(xs), min(ys), max(xs), max(ys)]

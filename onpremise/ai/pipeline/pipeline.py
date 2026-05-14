@@ -119,6 +119,9 @@ class AIPipeline:
         self.pending_events: dict[str, dict] = {}
         self.pending_events_lock = threading.Lock()
         self.last_person_bbox_in_plotter = None
+        # TODO(multi-session): split state by person_id and plotter_id for simultaneous access.
+        self.active_plotter_id: str | None = None
+        self.last_no_section_plotter_id: str | None = None
         self.video_name = video_name or "camera"
         self.source_video_path = source_video_path or self.video_name
         self.event_index_counter = 0
@@ -175,12 +178,15 @@ class AIPipeline:
 
     def _confirm_exit(self, reason: str, exit_duration: float) -> dict:
         previous_state = self.plotter_state
+        plotter_id = self.active_plotter_id
         self.plotter_state = "outside"
+        self.active_plotter_id = None
         self.entered_at = None
         self._reset_exit_candidate()
 
         return {
             "event_type": "EXIT",
+            "plotter_id": plotter_id,
             "previous_state": previous_state,
             "exit_reason": reason,
             "exit_duration": exit_duration,
@@ -223,8 +229,10 @@ class AIPipeline:
                 values.append(candidate)
         return normalize_section_list(values)
 
-    def _all_section_labels(self) -> list[str]:
-        return normalize_section_list([section.get("id") for section in self.section_manager.get_sections()])
+    def _all_section_labels(self, plotter_id: str | None = None) -> list[str]:
+        return normalize_section_list(
+            [section.get("id") for section in self.section_manager.get_sections(plotter_id)]
+        )
 
     @staticmethod
     def _section_bbox_map(sections: list[dict]) -> dict[str, list[int]]:
@@ -545,11 +553,27 @@ class AIPipeline:
             person_not_detected_total.inc()
         overlap_ratio = 0.0
         is_inside = False
+        active_plotter = None
         if primary_detection is not None:
-            overlap_ratio = self.plotter_checker.calculate_overlap_ratio(primary_detection.bbox)
-            is_inside = self.plotter_checker.is_inside(primary_detection.bbox)
+            active_plotter, overlap_ratio = self.plotter_checker.select_active_plotter(primary_detection.bbox)
+            is_inside = active_plotter is not None
             if is_inside:
+                if (
+                    self.active_plotter_id is not None
+                    and active_plotter["id"] != self.active_plotter_id
+                    and self.plotter_state in {"inside", "approach_confirmed"}
+                ):
+                    logger.warning(
+                        "Active plotter switched during a single-session flow: %s -> %s",
+                        self.active_plotter_id,
+                        active_plotter["id"],
+                    )
+                self.active_plotter_id = active_plotter["id"]
                 self.last_person_bbox_in_plotter = primary_detection.bbox
+            elif self.plotter_state == "outside":
+                self.active_plotter_id = None
+        elif self.plotter_state == "outside":
+            self.active_plotter_id = None
 
         pose_enabled = is_inside
         target_yolo_fps = YOLO_ACTIVE_FPS if is_inside else YOLO_IDLE_FPS
@@ -633,7 +657,10 @@ class AIPipeline:
                 self.recorder = VideoRecorder("primary", self.recordings_dir, fps=self.recorder_fps)
 
             if event in {"ENTER", "APPROACH_CONFIRMED"}:
-                event_info = {"event_type": event}
+                event_info = {
+                    "event_type": event,
+                    "plotter_id": self.active_plotter_id,
+                }
 
         if event == "EXIT" and event_info is not None:
             logger.info(
@@ -647,6 +674,7 @@ class AIPipeline:
             self.candidate_estimator.start_session(now)
             self.motion_trigger.reset()
             self._reset_session_context()
+            self.last_no_section_plotter_id = None
             self._record_completed_candidate_metrics([])
             current_top_section_frame_score.set(0)
             pose_candidate_section_count.set(0)
@@ -682,7 +710,7 @@ class AIPipeline:
             vlm_candidate_sections = []
             overlap_sections = compute_overlap_sections(
                 self.last_person_bbox_in_plotter,
-                self._section_bbox_map(self.section_manager.get_sections()),
+                self._section_bbox_map(self.section_manager.get_sections(event_info.get("plotter_id"))),
             )
             vlm_result = {
                 "action": "None",
@@ -717,7 +745,7 @@ class AIPipeline:
                     "primary",
                     self.results_dir,
                     pose_candidates=pose_candidate_sections,
-                    all_sections=self._all_section_labels(),
+                    all_sections=self._all_section_labels(event_info.get("plotter_id")),
                     overlap_sections=overlap_sections,
                     event_metadata={
                         "event_id": event_id,
@@ -754,7 +782,10 @@ class AIPipeline:
             self.candidate_estimator.session_active
             and self.plotter_state in {"inside", "approach_confirmed"}
         ):
-            sections = self.section_manager.get_sections()
+            sections = self.section_manager.get_sections(self.active_plotter_id)
+            if not sections and self.last_no_section_plotter_id != self.active_plotter_id:
+                logger.warning("No sections configured for active_plotter_id=%s", self.active_plotter_id)
+                self.last_no_section_plotter_id = self.active_plotter_id
             motion_trigger_result = self.motion_trigger.update(
                 pose_result=pose_result,
                 sections=sections,
@@ -794,6 +825,7 @@ class AIPipeline:
                     self.approach_section = motion_trigger_result["target_section_id"]
                     event_info = {
                         "event_type": "APPROACH_CONFIRMED",
+                        "plotter_id": self.active_plotter_id,
                         "reason": "reach_motion",
                         "section_id": motion_trigger_result["target_section_id"],
                         "confidence": motion_trigger_result["confidence"],
@@ -804,7 +836,7 @@ class AIPipeline:
                     )
 
         # 가이드라인(plotter 및 섹션 Grid) 먼저 그리기
-        self.plotter_checker.draw_plotter(frame)
+        self.plotter_checker.draw_plotters(frame)
         self.section_manager.draw_sections(frame)
 
         # [VLM 통합] 가이드라인이 포함된 프레임을 녹화 (단, 사람 박스는 제외하여 시야 방해 최소화)
@@ -820,6 +852,7 @@ class AIPipeline:
             "detection": primary_detection,
             "pose": pose_result,
             "plotter_state": self.plotter_state,
+            "active_plotter_id": self.active_plotter_id,
             "dwell_time": dwell_time,
             "overlap_ratio": overlap_ratio,
             "event": event_info,
