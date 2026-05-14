@@ -75,16 +75,16 @@ async def build_services(settings: Settings) -> dict[str, Any]:
             timeout=settings.MQTT_RESPONSE_TIMEOUT,
         )
 
-    plotter_service = PlotterService(jetson)
-    motion_service = MotionService(jetson, analysis, settings, scan_repo, site_config)
-
-    # MySQL + SectionService (연결 실패 시 None — 503 반환)
+    # MySQL + SectionService — MotionService 주입 전 먼저 빌드 (연결 실패 시 None → 503)
     db_pool = await _build_mysql_pool(settings)
     section_service = None
     if db_pool is not None:
         from app.repositories.section_repo_mysql import SectionRepositoryMySQL
         from app.services.section_service import SectionService
         section_service = SectionService(SectionRepositoryMySQL(db_pool))
+
+    plotter_service = PlotterService(jetson)
+    motion_service = MotionService(jetson, analysis, settings, scan_repo, site_config, section_service)
 
     return {
         "mqtt": mqtt,

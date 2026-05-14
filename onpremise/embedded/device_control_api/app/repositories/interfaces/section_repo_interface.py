@@ -33,3 +33,14 @@ class SectionRepositoryInterface(ABC):
 
     @abstractmethod
     async def delete_section(self, section_id: int) -> bool: ...
+
+    @abstractmethod
+    async def find_section_by_mapping(
+        self, camera_id: str, plotter_id: str
+    ) -> Optional[SectionResponse]:
+        """camera_roi_mappings + sections 조인으로 Section 전체 데이터 조회 (ADR-027).
+
+        camera_id: 고정 카메라 식별자 (camera_roi_mappings.camera_id)
+        plotter_id: 플로터 식별자 (sections.plotter_id)
+        """
+        ...

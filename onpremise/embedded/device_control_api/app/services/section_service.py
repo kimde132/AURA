@@ -60,3 +60,9 @@ class SectionService:
     async def delete_section(self, section_id: int) -> None:
         await self.get_section(section_id)  # 404 선행 확인
         await self._repo.delete_section(section_id)
+
+    async def find_section_by_mapping(
+        self, camera_id: str, plotter_id: str
+    ) -> Optional[SectionResponse]:
+        """camera_roi_mappings lookup — motion_service의 roi_id → section_id(int) 매핑용."""
+        return await self._repo.find_section_by_mapping(camera_id, plotter_id)
