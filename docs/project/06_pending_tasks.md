@@ -117,6 +117,14 @@
    → device_control_api config DEVICE_ID → CAMERA_ID
    → relay payload: camera_id 전송, zone_id 제거
      exit → ZONE_EXIT, motion → ROI_ENTER (roi_id=section_id), enter → 생략
+✅ 온프레미스 아키텍처 확정 및 통신 구조 설계 (ADR-026)
+   → AI 서버 단일 창구 원칙: Device Control API만 통신
+   → Device Control API 게이트웨이 역할 확정
+     (ZONE_EXIT/ROI_ENTER relay → 클라우드 POST /events/access)
+   → camera_id + roi_id → zone_id 매핑 구조 확정 (ADR-026)
+   → camera_roi_mappings 테이블 신설 (01_ddl.sql)
+   → POST /events/access 클라우드 백엔드 신설
+   → /motion/event relay 로직 추가 (Device Control API)
 ```
 
 ## 진행 중
@@ -125,6 +133,44 @@
 
 ## 미결 사항
 ```
+
+⬜ embedded 팀 연동 (이동 명령 관련)
+   → Device Control API ↔ Jetson MQTT 실제 연결 테스트
+     - MQTT plotter/cmd 발행 → Jetson 수신 확인
+     - Jetson plotter/res 응답 → Device Control API 수신 확인
+   → goto_sec Real 모드 (임베디드 Phase 3-B 구현 대기)
+   → Real 모드 전환 테스트 (DEVICE_MOCK_MODE=false)
+
+⬜ zone_access_events access_confirmed / dwell_time_sec 필드 불일치 해소
+   → analytics_repo.aggregate_zone_access()가 access_confirmed, dwell_time_sec 집계 중
+   → EventsService는 두 필드를 저장하지 않아 GET /analytics/zone-access 결과 항상 0/null
+   → 해결 방안 (협의 필요):
+     A. EventsService에 access_confirmed=False, dwell_time_sec=None 기본값 저장
+     B. ZONE_EXIT 이벤트 수신 시 대응 ROI_ENTER 도큐먼트 찾아 dwell_time_sec 계산 후 업데이트
+     C. 해당 집계 기능 MVP 범위 제외 처리
+
+⬜ camera_roi_mappings 서버 DB 수동 반영
+   → CREATE TABLE camera_roi_mappings 실행 필요
+   → 시드 데이터 INSERT 필요 (fixed-camera-01 / roi-01 → zone-A)
+
+⬜ AI 서버 /motion/event 호출 구현 (AI팀 작업 대기)
+   → ai_api_reply.md 전달 완료
+   → CAMERA_ID 환경변수 추가 필요
+   → pipeline.py EXIT 확정 / ROI_ENTER 확정 시점에 호출 추가
+
+⬜ Mosquitto + Device Control API 온프레미스 노트북 이전 (운영 환경)
+   → 현재 EC2 임시 배포 상태
+   → 노트북 배포 시 .env 변경 필요
+     DEVICE_CONTROL_URL=http://localhost:8001
+     BACKEND_URL=https://k14s302.p.ssafy.io/api/v1
+     MQTT_BROKER_HOST=localhost
+
+✅ snap 이미지 전송 방식 확정 및 구현
+   → HTTP multipart POST /internal/snap 방식으로 확정 (ADR-027)
+   → JetsonClientReal.shot_image(): MQTT snap 명령 → plotter/res 수신 → HTTP 이미지 수신
+   → POST /internal/snap 엔드포인트 신설 (app/api/v1/internal.py)
+   → MQTT 응답 타임아웃: 10초, HTTP 이미지 수신 타임아웃: 30초
+   → depth 이미지 미사용 확정 (RGB JPEG만 사용)
 
 ⬜ Depth Anything V2 Metric Indoor 실측 테스트 (Post-MVP 블로커)
    → 카메라 거리 20~30cm 근거리 환경에서 정확도 검증
@@ -163,11 +209,9 @@
    → backend_alerts_request.md
    → backend_account_request.md
 
-⬜ sections 테이블 좌표 컬럼 추가 (S14P31S302-440 연계)
-   → x_mm, y_mm, z_mm (section 시작 좌표)
-   → image_roi_x1, y1, x2, y2 (드래그 ROI)
-   → camera_id
-   → other_api_spec.md §8, §14-1 기준
+❌ sections 테이블 image_roi 컬럼 추가 — Deprecated
+   → image_roi_x1/y1/x2/y2: Section 드래그 UI MVP 제외로 Deprecated
+   → x_mm, y_mm, z_mm, camera_id는 P0-2(S14P31S302-558)에서 유지
 
 ⬜ Section 관리 API 구현
    → POST /sections
@@ -177,14 +221,42 @@
    → DELETE /sections/{section_id}
    → other_api_spec.md §9 기준 (SSAFY 측 백엔드 구현 대상)
 
-⬜ 기업 분석 서버 outbound 페이로드 정합 및 구현
-   → POST /analyze/overview 전달 정보 확정
-     (scan_id, section_id, frame_id, image + 좌표/camera_id/calibration_id)
-   → POST /analyze/retry 전달 정보 확정
-     (scan_id, section_id, target_item_id, retry_count, image)
-   → 기업 측 확인 필요: 실제 API URL, 인증 방식 (API Key 등)
-   → AnalysisServerReal 구현 (현재 Mock만 존재)
-   → other_api_spec.md §10 기준
+✅ Section Scan Server(SSS) outbound 페이로드 확정 및 AnalysisServerReal 구현
+   → SSS Base URL: http://paymentinapp.iptime.org:9000 (인증 없음)
+   → POST /analyze/overview: scan_id, section_id, frame_id, image 필수
+   → POST /analyze/retry: scan_id, section_id, target_item_id, retry_count, image 필수
+   → AnalysisServerReal 구현 완료 (app/real/analysis_server_real.py)
+   → scan_id: MD5 변환 제거, 문자열 그대로 전달
+   → ANALYSIS_MOCK_MODE 환경변수로 Mock/Real 분기
+
+⬜ 분석 서버 응답 save_status 분기 구현 (기업 문서 v2 기준)
+   → 현재: read_success 기반 단순 저장 (모든 items 저장)
+   → 기업 문서: confirmed/pending/retry/skipped 분기
+     - confirmed_items: DB 확정 저장
+     - pending_items: 저장 보류
+     - retry_items: retry queue 등록
+     - skipped_items: 무시
+   → AnalysisItem 모델에 save_status 필드 추가 필요
+   → _store_item()에서 save_status 기반 분기 처리 필요
+   → 기업 측 save_status 필드명·값 확정 후 진행 (현재 Mock 기준 운영)
+
+⬜ MOVE_RIGHT_SECTION / MOVE_UP_SECTION next_action 처리 추가
+   → 기업 문서 기준 next_action 중 현재 미구현 2개:
+     MOVE_RIGHT_SECTION: section 단위 오른쪽 이동
+     MOVE_UP_SECTION: section 단위 위쪽 이동
+   → MotionService._ACTION_TO_DIR 딕셔너리에 추가 필요
+   → 기업 측 실제 action 명칭·동작 확정 후 매핑
+
+⬜ SECTION_FINISH 집계 기준 기업 측 협의
+   → 현재: 모든 scan_items 기준 (section_total_quantity = len(items))
+   → 기업 문서: confirmed_items 기준으로 집계
+   → save_status 분기 구현 완료 후 함께 정합 필요
+
+⬜ 분석 서버 호출 주체 기업 측 확인
+   → 기업 문서: 기업 분석 서버가 주도적으로 /move, /set-position, /shot-image 직접 호출
+   → 현재 구현: MotionService._run_scan()이 analyze_overview() 직접 호출 (SSAFY 주도)
+   → ADR-024에서 SSAFY 호출 구조로 설계했으나 기업 문서와 해석 차이 있음
+   → 기업 측과 최종 역할 확인 필요
 
 ✅ next_action 전체 처리 로직 구현
    → SECTION_FINISH / RETRY / NEXT_AREA / MOVE_* 명시적 분기
@@ -218,16 +290,38 @@
    → inventory_snapshots: SKU별 수량 스냅샷 → save_inventory_snapshots
    → 최종 결과 backend POST /api/v1/internal/scan/result 전송
 
-⬜ calibration_id 관리 방식 결정 및 구현 (08_enterprise_integration_spec.md §20)
-   → 장비/카메라 보정값 저장 구조 결정 (DB 테이블 vs 정적 JSON 파일)
-   → sections 테이블 camera_id 연계
-   → 분석 서버 호출 시 calibration_id 함께 전달
-   → HW팀 실측값 공유 후 진행 가능
+⬜ POST /internal/ai/settings-sync 엔드포인트 신설 (ADR-027)
+   → AI 서버 기동 시 호출 (pull) + settings 변경 시 클라우드가 push
+   → 응답 필드: timezone, delay_sec, camera_plotter_mappings: [{camera_id, plotter_id}]
+   → settings 변경 감지 대상: alert_settings.delay_sec, sites.timezone, camera_roi_mappings
+
+⬜ camera_roi_mappings 테이블 roi_id 컬럼 제거 (ADR-027)
+   → plotter_id 컬럼으로 대체
+   → DDL 수정 (01_ddl.sql) + 기존 시드 데이터 마이그레이션
+   → EventsRepository.find_camera_roi_mapping 쿼리 수정
+
+⬜ calibration_id 관리 방식 결정 및 구현
+   → calibration_id 측정 및 관리는 HW팀 담당으로 변경
+   → SSAFY 측은 HW팀으로부터 calibration_id 수신 후
+     SSS analyze_overview / analyze_retry 호출 시 선택 필드로 전달
+   → HW팀 실측값 공유 전까지 None으로 전달 (SSS 선택 필드)
 
 ✅ retry 흐름 상태 관리 구현
    → _handle_retry: MAX_RETRY=3, target_item_id 기준 scan_items upsert
    → retry 성공 시 즉시 return, 실패 시 UNKNOWN 확정
    → retry 후 set_position(section_id)으로 overview 위치 복귀
+
+⬜ SSS 응답 JSON 구조 확인 및 AnalysisResponse 모델 정합
+   → 현재 swagger: 응답이 "string" 타입으로만 표시
+   → 실제 응답 JSON 구조 SSS팀에 예시 요청 필요
+   → view_row_index / view_col_index 응답 필드 용도 확인
+     (깊이 1 기준 행렬 위치로 수량 파악 예상)
+   → AnalysisResponse / AnalysisItem 모델 정합 후 save_status 분기 연계
+
+⬜ Jira 티켓 생성 — SSS Real 연동 후 이동 명령 통합
+   → AnalysisServerReal + JetsonClientReal 통합 E2E 테스트
+   → goto_sec Real 모드 연동 (임베디드 Phase 3-B 완료 후)
+   → 전체 스캔 파이프라인 Real 모드 동작 확인
 ```
 
 ## HW팀 의존 미결 사항
@@ -271,7 +365,8 @@ session.commit()이 service 레이어에 있음
   → 향후 API key/mTLS 도입 필요
 models/inventory.py에 dashboard 모델 포함
   → models/dashboard.py 분리 권장
-AnalysisServerMock → Real 전환
-  → 현재 next_action=None 더미 반환
-  → 기업 분석 서버 URL/인증 확정 후 AnalysisServerReal 구현
+✅ AnalysisServerReal 구현 완료
+  → SSS URL/인증 확정 (http://paymentinapp.iptime.org:9000, 인증 없음)
+  → ANALYSIS_MOCK_MODE=false 설정으로 Real 전환 가능
+  → SSS 응답 JSON 구조 최종 확인 필요 (현재 swagger에 "string"으로만 표시)
 ```

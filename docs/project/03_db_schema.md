@@ -102,6 +102,32 @@ zone_access_events → Zone 접근 이벤트
 detection_metrics → AI 감지 메트릭 (TTL 30일)
 ```
 
+### scan_items 도큐먼트 구조 (v2 — save_status 추가)
+```json
+{
+  "scan_id": "scan_abc123",
+  "section_id": "sec-A1",
+  "item_id": 1,
+  "sku_id": "sku-001",
+  "barcode": "8801234567890",
+  "expiry_date": "2026-06-01",
+  "read_success": true,
+  "sku_identified": true,
+  "read_method": "barcode",
+  "reason": null,
+  "quantity": 1,
+  "retry_count": 0,
+  "save_status": "CONFIRMED",
+  "save_reason": null,
+  "column_status": "SAFE_COLUMN",
+  "created_at": "...",
+  "updated_at": "..."
+}
+```
+`save_status` 값: `CONFIRMED` | `PENDING` | `RETRY_REQUIRED` | `SKIPPED`  
+`column_status` 값: `SAFE_COLUMN` | `RETRY_COLUMN` | `CLIPPED_COLUMN` | `PAST_CLIPPED_COLUMN`  
+저장 대상: `save_status = "CONFIRMED"` 인 아이템만 저장 (v1 하위 호환: 필드 없을 경우 `CONFIRMED` 처리)
+
 ### batches 도큐먼트 구조 (ADR-020 — slot_id 제거)
 ```json
 {

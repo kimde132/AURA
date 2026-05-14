@@ -17,25 +17,33 @@ async def build_services(settings: Settings) -> dict[str, Any]:
     scan_repo = ScanRepositoryMemory()
     site_config = SiteConfigMock()
 
-    if settings.DEVICE_MOCK_MODE:
+    if settings.ANALYSIS_MOCK_MODE:
         from app.mock.analysis_server_mock import AnalysisServerMock
+        analysis = AnalysisServerMock()
+    else:
+        import logging
+        logging.getLogger(__name__).info(
+            "ANALYSIS_MOCK_MODE=false — AnalysisServerReal 사용 SSS_BASE_URL=%s",
+            settings.SSS_BASE_URL,
+        )
+        from app.real.analysis_server_real import AnalysisServerReal
+        analysis = AnalysisServerReal(settings.SSS_BASE_URL)
+
+    if settings.DEVICE_MOCK_MODE:
         from app.mock.jetson_client_mock import JetsonClientMock
         from app.mock.mqtt_publisher_mock import MqttPublisherMock
 
         mqtt = MqttPublisherMock()
         await mqtt.connect()
         jetson = JetsonClientMock(mqtt)
-        analysis = AnalysisServerMock()
     else:
-        # MQTT + Jetson Real. AnalysisServer 는 기업 측 URL/인증 확정 후 Real 전환.
-        from app.mock.analysis_server_mock import AnalysisServerMock
+        import logging
+        logging.getLogger(__name__).info(
+            "DEVICE_MOCK_MODE=false — MQTT + Jetson Real"
+        )
         from app.real.jetson_client_real import JetsonClientReal
         from app.real.mqtt_publisher_real import MqttPublisherReal
 
-        import logging
-        logging.getLogger(__name__).info(
-            "DEVICE_MOCK_MODE=false — MQTT + Jetson Real, Analysis Mock 유지"
-        )
         mqtt = MqttPublisherReal(
             settings.MQTT_BROKER_HOST, settings.MQTT_BROKER_PORT,
         )
@@ -45,7 +53,6 @@ async def build_services(settings: Settings) -> dict[str, Any]:
             plotter_id=settings.MQTT_PLOTTER_ID,
             timeout=settings.MQTT_RESPONSE_TIMEOUT,
         )
-        analysis = AnalysisServerMock()  # TODO: AnalysisServerReal (HTTP 호출)
 
     plotter_service = PlotterService(jetson)
     motion_service = MotionService(jetson, analysis, settings, scan_repo, site_config)

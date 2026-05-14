@@ -20,18 +20,15 @@ router = APIRouter(prefix="/motion", tags=["motion"])
 # event_type → 클라우드 /events/access event_type 매핑.
 # "enter"는 전송하지 않으므로 포함하지 않음.
 _RELAY_MAP: dict[str, str] = {
-    "exit": "ZONE_EXIT",
-    "motion": "ROI_ENTER",
-    "motion_detected": "ROI_ENTER",
+    "exit":             "ZONE_EXIT",
+    "motion_detected":  "ROI_ENTER",
 }
 
 
 class MotionEvent(BaseModel):
-    site_id: str
-    zone_id: str
-    section_id: str
-    event_type: Literal["enter", "exit", "motion"]
-    person_count: int
+    event_type: Literal["enter", "exit", "motion_detected"]
+    camera_id: str
+    roi_id: str | None = None
     timestamp: datetime
 
 
@@ -44,11 +41,11 @@ async def _relay_to_backend(payload: MotionEvent) -> None:
 
     body: dict = {
         "event_type": relay_type,
-        "camera_id": settings.CAMERA_ID,
+        "camera_id": payload.camera_id,
         "timestamp": payload.timestamp.isoformat(),
     }
     if relay_type == "ROI_ENTER":
-        body["roi_id"] = payload.section_id
+        body["roi_id"] = payload.roi_id
 
     url = f"{settings.BACKEND_URL}/api/v1/events/access"
     try:

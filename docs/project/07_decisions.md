@@ -29,6 +29,8 @@
 | 023 | Frontend 빌드 구조 전환 | multi-stage Dockerfile, Jenkins docker build, nginx 서비스명 유지 |
 | 024 | 분석 서버 응답 처리 파이프라인 | analyze_overview/retry 분리, Mock 우선 구현, ScanRepositoryMemory, MAX_ITERATIONS=20 |
 | 025 | 선반 진열 정책 및 재고 계산 방식 확정 | MVP 한 층 진열 확정, 바코드/OCR 역할 재정의, depth Post-MVP 실측 조건부 검토, DDL 사전 확장 |
+| 026 | 온프레미스 통신 아키텍처 확정 | AI 서버 단일 창구(Device Control API), camera_id+roi_id 매핑, relay 게이트웨이 (→ ADR-027로 일부 변경) |
+| 027 | AI 서버 ↔ Device Control API 연동 구조 확정 | /event/access, plotter_id 매핑, AI 캐시 동기화 |
 
 ## 핵심 정책 결정
 
@@ -158,6 +160,27 @@ Mock 레이어 인터페이스 추상화 (MQTT/Jetson/분석서버)
 S3 이미지/영상 저장: 미확정 (추후 추가 가능)
 ```
 
+### 온프레미스 통신 아키텍처 (ADR-026)
+```
+역할 분리:
+  AI 서버:            감지/판단 전담. Device Control API 단일 창구로만 통신
+  기업 분석 서버:     판단 전담. Device Control API로만 통신
+  Device Control API: 판단 없이 전달/제어 전담 (게이트웨이)
+    ZONE_EXIT/ROI_ENTER relay → 클라우드 POST /events/access
+    장비 제어 → MQTT → Jetson
+    스캔 결과 → 클라우드 POST /internal/scan/result
+  클라우드 백엔드:    저장/표시 전담. Device Control API 단일 소스
+
+camera_id + roi_id 매핑:
+  AI 서버는 camera_id, roi_id만 전송 (zone_id 불필요)
+  클라우드 백엔드가 camera_roi_mappings에서 zone_id, section_id 결정
+
+event_type 매핑:
+  exit            → ZONE_EXIT  (relay + 스캔 트리거)
+  motion_detected → ROI_ENTER  (relay + 스캔 트리거)
+  enter           → relay 없음 (로그만)
+```
+
 ### 저신뢰도 슬롯 처리
 ```
 confidence 80% 미만 → scan_logs 기록 + delta 계산 제외
@@ -181,6 +204,61 @@ status 4단계: pending / in_process / completed / cancelled
 severity / title insert 시점 저장 (alert_type 별 매핑)
 target denormalize: display_name / zone_name / section_name / slot_id
 응답 카운트: pending_count, in_process_count, critical_count
+```
+
+### AI 서버 ↔ Device Control API 연동 (ADR-027)
+```
+엔드포인트
+  POST /event/access  : AI 서버 → 이벤트 전달
+  POST /set-position  : AI 서버 → section 이동 요청
+
+공간·장비 매핑
+  선반 1대 ↔ 플로터 1대 (물리적 1:1)
+  선반 1대 → Section 여러 개 (ADR-015 N:M 유지)
+  plotter_id = 선반 식별자
+  roi_id = AI 서버 내부 전용 (외부 전달 안 함)
+  camera_roi_mappings 테이블: roi_id 컬럼 제거, plotter_id 기반 매핑으로 전환
+
+event_type
+  PLOTTER_ENTER : 선반 접근 확정 → relay + 딜레이 후 스캔 트리거
+  ZONE_EXIT     : Zone 이탈 확정 → relay
+  ZONE_ENTER    : Zone 진입 → 로그만
+
+/event/access 요청 필드
+  event_type  : PLOTTER_ENTER | ZONE_EXIT | ZONE_ENTER
+  camera_id   : 고정 카메라 식별자
+  plotter_id  : 선반/플로터 식별자 (ZONE_EXIT/ENTER 시 null 가능)
+  timestamp   : UTC ISO 8601
+
+current_person_count 판단 주체
+  AI 서버가 계산 후 /set-position 호출 시 전달
+  Device Control API는 전달값 기준으로 이동 가능 여부만 판단 (자체 판단 없음)
+  current_person_count > 0  → 이동 보류
+  current_person_count == 0 → 이동 실행
+
+응답 구조
+  { "status": "success"|"fail", "message": "..." }
+  백엔드 {"success": bool} 구조와 별도 — AI ↔ Device Control 구간 전용
+
+timestamp 동기화
+  AI 서버 로컬 캐시 DB에서 timezone 조회 (클라우드 왕복 제거)
+  캐시 대상: timezone / delay_sec / camera_id→plotter_id 매핑
+  동기화 트리거 1: AI 서버 기동 시 POST /internal/ai/settings-sync 호출 (pull)
+  동기화 트리거 2: 클라우드 settings 변경 시 AI 서버로 webhook (push)
+
+딜레이 정책 (ADR-014 연계)
+  PLOTTER_ENTER 수신 후 조건 충족 시 스캔 트리거
+  조건: current_person_count == 0 AND 마지막 모션 후 delay_sec 경과
+  delay_sec: AI 서버 캐시에서 조회 (기본 5초, 관리자 변경 가능)
+  재진입 시: 진행 중 스캔 중단 → HOME 복귀 → 타이머 리셋
+
+ADR-026 변경 사항
+  /motion/event            → /event/access
+  camera_id + roi_id 매핑  → camera_id + plotter_id 매핑
+  roi_id 클라우드 전달     → AI 서버 내부 전용
+  ROI_ENTER                → PLOTTER_ENTER
+  set-position 호출 주체   기업 분석 서버 전용 → AI 서버도 호출 가능
+  timestamp 기준 미정      → UTC + AI 캐시 동기화
 ```
 
 ### 분석 서버 연동 정책 (ADR-024)
