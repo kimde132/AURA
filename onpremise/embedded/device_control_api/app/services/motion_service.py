@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import uuid
+import random
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -153,25 +153,28 @@ class MotionService:
                 camera_id, self.settings.MQTT_PLOTTER_ID
             )
             if section is None:
-                log.error(
-                    "[%s] camera_roi_mapping 없음 camera_id=%s plotter_id=%s — 스캔 중단",
+                # TODO: camera_roi_mappings 업데이트 후 제거 — 임시 fallback
+                log.warning(
+                    "[%s] camera_roi_mapping 없음 camera_id=%s plotter_id=%s — fallback section_id=1 (임시)",
                     section_key, camera_id, self.settings.MQTT_PLOTTER_ID,
                 )
-                return
-            db_section_id    = section.section_id
-            section_no_str   = str(section.section_no)
-            zone_id          = section.zone_id
-            section_x_mm     = section.x_mm
-            section_y_mm     = section.y_mm
-            section_z_mm     = section.z_mm
-            section_camera_id = section.camera_id
+                db_section_id  = 1
+                section_no_str = "1"
+            else:
+                db_section_id     = section.section_id
+                section_no_str    = str(section.section_no)
+                zone_id           = section.zone_id
+                section_x_mm      = section.x_mm
+                section_y_mm      = section.y_mm
+                section_z_mm      = section.z_mm
+                section_camera_id = section.camera_id
         else:
             log.warning(
                 "[%s] SectionService 미연결 — fallback section_id=%d (DEVICE_MOCK_MODE 확인)",
                 section_key, _FALLBACK_SECTION_ID,
             )
 
-        scan_id = f"scan_{uuid.uuid4().hex[:12]}"
+        scan_id = random.randint(1, 999999)  # int, SSS /analyze/overview 요구사항
         frame_id = 0
         iterations = 0
         last_response: AnalysisResponse | None = None
