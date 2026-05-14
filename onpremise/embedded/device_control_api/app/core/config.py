@@ -39,6 +39,18 @@ class Settings(BaseSettings):
     DELAY_SECONDS: float = 5.0
     NOISE_DELTA_THRESHOLD: int = 1
 
+    # MySQL — sections 마스터 데이터 (Section CRUD API)
+    MYSQL_HOST: str = "mysql"
+    MYSQL_PORT: int = 3306
+    MYSQL_USER: str = "aura"
+    MYSQL_PASSWORD: str = "aura_pass"
+    MYSQL_DB: str = "aura"
+
+    # JWT — Section CRUD 엔드포인트 인증
+    # 빈 문자열이면 인증 스킵 (개발/Mock 환경). 운영 시 클라우드 백엔드 SECRET_KEY와 일치 필요.
+    JWT_SECRET: str = ""
+    JWT_ALGORITHM: str = "HS256"
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
