@@ -25,12 +25,12 @@
 | 019 | Alerts status 4단계 및 필드 정책 | pending/in_process/completed/cancelled, severity/title insert, target denormalize |
 | 020 | slot 개념 제거 및 section 단위 재고 관리 | slots 테이블 제거, section이 재고 최소 단위, item_id 도입 |
 | 021 | Section Capacity/Status 집계 정책 | worst-case 승격, 합산 기준 capacity_rate, overstock 제외 |
-| 022 | MQTT Real 연동 구조 | paho+Future 브리지, T_ID 매칭, 타임아웃 504 |
+| 022 | MQTT Real 연동 구조 | paho+Future 브리지, T_ID(uuid4) 매칭, MQTT 10초/HTTP 30초 타임아웃, MQTT 인증(s302/1) |
 | 023 | Frontend 빌드 구조 전환 | multi-stage Dockerfile, Jenkins docker build, nginx 서비스명 유지 |
 | 024 | 분석 서버 응답 처리 파이프라인 | analyze_overview/retry 분리, Mock 우선 구현, ScanRepositoryMemory, MAX_ITERATIONS=20 |
 | 025 | 선반 진열 정책 및 재고 계산 방식 확정 | MVP 한 층 진열 확정, 바코드/OCR 역할 재정의, depth Post-MVP 실측 조건부 검토, DDL 사전 확장 |
-| 026 | 온프레미스 통신 아키텍처 확정 | AI 서버 단일 창구(Device Control API), camera_id+roi_id 매핑, relay 게이트웨이 (→ ADR-027로 일부 변경) |
-| 027 | AI 서버 ↔ Device Control API 연동 구조 확정 | /event/access, plotter_id 매핑, AI 캐시 동기화 |
+| 026 | 온프레미스 통신 아키텍처 확정 | AI 서버 단일 창구(Device Control API), camera_id+roi_id 매핑, relay 게이트웨이 (→ ADR-027로 연동 구조 확장) |
+| 027 | AI 서버 ↔ Device Control API 연동 구조 확정 | /event/access, plotter_id 매핑, AI 캐시 동기화, snap HTTP multipart |
 
 ## 핵심 정책 결정
 

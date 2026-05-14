@@ -125,6 +125,23 @@
    → camera_roi_mappings 테이블 신설 (01_ddl.sql)
    → POST /events/access 클라우드 백엔드 신설
    → /motion/event relay 로직 추가 (Device Control API)
+✅ Jenkins 완전 복구 (볼륨 날아간 후 재설정)
+   → GitLab credentials, Mattermost webhook 재등록
+   → docker compose 환경 정상화
+   → MySQL DDL 새 구조 반영
+   → MYSQL_USER=root 환경변수 제거
+✅ MQTT 브로커 인증 구현 완료
+   → MQTT_USERNAME=s302, MQTT_PASSWORD=1 환경변수 추가 (config.py)
+   → mqtt_publisher_real.py username_pw_set() 적용
+✅ JetsonClientInterface stop(), move_z() 구현 완료
+   → PlotterService.stop(): stop → home 한 세트 자동 실행
+   → POST /stop, POST /move-z 엔드포인트 신설
+   → XY 이동 전 move_z(-z) 복귀, 이후 move_z(+z) 재상승 삽입
+   → MOVE_FRONT/BACK _ACTION_TO_DIR에서 제거 → move_z 액션으로 분리
+✅ mqtt_api_v5.md 기준 Device Control API 코드 정합성 수정 완료
+   → T_ID: task-{hex[:8]} → str(uuid.uuid4()) full uuid4 형식으로 수정
+   → dist 음수 방지: max(0, int(next_action_mm or 0))
+   → plotter/event, plotter/status 미구독 확인 (plotter/res 단일 구독)
 ```
 
 ## 진행 중
@@ -213,13 +230,11 @@
    → image_roi_x1/y1/x2/y2: Section 드래그 UI MVP 제외로 Deprecated
    → x_mm, y_mm, z_mm, camera_id는 P0-2(S14P31S302-558)에서 유지
 
-⬜ Section 관리 API 구현
-   → POST /sections
-   → GET /sections
-   → GET /sections/{section_id}
-   → PUT /sections/{section_id}
-   → DELETE /sections/{section_id}
-   → other_api_spec.md §9 기준 (SSAFY 측 백엔드 구현 대상)
+✅ Section 관리 CRUD API + DDL 구현 완료 (S14P31S302-558)
+   → section_id: integer auto increment PK
+   → section_no: 임베디드 goto_sec.num 매핑용
+   → section_name: 표시용
+   → image_roi 컬럼 미포함 (Deprecated)
 
 ✅ Section Scan Server(SSS) outbound 페이로드 확정 및 AnalysisServerReal 구현
    → SSS Base URL: http://paymentinapp.iptime.org:9000 (인증 없음)
@@ -295,10 +310,11 @@
    → 응답 필드: timezone, delay_sec, camera_plotter_mappings: [{camera_id, plotter_id}]
    → settings 변경 감지 대상: alert_settings.delay_sec, sites.timezone, camera_roi_mappings
 
-⬜ camera_roi_mappings 테이블 roi_id 컬럼 제거 (ADR-027)
-   → plotter_id 컬럼으로 대체
-   → DDL 수정 (01_ddl.sql) + 기존 시드 데이터 마이그레이션
+⬜ camera_roi_mappings 테이블 정리 (ADR-027)
+   → roi_id 컬럼 제거, plotter_id 기반 매핑으로 전환
+   → DDL 수정 (01_ddl.sql) + 시드 데이터 마이그레이션
    → EventsRepository.find_camera_roi_mapping 쿼리 수정
+   → AnalysisResponse.section_id 타입 str → int 전환 (S14P31S302-559 연계)
 
 ⬜ calibration_id 관리 방식 결정 및 구현
    → calibration_id 측정 및 관리는 HW팀 담당으로 변경
@@ -322,6 +338,26 @@
    → AnalysisServerReal + JetsonClientReal 통합 E2E 테스트
    → goto_sec Real 모드 연동 (임베디드 Phase 3-B 완료 후)
    → 전체 스캔 파이프라인 Real 모드 동작 확인
+
+⬜ AI 서버 ↔ Device Control API 파이프라인 연결
+   → /motion/event 엔드포인트 event_type 업데이트 필요
+     현재: 'enter', 'exit', 'motion_detected'
+     목표: 'PLOTTER_ENTER', 'ZONE_EXIT' (ADR-027 기준)
+   → AI 팀과 연동 테스트 필요
+
+⬜ 용어 통일 (코드 + 문서)
+   → 분析 → 분석 코드 내 잔여 확인
+   → event_type 값 통일 (enter/exit/motion_detected → PLOTTER_ENTER/ZONE_EXIT)
+   → Section Scan Server 용어 통일
+
+⬜ snap HTTP 선착 race condition 보완
+   → Jetson이 HTTP 업로드 완료 후 MQTT 응답 순서 보장하는지 임베 팀 확인
+   → 보장 안 되면 역방향 버퍼 로직 추가 필요
+
+⬜ 04_api_endpoints.md 업데이트
+   → /motion/event 엔드포인트 event_type 수정 반영
+   → Section CRUD API 엔드포인트 추가
+   → POST /stop, POST /move-z 추가
 ```
 
 ## HW팀 의존 미결 사항
@@ -335,6 +371,8 @@
 
 ⬜ sections 테이블 장비 좌표 실측
    → x_mm, y_mm, z_mm 실제 값은 HW팀 장비 세팅 후 측정
+   → z_mm = NULL이면 move_z 스킵 (현재 안전 처리)
+   → 실측 후 sections API (PUT /sections/{section_id})로 업데이트
    → calibration_id 관리 방식 HW팀 협의 필요
 ```
 

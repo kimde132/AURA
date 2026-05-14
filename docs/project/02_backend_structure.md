@@ -69,6 +69,54 @@ session.commit()이 service 레이어에 있음
 수동 트리거 제거됨 (/internal/trigger/*)
 ```
 
+## Device Control API 구조 (온프레미스)
+
+```
+onpremise/embedded/device_control_api/app/
+
+  api/v1/
+    motion.py    → POST /motion/event (AI 서버 이벤트 수신)
+    plotter.py   → POST /stop, POST /move, POST /move-z,
+                    POST /set-position, GET /get-position, POST /shot-image
+    internal.py  → POST /internal/snap (Jetson JPEG 수신)
+    sections.py  → Section CRUD 5개 엔드포인트 (JWT 인증)
+    router.py
+
+  services/
+    motion_service.py   → 모션 이벤트 처리, 스캔 파이프라인 오케스트레이션
+    plotter_service.py  → Jetson 제어 위임 (stop → home 한 세트)
+    section_service.py  → Section CRUD 비즈니스 로직
+
+  services/interfaces/
+    jetson_client_interface.py    → home, stop, move, move_z,
+                                     set_position, get_position, shot_image
+    analysis_server_interface.py  → analyze_overview, analyze_retry
+    site_config_interface.py
+    scan_repo_interface.py
+    mqtt_publisher_interface.py
+
+  repositories/
+    interfaces/
+      section_repo_interface.py
+    section_repo_mysql.py   → aiomysql pool 기반 CRUD
+    scan_repo_memory.py     → in-memory 스캔 세션 (재시작 시 초기화)
+
+  real/
+    jetson_client_real.py    → MQTT plotter/cmd 발행 + T_ID(uuid4) Future 매칭
+    mqtt_publisher_real.py   → paho-mqtt v2, plotter/res 구독, 인증 s302/1
+    analysis_server_real.py  → SSS HTTP multipart POST
+
+  mock/
+    jetson_client_mock.py
+    mqtt_publisher_mock.py
+    analysis_server_mock.py
+    site_config_mock.py
+
+  core/
+    config.py   → MQTT 브로커/인증, SSS URL, Mock 모드, MySQL, JWT 설정
+    deps.py     → 서비스 빌드/주입 (aiomysql pool, SectionService, MotionService)
+```
+
 ## nginx 설정
 ```nginx
 location /api/ {
