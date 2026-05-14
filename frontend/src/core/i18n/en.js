@@ -111,6 +111,63 @@ export default {
   'alert.priority.high': 'High',
   'alert.priority.critical': 'Critical',
 
+  // ─── 06 Alert Settings ──────────────────────────────────
+  'alertSettings.title': 'Alert Settings',
+  'alertSettings.subtitle': 'Manage SKU standard quantities and configure alert rules.',
+  'alertSettings.loading': 'Loading settings…',
+  'alertSettings.errorTitle': 'Failed to load alert settings.',
+  'alertSettings.errorUnknown': 'Unknown error',
+
+  'alertSettings.thresholds.title': 'Stock Thresholds',
+  'alertSettings.thresholds.col.sku': 'SKU',
+  'alertSettings.thresholds.col.productName': 'Product Name',
+  'alertSettings.thresholds.col.currentQty': 'Current Qty',
+  'alertSettings.thresholds.col.standardQty': 'Standard Qty',
+  'alertSettings.thresholds.col.triggerRule': 'Trigger Rule',
+  'alertSettings.thresholds.belowStandard': 'Below standard',
+  'alertSettings.thresholds.triggerHint': 'SKU-level alert_when — Post-MVP (configurable after backend agreement)',
+  'alertSettings.thresholds.empty': 'No SKU thresholds configured.',
+
+  'alertSettings.rules.title': 'Alert Rules Configuration',
+  'alertSettings.rules.actionLabel': 'Action:',
+  'alertSettings.rules.actionHint': 'Post-MVP — configurable after backend agreement',
+  'alertSettings.rules.empty': 'No alert rules configured.',
+  'alertSettings.rules.threshold': 'Threshold',
+
+  'alertSettings.rules.stock_shortage.title': 'Stock Shortage',
+  'alertSettings.rules.stock_shortage.desc': 'Triggers high-priority notification when any monitored SKU falls below its defined standard quantity.',
+  'alertSettings.rules.stock_shortage.unit': '% of Standard',
+
+  'alertSettings.rules.validity_risk.title': 'Validity Risk',
+  'alertSettings.rules.validity_risk.desc': 'Alerts when items approach their expiration or recalibration date.',
+  'alertSettings.rules.validity_risk.unit': 'days before expiry',
+
+  'alertSettings.rules.device_issue.title': 'Device Issue',
+  'alertSettings.rules.device_issue.desc': 'Detects offline scanning nodes or AI camera feed interruptions.',
+  'alertSettings.rules.device_issue.unit': 'minutes offline',
+
+  'alertSettings.rules.abnormal_access.title': 'Abnormal Access',
+  'alertSettings.rules.abnormal_access.desc': 'Detects unauthorized access attempts or access patterns outside expected operating hours.',
+  'alertSettings.rules.abnormal_access.unit': 'events',
+
+  'alertSettings.action.push_notification': 'Push Notification',
+  'alertSettings.action.dashboard_banner': 'Dashboard Banner',
+  'alertSettings.action.daily_report_email': 'Daily Report Email',
+  'alertSettings.action.sms_alert_ops_lead': 'SMS Alert (Ops Lead)',
+  'alertSettings.action.log_only': 'Log Only',
+  'alertSettings.action.notify_security': 'Notify Security',
+
+  'alertSettings.footer.thresholdOne': '{n} threshold',
+  'alertSettings.footer.thresholdOther': '{n} thresholds',
+  'alertSettings.footer.ruleOne': '{n} rule',
+  'alertSettings.footer.ruleOther': '{n} rules',
+  'alertSettings.footer.unsavedPrefix': 'Unsaved changes — ',
+  'alertSettings.footer.allSaved': 'All changes saved.',
+  'alertSettings.footer.saveFailedPrefix': 'Save failed: ',
+  'alertSettings.footer.reset': 'Reset to Defaults',
+  'alertSettings.footer.save': 'Save Settings',
+  'alertSettings.footer.saving': 'Saving…',
+
   // ─── 403 / 404 ───────────────────────────────────────────
   'error.forbidden.title': 'Access denied',
   'error.forbidden.description': 'You do not have permission to view this page.',

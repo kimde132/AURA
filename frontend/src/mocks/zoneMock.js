@@ -1,0 +1,178 @@
+/**
+ * Zone 도메인 mock — 03-1 Zone Overview / 03-2 Zone Detail / 03-3 Section Detail
+ * ─────────────────────────────────────────────────────────────
+ * Backend snake_case 그대로 mirror. Frontend api 어댑터에서 toCamel.
+ *
+ * 출처:
+ *  - docs/architecture/api_feedback/requests/backend_zone_request.md §1.1 진척 표
+ *  - docs/page_layout_outline.md §8 (03-1 / 03-2 / 03-3)
+ *  - docs/wireframes/03-2_zone_detail.png
+ *
+ * 3 endpoint:
+ *  - GET /scope/zones (zone-level summary)
+ *  - GET /inventory/zones/{zone_id}/sections (section grid)
+ *  - GET /inventory/zones/{zone_id}/sections/{section_id} (section detail)
+ *
+ * 정책:
+ *  - inventoryMock.js의 SKU 마스터와 sku_id / display_name 정합
+ *  - Section-level 4필드(total_qty / standard_qty / capacity_rate / stock_status)는
+ *    mock에서는 단건 응답에도 직접 박음 (backend §3.3 옵션 B 흡수 시 자연 정합)
+ */
+
+const envelope = (data) => ({ success: true, data, message: null });
+
+// ─── /scope/zones 응답 ──────────────────────────────────
+//   backend scope_service.py:83-90와 동일 schema
+export function mockScopeZones() {
+  return envelope({
+    zones: [
+      {
+        zone_id:                   'zone-A',
+        zone_name:                 'Zone A',
+        status:                    'warning',
+        below_standard_sku_count:  3,
+        section_count:             4,
+        low_stock_section_count:   2,
+      },
+      {
+        zone_id:                   'zone-B',
+        zone_name:                 'Zone B',
+        status:                    'critical',
+        below_standard_sku_count:  2,
+        section_count:             3,
+        low_stock_section_count:   1,
+      },
+      {
+        zone_id:                   'zone-C',
+        zone_name:                 'Zone C',
+        status:                    'normal',
+        below_standard_sku_count:  0,
+        section_count:             3,
+        low_stock_section_count:   0,
+      },
+    ],
+  });
+}
+
+// ─── Section 마스터 (zone 안 4 / 3 / 3 분포) ──────────
+//   각 section의 total/standard/sku_count는 inventoryMock과 정합
+const SECTION_MASTER = [
+  // Zone A — 4 sections
+  { zone_id: 'zone-A', section_id: 'sec-A1', section_name: 'Sec-1', total_qty: 38,  standard_qty: 40,  sku_count: 1 }, // normal
+  { zone_id: 'zone-A', section_id: 'sec-A2', section_name: 'Sec-2', total_qty: 15,  standard_qty: 80,  sku_count: 2 }, // warning
+  { zone_id: 'zone-A', section_id: 'sec-A3', section_name: 'Sec-3', total_qty: 8,   standard_qty: 20,  sku_count: 1 }, // warning
+  { zone_id: 'zone-A', section_id: 'sec-A4', section_name: 'Sec-4', total_qty: 0,   standard_qty: 30,  sku_count: 0 }, // empty
+  // Zone B — 3 sections
+  { zone_id: 'zone-B', section_id: 'sec-B1', section_name: 'Sec-1', total_qty: 32,  standard_qty: 60,  sku_count: 2 }, // warning
+  { zone_id: 'zone-B', section_id: 'sec-B2', section_name: 'Sec-2', total_qty: 49,  standard_qty: 73,  sku_count: 2 }, // warning
+  { zone_id: 'zone-B', section_id: 'sec-B3', section_name: 'Sec-3', total_qty: 2,   standard_qty: 20,  sku_count: 1 }, // critical
+  // Zone C — 3 sections
+  { zone_id: 'zone-C', section_id: 'sec-C1', section_name: 'Sec-1', total_qty: 70,  standard_qty: 78,  sku_count: 2 }, // normal
+  { zone_id: 'zone-C', section_id: 'sec-C2', section_name: 'Sec-2', total_qty: 80,  standard_qty: 80,  sku_count: 1 }, // normal
+  { zone_id: 'zone-C', section_id: 'sec-C3', section_name: 'Sec-3', total_qty: 65,  standard_qty: 75,  sku_count: 1 }, // normal
+];
+
+// Section 안 SKU 매핑 (inventoryMock.js와 정합)
+const SECTION_SKUS = {
+  'sec-A1': [
+    { sku_id: 'sku-001', display_name: 'Aspirin 500mg',     current_qty: 38, standard_qty: 40, fefo_status: 'compliant' },
+  ],
+  'sec-A2': [
+    { sku_id: 'sku-007', display_name: 'Omeprazole 20mg',   current_qty: 15, standard_qty: 50, fefo_status: 'compliant' },
+    { sku_id: 'sku-004', display_name: 'Amoxicillin 250mg', current_qty: 0,  standard_qty: 30, fefo_status: 'compliant' },
+  ],
+  'sec-A3': [
+    { sku_id: 'sku-011', display_name: 'Lisinopril 10mg',   current_qty: 8,  standard_qty: 20, fefo_status: 'compliant' },
+  ],
+  'sec-A4': [],
+  'sec-B1': [
+    { sku_id: 'sku-005', display_name: 'Vitamin C 1000mg',  current_qty: 18, standard_qty: 32, fefo_status: 'warning'   },
+    { sku_id: 'sku-003', display_name: 'Ibuprofen 200mg',   current_qty: 14, standard_qty: 28, fefo_status: 'violation' },
+  ],
+  'sec-B2': [
+    { sku_id: 'sku-006', display_name: 'Cetirizine 10mg',   current_qty: 24, standard_qty: 25, fefo_status: 'compliant' },
+    { sku_id: 'sku-012', display_name: 'Simvastatin 40mg',  current_qty: 25, standard_qty: 48, fefo_status: 'compliant' },
+  ],
+  'sec-B3': [
+    { sku_id: 'sku-002', display_name: 'Tylenol 500mg',     current_qty: 2,  standard_qty: 20, fefo_status: 'compliant' },
+  ],
+  'sec-C1': [
+    { sku_id: 'sku-008', display_name: 'Loratadine 10mg',   current_qty: 30, standard_qty: 28, fefo_status: 'compliant' },
+    { sku_id: 'sku-009', display_name: 'Metformin 500mg',   current_qty: 40, standard_qty: 50, fefo_status: 'compliant' },
+  ],
+  'sec-C2': [
+    { sku_id: 'sku-010', display_name: 'Vitamin D 1000IU',  current_qty: 80, standard_qty: 80, fefo_status: 'compliant' },
+  ],
+  'sec-C3': [
+    { sku_id: 'sku-010', display_name: 'Vitamin D 1000IU',  current_qty: 65, standard_qty: 75, fefo_status: 'compliant' },
+  ],
+};
+
+// 6단계 stockStatus derive (metric_definitions §5)
+function classifyStock(currentQty, standardQty) {
+  if (standardQty <= 0) return 'normal';
+  if (currentQty === 0) return 'out_of_stock';
+  const rate = currentQty / standardQty;
+  if (rate < 0.20)  return 'critical';
+  if (rate < 0.70)  return 'warning';
+  if (rate < 0.95)  return 'watch';
+  if (rate <= 1.05) return 'normal';
+  return 'overstock';
+}
+
+// ─── /inventory/zones/{zone_id}/sections ───────────────
+//   응답 wrapper: backend는 `items` 사용 (다른 inventory endpoint와 정합)
+export function mockZoneSections(zoneId) {
+  const sections = SECTION_MASTER.filter((s) => s.zone_id === zoneId).map((s) => {
+    const rate = s.standard_qty > 0 ? s.total_qty / s.standard_qty : 0;
+    return {
+      section_id:    s.section_id,
+      section_name:  s.section_name,
+      total_qty:     s.total_qty,
+      standard_qty:  s.standard_qty,
+      capacity_rate: Number(rate.toFixed(4)),
+      stock_status:  classifyStock(s.total_qty, s.standard_qty),
+      sku_count:     s.sku_count,
+    };
+  });
+  return envelope({ items: sections });
+}
+
+// ─── /inventory/zones/{zone_id}/sections/{section_id} ──
+//   mock은 backend §3.3 옵션 B 흡수 형태 — Section-level 4필드 포함
+//   실 backend가 옵션 A로 가더라도 frontend api 어댑터에서 동일 schema 합성
+export function mockZoneSectionDetail(zoneId, sectionId) {
+  const sec = SECTION_MASTER.find((s) => s.zone_id === zoneId && s.section_id === sectionId);
+  if (!sec) {
+    return { success: false, data: null, message: `Section not found: ${sectionId}` };
+  }
+  const zone = mockScopeZones().data.zones.find((z) => z.zone_id === zoneId);
+  const rate = sec.standard_qty > 0 ? sec.total_qty / sec.standard_qty : 0;
+  const skus = (SECTION_SKUS[sectionId] ?? []).map((s) => ({
+    sku_id:        s.sku_id,
+    display_name:  s.display_name,
+    current_qty:   s.current_qty,
+    standard_qty:  s.standard_qty,
+    capacity_rate: s.standard_qty > 0 ? Number((s.current_qty / s.standard_qty).toFixed(4)) : 0,
+    stock_status:  classifyStock(s.current_qty, s.standard_qty),
+    fefo_status:   s.fefo_status,
+  }));
+
+  // open_alert_count — mock은 section 단위로 임의값 (Phase 6 socket / alerts 연결 시 정합)
+  const openAlertCountMap = {
+    'sec-A2': 2, 'sec-B1': 1, 'sec-B3': 3,
+  };
+
+  return envelope({
+    section_id:    sec.section_id,
+    section_name:  sec.section_name,
+    zone_id:       zoneId,
+    zone_name:     zone?.zone_name ?? zoneId,
+    total_qty:     sec.total_qty,
+    standard_qty:  sec.standard_qty,
+    capacity_rate: Number(rate.toFixed(4)),
+    stock_status:  classifyStock(sec.total_qty, sec.standard_qty),
+    skus,
+    open_alert_count: openAlertCountMap[sectionId] ?? 0,
+  });
+}

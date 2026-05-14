@@ -482,3 +482,23 @@ Display policy:
 - The Capacity Rate bar is a secondary visual aid for percentage length only.
 - Use quiet neutral/gray or very low-saturation bars in SKU List so the bar does not compete with the Status pill.
 - Keep the percentage value visible as text. The bar must not be the only representation of the metric.
+
+## 13. Section Detail Current Qty and Standard Gap
+
+Section Detail summarizes inventory at the selected section scope. It should not introduce a separate `Main SKU` concept.
+
+```text
+sectionCurrentQty = sum(sectionSku.currentQty)
+sectionStandardQty = sum(sectionSku.standardQty)
+sectionStandardGap = max(sectionStandardQty - sectionCurrentQty, 0)
+```
+
+Display policy:
+
+- `Current Qty` shows `sectionCurrentQty`.
+- `Standard Gap` shows `sectionStandardGap` as `{n} below standard` when the gap is greater than 0.
+- If `sectionStandardGap` is 0, use a neutral/positive status such as `meets standard`.
+- `Standard Gap` is a section-level stock sufficiency signal, not a validity/FEFO signal.
+- Section Detail should use `standard`, not `baseline`, `target`, or `minimum level`.
+- SKU count is metadata in the section header or Section SKUs card; it is not a primary metric card.
+- `Recent Section Events` remains a recent preview. Full event history belongs behind `View all events`.

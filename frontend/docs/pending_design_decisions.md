@@ -958,3 +958,26 @@ Clarification:
 - [x] Capacity Rate bars should be quiet and low-saturation. Prefer neutral/gray bars or very muted fills so they do not compete with Status pill colors.
 - [x] `Request Refill` is disabled until at least one refill-eligible SKU row is selected.
 - [x] `02-3_refill_request_modal.png` is one shared modal state. It handles both SKU List multi-select and SKU Detail single-SKU entry by changing the row count, not by introducing a separate modal design.
+
+# Wireframe acceptance note - 03 Zone / Section
+
+- [x] `03-1_zone_overview.png` is accepted as the Zone Overview baseline for `All Zones` scope.
+- [x] Zone Overview uses four zone status cards plus `Cross-Zone Attention List`.
+- [x] Zone Overview wording should use `standard`, not `baseline`.
+- [x] Zone Overview does not include Batch/Lot, expiry, OCR, FEFO, or section slot/coordinate visualization.
+- [x] `03-3_section_detail.png` is accepted as the Section Detail baseline.
+- [x] Section Detail uses a compact integrated section summary header instead of a separate 4-card KPI grid.
+- [x] Section Detail header shows section identity, section status, scope metadata, `Current Qty`, `Standard Gap`, and Request Refill.
+- [x] `Current Qty` in Section Detail is the sum of current quantities for SKUs in the section.
+- [x] `Standard Gap` is the section-level shortage against summed standard quantity.
+- [x] Section Detail keeps `Section SKUs`, `Recent Section Events`, `Section Information`, and `Related Alerts`.
+- [x] `Recent Section Events` shows only recent rows on the page. `View all events` opens a filtered history drawer/modal or equivalent event-history surface.
+- [x] `Related Alerts > View all alerts` routes to 05 Alert List with the section filter applied.
+- [x] Section Detail does not use `Main SKU`; the SKU list itself is the source for which SKUs are in the section.
+- [ ] Track2 check: confirm backend supports section-filtered alerts and section-filtered inventory events without frontend over-fetching.
+
+# Wireframe modal planning note
+
+- [x] Main page wireframes are prioritized first; secondary modal screens can be refined after the large layouts are accepted.
+- [ ] Next modal candidates: 04 validity detail modal, 05 alert detail modal, 07 purchase-order integration unavailable modal, 10 user detail/edit permission flows.
+- [ ] Prefer modal only for focused short tasks or view-only detail. Use a drawer/right panel when the content needs scanning, comparison, or longer history.
