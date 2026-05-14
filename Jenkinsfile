@@ -38,6 +38,21 @@ pipeline {
             }
         }
 
+        stage('Deploy Device Control') {
+            when {
+                changeset "onpremise/embedded/device_control_api/**"
+            }
+            steps {
+                sh 'docker compose -f ${WORKSPACE}/docker-compose.yml up -d --build device_control'
+                script { env.DEPLOYED_DEVICE_CONTROL = 'Device Control ✅' }
+            }
+            post {
+                failure {
+                    script { env.FAILED_STAGE = 'Deploy Device Control' }
+                }
+            }
+        }
+
         stage('Deploy Frontend') {
             when {
                 changeset "frontend/**"
@@ -95,7 +110,7 @@ pipeline {
     post {
         success {
             script {
-                def deployed = [env.DEPLOYED_BACKEND, env.DEPLOYED_FRONTEND, env.DEPLOYED_INFRA]
+                def deployed = [env.DEPLOYED_BACKEND, env.DEPLOYED_DEVICE_CONTROL, env.DEPLOYED_FRONTEND, env.DEPLOYED_INFRA]
                     .findAll { it }
                     .join(' | ')
                 if (!deployed) deployed = '없음 (수동 트리거)'
