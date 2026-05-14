@@ -31,6 +31,7 @@
 | 025 | 선반 진열 정책 및 재고 계산 방식 확정 | MVP 한 층 진열 확정, 바코드/OCR 역할 재정의, depth Post-MVP 실측 조건부 검토, DDL 사전 확장 |
 | 026 | 온프레미스 통신 아키텍처 확정 | AI 서버 단일 창구(Device Control API), camera_id+roi_id 매핑, relay 게이트웨이 (→ ADR-027로 연동 구조 확장) |
 | 027 | AI 서버 ↔ Device Control API 연동 구조 확정 | /event/access, plotter_id 매핑, AI 캐시 동기화, snap HTTP multipart |
+| 028 | Section ID 정수형 PK + section_name 분리 | INT AUTO_INCREMENT PK, 문자열 ID 포기, 표시용 section_name / 이동용 section_no 분리 |
 
 ## 핵심 정책 결정
 
@@ -273,6 +274,77 @@ ScanRepository: Real 전환 전까지 in-memory (서버 재시작 시 초기화)
 MAX_ITERATIONS=20: 무한루프 방지, 초과 시 강제 SECTION_FINISH + 에러 로그
 MAX_RETRY=3: retry 상한, 초과 시 UNKNOWN 확정
 AnalysisServerReal: 기업 측 API URL/인증 확정 후 구현 예정
+```
+
+### MQTT Real 연동 구조 상세 (ADR-022)
+```
+T_ID
+  형식: str(uuid.uuid4()) — full uuid4, 명령 단위 고유 식별자
+  용도: plotter/cmd 발행 시 생성 → plotter/res 수신 시 매칭 → Future resolve
+  이전: task-{hex[:8]} 축약형 → 충돌 가능성 있어 full uuid4로 변경
+
+토픽
+  plotter/cmd (QoS 1): Device Control API → Jetson 명령 발행
+  plotter/res (QoS 1): Jetson → Device Control API 응답 수신
+  plotter/event, plotter/status: 미사용 확정
+
+MQTT 인증
+  username: s302, password: 1 (확정)
+  paho 연결 시 username_pw_set() 적용
+  환경변수: MQTT_USERNAME, MQTT_PASSWORD
+
+타임아웃
+  MQTT 응답(plotter/res) 대기: 10초
+  HTTP 이미지 업로드(/internal/snap) 대기: 30초
+  초과 시 MqttTimeoutError → HTTP 504
+
+snap 이미지 전송 방식 (확정)
+  MQTT snap 명령 → plotter/res { bool, image_name, ext } 수신
+  Jetson이 별도 HTTP POST /internal/snap으로 JPEG 업로드
+    → image_name 기준 Future resolve
+  MQTT 응답 + HTTP 업로드 둘 다 도착해야 shot_image() 완료 (bytes 반환)
+  순서: Jetson은 HTTP 업로드 완료 후 MQTT 응답 발송 (보장)
+  depth 이미지 미사용 확정 — RGB JPEG만 전송
+
+stop → home 정책
+  stop 수신 시 Device Control API가 자동으로 home 후속 발행 (한 세트)
+  PlotterService.stop(): jetson.stop() → jetson.home() 순서 보장
+
+move_z
+  XY 이동(goto_xy) 전: move_z("-z", section_z_mm) — 카메라 밀착 복귀
+  XY 이동 후: move_z("+z", section_z_mm) — Z 재상승
+  section_z_mm = NULL이면 move_z 스킵 (안전 처리)
+```
+
+### Section ID 설계 정책 (ADR-028)
+```
+결정: section_id → INT AUTO_INCREMENT PK
+
+배경 및 이유
+  기존: 'sec-A1', 'p1s1' 등 의미있는 문자열 ID 사용 검토
+  폐기 이유:
+    1. MVP 이후 플로터 재배치·섹션 재구성·다중 현장 확장 시
+       문자열 ID 재발급 필요 → 외래키 연쇄 업데이트 문제
+    2. SSS(Section Scan Server) section_id 타입이 integer
+       → 문자열 전달 시 타입 불일치, 변환 비용 발생
+    3. 의미있는 ID는 시간이 지나면 의미가 달라지거나
+       재사용 불가능한 레거시 ID로 남음
+
+컬럼 분리
+  section_id   INT AUTO_INCREMENT PK  — DB 식별자 (SSS에 전달하는 integer)
+  section_name VARCHAR(100)           — 표시용 레이블 (변경 가능)
+  section_no   INT                    — 임베디드 이동 번호 (goto_sec.num)
+
+역할 구분
+  section_id  → SSS /analyze/overview 호출 시 전달 (DB PK, integer)
+  section_no  → MQTT goto_sec.num (임베디드 플로터 이동 시퀀스 번호)
+  section_name → 화면 표시, API 응답 denormalize용
+
+영향 범위
+  capacity_settings.section_id: VARCHAR → INT NULL
+  camera_roi_mappings.section_id: VARCHAR → INT NULL
+  plotter_sections.section_id: VARCHAR → INT
+  AnalysisResponse.section_id: str → int
 ```
 
 ## 거부된 요청
