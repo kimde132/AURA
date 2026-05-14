@@ -1,0 +1,8 @@
+video_name,event_index,start_time,end_time,true_sections,true_action,notes
+04_multi_section.mp4,1,00:18,00:23,S-1,pickup,00:20
+04_multi_section.mp4,2,00:41,00:45,S-1,restock,00:43
+04_multi_section.mp4,3,00:55,00:58,S-3,pickup,00:57
+04_multi_section.mp4,4,01:24,01:28,S-4,restock,01:27
+04_multi_section.mp4,5,01:49,01:54,S-4,pickup,01:53
+04_multi_section.mp4,6,02:13,02:17,S-4,restock,02:16
+04_multi_section.mp4,7,02:28,02:32,S-1,pickup,02:30

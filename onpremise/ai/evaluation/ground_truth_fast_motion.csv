@@ -1,4 +1,10 @@
-scenario,video_path,start_sec,end_sec,event_type,expected_section,expected_candidate_sections,expected_fallback,note,legacy_status
-fast_motion,./test_videos/fast_motion.mp4,0.00,1.50,ENTER,NONE,[],false,Fast entry into ROI.
-fast_motion,./test_videos/fast_motion.mp4,1.50,3.00,APPROACH_CONFIRMED,Sec 1,"[""Sec 1"",""Sec 2""]",false,Short and fast reach motion.
-fast_motion,./test_videos/fast_motion.mp4,3.00,4.50,EXIT,Sec 1,"[""Sec 1"",""Sec 2""]",false,Fast exit from ROI.
+video_name,event_index,start_time,end_time,true_sections,true_action,notes
+02_fast_motion.mp4,1,00:20,00:23,S-2,pickup,00:21
+02_fast_motion.mp4,2,00:34,00:37,S-1,restock,00:35
+02_fast_motion.mp4,3,00:48,00:50,S-4,pickup,00:49
+02_fast_motion.mp4,4,01:07,01:10,S-3,restock,01:09
+02_fast_motion.mp4,5,01:27,01:29,S-1,pickup,01:28
+02_fast_motion.mp4,6,01:46,01:49,S-4,restock,01:47
+02_fast_motion.mp4,7,02:07,02:10,S-3,piskup,02:08
+02_fast_motion.mp4,8,02:25,02:28,S-2,restock,02:26
+02_fast_motion.mp4,9,02:35,02:37,S-1,pickup,02:36

@@ -13,7 +13,7 @@ from logic.candidate_estimator import CandidateEstimator
 from logic.exit_judge import ExitJudge
 from logic.motion_trigger import MotionTrigger
 from logic.overlap_sections import compute_overlap_sections
-from logic.roi_checker import ROIChecker
+from logic.plotter_checker import PlotterChecker
 from logic.section_manager import SectionManager
 from models.schemas import Detection
 from monitoring.metrics import (
@@ -40,7 +40,7 @@ from monitoring.metrics import (
     pose_inference_total,
     pose_inference_seconds,
     processed_frames_total,
-    roi_person_present,
+    plotter_person_present,
     target_pose_fps as target_pose_fps_metric,
     target_yolo_fps as target_yolo_fps_metric,
     vlm_candidate_section_count,
@@ -52,12 +52,15 @@ from monitoring.metrics import (
     yolo_inference_seconds,
 )
 from tools.vlm import setup_model
-from utils.logger import log
+from utils.logger import get_logger
 from utils.video_recorder import VideoRecorder
 from utils.vlm_task import get_pending_vlm_task_count, run_vlm_analysis, vlm_queue
 from utils.vlm_result import normalize_section_list
 import os
 import threading
+
+
+logger = get_logger(__name__)
 
 
 class AIPipeline:
@@ -73,7 +76,7 @@ class AIPipeline:
     ) -> None:
         self.person_detector = PersonDetector()
         self.pose_estimator = PoseEstimator()
-        self.roi_checker = ROIChecker()
+        self.plotter_checker = PlotterChecker()
         self.section_manager = SectionManager()
         self.approach_judge = ApproachJudge()
         self.exit_judge = ExitJudge()
@@ -81,7 +84,7 @@ class AIPipeline:
         self.motion_trigger = MotionTrigger()
 
         # 이번 단계는 사람 1명 기준 상태만 관리합니다.
-        self.roi_state = "outside"
+        self.plotter_state = "outside"
         self.entered_at: float | None = None
         self.exit_candidate_started_at: float | None = None
         self.exit_candidate_reason: str | None = None
@@ -89,8 +92,12 @@ class AIPipeline:
         self.approach_section: str | None = None
 
         # VLM 및 녹화 관련 설정
-        log("[*] VLM 분석 모델(Cosmos)을 로드하고 있습니다. 잠시만 기다려 주세요...")
-        self.vlm_model, self.vlm_processor = setup_model()
+        logger.info("Loading VLM analysis model (Cosmos).")
+        try:
+            self.vlm_model, self.vlm_processor = setup_model()
+        except Exception:
+            logger.exception("Failed to load VLM analysis model.")
+            raise
         
         self.base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         if run_dir is None:
@@ -111,7 +118,7 @@ class AIPipeline:
         self.last_logged_pose_enabled: bool | None = None
         self.pending_events: dict[str, dict] = {}
         self.pending_events_lock = threading.Lock()
-        self.last_person_bbox_in_roi = None
+        self.last_person_bbox_in_plotter = None
         self.video_name = video_name or "camera"
         self.source_video_path = source_video_path or self.video_name
         self.event_index_counter = 0
@@ -129,18 +136,18 @@ class AIPipeline:
         return 1.0 / fps
 
     def _target_yolo_fps(self) -> int:
-        return YOLO_ACTIVE_FPS if self.roi_state in {"inside", "approach_confirmed"} else YOLO_IDLE_FPS
+        return YOLO_ACTIVE_FPS if self.plotter_state in {"inside", "approach_confirmed"} else YOLO_IDLE_FPS
 
     def _log_inference_policy_if_changed(self, target_yolo_fps: int, pose_enabled: bool) -> None:
         if self.last_logged_yolo_target != target_yolo_fps:
-            log(f"YOLO inference FPS target: {target_yolo_fps}")
+            logger.debug("YOLO inference FPS target: %s", target_yolo_fps)
             self.last_logged_yolo_target = target_yolo_fps
 
         if self.last_logged_pose_enabled != pose_enabled:
             if pose_enabled:
-                log(f"Pose inference FPS target: {POSE_ACTIVE_FPS}")
+                logger.debug("Pose inference FPS target: %s", POSE_ACTIVE_FPS)
             else:
-                log("Pose inference disabled outside ROI")
+                logger.debug("Pose inference disabled outside plotter")
             self.last_logged_pose_enabled = pose_enabled
 
     def _select_primary_detection(self, detections: list[Detection]) -> Detection | None:
@@ -167,8 +174,8 @@ class AIPipeline:
         return max(0.0, now - self.exit_candidate_started_at)
 
     def _confirm_exit(self, reason: str, exit_duration: float) -> dict:
-        previous_state = self.roi_state
-        self.roi_state = "outside"
+        previous_state = self.plotter_state
+        self.plotter_state = "outside"
         self.entered_at = None
         self._reset_exit_candidate()
 
@@ -272,7 +279,7 @@ class AIPipeline:
             pending_event_count.set(len(self.pending_events))
 
         if pending is None:
-            log(f"[VLM] Completed event ignored because pending event was not found: {event_id}")
+            logger.warning("[VLM] Completed event ignored because pending event was not found: %s", event_id)
             return
 
         self._finalize_pending_event(pending, merge_result=merge_result)
@@ -335,10 +342,17 @@ class AIPipeline:
         final_event["overlap_area_fallback_used"] = overlap_fallback_used
         if fallback_reason:
             final_event["vlm_fallback_reason"] = fallback_reason
+            logger.warning("[VLM] Fallback used for event=%s reason=%s", pending["event_id"], fallback_reason)
+        elif vlm_fallback_used:
+            logger.warning("[VLM] Fallback used for event=%s", pending["event_id"])
 
         self._save_final_event_result(final_event)
         finalized_event_count.inc()
-        log(f"[VLM] Finalized event={pending['event_id']} sections={self._format_candidate_ids(final_candidate_sections)}")
+        logger.info(
+            "[VLM] Finalized event=%s sections=%s",
+            pending["event_id"],
+            self._format_candidate_ids(final_candidate_sections),
+        )
 
     def pending_event_size(self) -> int:
         with self.pending_events_lock:
@@ -346,7 +360,7 @@ class AIPipeline:
 
     def wait_for_pending_vlm_tasks(self, timeout: float = 300.0, poll_interval: float = 1.0) -> bool:
         deadline = time.monotonic() + timeout
-        log("[VLM] Waiting for pending VLM tasks before shutdown...")
+        logger.info("[VLM] Waiting for pending VLM tasks before shutdown.")
 
         while True:
             pending_tasks = get_pending_vlm_task_count()
@@ -356,19 +370,19 @@ class AIPipeline:
             pending_event_count.set(pending_events)
 
             if pending_tasks == 0 and pending_events == 0:
-                log("[VLM] Pending VLM tasks drained. Final event results are saved.")
+                logger.info("[VLM] Pending VLM tasks drained. Final event results are saved.")
                 return True
 
             remaining = deadline - time.monotonic()
             if remaining <= 0:
-                log(
+                logger.warning(
                     "[VLM] Timeout while waiting for pending VLM tasks. "
                     f"remaining_queue={queued_tasks}, pending_tasks={pending_tasks}, "
                     f"pending_events={pending_events}"
                 )
                 return False
 
-            log(
+            logger.debug(
                 "[VLM] Drain status: "
                 f"remaining_queue={queued_tasks}, pending_tasks={pending_tasks}, "
                 f"pending_events={pending_events}, timeout_remaining={remaining:.1f}s"
@@ -379,9 +393,14 @@ class AIPipeline:
         os.makedirs(self.results_dir, exist_ok=True)
         event_id = event_info.get("event_id") or self._new_event_id()
         result_path = os.path.join(self.results_dir, f"{event_id}_final_event.json")
-        with open(result_path, "w", encoding="utf-8") as f:
-            json.dump(event_info, f, ensure_ascii=False, indent=2)
-            f.write("\n")
+        try:
+            with open(result_path, "w", encoding="utf-8") as f:
+                json.dump(event_info, f, ensure_ascii=False, indent=2)
+                f.write("\n")
+        except Exception:
+            logger.exception("Failed to save final_event: %s", result_path)
+            raise
+        logger.info("final_event saved: %s", result_path)
 
     def _record_completed_candidate_metrics(self, candidates: list, score_candidates: list | None = None) -> None:
         stats = getattr(self.candidate_estimator, "last_finish_stats", {}) or {}
@@ -425,7 +444,7 @@ class AIPipeline:
     @staticmethod
     def _exit_reason_label(reason: str) -> str:
         labels = {
-            "roi_overlap_zero": "ROI 겹침 없음",
+            "plotter_overlap_zero": "plotter 겹침 없음",
             "person_disappeared": "사람 감지 안 됨",
         }
         return labels.get(reason, reason)
@@ -448,9 +467,9 @@ class AIPipeline:
         top_left = (bbox.x, bbox.y)
         bottom_right = (bbox.x + bbox.width, bbox.y + bbox.height)
 
-        if self.roi_state == "approach_confirmed":
+        if self.plotter_state == "approach_confirmed":
             color = (255, 0, 0)
-        elif self.roi_state == "inside":
+        elif self.plotter_state == "inside":
             color = (0, 255, 0)
         else:
             color = (0, 0, 255)
@@ -467,7 +486,7 @@ class AIPipeline:
         )
         cv2.putText(
             frame,
-            f"ROI State: {self.roi_state.upper()}",
+            f"Plotter State: {self.plotter_state.upper()}",
             (bbox.x, max(20, bbox.y - 50)),
             cv2.FONT_HERSHEY_SIMPLEX,
             0.6,
@@ -527,15 +546,15 @@ class AIPipeline:
         overlap_ratio = 0.0
         is_inside = False
         if primary_detection is not None:
-            overlap_ratio = self.roi_checker.calculate_overlap_ratio(primary_detection.bbox)
-            is_inside = self.roi_checker.is_inside(primary_detection.bbox)
+            overlap_ratio = self.plotter_checker.calculate_overlap_ratio(primary_detection.bbox)
+            is_inside = self.plotter_checker.is_inside(primary_detection.bbox)
             if is_inside:
-                self.last_person_bbox_in_roi = primary_detection.bbox
+                self.last_person_bbox_in_plotter = primary_detection.bbox
 
         pose_enabled = is_inside
         target_yolo_fps = YOLO_ACTIVE_FPS if is_inside else YOLO_IDLE_FPS
         target_pose_fps = POSE_ACTIVE_FPS if pose_enabled else 0
-        roi_person_present.set(1 if is_inside else 0)
+        plotter_person_present.set(1 if is_inside else 0)
         yolo_idle_mode.set(0 if is_inside else 1)
         yolo_active_mode.set(1 if is_inside else 0)
         pose_active_metric.set(1 if pose_enabled else 0)
@@ -576,10 +595,10 @@ class AIPipeline:
         vlm_called = False
         vlm_video_path: str | None = None
         dwell_time = self._current_dwell_time(now)
-        is_active_state = self.roi_state in {"inside", "approach_confirmed"}
+        is_active_state = self.plotter_state in {"inside", "approach_confirmed"}
 
         is_exit_candidate, exit_reason = self.exit_judge.is_exit_candidate(
-            roi_overlap=overlap_ratio,
+            plotter_overlap=overlap_ratio,
             detection_missing=primary_detection is None,
         )
 
@@ -595,15 +614,15 @@ class AIPipeline:
                 if self.recorder:
                     if event_info["approach_confirmed"]:
                         video_path = self.recorder.save()
-                        log(f" >> [VLM] 분석 시작: ID=session_primary, Video={video_path}")
+                        logger.debug("[VLM] Analysis requested: person_id=session_primary video=%s", video_path)
                         vlm_video_path = video_path
                     else:
                         self.recorder.cleanup()
                     self.recorder = None
         else:
             self._reset_exit_candidate()
-            self.roi_state, self.entered_at, dwell_time, event = self.approach_judge.update_state(
-                current_state=self.roi_state,
+            self.plotter_state, self.entered_at, dwell_time, event = self.approach_judge.update_state(
+                current_state=self.plotter_state,
                 is_inside=is_inside,
                 entered_at=self.entered_at,
                 now=now,
@@ -617,12 +636,12 @@ class AIPipeline:
                 event_info = {"event_type": event}
 
         if event == "EXIT" and event_info is not None:
-            log(
-                "이탈(EXIT): ROI 상태가 outside로 변경되었습니다. "
-                f"이유={self._exit_reason_label(event_info['exit_reason'])}"
+            logger.info(
+                "PLOTTER EXIT: state=outside reason=%s",
+                self._exit_reason_label(event_info["exit_reason"]),
             )
         elif event is not None:
-            log(f"{self._event_label(event)}: ROI 상태가 {self.roi_state}로 변경되었습니다.")
+            logger.info("PLOTTER %s: state=%s", event, self.plotter_state)
 
         if event == "ENTER":
             self.candidate_estimator.start_session(now)
@@ -633,7 +652,7 @@ class AIPipeline:
             pose_candidate_section_count.set(0)
             vlm_candidate_section_count.set(0)
             final_candidate_section_count.set(0)
-            log("세션 시작: section 후보 누적을 시작합니다.")
+            logger.info("Session started: candidate accumulation started.")
 
         if event == "APPROACH_CONFIRMED":
             self.session_approach_confirmed = True
@@ -662,7 +681,7 @@ class AIPipeline:
             final_candidate_sections = list(pose_candidate_sections)
             vlm_candidate_sections = []
             overlap_sections = compute_overlap_sections(
-                self.last_person_bbox_in_roi,
+                self.last_person_bbox_in_plotter,
                 self._section_bbox_map(self.section_manager.get_sections()),
             )
             vlm_result = {
@@ -726,11 +745,14 @@ class AIPipeline:
             event_info["vlm_fallback_used"] = vlm_fallback_used
             event_info["vlm_used_for_final_candidates"] = vlm_used_for_final_candidates
             confirmed_candidate_sections = final_candidate_sections
-            log(f"세션 종료: 후보 sections={self._format_candidate_ids(confirmed_candidate_sections)}")
+            logger.info(
+                "Session ended: candidate_sections=%s",
+                self._format_candidate_ids(confirmed_candidate_sections),
+            )
             self._reset_session_context()
         elif (
             self.candidate_estimator.session_active
-            and self.roi_state in {"inside", "approach_confirmed"}
+            and self.plotter_state in {"inside", "approach_confirmed"}
         ):
             sections = self.section_manager.get_sections()
             motion_trigger_result = self.motion_trigger.update(
@@ -753,21 +775,21 @@ class AIPipeline:
                 and top_section is not None
                 and top_section["score"] >= FRAME_SECTION_SCORE_THRESHOLD
             ):
-                log(
+                logger.debug(
                     "섹션 점수: "
                     f"top={top_section['section_id']} score={top_section['score']:.2f}"
                 )
 
             if motion_trigger_result["triggered"]:
-                log(
+                logger.debug(
                     "손 뻗기 감지: "
                     f"section={motion_trigger_result['target_section_id']} "
                     f"hand={motion_trigger_result['used_hand']} "
                     f"confidence={motion_trigger_result['confidence']:.2f}"
                 )
 
-                if self.roi_state == "inside":
-                    self.roi_state = "approach_confirmed"
+                if self.plotter_state == "inside":
+                    self.plotter_state = "approach_confirmed"
                     self.session_approach_confirmed = True
                     self.approach_section = motion_trigger_result["target_section_id"]
                     event_info = {
@@ -776,17 +798,17 @@ class AIPipeline:
                         "section_id": motion_trigger_result["target_section_id"],
                         "confidence": motion_trigger_result["confidence"],
                     }
-                    log(
+                    logger.info(
                         "접근 확정(APPROACH_CONFIRMED): "
                         f"이유=손 뻗기 모션 section={motion_trigger_result['target_section_id']}"
                     )
 
-        # 가이드라인(ROI 및 섹션 Grid) 먼저 그리기
-        self.roi_checker.draw_roi(frame)
+        # 가이드라인(plotter 및 섹션 Grid) 먼저 그리기
+        self.plotter_checker.draw_plotter(frame)
         self.section_manager.draw_sections(frame)
 
         # [VLM 통합] 가이드라인이 포함된 프레임을 녹화 (단, 사람 박스는 제외하여 시야 방해 최소화)
-        if self.recorder and self.roi_state in {"inside", "approach_confirmed"}:
+        if self.recorder and self.plotter_state in {"inside", "approach_confirmed"}:
             self.recorder.add_frame(frame)
         self._draw_detection(frame, primary_detection, dwell_time, overlap_ratio)
 
@@ -797,7 +819,7 @@ class AIPipeline:
             "frame": frame,
             "detection": primary_detection,
             "pose": pose_result,
-            "roi_state": self.roi_state,
+            "plotter_state": self.plotter_state,
             "dwell_time": dwell_time,
             "overlap_ratio": overlap_ratio,
             "event": event_info,

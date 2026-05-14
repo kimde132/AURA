@@ -15,10 +15,10 @@ from utils.logger import log  # noqa: E402
 
 
 CAMERA_INDEX = 0
-WINDOW_NAME = "ROI / Section Calibration"
+WINDOW_NAME = "Plotter / Section Calibration"
 BUTTON_HEIGHT = 48
 BUTTONS = {
-    "set_roi": (10, 8, 110, 40, "Set ROI"),
+    "set_plotter": (10, 8, 120, 40, "Set Plotter"),
     "add_section": (120, 8, 260, 40, "Add Section"),
     "save": (270, 8, 350, 40, "Save"),
     "reset": (360, 8, 450, 40, "Reset"),
@@ -29,7 +29,7 @@ BUTTONS = {
 class CalibrationTool:
     def __init__(self) -> None:
         calibration = load_calibration()
-        self.roi: dict | None = calibration.get("roi")
+        self.plotter: dict | None = calibration.get("plotter")
         self.sections: list[dict] = calibration.get("sections", [])
         self.mode: str | None = None
         self.current_points: list[list[int]] = []
@@ -57,21 +57,21 @@ class CalibrationTool:
 
     def draw(self, frame) -> None:
         self._draw_buttons(frame)
-        self._draw_saved_roi(frame)
+        self._draw_saved_plotter(frame)
         self._draw_saved_sections(frame)
         self._draw_current_points(frame)
         self._draw_status(frame)
 
     def _handle_button(self, button_key: str) -> None:
-        if button_key == "set_roi":
-            self.mode = "set_roi"
+        if button_key == "set_plotter":
+            self.mode = "set_plotter"
             self.current_points = []
-            log("캘리브레이션 모드: ROI 설정. 화면에서 4개 점을 클릭하세요.")
+            log("캘리브레이션 모드: plotter 설정. 화면에서 4개 점을 클릭하세요.")
             return
 
         if button_key == "add_section":
-            if self.roi is None:
-                log("section을 추가하기 전에 ROI를 먼저 설정하세요.")
+            if self.plotter is None:
+                log("section을 추가하기 전에 plotter를 먼저 설정하세요.")
                 return
             self.mode = "set_section"
             self.current_points = []
@@ -96,15 +96,15 @@ class CalibrationTool:
             "points": [point[:] for point in self.current_points],
         }
 
-        if self.mode == "set_roi":
-            self.roi = region
+        if self.mode == "set_plotter":
+            self.plotter = region
             self.sections = []
-            log(f"ROI 설정 완료: bbox={bbox}. 기존 section은 초기화되었습니다.")
+            log(f"plotter 설정 완료: bbox={bbox}. 기존 section은 초기화되었습니다.")
         elif self.mode == "set_section":
-            if self.roi is None:
-                log("ROI가 없어 section을 추가하지 못했습니다.")
-            elif not self._section_inside_roi(region):
-                log("section은 ROI 내부에 있어야 합니다. section을 추가하지 않았습니다.")
+            if self.plotter is None:
+                log("plotter가 없어 section을 추가하지 못했습니다.")
+            elif not self._section_inside_plotter(region):
+                log("section은 plotter 내부에 있어야 합니다. section을 추가하지 않았습니다.")
             else:
                 section_id = f"S-{len(self.sections) + 1}"
                 self.sections.append(
@@ -119,20 +119,20 @@ class CalibrationTool:
         self.current_points = []
 
     def _save(self) -> None:
-        if self.roi is None:
-            log("ROI가 없어 캘리브레이션을 저장할 수 없습니다.")
+        if self.plotter is None:
+            log("plotter가 없어 캘리브레이션을 저장할 수 없습니다.")
             return
 
-        # Sections are optional. Saving ROI-only calibration is allowed for early setup.
-        save_calibration(self.roi, self.sections)
-        log(f"캘리브레이션 저장 완료: roi={self.roi['bbox']} sections={len(self.sections)}")
+        # Sections are optional. Saving plotter-only calibration is allowed for early setup.
+        save_calibration(self.plotter, self.sections)
+        log(f"캘리브레이션 저장 완료: plotter={self.plotter['bbox']} sections={len(self.sections)}")
 
     def _reset_all(self) -> None:
-        self.roi = None
+        self.plotter = None
         self.sections = []
         self.mode = None
         self.current_points = []
-        log("캘리브레이션 초기화 완료: ROI와 section을 모두 지웠습니다.")
+        log("캘리브레이션 초기화 완료: plotter와 section을 모두 지웠습니다.")
 
     def _draw_buttons(self, frame) -> None:
         cv2.rectangle(frame, (0, 0), (frame.shape[1], BUTTON_HEIGHT), (40, 40, 40), -1)
@@ -150,11 +150,11 @@ class CalibrationTool:
                 1,
             )
 
-    def _draw_saved_roi(self, frame) -> None:
-        if self.roi is None:
+    def _draw_saved_plotter(self, frame) -> None:
+        if self.plotter is None:
             return
 
-        self._draw_region(frame, self.roi["points"], self.roi["bbox"], "ROI", (0, 255, 0))
+        self._draw_region(frame, self.plotter["points"], self.plotter["bbox"], "Plotter", (0, 255, 0))
 
     def _draw_saved_sections(self, frame) -> None:
         for section in self.sections:
@@ -171,8 +171,8 @@ class CalibrationTool:
             cv2.line(frame, tuple(self.current_points[index - 1]), tuple(self.current_points[index]), (0, 0, 255), 2)
 
     def _draw_status(self, frame) -> None:
-        if self.mode == "set_roi":
-            text = f"Set ROI: click {4 - len(self.current_points)} more point(s)"
+        if self.mode == "set_plotter":
+            text = f"Set Plotter: click {4 - len(self.current_points)} more point(s)"
         elif self.mode == "set_section":
             text = f"Add Section: click {4 - len(self.current_points)} more point(s)"
         else:
@@ -212,13 +212,13 @@ class CalibrationTool:
         ys = [point[1] for point in points]
         return [min(xs), min(ys), max(xs), max(ys)]
 
-    def _section_inside_roi(self, section: dict) -> bool:
-        if self.roi is None:
+    def _section_inside_plotter(self, section: dict) -> bool:
+        if self.plotter is None:
             return False
 
-        roi_x1, roi_y1, roi_x2, roi_y2 = self.roi["bbox"]
+        plotter_x1, plotter_y1, plotter_x2, plotter_y2 = self.plotter["bbox"]
         for x, y in section["points"]:
-            if not (roi_x1 <= x <= roi_x2 and roi_y1 <= y <= roi_y2):
+            if not (plotter_x1 <= x <= plotter_x2 and plotter_y1 <= y <= plotter_y2):
                 return False
         return True
 
@@ -231,8 +231,8 @@ class CalibrationTool:
 
     @staticmethod
     def _mode_for_button(button_key: str) -> str | None:
-        if button_key == "set_roi":
-            return "set_roi"
+        if button_key == "set_plotter":
+            return "set_plotter"
         if button_key == "add_section":
             return "set_section"
         return None

@@ -78,8 +78,8 @@ def write_run_config(
             "output_segmentation_masks": POSE_OUTPUT_SEGMENTATION_MASKS,
             # TODO: If MediaPipe options become CLI/configurable later, collect them from that single source.
         },
-        "roi_and_session": {
-            "roi_overlap_threshold": thresholds.ROI_OVERLAP_THRESHOLD,
+        "plotter_and_session": {
+            "plotter_overlap_threshold": thresholds.PLOTTER_OVERLAP_THRESHOLD,
             "exit_overlap_threshold": thresholds.EXIT_OVERLAP_THRESHOLD,
             "approach_dwell_seconds": thresholds.APPROACH_DWELL_SECONDS,
             "exit_dwell_seconds": thresholds.EXIT_DWELL_SECONDS,

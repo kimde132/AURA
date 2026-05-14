@@ -8,7 +8,7 @@ import torch
 
 from config.thresholds import YOLO_CONFIDENCE_THRESHOLD
 from models.schemas import BBox, Detection
-from utils.logger import log
+from utils.logger import get_logger
 
 
 COCO_PERSON_CLASS_ID = 0
@@ -19,6 +19,7 @@ YOLOX_NMS_THRESHOLD = 0.45
 # Previous Ultralytics model path kept intentionally for easy rollback.
 # To switch back later, restore the old YOLO-based implementation and use this file.
 YOLO26N_MODEL_PATH = Path(__file__).resolve().parents[1] / "yolo26n.pt"
+logger = get_logger(__name__)
 
 
 class PersonDetector:
@@ -26,10 +27,10 @@ class PersonDetector:
         self.project_root = Path(__file__).resolve().parents[1]
         self.checkpoint_path = self._resolve_checkpoint_path()
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        log(f"YOLOX CUDA 사용 가능 여부: {torch.cuda.is_available()}")
-        log(f"YOLOX 실행 장치: {self.device}")
+        logger.info("YOLOX CUDA available: %s", torch.cuda.is_available())
+        logger.info("YOLOX device: %s", self.device)
         if torch.cuda.is_available():
-            log(f"YOLOX GPU 이름: {torch.cuda.get_device_name(0)}")
+            logger.info("YOLOX GPU: %s", torch.cuda.get_device_name(0))
         self.exp, self.model, self.preprocessor, self.postprocess = self._load_model()
         self.input_size: tuple[int, int] = tuple(self.exp.test_size)
 

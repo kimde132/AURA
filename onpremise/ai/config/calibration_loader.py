@@ -10,7 +10,7 @@ from utils.logger import log
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CALIBRATION_PATH = PROJECT_ROOT / "config" / "calibration.json"
-DEFAULT_ROI = {
+DEFAULT_PLOTTER = {
     "bbox": [100, 100, 400, 400],
     "points": [[100, 100], [400, 100], [400, 400], [100, 400]],
 }
@@ -24,23 +24,23 @@ def load_calibration() -> dict:
         with CALIBRATION_PATH.open("r", encoding="utf-8") as file:
             data = json.load(file)
     except (OSError, json.JSONDecodeError) as error:
-        log(f"캘리브레이션 파일을 읽지 못했습니다. 기본 ROI/section을 사용합니다. 이유={error}")
+        log(f"캘리브레이션 파일을 읽지 못했습니다. 기본 plotter/section을 사용합니다. 이유={error}")
         return _default_calibration()
 
     if not _is_valid_calibration(data):
-        log("캘리브레이션 파일 형식이 올바르지 않습니다. 기본 ROI/section을 사용합니다.")
+        log("캘리브레이션 파일 형식이 올바르지 않습니다. 기본 plotter/section을 사용합니다.")
         return _default_calibration()
 
     return {
-        "roi": data["roi"],
+        "plotter": data["plotter"],
         "sections": data.get("sections", []),
     }
 
 
-def save_calibration(roi: dict, sections: list[dict]) -> None:
+def save_calibration(plotter: dict, sections: list[dict]) -> None:
     CALIBRATION_PATH.parent.mkdir(parents=True, exist_ok=True)
     data = {
-        "roi": roi,
+        "plotter": plotter,
         "sections": sections,
     }
 
@@ -50,7 +50,7 @@ def save_calibration(roi: dict, sections: list[dict]) -> None:
 
 def _default_calibration() -> dict:
     return {
-        "roi": DEFAULT_ROI,
+        "plotter": DEFAULT_PLOTTER,
         "sections": [
             {
                 "id": section["id"],
@@ -66,8 +66,8 @@ def _is_valid_calibration(data: Any) -> bool:
     if not isinstance(data, dict):
         return False
 
-    roi = data.get("roi")
-    if not _is_valid_region(roi):
+    plotter = data.get("plotter")
+    if not _is_valid_region(plotter):
         return False
 
     sections = data.get("sections", [])

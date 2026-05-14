@@ -1,4 +1,4 @@
-# VLM 기반 후보 섹션 선정 로직 정리
+﻿# VLM 기반 후보 섹션 선정 로직 정리
 
 ## 1. 전체 목적
 
@@ -15,7 +15,7 @@
 ```text
 YOLO 사람 감지
         ↓
-선반 ROI 진입 여부 판단
+선반 plotter 진입 여부 판단
         ↓
 VideoRecorder 녹화 시작
         ↓
@@ -23,7 +23,7 @@ YOLO + MediaPipe Pose로 접근/상호작용 여부 판단
         ↓
 MediaPipe 관절 좌표 기반 섹션 점수 누적
         ↓
-사람이 ROI에서 이탈
+사람이 plotter에서 이탈
         ↓
 이벤트 영상 저장
         ↓
@@ -46,25 +46,25 @@ MediaPipe 후보와 VLM 후보 병합
 
 YOLO는 프레임에서 사람을 감지하는 역할을 한다.
 
-감지된 사람의 bounding box가 선반 ROI 영역과 겹치는지 확인한다.
+감지된 사람의 bounding box가 선반 plotter 영역과 겹치는지 확인한다.
 
 ```text
-사람 bbox ∩ 선반 ROI != empty
+사람 bbox ∩ 선반 plotter != empty
 ```
 
 위 조건을 만족하면 사람이 선반 영역에 진입한 것으로 판단한다.
 
 ### 역할
 
-- 선반 ROI 진입 감지
+- 선반 plotter 진입 감지
 - 이벤트 시작 조건 판단
 - 녹화 시작 트리거 제공
 
 ---
 
-## 3.2 선반 ROI 진입 시 녹화 시작
+## 3.2 선반 plotter 진입 시 녹화 시작
 
-사람이 선반 ROI에 진입하면 `VideoRecorder`가 이벤트 영상을 녹화하기 시작한다.
+사람이 선반 plotter에 진입하면 `VideoRecorder`가 이벤트 영상을 녹화하기 시작한다.
 
 이 영상은 이후 VLM이 분석할 입력 데이터로 사용된다.
 
@@ -76,7 +76,7 @@ YOLO는 프레임에서 사람을 감지하는 역할을 한다.
 
 ## 3.3 YOLO + MediaPipe Pose 기반 접근/상호작용 판단
 
-사람이 ROI에 들어온 이후에는 YOLO와 MediaPipe Pose를 함께 사용하여 사람이 실제로 선반에 접근하거나 상호작용했는지 판단한다.
+사람이 plotter에 들어온 이후에는 YOLO와 MediaPipe Pose를 함께 사용하여 사람이 실제로 선반에 접근하거나 상호작용했는지 판단한다.
 
 MediaPipe Pose는 사람의 주요 관절 좌표를 추출한다.
 
@@ -128,14 +128,14 @@ section과 사람 bbox의 상대 위치
 
 ---
 
-## 3.5 ROI 이탈 감지
+## 3.5 plotter 이탈 감지
 
-사람 bbox가 더 이상 선반 ROI와 겹치지 않으면 ROI에서 이탈한 것으로 판단한다.
+사람 bbox가 더 이상 선반 plotter와 겹치지 않으면 plotter에서 이탈한 것으로 판단한다.
 
 이때 다음 조건을 함께 확인한다.
 
 ```text
-사람이 ROI에 진입했는가?
+사람이 plotter에 진입했는가?
 접근/상호작용이 있었는가?
 녹화된 이벤트 영상이 있는가?
 ```
@@ -146,7 +146,7 @@ section과 사람 bbox의 상대 위치
 
 ## 3.6 이벤트 영상 저장
 
-ROI 이탈 시점에 녹화를 종료하고, 사람이 선반과 상호작용한 구간의 영상을 저장한다.
+plotter 이탈 시점에 녹화를 종료하고, 사람이 선반과 상호작용한 구간의 영상을 저장한다.
 
 이 영상은 VLM worker가 비동기로 분석한다.
 
@@ -620,8 +620,10 @@ VLM: 이벤트 종료 후 비동기 분석
 
 ## 9. 최종 요약
 
-본 로직은 YOLO로 사람의 선반 ROI 진입을 감지하고, MediaPipe Pose로 관절 기반 후보 section 점수를 계산한 뒤, ROI 이탈 후 저장된 이벤트 영상을 VLM으로 분석하여 후보 section을 보완하는 구조이다.
+본 로직은 YOLO로 사람의 선반 plotter 진입을 감지하고, MediaPipe Pose로 관절 기반 후보 section 점수를 계산한 뒤, plotter 이탈 후 저장된 이벤트 영상을 VLM으로 분석하여 후보 section을 보완하는 구조이다.
 
 최종 후보 section은 MediaPipe 후보와 VLM 후보를 합집합으로 병합하며, VLM의 `search_strategy`에 따라 인접 section, 겹친 영역, 전체 section까지 확장할 수 있다.
 
 핵심 목적은 단일 section을 정확히 맞히는 것이 아니라, 실제 재고 변화가 발생한 section이 후보에서 누락되지 않도록 하는 것이다.
+
+

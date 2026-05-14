@@ -3,15 +3,26 @@ from __future__ import annotations
 import os
 import threading
 import time
+import warnings
 
 import psutil
 from prometheus_client import Gauge
+from utils.logger import get_logger
 
 
 try:
-    import pynvml
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore",
+            message="The pynvml package is deprecated.*",
+            category=FutureWarning,
+        )
+        import pynvml
 except Exception:  # noqa: BLE001 - resource monitoring must never block AI startup.
     pynvml = None
+
+
+logger = get_logger(__name__)
 
 
 system_cpu_percent = Gauge(
@@ -82,14 +93,14 @@ def _collect_cpu_ram_metrics(process: psutil.Process) -> None:
 
 def _init_gpu_handle():
     if pynvml is None:
-        print("[Monitoring] pynvml is not available. GPU metrics are disabled.")
+        logger.warning("[Monitoring] pynvml is not available. GPU metrics are disabled.")
         return None
 
     try:
         pynvml.nvmlInit()
         return pynvml.nvmlDeviceGetHandleByIndex(0)
     except Exception as exc:  # noqa: BLE001
-        print(f"[Monitoring] Failed to initialize NVML. GPU metrics are disabled: {exc}")
+        logger.warning("[Monitoring] Failed to initialize NVML. GPU metrics are disabled: %s", exc)
         return None
 
 
@@ -102,7 +113,7 @@ def _collect_gpu_metrics(gpu_handle) -> bool:
             pynvml.NVML_TEMPERATURE_GPU,
         )
     except Exception as exc:  # noqa: BLE001
-        print(f"[Monitoring] Failed to collect GPU metrics. GPU metrics are disabled: {exc}")
+        logger.warning("[Monitoring] Failed to collect GPU metrics. GPU metrics are disabled: %s", exc)
         return False
 
     memory_used_mb = memory.used / (1024 * 1024)
@@ -128,7 +139,7 @@ def _collect_resource_metrics(interval_seconds: int) -> None:
         try:
             _collect_cpu_ram_metrics(process)
         except Exception as exc:  # noqa: BLE001
-            print(f"[Monitoring] Failed to collect CPU/RAM metrics: {exc}")
+            logger.exception("[Monitoring] Failed to collect CPU/RAM metrics.")
 
         if gpu_enabled:
             gpu_enabled = _collect_gpu_metrics(gpu_handle)

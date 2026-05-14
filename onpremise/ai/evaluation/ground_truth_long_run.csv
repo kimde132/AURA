@@ -1,0 +1,11 @@
+video_name,event_index,start_time,end_time,true_sections,true_action,notes
+06_long_run.mp4,1,00:23,00:31,"S-1,S-2,S-3,S-4",pickup,
+06_long_run.mp4,2,00:48,00:58,"S-1,S-2,S-3,S-4",restock,
+06_long_run.mp4,3,01:14,01:21,"S-1,S-2,S-3,S-4",pickup,
+06_long_run.mp4,4,01:33,01:41,"S-1,S-2,S-4",restock,
+06_long_run.mp4,5,01:45,01:47,"S-1,S-3",pickup,
+06_long_run.mp4,6,01:52,01:55,S-4,restock,
+06_long_run.mp4,7,01:59,02:04,"S-1,S-2,S-4",pickup,
+06_long_run.mp4,8,02:09,02:15,"S-2,S-3,S-4",restock,
+06_long_run.mp4,9,02:21,02:27,"S-1,S-2,S-3,S-4",pickup,
+06_long_run.mp4,10,02:33,02:39,S-1,restock,
