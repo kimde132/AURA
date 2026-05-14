@@ -31,10 +31,15 @@ _RES_TOPIC = "plotter/res"
 class MqttPublisherReal(MqttPublisherInterface):
     """MQTT 연결·발행·구독 책임을 가진 어댑터."""
 
-    def __init__(self, host: str, port: int, *, qos: int = 1) -> None:
+    def __init__(
+        self, host: str, port: int, *, qos: int = 1,
+        username: str = "", password: str = "",
+    ) -> None:
         self._host = host
         self._port = port
         self._qos = qos
+        self._username = username
+        self._password = password
         self._response_callback: Callable[[dict[str, Any]], None] | None = None
         self._client = mqtt.Client(
             callback_api_version=CallbackAPIVersion.VERSION2,
@@ -79,6 +84,8 @@ class MqttPublisherReal(MqttPublisherInterface):
         self._response_callback = callback
 
     async def connect(self) -> None:
+        if self._username:
+            self._client.username_pw_set(self._username, self._password)
         # connect_async + loop_start: 백그라운드 스레드에서 (재)연결 및 keepalive 처리
         self._client.connect_async(self._host, self._port, keepalive=60)
         self._client.loop_start()

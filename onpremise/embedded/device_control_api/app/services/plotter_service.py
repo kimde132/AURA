@@ -14,8 +14,17 @@ class PlotterService:
     def __init__(self, jetson: JetsonClientInterface):
         self.jetson = jetson
 
+    async def stop(self) -> dict[str, Any]:
+        ok_stop = await self.jetson.stop()
+        ok_home = await self.jetson.home()
+        return {"success": ok_stop and ok_home, "stopped": ok_stop, "homed": ok_home}
+
     async def move(self, direction: str, distance_mm: int) -> dict[str, Any]:
         ok = await self.jetson.move(direction, distance_mm)
+        return {"success": ok, "direction": direction, "distance_mm": distance_mm}
+
+    async def move_z(self, direction: str, distance_mm: float) -> dict[str, Any]:
+        ok = await self.jetson.move_z(direction, distance_mm)
         return {"success": ok, "direction": direction, "distance_mm": distance_mm}
 
     async def set_position(self, position: str) -> dict[str, Any]:

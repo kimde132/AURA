@@ -41,8 +41,6 @@ _ACTION_TO_DIR: dict[str, str] = {
     "MOVE_LEFT":  "-x",
     "MOVE_UP":    "+y",
     "MOVE_DOWN":  "-y",
-    "MOVE_FRONT": "+z",
-    "MOVE_BACK":  "-z",
     "NEXT_AREA":  "+x",
 }
 
@@ -244,7 +242,14 @@ class MotionService:
 
                 elif next_action in _ACTION_TO_DIR:
                     direction = _ACTION_TO_DIR[next_action]
-                    await self.jetson.move(direction, int(response.next_action_mm or 0))
+                    dist_mm = max(0, int(response.next_action_mm or 0))
+                    # XY 이동 전 Z 복귀 (스펙 §7-3 step 3)
+                    if section_z_mm is not None:
+                        await self.jetson.move_z("-z", section_z_mm)
+                    await self.jetson.move(direction, dist_mm)
+                    # XY 이동 후 Z 재상승
+                    if section_z_mm is not None:
+                        await self.jetson.move_z("+z", section_z_mm)
 
                 else:
                     log.warning("[%s] unknown next_action=%s, stopping", section_key, next_action)
