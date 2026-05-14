@@ -67,6 +67,8 @@ async def build_services(settings: Settings) -> dict[str, Any]:
 
         mqtt = MqttPublisherReal(
             settings.MQTT_BROKER_HOST, settings.MQTT_BROKER_PORT,
+            username=settings.MQTT_USERNAME,
+            password=settings.MQTT_PASSWORD,
         )
         await mqtt.connect()
         jetson = JetsonClientReal(

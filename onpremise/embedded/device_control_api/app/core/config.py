@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     MQTT_BROKER_PORT: int = 1883
     MQTT_PLOTTER_ID: str = "plotter-1"
     MQTT_RESPONSE_TIMEOUT: float = 10.0
+    MQTT_USERNAME: str = "s302"
+    MQTT_PASSWORD: str = "1"
 
     # Mock 토글: true 면 MQTT/Jetson/分析서버 Mock 구현체 주입
     DEVICE_MOCK_MODE: bool = True

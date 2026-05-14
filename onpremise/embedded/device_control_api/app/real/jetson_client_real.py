@@ -71,7 +71,7 @@ class JetsonClientReal(JetsonClientInterface):
     # ----- 내부 헬퍼 -----
 
     def _new_tid(self) -> str:
-        return f"task-{uuid.uuid4().hex[:8]}"
+        return str(uuid.uuid4())
 
     async def _send_and_wait(
         self, action: str, param: dict[str, Any]
@@ -105,8 +105,19 @@ class JetsonClientReal(JetsonClientInterface):
         res = await self._send_and_wait("home", {})
         return bool(res.get("bool"))
 
+    async def stop(self) -> bool:
+        res = await self._send_and_wait("stop", {})
+        return bool(res.get("bool"))
+
     async def move(self, direction: str, distance_mm: int) -> bool:
         res = await self._send_and_wait("goto_xy", {
+            "dir": direction,
+            "dist": float(distance_mm),
+        })
+        return bool(res.get("bool"))
+
+    async def move_z(self, direction: str, distance_mm: float) -> bool:
+        res = await self._send_and_wait("move_z", {
             "dir": direction,
             "dist": float(distance_mm),
         })

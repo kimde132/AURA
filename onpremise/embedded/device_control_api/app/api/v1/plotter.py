@@ -20,15 +20,32 @@ class MoveRequest(BaseModel):
     distance_mm: int
 
 
+class MoveZRequest(BaseModel):
+    direction: str   # "+z" or "-z"
+    distance_mm: float
+
+
 class SetPositionRequest(BaseModel):
     # "HOME", "SECTION:<num>", 또는 section_id 자체
     position: str
+
+
+@router.post("/stop")
+async def post_stop(request: Request) -> dict:
+    service = get_plotter_service(request)
+    return await service.stop()
 
 
 @router.post("/move")
 async def post_move(payload: MoveRequest, request: Request) -> dict:
     service = get_plotter_service(request)
     return await service.move(payload.direction, payload.distance_mm)
+
+
+@router.post("/move-z")
+async def post_move_z(payload: MoveZRequest, request: Request) -> dict:
+    service = get_plotter_service(request)
+    return await service.move_z(payload.direction, payload.distance_mm)
 
 
 @router.post("/set-position")
