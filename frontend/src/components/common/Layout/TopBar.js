@@ -16,6 +16,7 @@
 
 import { authStore } from '../../../store/authStore.js';
 import { appStore } from '../../../store/appStore.js';
+import { routes } from '../../../constants/routes.js';
 import {
   nameOfCustomer,
   nameOfRegion,
@@ -60,14 +61,45 @@ function pushLevel(levels, key, ids) {
   }
 }
 
+// 현재 hash path → routes 메타 → 허용 scope levels (없으면 모두 허용)
+function getAllowedScopeLevels() {
+  const raw = window.location.hash.replace(/^#\/?/, '') || 'login';
+  const [pathRaw] = raw.split('?');
+  const path = '/' + pathRaw.replace(/^\/+/, '');
+  const route = routes[path];
+  return route?.scopeLevels ?? null;   // null = 모두 허용
+}
+
 // ─── breadcrumb 데이터 ───────────────────────────────────
 function buildBreadcrumbLevels(accessScope) {
   if (!accessScope) return [];
+
+  // Backend `/auth/me` 실 응답은 `{ site_id, zone_ids }`만 반환 (pending §2.26).
+  //   customer/region/warehouse 단계는 backend 미합의 — frontend가 mock 매핑으로
+  //   가짜 라벨을 표시하면 사용자가 mock 데이터를 실 데이터로 오인.
+  //   → customerIds 부재(실 API 모드 추정) 시 site_id 단일 라벨로 단순화.
+  //   → mock 모드 (MOCK_SCOPE_BY_ROLE이 customerIds 포함)에서는 기존 4단계 유지.
+  //   backend §2.5 회신(`/auth/me`에 customer/region/warehouse 추가) 받으면
+  //   본 분기 제거하고 4단계 정식 표시로 복귀.
+  if (accessScope.customerIds == null) {
+    return [{
+      key:         'site',
+      options:     null,
+      hasMultiple: false,
+      label:       accessScope.siteId ? `Site ${accessScope.siteId}` : 'Site',
+    }];
+  }
+
+  const allowed = getAllowedScopeLevels();
   const levels = [];
-  pushLevel(levels, 'customer',  accessScope.customerIds);
-  pushLevel(levels, 'region',    accessScope.regionIds);
-  pushLevel(levels, 'warehouse', accessScope.warehouseIds);
-  pushLevel(levels, 'zone',      accessScope.zoneIds);
+  const tryPush = (key, ids) => {
+    if (allowed && !allowed.includes(key)) return;
+    pushLevel(levels, key, ids);
+  };
+  tryPush('customer',  accessScope.customerIds);
+  tryPush('region',    accessScope.regionIds);
+  tryPush('warehouse', accessScope.warehouseIds);
+  tryPush('zone',      accessScope.zoneIds);
   return levels;
 }
 
@@ -168,6 +200,9 @@ function render() {
       <button type="button" class="topbar-util topbar-util-icon" data-action="toggle-theme" title="Theme (single in MVP)">
         <span class="material-symbols-outlined">dark_mode</span>
       </button>
+      <button type="button" class="topbar-util topbar-util-icon" data-action="sign-out" title="Sign out" aria-label="Sign out">
+        <span class="material-symbols-outlined">logout</span>
+      </button>
     </div>
   `;
 
@@ -202,6 +237,12 @@ function render() {
     if (action === 'toggle-theme') {
       // 단일 테마(DHL)라 placeholder. Post-MVP에서 활성.
       console.log('[TopBar] theme toggle — single theme in MVP');
+      return;
+    }
+    if (action === 'sign-out') {
+      authStore.logout();
+      window.location.hash = '#/login';
+      return;
     }
   };
   topbar.addEventListener('click', clickHandler);
@@ -226,6 +267,9 @@ export function mountTopBar() {
   if (docClickHandler) document.removeEventListener('click', docClickHandler);
   docClickHandler = onDocClick;
   document.addEventListener('click', docClickHandler);
+
+  // 라우트 변경 시 scopeLevels 분기 갱신
+  window.addEventListener('hashchange', render);
 }
 
 export function unmountTopBar() {
@@ -235,4 +279,5 @@ export function unmountTopBar() {
   unsubApp = null;
   if (docClickHandler) document.removeEventListener('click', docClickHandler);
   docClickHandler = null;
+  window.removeEventListener('hashchange', render);
 }

@@ -1,24 +1,25 @@
-# User Management 도메인 — Backend API 요청서 (통합)
+# User Management 도메인 — Backend API 합의서 (통합)
 
-> **작성**: Frontend (BK)
-> **요청일**: 2026-05-12 — 통합 정리
+> **작성**: Frontend (BK) / Backend 합의 결과 정리
+> **합의일**: 2026-05-14 (모든 backend 신설 완료)
 > **Swagger**: https://k14s302.p.ssafy.io/api/v1/docs
+> **상태**: 4 신설 / 3 통합 (선행 분리 요청서 흡수) / Frontend 자체 처리 9 / Frontend 측 정책 결정 1 (→ [pending §2.38](../../../pending_design_decisions.md))
 > **커버 페이지**: 00-2 Password Reset Request / 09 Account Profile / 10 User Management (10-1 List / 10-2 Invite Modal / 10-3 Detail / 10-4 Permission Assignment)
 > **참고 문서**:
-> - [page_layout_outline.md §5, §15](../../page_layout_outline.md)
-> - [page_data_requirements.md §10](../../page_data_requirements.md)
-> - [pending_design_decisions.md](../../pending_design_decisions.md) Track1 note - User Management create account scope
-> - [backend_account_request.md](backend_account_request.md) (display_name 정책 / `/auth/me`)
-> - [backend/app/api/v1/admin.py](../../../../backend/app/api/v1/admin.py), [auth.py](../../../../backend/app/api/v1/auth.py)
+> - [page_layout_outline.md §5, §15](../../../page_layout_outline.md)
+> - [page_data_requirements.md §10](../../../page_data_requirements.md)
+> - [pending_design_decisions.md §2.38](../../../pending_design_decisions.md) — Reset 큐 처리 흐름 (frontend 측 결정 대기)
+> - [backend_account_agreements.md](backend_account_agreements.md) — `display_name` 정책 / `/auth/me` 정합
+> - [backend/app/api/v1/admin.py](../../../../../backend/app/api/v1/admin.py), [auth.py](../../../../../backend/app/api/v1/auth.py)
 >
-> **통합 대상 (선행 문서 — deprecation 예정)**:
-> - [backend_users_request.md](backend_users_request.md) — 10 기본 (2026-05-11 작성)
-> - [backend_user_permissions_request.md](backend_user_permissions_request.md) — 10 권한 (2026-05-12 작성)
-> - [backend_password_reset_request.md](backend_password_reset_request.md) — 비밀번호 흐름 (2026-05-12 작성)
+> **선행 분리 요청서 (흡수 완료, 삭제됨)**:
+> - `backend_users_request.md` — 10 기본 (2026-05-11)
+> - `backend_user_permissions_request.md` — 10 권한 (2026-05-12)
+> - `backend_password_reset_request.md` — 비밀번호 흐름 (2026-05-12)
 
-본 문서는 User Management 도메인에 필요한 backend API 정합을 한 곳에 통합 정리. 기존 분산 3 파일은 deprecation 예정이며, 본 문서가 단일 진실 소스.
+본 문서는 User Management 도메인의 backend API 합의 결과 단일 정착본. 모든 backend 측 신설·변경이 완료되어 `agreements/` 폴더로 이동 (2026-05-14, api_connection_plan §7.2 정합).
 
-> 🔵 **11 Company Management는 Post-MVP 이연** ([`pending §2.29`](../../pending_design_decisions.md)). 본 요청서는 다루지 않음.
+> 🔵 **11 Company Management는 Post-MVP 이연** ([`pending §2.29`](../../../pending_design_decisions.md)). 본 합의서는 다루지 않음.
 
 ---
 
@@ -302,18 +303,147 @@ Create Account / Edit Zone Access UI는 Company > Warehouse > Zone 계층 선택
 
 ---
 
-## 5. 합의 결과 (backend 회신 후 갱신)
+## 5. 합의 결과 (Backend 적용 완료, 2026-05-14)
+
+> 4 신설 / 1 정책 대안 채택. Frontend 측 워크플로우 결정만 `pending §2.38`에 분리 (10 User Management 구현 진입 시 트리거).
+
+### 5.1 핵심 endpoint 적용 상태
 
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.1 `POST /admin/users/{id}/reset-password` 신설 | — | ⏳ |
-| 3.2 `POST /auth/password-reset-requests` 확인/신설 | — | ⏳ |
-| 3.3 `display_name` 정책 — account_request §3.4에서 결정 | — | ⏳ (account에서 처리) |
-| 3.4 흐름 A UI 흡수 (Post-MVP, §3.2 흐름 A 진입 시 함께) | — | ⏳ Post-MVP 대기 |
+| 3.1 `POST /admin/users/{id}/reset-password` 신설 | — | ✅ 적용 ([admin.py:55-65](../../../../../backend/app/api/v1/admin.py#L55) + [admin_service.py:67-78](../../../../../backend/app/services/admin_service.py#L67)). 요청 schema 정합 (`{ user_id, username, temporary_password }`). `is_first_login=True`도 설정됨 |
+| 3.2 `POST /auth/password-reset-requests` 확인/신설 | — | ✅ 적용 ([auth.py:79-87](../../../../../backend/app/api/v1/auth.py#L79) + `auth_service.create_password_reset_request`). 요청 schema 정합 (`{ username_or_email }` → `{ request_id, submitted_at }`). **MVP 진입 — Post-MVP 이연 결정 폐기** (backend가 MVP 단계에서 적용 완료) |
+| 3.3 `display_name` 정책 — account_request §3.4에서 결정 | — | ✅ 적용 ([admin_repo.py:25](../../../../../backend/app/repositories/admin_repo.py#L25) `find_users`에 `display_name` 포함). account agreement §3.4 옵션 A (`users.display_name` 컬럼 추가) 정합 |
+| 3.4 흐름 A UI 흡수 (Post-MVP, §3.2 흐름 A 진입 시 함께) | — | 🟡 **부분 적용 — 정책 차이 발생** (§5.2 참조) |
+
+### 5.2 §3.4 흐름 A — Backend는 명시 마킹 방식으로 신설
+
+**Frontend 원안 (요청서 §3.4)**: 운영자가 §3.1 reset-password 호출하면 `password_reset_requests.status = 'resolved'` **자동 마킹** + `GET /admin/users`에 `has_pending_reset_request: boolean` 추가 + `GET /admin/users/{id}`에 pending 메타.
+
+**Backend 실제 적용**: 자동 마킹 대신 **별도 큐 endpoint를 두고 명시 마킹** — 운영자가 큐를 보고 처리한 뒤 직접 마킹 호출.
+
+#### 신설된 큐 endpoint
+
+| Endpoint | Method | 용도 | 위치 |
+|---|---|---|---|
+| `/admin/users/password-reset-requests` | GET | 큐 list 조회 (status='pending' default, page/limit pagination) | [admin.py:153-162](../../../../../backend/app/api/v1/admin.py#L153) |
+| `/admin/users/password-reset-requests/{request_id}` | PATCH | status='completed' 마킹 + `completed_at` / `completed_by` 기록 | [admin.py:165-181](../../../../../backend/app/api/v1/admin.py#L165). 409 already_completed 가드 포함 |
+
+#### 두 방식 비교
+
+| 차원 | Frontend 원안 (자동 마킹 + user list 배지) | Backend 적용 (명시 마킹 + 별도 큐 endpoint) |
+|---|---|---|
+| 마킹 책임 | reset-password endpoint 내부에서 묵시적 처리 | 운영자가 PATCH 호출 (또는 frontend가 reset 직후 chain 호출) |
+| 동시 reset 처리 | 한 사용자에게 여러 pending request 있을 시 모호 | 큐 항목 단위로 명시 처리 — 다중 요청 시 어떤 것을 닫는지 명확 |
+| 운영자 시야 | 10-1 user list에서 배지로 확인 | 별도 큐 화면 또는 user detail 진입 시 호출 |
+| Transaction 정합성 | reset-password 안에서 두 테이블 update — 한쪽 실패 시 롤백 부담 | 두 endpoint 분리 — 각자 단순 |
+| 409 already_completed 가드 | 자동이라 충돌 케이스 처리 모호 | 명시 가드 ([admin.py:179](../../../../../backend/app/api/v1/admin.py#L179)) |
+
+→ Backend 방식이 트랜잭션·정합성 측면에서 더 깔끔. **Frontend 정책을 Backend 방식에 맞춰 정정** (§5.3).
+
+### 5.3 Frontend 워크플로우 정책 변경 (§3.4 정정)
+
+**채택할 흐름** (Backend 적용 정합):
+
+1. **00-2 Password Reset Modal**: 사용자가 username/email 입력 → `POST /auth/password-reset-requests` (§3.2) → 큐에 등록 (status='pending')
+2. **10 User Management (또는 별도 큐 화면)**: 운영자가 `GET /admin/users/password-reset-requests?status=pending`으로 큐 조회 → 처리할 사용자 식별
+3. **10-3 User Detail**: 운영자가 `POST /admin/users/{user_id}/reset-password` (§3.1) → 임시 비번 응답
+4. **마킹 처리**: 운영자가 임시 비번 전달 완료 확인 후 `PATCH /admin/users/password-reset-requests/{request_id}` 호출 → status='completed'
+
+#### Frontend 작업 결정 사항 — `pending §2.38`로 분리
+
+10 User Management 구현 진입 시 다음 두 결정 필요. 자세한 옵션 비교는 [pending §2.38](../../../pending_design_decisions.md):
+
+- **2.38.1** 큐 노출 위치: 별도 큐 화면 / User Detail 통합 / 둘 다
+- **2.38.2** 자동 chain 마킹 vs 운영자 수동 마킹
+
+선택 사항 (참고):
+- user list 배지: Backend가 `has_pending_reset_request` 컬럼을 추가하지 않았으므로 frontend가 큐 list 응답을 보조적으로 결합해서 user row에 배지 표시 가능 (옵션).
+
+### 5.4 정합성·진척 요약
+
+| 우선순위 | 항목 | 상태 |
+|---|---|---|
+| 🔴 즉시 | §3.1 reset-password | ✅ 완료 |
+| 🔴 즉시 | §3.2 password-reset-requests | ✅ 완료 (Post-MVP 이연 결정 폐기, MVP 진입) |
+| 🟡 1차 | §3.3 display_name | ✅ 완료 (account 합의 정합) |
+| 🟡 1차 | §3.4 흐름 A | ✅ backend 적용 완료 — frontend 정책은 [pending §2.38](../../../pending_design_decisions.md)로 분리 |
+
+모든 backend 측 작업 완료. 남은 작업은 **frontend 측 워크플로우 정책 결정 (pending §2.38) + UI 구현**.
 
 ---
 
-## 6. 우선순위
+## 6. 핵심 응답 schema (Frontend 참고 — 현재 적용본)
+
+### `POST /admin/users/{user_id}/reset-password`
+
+```json
+{
+  "success": true,
+  "data": {
+    "user_id":            "user-001",
+    "username":           "hana.lee",
+    "temporary_password": "x7B!q9Pa"
+  },
+  "message": null
+}
+```
+
+### `POST /auth/password-reset-requests`
+
+Request: `{ "username_or_email": "hana.lee" }`
+
+Response: `{ "success": true, "data": { ... }, "message": null }` (security rule: 계정 존재 여부 노출 X)
+
+### `GET /admin/users/password-reset-requests?status=pending&page=1&limit=20`
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "request_id":  "reset-001",
+        "user_id":     "user-001",
+        "username":    "hana.lee",
+        "display_name": "이하나",
+        "email":       "hana@example.com",
+        "status":      "pending",
+        "requested_at": "2026-05-14T09:00:00Z",
+        "completed_at": null
+      }
+    ],
+    "total_count": 1
+  }
+}
+```
+
+### `PATCH /admin/users/password-reset-requests/{request_id}`
+
+Response: `{ "request_id", "status": "completed", "completed_at": "2026-05-14T10:00:00Z" }`
+
+에러 케이스: 404 not_found / 409 already_completed
+
+### `GET /admin/users` row schema (display_name 포함)
+
+```json
+{
+  "user_id":      "user-001",
+  "username":     "hana.lee",
+  "display_name": "이하나",
+  "email":        "hana@example.com",
+  "role":         "field_manager",
+  "is_active":    true,
+  "last_login_at": "2026-05-14T08:30:00Z",
+  "created_at":   "2026-05-01T00:00:00Z"
+}
+```
+
+---
+
+## 7. 우선순위 (히스토리)
+
+> Backend 적용 완료 후 본 표는 히스토리 참고용. 현재 진척 상태는 §5 참조.
 
 | 우선순위 | 항목 | 차단 영향 |
 |---|---|---|
@@ -322,11 +452,9 @@ Create Account / Edit Zone Access UI는 Company > Warehouse > Zone 계층 선택
 | 🔵 Post-MVP | §3.2 `password-reset-requests` — 자동화 정책 미정 / Track2 흐름 | 00-2 self-service reset 흐름 (MVP는 frontend mock 또는 운영자 reset 흐름 권장) |
 | 🔵 Post-MVP | §3.4 흐름 A UI 흡수 (§3.2 흐름 A 후속) | Post-MVP 흐름 A 진입 시 backend 추가 요청 3건 발송 + UI 작업 |
 
-🔴 §3.1만 합의되어도 10 User Management mock + 컴포넌트 작업 + 운영자 reset 흐름 진행 가능.
-
 ---
 
-## 7. 변경 이력
+## 8. 변경 이력
 
 | 일자 | 내용 | 작성자 |
 |---|---|---|
@@ -335,3 +463,5 @@ Create Account / Edit Zone Access UI는 Company > Warehouse > Zone 계층 선택
 | 2026-05-12 | `backend_password_reset_request.md` 작성 — 3 흐름 분리 (self / reset request / admin reset) | Frontend (BK) |
 | **2026-05-12** | **통합 문서 작성** — 3 파일을 본 문서로 흡수. 기존 3 파일은 deprecation 헤더 추가 예정. backend 회신 받기 전에 backend 담당자에게 본 문서 단일 검토 요청 | Frontend (BK) |
 | 2026-05-12 | §3.4 흐름 A UI 흡수 (Post-MVP) 추가 — 기존 `_memo_pending_backend_reply.md` 임시 메모 흡수. 진행 트리거 / 시점 관리 표 명시 | Frontend (BK) |
+| 2026-05-14 | Backend 회신 + 구현 감사 — §3.1·§3.2·§3.3 적용 / §3.4는 backend가 명시 마킹 + 별도 큐 endpoint로 신설 (자동 마킹 안 아닌 더 깔끔한 패턴). §5 Backend 적용 상태 + §5.2 정책 차이 비교 + §5.3 Frontend 워크플로우 정정 + §6 핵심 응답 schema 추가 | Frontend (BK) |
+| 2026-05-14 | 모든 backend 측 작업 완료 — `agreements/backend_user_management_agreements.md`로 이동 (api_connection_plan §7.2 정합). Frontend 측 워크플로우 결정은 [pending §2.38](../../../pending_design_decisions.md)로 분리 | Frontend (BK) |

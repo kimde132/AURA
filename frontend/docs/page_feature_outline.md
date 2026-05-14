@@ -505,3 +505,16 @@ Super Admin
 | Operational Stats | 사용하지 않음 | 입출고/부족/Zone별 운영 흐름, 보충/발주 판단 근거 | 사용하지 않음 |
 | Alerts | 본인 Scope의 조치 필요 알림 | 현장 알림 전체와 담당자 조치 상태 감독 | 장애/로그/모델 실패 알림은 AI Console에서 |
 | AI Console | 사용하지 않음 | 운영 영향이 있는 시스템 알림은 Alerts로 요약 | 원본 로그, 장비 telemetry, 모델 실패 분석 |
+
+## 18. 2026-05-13 Operational Stats MVP feature decision
+
+- Operational Stats is an operations analytics page, not an OCR quality page.
+- Scope is controlled by the global TopBar. The page only adds Period and a compact local dropdown.
+- The local dropdown replaces the previous Filter icon/button and starts with simple zone options such as `All Zones`.
+- MVP panels are: Operational Signals, action/KPI rail, KPI Trend, SKU Consumption, Zone Activity, and Recent Operational Events.
+- Operational Signals combines Top Picked SKUs and FEFO Watch. FEFO Watch shows Compliance Rate, Violations, and Latest Issue, not expiry countdown rows.
+- Top Picked SKUs is based on picking-event aggregation, so do not label it as outbound shipment/order analytics.
+- Zone Activity uses existing access count, confirmed count or derived confirmation rate, and average dwell time only. Do not add status labels until backend provides thresholds.
+- `Refill Requests` opens the field refill request list entry.
+- `Create Purchase Order` opens an integration-not-ready placeholder modal only.
+- OCR accuracy, AI report generation, active external purchase-order submission, and per-card filters are excluded from MVP.

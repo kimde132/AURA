@@ -20,6 +20,7 @@ import { toCamel } from '../core/normalize.js';
 import {
   mockInventoryStock,
   mockInventoryStockDetail,
+  mockCreateRefillRequest,
 } from '../mocks/inventoryMock.js';
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
@@ -50,4 +51,14 @@ export function fetchInventoryStockDetail(skuId) {
     return fromMock(mockInventoryStockDetail(skuId));
   }
   return http.get(`/inventory/stock/${encodeURIComponent(skuId)}`);
+}
+
+// ─── POST /refill-requests ──────────────────────────────
+//   backend §3.4 후순위 — mock으로 시작. 실 API endpoint는 회신 후 확정.
+//   payload: { items: [{ sku_id, requested_qty }], reason?: string }
+export function createRefillRequest(payload) {
+  if (USE_MOCK) {
+    return fromMock(mockCreateRefillRequest(payload));
+  }
+  return http.post('/refill-requests', payload);
 }

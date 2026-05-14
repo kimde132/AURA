@@ -154,10 +154,10 @@ mocks/inventoryMock.js           mocks/inventoryMock.js
 | 07 | Operational Stats | `operationalStats/` | `OperationalStatsPage.js` | ops_manager |
 | 08 | AI Monitoring Console (Grafana 진입점) | `aiMonitoring/` | `AiMonitoringEntry.js` | ai_monitor |
 | 09 | Account Profile | `account/` | `AccountProfilePage.js` | 4 role 공통 (`*`) |
-| 10-1 | User List | `users/` | `UserListPage.js` | ops_manager, super_admin |
-| 10-2 | Invite User | `users/` | `InviteUserPage.js` | ops_manager, super_admin |
-| 10-3 | User Detail | `users/` | `UserDetailPage.js` | ops_manager, super_admin |
-| 10-4 | Permission Assignment | `users/` | `PermissionAssignmentPage.js` | ops_manager, super_admin |
+| 10-1 | User List | `users/` | `UserListPage.js` (+ row select 우측 panel) | ops_manager, super_admin |
+| 10-2 | Invite User | `users/` | `AddUserModal.js` (modal-only — 별도 라우트 없음) | ops_manager, super_admin |
+| 10-3 | User Detail | `users/` | UserListPage 우측 panel (panel-only — 별도 라우트 없음) | ops_manager, super_admin |
+| 10-4 | Permission Assignment | `users/` | `EditZoneAccessModal.js` (modal-only — 별도 라우트 없음) | ops_manager, super_admin |
 | 11-1 | Company List | `companies/` | `CompanyListPage.js` | super_admin |
 | 11-2 | Company Scope Management | `companies/` | `CompanyScopePage.js` | super_admin |
 | 11-3 | Operator Assignment | `companies/` | `OperatorAssignmentPage.js` | super_admin |
@@ -318,10 +318,12 @@ frontend/src/
 │   ├── account/                  # 09 Account Profile (4 role 공통)
 │   │   └── AccountProfilePage.js
 │   ├── users/                    # 10 User Management (ops + super)
-│   │   ├── UserListPage.js
-│   │   ├── InviteUserPage.js
-│   │   ├── UserDetailPage.js
-│   │   └── PermissionAssignmentPage.js
+│   │   ├── UserListPage.js          # 10-1 + 10-3 우측 panel
+│   │   ├── AddUserModal.js          # 10-2 Invite User (modal-only)
+│   │   ├── EditZoneAccessModal.js   # 10-4 Permission Assignment (modal-only)
+│   │   ├── EditUserModal.js
+│   │   ├── TempPasswordModal.js
+│   │   └── DisableConfirmModal.js
 │   └── companies/                # 11 Company Management (super 전용)
 │       ├── CompanyListPage.js
 │       ├── CompanyScopePage.js
@@ -673,14 +675,11 @@ export const routes = {
   // 10 User Management — ops_manager + super_admin
   '/users':                      { component: () => import('../components/users/UserListPage.js'),
                                    requiresAuth: true,  requiresRoles: [ROLE.OPS_MANAGER, ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app' },
-  '/users/invite':               { component: () => import('../components/users/InviteUserPage.js'),
-                                   requiresAuth: true,  requiresRoles: [ROLE.OPS_MANAGER, ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app' },
-  '/users/detail':               { component: () => import('../components/users/UserDetailPage.js'),
-                                   requiresAuth: true,  requiresRoles: [ROLE.OPS_MANAGER, ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app' },
-                                   // 사용 형태: #/users/detail?id=user-001
-  '/users/permissions':          { component: () => import('../components/users/PermissionAssignmentPage.js'),
-                                   requiresAuth: true,  requiresRoles: [ROLE.OPS_MANAGER, ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app' },
-                                   // 사용 형태: #/users/permissions?id=user-001
+  // 10-2 Invite User · 10-3 User Detail · 10-4 Permission Assignment 모두 UserListPage 안에서
+  //   modal + 우측 panel로 처리합니다. 별도 라우트 없음 (2026-05-13 결정).
+  //     · 10-2: AddUserModal
+  //     · 10-3: UserListPage 우측 panel
+  //     · 10-4: EditZoneAccessModal (zone-only; warehouse-level / ai_monitor toggle은 backend 합의 후 modal 안에서 확장)
 
   // 11 Company Management — super_admin 전용
   '/companies':                  { component: () => import('../components/companies/CompanyListPage.js'),

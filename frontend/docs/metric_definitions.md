@@ -465,3 +465,20 @@ UI 표시:
 - 01 Dashboard `top_attention_list` row (선택)
 
 → Backend 응답 변경 없음. 모든 SKU 응답에 `current_qty`가 포함되므로 frontend 단독 derive 가능.
+
+## 12. SKU List Capacity Rate Display Policy
+
+`Capacity Rate` is retained on the SKU List as a stock sufficiency metric. It answers whether the current SKU-level inventory is enough compared with `Standard Qty`.
+
+```text
+capacityRate = currentQty / standardQty
+```
+
+Display policy:
+
+- SKU List is SKU-level aggregated inventory. It is not a Batch/Lot or expiry-risk list.
+- `Capacity Rate` is independent from expiry/FEFO risk. Expiry and Batch/Lot decisions belong to SKU Detail Validity Summary and Validity Tracking.
+- In SKU List, the `Status` pill is the primary severity signal.
+- The Capacity Rate bar is a secondary visual aid for percentage length only.
+- Use quiet neutral/gray or very low-saturation bars in SKU List so the bar does not compete with the Status pill.
+- Keep the percentage value visible as text. The bar must not be the only representation of the metric.

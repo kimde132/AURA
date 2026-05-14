@@ -287,12 +287,51 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - `page_layout_outline §16` 11 섹션 → Post-MVP 라벨 + 보존 (향후 설계 참고용)
 - `page_layout_outline §3` 슈퍼 어드민 사이드바 → Company Management 제거
 - `api_connection_plan §7` 매트릭스 → 11 행 🔵
-- 추후 `backend_user_management_request.md` (통합 요청서)에선 11 제외하고 10 User Management만 다룸
+- `backend_user_management_agreements.md` (통합 합의서)에선 11 제외하고 10 User Management만 다룸
 
 **Post-MVP 진입 트리거**:
 - multi-tenant 필요 (예: DHL이 여러 회사 동시 운영)
 - Site 추가 등록 흐름 필요
 - 운영자가 admin tool로 zone/section 직접 등록하는 흐름 필요 (현재는 backend seed 데이터)
+
+### 2.38 10 User Management — Password Reset 큐 처리 흐름 (2026-05-14)
+
+**트리거**: 10-3 User Detail 또는 별도 큐 화면 구현 진입 시 본 항목 결정 필요.
+
+Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다르게 **명시 마킹 + 별도 큐 endpoint**로 신설:
+- `GET  /admin/users/password-reset-requests?status=pending&page&limit` — 큐 list
+- `PATCH /admin/users/password-reset-requests/{request_id}` — status='completed' 마킹 + `completed_at` / `completed_by` 기록 + 409 already_completed 가드
+
+이 변경에 따라 frontend 측 두 가지 결정 필요:
+
+#### 2.38.1 큐 노출 위치
+
+| 옵션 | 장점 | 단점 |
+|---|---|---|
+| **A**: 별도 큐 화면 신설 (예: `/users/reset-requests`) | 큐 list 전용 화면 — pending count chip, 정렬 / 필터 자유. 다중 reset request 가시성 ↑ | 화면 1개 추가 (layout outline §15에 미정의) / sidebar 메뉴 한 줄 추가 |
+| **B**: 10-3 User Detail 우측 패널에 "Pending Reset Request" 배지 + 액션 통합 | 동선 단축 — 사용자 단위로 처리 직관적 / 화면 신설 X | 큐 전체 가시성 ↓ — 사용자가 큐 list 화면 없이 검색 / 직접 진입으로만 처리. 다중 reset 한꺼번에 보기 불편 |
+| **C**: 둘 다 — 별도 큐 화면 + User Detail 배지 | 큐 list로 진입 / detail에서 즉시 처리 모두 가능 | UI 일관성 부담 / 동일 데이터 두 군데 노출 (stale 위험) |
+
+#### 2.38.2 자동 chain 마킹 vs 운영자 수동 마킹
+
+운영자가 `POST /admin/users/{user_id}/reset-password` 호출 후 큐 항목(`request_id`)을 어떻게 마킹할지:
+
+| 옵션 | 장점 | 단점 |
+|---|---|---|
+| **A**: Frontend가 reset-password 직후 자동으로 `PATCH .../password-reset-requests/{request_id}` chain 호출 | 운영자 추가 클릭 0 / UX 자연스러움 | 두 호출 분리라 두 번째 실패 시 reconcile 정책 필요 (재시도 / 사용자 알림) |
+| **B**: 운영자가 임시 비번 전달 완료 후 별도 "Mark as Completed" 액션 클릭 | 운영자 의도 명확 (실제 전달 완료 후 마킹) / 재시도 케이스에서 안전 | 운영자 클릭 2회 / 마킹 깜빡 위험 (큐가 'pending'에 쌓임) |
+| **C**: A를 기본 + B를 안전망 (자동 chain 실패 시 운영자가 수동 마킹 가능하도록 큐에 액션 노출) | UX + 안전망 양립 | 구현 부담 약간 ↑ |
+
+#### 영향 범위
+
+- 10-1 User List 또는 10-3 User Detail UI
+- 별도 큐 화면 신설 시 `routes.js` / `menu.js` 추가
+- `api/usersApi.js`에 `fetchPasswordResetRequests` / `completePasswordResetRequest` 추가
+- 큐 list가 user list와 분리되므로 store 분리 검토 (`usersStore` vs `resetRequestsStore`)
+
+#### 관련 문서
+
+- [backend_user_management_agreements.md §5.2 / §5.3](architecture/api_feedback/agreements/backend_user_management_agreements.md) — Backend 적용 패턴 + 정책 차이 비교
 
 ### 2.28 Password Reset Request 정책 — 임시 비밀번호 발급 / 전달 흐름 (Post-MVP)
 
@@ -541,8 +580,13 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 
 - [x] SKU List 필터: MVP toolbar = `searchQuery` + `stockStatus` dropdown. Zone/Section은 TopBar Scope·Location 컬럼으로 확인. SKU List 내부 Zone 필터 / `section` / `category`는 MVP 제외
 - [x] Validity List 필터: D-7, D-30, expired, zone, SKU. Section은 row 상세에서 확인
-- [x] Alert List 필터: type, alertStatus, priority, location, createdAt
-- [x] 정렬 기준: SKU List 기본 = `capacityRate asc` (out_of_stock → critical → warning → watch → normal). Alert List = `priority` + createdAt 우선
+- [x] Alert List 필터: **type(4종 카테고리)**, **status**, **severity**, search (title/message). `priority` 컬럼은 ADR-019에서 제거되어 `severity` 단일 사용. location은 list에서 제거하고 detail modal로 이동 (2026-05-13 결정)
+- [x] 정렬 기준: SKU List 기본 = `capacityRate asc` (out_of_stock → critical → warning → watch → normal). **Alert List 기본 = `created_at desc`**, 보조 sort_by 옵션 = `severity`, `status` (ADR-019 정합, 2026-05-13 결정)
+- [x] Alert List Type 컬럼: 4종 상위 카테고리만 노출 (`Stock Shortage` / `Validity Risk` / `Device Issue` / `Abnormal Access`). raw backend `alert_type` enum 매핑 단일 진실 = `frontend/src/components/alerts/alertConstants.js` (`ALERT_TYPE_CATEGORY`). raw enum은 detail modal 안에서만 노출
+- [x] Alert List 컬럼 5개: `Type` / `Description (title bold + message 1줄 line-clamp)` / `Status` / `Severity` / `Created (상대 시간)`. Location · Slot · Batch · 수량 등 target dict 전체는 detail modal로 이동 (2026-05-13 결정)
+- [x] Alert List row interaction: row click → AlertDetailModal open. inline 액션 / dropdown / checkbox 없음 (§3.7 정합). status 전이는 modal footer 버튼으로만 수행
+- [x] Alert List Cancelled row 표기: 취소선 + opacity 0.55 dim (Completed는 평범 표기)
+- [x] Alert List Summary chip 카운트: `pending_count / in_process_count / critical_count` 모두 **site-wide** 기준 (filter/pagination과 무관). mock도 동일 정책으로 갱신 (`alertsMock.js`)
 - [x] SKU List 컬럼 1차: `checkbox`, `SKU ID`, `Product Name`, `Qty`, `Capacity Rate`, `Location`, `Status`. `Last Updated`·row `Actions`는 Detail에서 확인
 - [x] SKU List row interaction: 전체 row click 미사용 (오클릭 회피). `SKU ID` / `Product Name`만 상세 링크, checkbox는 선택 전용
 - [x] SKU List 최근 변화 판단: 목록에서 `Last Updated` 제거. SKU Detail의 `Stock Trend` + `Recent Stock Events`로 확인
@@ -880,7 +924,7 @@ Clarification:
   1. `PATCH /auth/password` = logged-in user's own password change; requires current password and belongs to Account/Profile.
   2. `Request password reset` on Login = unauthenticated reset request flow; use existing auth endpoint if confirmed, otherwise Track2 should confirm/add `POST /auth/password-reset-requests`.
   3. Admin reset/reissue temporary password is separate from self password change; do not fake it with `PATCH /auth/password`.
-- [x] Password reset API feedback is tracked as `frontend/docs/architecture/api_feedback/requests/backend_user_management_request.md §3.3` (consolidated into User Management 통합 요청서).
+- [x] Password reset API feedback is tracked as `frontend/docs/architecture/api_feedback/agreements/backend_user_management_agreements.md §5` (통합 합의서로 이동, 2026-05-14).
 - [x] User Management MVP does not show password reset requested time. If reset requests are shown later, show only a simple pending indicator/action.
 - [x] User Management TopBar scope is company-level only, e.g. `DHL`. Do not show `DHL > Singapore > Warehouse 1 > Zone A` on this page because user administration is company/account scoped.
 - [x] Scope picker is company-oriented in UI (`Company > Warehouse > Zone`), but current MVP has a fixed company/site context. Frontend expands warehouse/all selections into final `zone_ids[]` for backend `zone_permissions`.
@@ -892,3 +936,25 @@ Clarification:
 - [x] User Management sub-pages: 10-1 User List, 10-2 Create Account, 10-3 User Detail, 10-4 Edit Permissions.
 - [ ] Generate/review `10-1 User List` with the `Create Account` modal open in Stitch so account creation can be visually validated before implementation.
 - [ ] 11 Company Management can be brought back from Post-MVP only for company/site/warehouse/zone/section CRUD or scope master data APIs.
+
+# Wireframe acceptance note - 02 Inventory SKU Detail / Request Refill
+
+- [x] `02-2_sku_detail.png` can be accepted as the SKU Detail wireframe baseline. The layout includes the required header, summary metrics, stock trend, SKU information, validity summary, request refill action, and recent stock events.
+- [x] `02-2_sku_detail.png` uses a line chart for Stock Trend, which matches the implementation direction. The visual may keep the current wireframe styling, but implementation should use the documented `Standard Qty` threshold line.
+- [ ] Implementation copy normalization for 02-2: use `Back to SKU List`, `Standard Threshold (150)`, and `Standard: 150 units` / lowercase unit formatting, even if the saved wireframe image still contains uppercase labels.
+- [ ] 02-2 wireframe may still contain `Target` wording, but actual implementation should normalize it to `Standard`. Use `Standard Qty`, `Standard Threshold`, and `Standard: 150 units`; do not introduce a separate `Target Qty` concept.
+- [x] `02-3_refill_request_modal.png` can be accepted as the Request Refill modal baseline. It supports SKU List multi-select and SKU Detail single-SKU entry with editable suggested quantities, reason/note input, cancel, and submit actions.
+- [ ] 02-3 implementation copy should also use the `Standard Qty` concept. The suggested request quantity is calculated as `max(Standard Qty - Current Qty, 0)`. Avoid `Target Qty` wording in the modal description, table, and helper text.
+- [ ] 02-3 visual refinement: the modal overlay background in the Stitch output is too dim/blurred. Implementation should use a restrained inactive-page overlay, not a heavy gray wash. Recommended baseline: black overlay around 35-45% opacity, subtle blur at most 2-4px, with the underlying page still recognizable.
+- [x] Request Refill submission success remains a confirmation dialog/overlay, not a toast-only result.
+
+# Wireframe acceptance note - 02-1 SKU List
+
+- [x] `02-1_sku_list.png` is accepted as the SKU-level aggregated inventory list baseline.
+- [x] SKU List rows are SKU-level summaries, not Batch/Lot rows. Batch/Lot and expiry information belong to SKU Detail Validity Summary and 04 Validity Tracking.
+- [x] Columns: checkbox, SKU ID, Product Name, Current Qty, Capacity Rate, Location, Status.
+- [x] `Capacity Rate` remains visible because it is a stock sufficiency metric: `currentQty / Standard Qty`.
+- [x] In SKU List, the Status pill is the primary severity indicator. The Capacity Rate bar is a secondary visual aid for percentage length only.
+- [x] Capacity Rate bars should be quiet and low-saturation. Prefer neutral/gray bars or very muted fills so they do not compete with Status pill colors.
+- [x] `Request Refill` is disabled until at least one refill-eligible SKU row is selected.
+- [x] `02-3_refill_request_modal.png` is one shared modal state. It handles both SKU List multi-select and SKU Detail single-SKU entry by changing the row count, not by introducing a separate modal design.
