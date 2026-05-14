@@ -582,21 +582,21 @@ JPEG 파일 바이너리 반환
 
 # 8. Section 설정 기능
 
+> ~~**[DEPRECATED]** Section 드래그 UI 및 image_roi 저장 기능 MVP 범위 제외 확정~~
+
 section 설정 UI와 section 좌표 저장 기능은 **SSAFY 측 구현 대상**입니다.
 
 기업 측 분석 서버는 전달받은 `section_id`와 이미지를 기준으로 분석합니다.
 
 ## 8-1. section 등록 권장 흐름
 
-```
 1. 장비를 원하는 선반 위치로 이동
 2. shot-image 호출
 3. 현재 카메라 이미지를 프론트 화면에 표시
-4. 사용자가 section 영역을 드래그
+4. ~~사용자가 section 영역을 드래그~~
 5. get-position 호출
 6. 현재 장비 x/y/z 좌표 획득
-7. section_id, section_name, image_roi, x/y/z 좌표 저장
-```
+7. section_id, section_name, ~~image_roi,~~ x/y/z 좌표 저장
 
 ## 8-2. section 저장 데이터 예시
 
@@ -608,12 +608,13 @@ section 설정 UI와 section 좌표 저장 기능은 **SSAFY 측 구현 대상**
   "x_mm":120,
   "y_mm":40,
   "z_mm":10,
-  "image_roi": {
-    "x1":120,
-    "y1":80,
-    "x2":980,
-    "y2":720
-  },
+  // [DEPRECATED] image_roi 필드 제거됨
+  // "image_roi": {
+  //   "x1":120,
+  //   "y1":80,
+  //   "x2":980,
+  //   "y2":720
+  // },
   "camera_id":"CAM_01",
   "description":"왼쪽 하단 시작 section"
 }
@@ -678,6 +679,28 @@ POST /analyze/retry
 - retry_count
 - image
 ```
+
+## 10-3-1. SSS 실제 엔드포인트 (확정)
+
+```
+Base URL: http://paymentinapp.iptime.org:9000
+인증: 없음
+
+POST /analyze/overview (multipart/form-data)
+  필수: scan_id(int), section_id(str), image(binary)
+  선택: frame_id, x_mm, y_mm, z_mm, camera_id, calibration_id
+  제외: section_x/y_start/end_ratio (MVP 미사용)
+
+POST /analyze/retry (multipart/form-data)
+  필수: scan_id(int), section_id(str), image(binary)
+  선택: target_item_id(int), retry_count(int),
+        x_mm, y_mm, z_mm,
+        overview_x_mm, overview_y_mm, overview_z_mm,
+        camera_id, calibration_id
+  주의: target_slot_id 사용 안 함, target_item_id만 사용
+```
+
+---
 
 ## 10-4. retry / close-up 분석 시 함께 전달하면 좋은 정보
 
@@ -931,10 +954,10 @@ section 설정값을 저장합니다.
 | `x_mm` | section 시작 X 좌표 |
 | `y_mm` | section 시작 Y 좌표 |
 | `z_mm` | section 시작 Z 좌표 |
-| `image_roi_x1` | 드래그 ROI x1 |
-| `image_roi_y1` | 드래그 ROI y1 |
-| `image_roi_x2` | 드래그 ROI x2 |
-| `image_roi_y2` | 드래그 ROI y2 |
+| ~~`image_roi_x1`~~ | ~~드래그 ROI x1~~ (DEPRECATED) |
+| ~~`image_roi_y1`~~ | ~~드래그 ROI y1~~ (DEPRECATED) |
+| ~~`image_roi_x2`~~ | ~~드래그 ROI x2~~ (DEPRECATED) |
+| ~~`image_roi_y2`~~ | ~~드래그 ROI y2~~ (DEPRECATED) |
 | `camera_id` | 카메라 ID |
 | `created_at` | 생성 시각 |
 | `updated_at` | 수정 시각 |
@@ -1067,6 +1090,9 @@ UNKNOWN = 2개
 
 # 17. FRONT / BACK 재촬영 기준
 
+> ~~**[DEPRECATED]** FRONT/BACK 물리 이동은 move_z(Z축 서보 제어)로 대체됨.
+> retry 시 Z축으로 카메라를 선반에서 당겨서 근접 촬영하는 방식 사용.~~
+
 FRONT/BACK close-up retry는 판독 실패 항목의 재촬영을 위한 권장 흐름입니다.
 
 초기 연동 단계에서는 overview 촬영과 기본 분석 응답 연동을 우선 구현하고, close-up retry는 장비 보정값 확인 후 단계적으로 적용할 수 있습니다.
@@ -1100,6 +1126,9 @@ overview 촬영
 ---
 
 # 18. SSAFY 측에서 측정해야 하는 장비/카메라 기준값
+
+> ~~**[DEPRECATED]** pixel_mm_ratio, FRONT/BACK 거리 등 물리 측정값은
+> HW팀 calibration 담당으로 변경. SSAFY 측 직접 측정 불필요.~~
 
 장비와 카메라가 SSAFY 측에 있으므로, 실제 이동값과 이미지 변화량은 SSAFY 측에서 측정이 필요합니다.
 
@@ -1142,6 +1171,8 @@ RIGHT 10mm 이동 시 label center_x가 46px 이동
 ---
 
 # 19. FRONT / BACK 측정 항목 상세
+
+> ~~**[DEPRECATED]** §17, §18과 동일 사유~~
 
 ## 19-1. FRONT 거리별 촬영 테스트
 
@@ -1191,6 +1222,9 @@ FRONT 50mm
 ---
 
 # 20. Calibration 정보 공유 양식
+
+> ~~**[DEPRECATED]** Calibration 측정 및 공유는 HW팀 담당.
+> SSAFY 측은 calibration_id만 수신하여 SSS 호출 시 전달.~~
 
 아래 JSON은 실제 API 응답 형식이 아니라, 장비/카메라 보정값을 공유하기 위한 예시 양식입니다.
 
@@ -1257,15 +1291,13 @@ FRONT 50mm
 
 ## 21-1. section 등록 단계
 
-```
 1. 장비를 원하는 선반 위치로 이동
 2. shot-image 호출
 3. 현재 카메라 이미지 표시
-4. 사용자가 section 영역 드래그
+4. ~~사용자가 section 영역 드래그~~
 5. get-position 호출
 6. 현재 장비 x/y/z 좌표 획득
-7. section_id, section_name, image_roi, x/y/z 저장
-```
+7. section_id, section_name, ~~image_roi,~~ x/y/z 저장
 
 ## 21-2. section scan 시작
 
@@ -1363,9 +1395,12 @@ SKU 식별 실패: 2개
 4. 전체 개수와 SKU별 합계 검산
 ```
 
-## 3순위: section 설정 및 좌표 관리
+## ~~3순위: section 설정 및 좌표 관리~~
+
+> ~~**[DEPRECATED]** section 드래그 UI 및 image_roi 저장 기능 MVP 범위 제외 확정~~
 
 ```
+# [DEPRECATED]
 1. section 드래그 UI
 2. section별 x/y/z 저장
 3. set-position 연동
@@ -1432,7 +1467,7 @@ SSAFY 측은 분석 서버가 반환하는 공식 JSON 응답만 기준으로 �
 3. SKU별 quantity와 UNKNOWN quantity의 합이 section_total_quantity와 맞아야 합니다.
 4. 장비 FastAPI는 SSAFY 측에서 구현하고 실행만 담당합니다.
 5. 분석 서버는 기업 측에서 제공하며, 이미지 분석 결과와 next_action을 반환합니다.
-6. section 설정은 SSAFY 측에서 드래그 UI로 구현합니다.
+6. ~~section 설정은 SSAFY 측에서 드래그 UI로 구현합니다.~~
 7. section 좌표는 SSAFY 측 DB에 저장합니다.
 8. 재고량은 SSAFY 측 DB에서 관리합니다.
 9. retry / close-up 촬영 시 target ID를 함께 관리해야 합니다.

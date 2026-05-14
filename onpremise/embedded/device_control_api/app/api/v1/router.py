@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.api.v1 import motion, plotter
+from app.api.v1 import internal, motion, plotter
 
 router = APIRouter()
 router.include_router(motion.router)
 router.include_router(plotter.router)
+router.include_router(internal.router)
