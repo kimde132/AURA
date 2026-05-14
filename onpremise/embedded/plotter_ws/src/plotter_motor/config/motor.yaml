@@ -52,18 +52,29 @@
     # 운전 파라미터 (모든 축 공통)
     # ============================================================
     motion:
-      default_speed: 10      # RPM (0~3000) — 하드웨어 보호 위해 10으로 고정
+      default_speed: 50      # RPM (0~3000) — 하드웨어 보호 위해 10으로 고정
       default_accel: 2       # 0~255
 
     # ============================================================
-    # 선반 (작업 영역) — 2026-05-12 실측
-    # 좌상단 (0,0) 기준으로 +X, +Y 방향 최대 이동 가능 거리
-    # 가로(X) 측정값 500.54mm → 500.0으로 라운드 다운(0.5mm 마진)
-    # 세로(Y) 측정값 696mm 그대로
+    # 선반(작업 영역) shelf.width / shelf.height는 sections.yaml로 이관.
+    # plotter_section/config/sections.yaml이 단일 소스.
+    # 노드 시작 시 sections_config_path가 가리키는 yaml에서 읽음.
     # ============================================================
-    shelf:
-      width: 500.0           # mm (가로 / X축)
-      height: 696.0          # mm (세로 / Y축)
+    sections_config_path: "/home/s302/S14P31S302/onpremise/embedded/plotter_ws/src/plotter_section/config/sections.yaml"
 
     # 상태 publish 주기 (초)
     state_pub_period_sec: 0.5
+
+    # ============================================================
+    # Z축 카메라 서보 (motor_servo_bridge 펌웨어 Z_* 명령군)
+    # ============================================================
+    # 좌표계:
+    #   z = 0 : 카메라가 선반에 밀착 (평상시, 부팅 시 가정)
+    #   z > 0 : 카메라가 선반에서 멀어짐 (스냅용)
+    # 인코더 없이 시간 적분으로 위치 추정 → 매 부팅 z_home 필요.
+    # ============================================================
+    z_servo:
+      enabled: true            # false면 Z_* 시리얼 미사용, cmd_z 로그만
+      rate_mm_per_s: 4.0       # Z_SET_RATE 인자. 실측 후 조정 (펌웨어 max 200)
+      travel_max_mm: 80.0      # 안전 한계 (펌웨어와 동일)
+      shelf_off_on_start: false  # true면 부팅 시 Z_SHELF_OFF 자동 호출 (캘리브 끝난 뒤에만)

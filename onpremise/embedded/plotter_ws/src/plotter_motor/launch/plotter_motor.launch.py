@@ -34,8 +34,12 @@ def generate_launch_description():
             'device', default_value='/dev/ttyUSB0',
             description='ESP32 시리얼 디바이스'),
         DeclareLaunchArgument(
-            'speed', default_value='10',
+            'speed', default_value='300',
             description='기본 회전 속도 RPM. 하드웨어 보호 위해 10 고정 — 임의 상향 금지'),
+        DeclareLaunchArgument(
+            'sections_config_path',
+            default_value='/home/s302/S14P31S302/onpremise/embedded/plotter_ws/src/plotter_section/config/sections.yaml',
+            description='shelf.width/height를 읽어올 sections.yaml 경로'),
 
         Node(
             package='plotter_motor',
@@ -49,6 +53,8 @@ def generate_launch_description():
                     'esp_serial.device': LaunchConfiguration('device'),
                     'motion.default_speed': ParameterValue(
                         LaunchConfiguration('speed'), value_type=int),
+                    'sections_config_path': LaunchConfiguration(
+                        'sections_config_path'),
                 },
             ],
             output='screen',
