@@ -186,6 +186,36 @@ function logout() {
   }
 }
 
+/**
+ * 00-2 Password Reset Request — 비로그인 사용자가 username 또는 email로 reset 큐 등록.
+ *
+ * Backend agreement: user_management_agreements §3.2 (`POST /auth/password-reset-requests`).
+ * Request body: { username_or_email }
+ * Response:     { requestId, submittedAt }
+ *
+ * Mock 모드: 250ms 지연 후 dummy request_id 반환 (PasswordResetModal UX 검증).
+ * 실 API:    POST /auth/password-reset-requests 직접 호출.
+ *
+ * 실패 시 throw — PasswordResetModal이 에러 메시지 노출.
+ */
+async function requestPasswordReset(usernameOrEmail) {
+  const value = (usernameOrEmail ?? '').trim();
+  if (!value) {
+    const err = new Error('Username or email is required.');
+    err.status = 400;
+    throw err;
+  }
+  if (USE_MOCK) {
+    return new Promise((resolve) => {
+      setTimeout(
+        () => resolve({ data: { requestId: `mock-req-${Date.now()}`, submittedAt: new Date().toISOString() } }),
+        250,
+      );
+    });
+  }
+  return http.post('/auth/password-reset-requests', { username_or_email: value });
+}
+
 export const authStore = {
   subscribe: inner.subscribe,
   getState:  inner.getState,
@@ -193,4 +223,5 @@ export const authStore = {
   hydrateFromStorage,
   login,
   logout,
+  requestPasswordReset,
 };

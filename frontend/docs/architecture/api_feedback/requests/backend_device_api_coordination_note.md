@@ -1,5 +1,8 @@
 # Backend ↔ Frontend Coordination Note — Device / Scan API
 
+> 🚧 **Frontend 내부 초안 — 백엔드 미공유**
+> 2026-05-14 기준 해당 없음 (아직 backend에 전달 안 함. 회신 대기 카운트에서 제외).
+>
 > 작성: 2026-05-13, FE 담당 김보경
 > 대상: 백엔드 담당자
 > 목적: 프론트가 장비 제어 API(`/move`, `/set-position`, `/get-position`, `/shot-image`)와 분석/Scan 결과 API를 호출할 경로·인증·계약을 합의하기 위한 사전 노트

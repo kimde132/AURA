@@ -5,9 +5,9 @@
  *           docs/wireframes/00-2_password_reset_submitted.png
  * Layout:   docs/page_layout_outline.md §4 (00-2 Password Reset)
  *
- * Backend: ⏳ POST /auth/password-reset-requests 회신 대기
- *          (api_feedback/requests/backend_user_management_request.md §3.3)
- *          현재는 mock submit (setTimeout) — 회신 후 api 호출 1줄 교체.
+ * Backend: ✅ POST /auth/password-reset-requests 연결 완료
+ *          (api_feedback/agreements/backend_user_management_agreements.md §3.2 / §5.1)
+ *          authStore.requestPasswordReset(usernameOrEmail) 위임. mock 분기 포함.
  *
  * 라이프사이클 (RefillRequestModal 패턴):
  *   mountPasswordResetModal()    — body에 modal 1회 마운트
@@ -22,6 +22,7 @@
  */
 
 import { Modal as BootstrapModal } from 'bootstrap';
+import { authStore } from '../../store/authStore.js';
 
 export const PASSWORD_RESET_MODAL_ID = 'password-reset-modal';
 
@@ -129,12 +130,16 @@ async function handleSubmit(e) {
   paintContent();
 
   try {
-    await mockSubmit(email);
+    // backend 합의 (user_management_agreements §3.2): body는 `{ username_or_email }`.
+    // wireframe 정합상 입력은 email만 받지만 backend는 둘 다 허용.
+    await authStore.requestPasswordReset(email);
     _state.submitting = false;
     _state.submitted  = true;
     paintContent();
   } catch (err) {
     _state.submitting = false;
+    // backend 400 / 404 등 status에 따른 분기 — 현재는 단일 fallback 문구.
+    // Post-MVP: status 별 i18n 분기 (예: 404 → '계정을 찾을 수 없습니다.')
     _state.error = err?.message ?? 'Failed to submit request. Please try again.';
     paintContent();
   }
@@ -150,12 +155,6 @@ function handleClick(e) {
   // Cancel / X 닫기 버튼은 Bootstrap data-bs-dismiss로 처리됨
 }
 
-// mock submit — backend `POST /auth/password-reset-requests` 회신 후 1줄 교체.
-function mockSubmit(email) {
-  return new Promise((resolve) => {
-    setTimeout(() => resolve({ email, requestedAt: new Date().toISOString() }), 200);
-  });
-}
 
 // ─── HTML 렌더 ────────────────────────────────────────────
 function renderShell() {

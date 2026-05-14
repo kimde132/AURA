@@ -80,6 +80,11 @@ sections (
 
 ### 3.1 `/scope/zones` 응답 보강 — 🔴 ✅ 적용 완료
 
+> 한 줄 요약: `/scope/zones` 응답에 `section_count`(실제 값) / `low_stock_section_count`(신규) / `below_standard_sku_count`(rename) 박기. **적용 결과는 §5.1 참조**.
+
+<details>
+<summary>요청 원본 (왜 필요한가 / 갭 / 대안 / 제안 schema) — 펼쳐서 보기</summary>
+
 #### 왜 필요한가
 
 03-1 Zone Overview 화면은 Zone 카드 그리드로 구성되며, 각 카드에 운영자가 위험 분포를 한눈에 보도록 다음 카운트가 필요합니다:
@@ -127,9 +132,16 @@ sections (
 }
 ```
 
+</details>
+
 ---
 
 ### 3.2 `GET /inventory/zones/{zone_id}/sections` 신설 — 🔴 ✅ 적용 완료
+
+> 한 줄 요약: Section 카드 그리드용 신규 endpoint. Section aggregate 필드만 (mainSku 제거). **적용 결과는 §5.2 참조**.
+
+<details>
+<summary>요청 원본 (왜 필요한가 / 갭 / 대안 / mainSku 제거 결정 / 제안 schema) — 펼쳐서 보기</summary>
 
 #### 왜 필요한가
 
@@ -186,6 +198,8 @@ GET /inventory/zones/{zone_id}/sections
 - `capacity_rate`: `sum(current_qty) / sum(standard_qty)` — Section aggregate
 - `stock_status`: Section 안 SKU 중 **가장 위험한 stock_status** (worst-wins). aggregate `capacity_rate`가 양호해 보여도 critical SKU가 묻히지 않도록.
 
+</details>
+
 ---
 
 ### 3.3 `GET /inventory/zones/{zone_id}/sections/{section_id}` 신설 — 🔴 🟡 부분 적용 (Section-level 4필드 미결)
@@ -240,6 +254,11 @@ GET /inventory/zones/{zone_id}/sections/{section_id}
 
 ### 3.4 `/inventory/events`에 `section_id` query 추가 — 🟡 ✅ 적용 완료
 
+> 한 줄 요약: 03-3 Section Detail의 "Recent Section Events"용으로 events query에 `section_id` 추가. **적용 결과는 §5.4 참조**.
+
+<details>
+<summary>요청 원본 (왜 필요한가 / 갭 / 대안 / 제안) — 펼쳐서 보기</summary>
+
 #### 왜 필요한가
 
 03-3 Section Detail의 "Recent Section Events" 영역에 그 Section에서 발생한 events 표시.
@@ -262,6 +281,8 @@ GET /inventory/events?section_id=sec-A1&start_date=...&end_date=...
 ```
 
 기존 zone_id / sku_id 처리와 동일한 흐름으로 WHERE 절에 section_id를 추가하는 방향이 자연스러울 것 같습니다.
+
+</details>
 
 ---
 
