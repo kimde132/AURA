@@ -20,6 +20,10 @@ public:
     this->declare_parameter<std::string>("client_id", "plotter_mqtt_node");
     this->declare_parameter<std::string>("sub_topic", "plotter/cmd");
     this->declare_parameter<std::string>("pub_topic", "plotter/status");
+    // MQTT 인증 (mqtt_api_v4.md §1 — s302 / 1)
+    // 빈 문자열이면 인증 없이 연결 (개발 단계 호환).
+    this->declare_parameter<std::string>("username", "");
+    this->declare_parameter<std::string>("password", "");
 
     broker_host_ = this->get_parameter("broker_host").as_string();
     broker_port_ = this->get_parameter("broker_port").as_int();
@@ -27,6 +31,8 @@ public:
     client_id_   = this->get_parameter("client_id").as_string();
     sub_topic_   = this->get_parameter("sub_topic").as_string();
     pub_topic_   = this->get_parameter("pub_topic").as_string();
+    username_    = this->get_parameter("username").as_string();
+    password_    = this->get_parameter("password").as_string();
 
     mqtt_to_ros_pub_ = this->create_publisher<std_msgs::msg::String>("mqtt_in", 10);
     ros_to_mqtt_sub_ = this->create_subscription<std_msgs::msg::String>(
@@ -43,6 +49,21 @@ public:
     mosquitto_connect_callback_set(mosq_, &PlotterMqttNode::onConnect);
     mosquitto_disconnect_callback_set(mosq_, &PlotterMqttNode::onDisconnect);
     mosquitto_message_callback_set(mosq_, &PlotterMqttNode::onMqttMessage);
+
+    // 인증 정보 설정 (둘 다 비어 있으면 무인증)
+    if (!username_.empty()) {
+      int auth_rc = mosquitto_username_pw_set(
+        mosq_, username_.c_str(),
+        password_.empty() ? nullptr : password_.c_str());
+      if (auth_rc != MOSQ_ERR_SUCCESS) {
+        RCLCPP_ERROR(this->get_logger(),
+          "mosquitto_username_pw_set failed: %s",
+          mosquitto_strerror(auth_rc));
+      } else {
+        RCLCPP_INFO(this->get_logger(),
+          "MQTT auth set (user=%s)", username_.c_str());
+      }
+    }
 
     int rc = mosquitto_connect(mosq_, broker_host_.c_str(), broker_port_, keepalive_);
     if (rc != MOSQ_ERR_SUCCESS) {
@@ -116,6 +137,8 @@ private:
   std::string client_id_;
   std::string sub_topic_;
   std::string pub_topic_;
+  std::string username_;
+  std::string password_;
 
   struct mosquitto * mosq_{nullptr};
   std::atomic<bool> connected_{false};

@@ -76,5 +76,5 @@
     z_servo:
       enabled: true            # false면 Z_* 시리얼 미사용, cmd_z 로그만
       rate_mm_per_s: 4.0       # Z_SET_RATE 인자. 실측 후 조정 (펌웨어 max 200)
-      travel_max_mm: 80.0      # 안전 한계 (펌웨어와 동일)
+      travel_max_mm: 55.0      # 안전 한계 (펌웨어 TRAVEL_MAX_MM과 동일, 랙앤피니언 트래블 실측)
       shelf_off_on_start: false  # true면 부팅 시 Z_SHELF_OFF 자동 호출 (캘리브 끝난 뒤에만)

@@ -3,7 +3,13 @@
 > 대상: 백엔드(Device Control API 구현) ↔ 하드웨어(Jetson/plotter_ws 구현)
 > 목적: Device Control API와 Jetson 사이 MQTT 통신 규약 및 JPEG 이미지 전송 방식 정의
 > 최종 업데이트: 2026-05-14
->
+># 2. 토픽 구조
+
+| 토픽 | 방향 | QoS | Retain | 용도 |
+| --- | --- | --- | --- | --- |
+| `plotter/cmd` | Device Control API → Jetson | 1 | false | 명령 전달 |
+| `plotter/res` | Jetson → Device Control API | 1 | false | 명령 응답 |
+| `plotter/state` | Jetson → Device Control API | 0 | true | 주기 상태 (TBD) |
 > ⚠️ TBD 항목은 §8 협의 필요 사항 참조. 확정 시 §9 변경 이력 갱신.
 
 ---
@@ -13,7 +19,7 @@
 XY와 Z는 **서로 다른 좌표계**입니다. 독립적으로 관리합니다.
 
 - **XY (CoreXY)** — 좌하단 (0,0), +X=우, +Y=위, 단위 mm (소수점 한 자리까지). 절대 위치 추적 (모터 인코더). home 명령으로 원점 복귀 가능하므로 절대 좌표 이동 액션 별도 추가 불필요.
-- **Z (카메라 서보)** — `z=0`이 **선반 밀착 상태**. **`+z`는 카메라가 선반에서 멀어지는 방향**. 시간 적분으로 위치 추정하므로 매 부팅마다 수동 영점화 필수. 안전 한계 `[0, 80mm]`.
+- **Z (카메라 서보)** — `z=0`이 **선반 밀착 상태**. **`+z`는 카메라가 선반에서 멀어지는 방향**. 시간 적분으로 위치 추정하므로 매 부팅마다 수동 영점화 필수. 안전 한계 `[0, 55mm]` (랙앤피니언 트래블 실측 한계).
 
 ---
 
@@ -502,7 +508,7 @@ DEVICE_CONTROL_URL 환경변수로 HTTP 전송 대상 설정
 **실패 조건 (`bool=false` + `error` 필드)**
 ```text
 dist <= 0                          → error: "dist must be positive"
-추정 위치 + delta가 [0, 80mm] 밖  → error: "z out of [0,80]mm"
+추정 위치 + delta가 [0, 55mm] 밖  → error: "z out of [0,55]mm"
 Z 서보 미설정                      → error: "z servo not ready"
 타임아웃                           → error: "timeout"
 ```
@@ -687,7 +693,7 @@ MQTT 인증 설정
 | `plotter/res` 토픽 통일 | `plotter/res`로 확정 |
 | `goto_xy.dir` 형식 | `+x` / `-x` / `+y` / `-y` |
 | `move_z.dir` 형식 | `+z` / `-z` |
-| Z 안전 한계 | `[0, 80mm]` |
+| Z 안전 한계 | `[0, 55mm]` (랙앤피니언 트래블 실측) |
 | `z_home` 호출 방식 | 수동 호출. 자동 호출 없음 |
 | MQTT 인증 | username: `s302` / password: `1` |
 | `plotter/event` 토픽 | 미사용 확정 |
@@ -740,3 +746,4 @@ MQTT 인증 설정
 | 2026-05-14 | **snap 우선 구현** — 응답값 로그 확인 후 파이프라인 연동 |
 | 2026-05-14 | **snapshot 자동 정리** — 시간 or 장수 기준 협의 필요 (TBD) |
 | 2026-05-14 | §4 명령 우선순위 및 큐 정책 섹션 신설 |
+| 2026-05-14 | **Z 안전 한계 80mm → 55mm 변경** — 펌웨어 `TRAVEL_MAX_MM` 실측값과 정합. `move_z.error` 메시지도 `[0,55]mm`로 갱신 |
