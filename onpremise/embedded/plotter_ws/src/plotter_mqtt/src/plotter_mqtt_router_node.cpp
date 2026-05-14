@@ -96,6 +96,9 @@ public:
   }
 
 private:
+  // mqtt_api_v4.md §9 — 좌표는 mm, 소수점 한 자리.
+  static double round1(double v) { return std::round(v * 10.0) / 10.0; }
+
   // ============================================================
   //  상태 캐싱
   // ============================================================
@@ -130,9 +133,28 @@ private:
     std::string t_id = j["T_ID"].get<std::string>();
     std::string action = j["action"].get<std::string>();
     json param = j.value("param", json::object());
+    // mqtt_api_v4.md §3-1: scan_id는 snap에 포함, 로그/추적용. 응답에 echo 안 함.
+    std::string scan_id_str;
+    if (j.contains("scan_id")) {
+      try {
+        scan_id_str = std::to_string(j["scan_id"].get<int64_t>());
+      } catch (...) {
+        // 문자열로 와도 그대로 로그
+        scan_id_str = j["scan_id"].dump();
+      }
+    }
 
-    RCLCPP_INFO(get_logger(), "recv action=%s T_ID=%s",
-                action.c_str(), t_id.c_str());
+    RCLCPP_INFO(get_logger(), "recv action=%s T_ID=%s%s%s",
+                action.c_str(), t_id.c_str(),
+                scan_id_str.empty() ? "" : " scan_id=",
+                scan_id_str.c_str());
+
+    // mqtt_api_v4.md §4 + §6-8-2:
+    //   snap 처리 중에는 stop 외 어떤 명령도 처리하지 않음.
+    if (snap_in_progress_ && action != "stop") {
+      send_error(t_id, "snap in progress (busy)");
+      return;
+    }
 
     if (action == "home") {
       handle_home(t_id);
@@ -145,7 +167,7 @@ private:
     } else if (action == "goto_sec") {
       handle_goto_sec(t_id, param);
     } else if (action == "snap") {
-      handle_snap(t_id);
+      handle_snap(t_id, scan_id_str);
     } else if (action == "move_z") {
       handle_move_z(t_id, param);
     } else if (action == "z_home") {
@@ -248,14 +270,14 @@ private:
   //
   //  bool은 캐시된 state가 있는지 (false면 아직 state 못 받음).
   // ============================================================
+  // mqtt_api_v4.md §6-10: XY만. Z는 다른 좌표계 → 응답에서 제외 (확정).
   void handle_get_position(const std::string & t_id)
   {
     json resp = {
       {"T_ID", t_id},
       {"data", {
-        {"p_x", current_x_},
-        {"p_y", current_y_},
-        {"p_z", current_z_},
+        {"p_x", round1(current_x_)},
+        {"p_y", round1(current_y_)},
         {"bool", state_received_}
       }}
     };
@@ -295,6 +317,12 @@ private:
       dist = param["dist"].get<double>();
     } catch (const std::exception & e) {
       send_error(t_id, std::string("goto_xy param type error: ") + e.what());
+      return;
+    }
+
+    // mqtt_api_v4.md §6-1: dist는 양수만 허용. 부호는 dir로 표현.
+    if (dist <= 0.0) {
+      send_error(t_id, "dist must be positive (use dir for sign)");
       return;
     }
 
@@ -383,16 +411,17 @@ private:
     auto p = pending_goto_.value();
     pending_goto_.reset();
 
+    double dist_r = round1(p.dist);
     json inner = {
       {"T_ID", p.t_id},
       {"dir", p.dir},
-      {"dist", p.dist},
+      {"dist", dist_r},
       {"bool", success}
     };
     json resp = {
       {"T_ID", p.t_id},
       {"dir", p.dir},
-      {"dist", p.dist},
+      {"dist", dist_r},
       {"bool", success},
       {"data", inner}
     };
@@ -455,9 +484,9 @@ private:
           {"type", type_str},
           {"num",  num_str},
           {"bool", result->success},
-          {"x",    result->x},
-          {"y",    result->y},
-          {"z",    result->z}
+          {"x",    round1(result->x)},
+          {"y",    round1(result->y)},
+          {"z",    round1(result->z)}
         };
         json resp = {
           {"T_ID", t_id},
@@ -541,17 +570,18 @@ private:
       t_id.c_str(), dir.c_str(), dist, delta, wait_s);
 
     // wait_s가 짧을 수 있어 그냥 wall timer 1회로 응답 발송
-    auto resp_callback = [this, t_id, dir, dist]() {
+    double dist_r = round1(dist);
+    auto resp_callback = [this, t_id, dir, dist_r]() {
       json inner = {
         {"T_ID", t_id},
         {"dir",  dir},
-        {"dist", dist},
+        {"dist", dist_r},
         {"bool", true}
       };
       json resp = {
         {"T_ID", t_id},
         {"dir",  dir},
-        {"dist", dist},
+        {"dist", dist_r},
         {"bool", true},
         {"data", inner}
       };
@@ -598,39 +628,45 @@ private:
   }
 
   // ============================================================
-  //  Action: snap
+  //  Action: snap (mqtt_api_v4.md §6-8)
   //
-  //  /plotter/snap (Trigger) 호출.
-  //  response.message가 JSON 문자열:
-  //    {"image_name": "<ts>", "ext": "jpeg",
-  //     "depth_name": "<ts>_depth", "depth_ext": "png"}
+  //  /plotter/snap (Trigger) 호출. response.message는 snap 노드의 JSON:
+  //    {"image_name": "<ts>", "ext": "jpeg"}
   //
-  //  MQTT 응답 (mqtt_api.md §5-8):
-  //    {"T_ID", "bool", "image_name", "ext", "depth_name", "depth_ext"}
+  //  MQTT 응답:
+  //    {"T_ID", "bool", "image_name", "ext"}
+  //  (depth는 v4에서 완전 제거)
+  //
+  //  busy 가드: snap_in_progress_ 플래그를 service 호출 직전에 set,
+  //  응답 콜백에서 clear. on_mqtt_in이 이 플래그 있으면 stop 외 명령 거부.
+  //  scan_id는 로깅 전용 (응답에 echo 안 함, v4 §3-1).
   // ============================================================
-  void handle_snap(const std::string & t_id)
+  void handle_snap(const std::string & t_id, const std::string & scan_id_str)
   {
     if (!snap_client_->wait_for_service(500ms)) {
       send_error(t_id, "snap service unavailable");
       return;
     }
+    snap_in_progress_ = true;
+    RCLCPP_INFO(get_logger(), "[%s] snap start%s%s",
+                t_id.c_str(),
+                scan_id_str.empty() ? "" : " scan_id=",
+                scan_id_str.c_str());
     auto req = std::make_shared<std_srvs::srv::Trigger::Request>();
     snap_client_->async_send_request(
       req,
-      [this, t_id](rclcpp::Client<std_srvs::srv::Trigger>::SharedFuture future) {
+      [this, t_id, scan_id_str](
+        rclcpp::Client<std_srvs::srv::Trigger>::SharedFuture future) {
         auto result = future.get();
         json resp;
         resp["T_ID"] = t_id;
         resp["bool"] = result->success;
 
         if (result->success) {
-          // result->message는 snap 노드가 만든 JSON 문자열
           try {
             json info = json::parse(result->message);
             if (info.contains("image_name")) resp["image_name"] = info["image_name"];
             if (info.contains("ext"))        resp["ext"]        = info["ext"];
-            if (info.contains("depth_name")) resp["depth_name"] = info["depth_name"];
-            if (info.contains("depth_ext"))  resp["depth_ext"]  = info["depth_ext"];
           } catch (const std::exception & e) {
             resp["error"] = std::string("snap response parse fail: ") + e.what();
           }
@@ -639,6 +675,11 @@ private:
         }
 
         publish_response(resp);
+        snap_in_progress_ = false;
+        RCLCPP_INFO(get_logger(), "[%s] snap done bool=%s%s%s",
+                    t_id.c_str(), result->success ? "true" : "false",
+                    scan_id_str.empty() ? "" : " scan_id=",
+                    scan_id_str.c_str());
       });
   }
 
@@ -662,6 +703,11 @@ private:
   double current_y_{0.0};
   double current_z_{0.0};
   bool state_received_{false};
+
+  // mqtt_api_v4.md §4 + §6-8-2: snap 처리 중 stop 외 명령 거부.
+  // async_send_request 콜백은 spin 스레드에서 실행 → 단일 executor 가정 시
+  // on_mqtt_in과 동일 스레드라 atomic 불필요.
+  bool snap_in_progress_{false};
 
   // goto_xy 도착 대기 파라미터
   double goto_tol_mm_{1.0};
