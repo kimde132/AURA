@@ -26,14 +26,14 @@ VALUES
   ('zone-B', 'site-001', 'Zone B', '의약품 보관 구역 B', TRUE);
 
 -- ============================================================
--- 3. sections — 각 Zone당 2개
+-- 3. sections — 각 Zone당 2개 (section_id: INT AUTO_INCREMENT, section_no: goto_sec.num 매핑)
 -- ============================================================
-INSERT INTO sections (section_id, zone_id, site_id, section_name, description, is_active)
+INSERT INTO sections (section_name, section_no, zone_id, plotter_id)
 VALUES
-  ('sec-A1', 'zone-A', 'site-001', 'SEC-A1', 'Zone A 1번 섹션', TRUE),
-  ('sec-A2', 'zone-A', 'site-001', 'SEC-A2', 'Zone A 2번 섹션', TRUE),
-  ('sec-B1', 'zone-B', 'site-001', 'SEC-B1', 'Zone B 1번 섹션', TRUE),
-  ('sec-B2', 'zone-B', 'site-001', 'SEC-B2', 'Zone B 2번 섹션', TRUE);
+  ('SEC-A1', 1, 'zone-A', 'plotter-001'),
+  ('SEC-A2', 2, 'zone-A', 'plotter-001'),
+  ('SEC-B1', 3, 'zone-B', 'plotter-001'),
+  ('SEC-B2', 4, 'zone-B', 'plotter-001');
 
 -- ============================================================
 -- 4. plotters — 플로터 1대 (개발/테스트용)
@@ -44,14 +44,13 @@ VALUES
 
 -- ============================================================
 -- 5. plotter_sections — plotter-001이 전체 Section 담당
--- priority 순서대로 (낮을수록 우선순위 높음)
+-- priority 순서대로 (낮을수록 우선순위 높음), section_id: INT
 -- ============================================================
 INSERT INTO plotter_sections (plotter_id, section_id, priority)
-VALUES
-  ('plotter-001', 'sec-A1', 1),
-  ('plotter-001', 'sec-A2', 2),
-  ('plotter-001', 'sec-B1', 3),
-  ('plotter-001', 'sec-B2', 4);
+SELECT 'plotter-001', section_id, section_no
+FROM sections
+WHERE plotter_id = 'plotter-001'
+ORDER BY section_no;
 
 -- (slots 시드 제거됨 — section_id 가 재고 관리 최소 단위)
 
