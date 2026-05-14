@@ -603,3 +603,35 @@ UI에는 `Standard Qty`, `Capacity Standard`, `Safety Stock`, `Below standard`, 
 | 스캔 상태 (item 단위) | `scanId`, `mode`, `sectionId`, `frameId`, `targetItemId`, `retryTargetIds`, `detectedItemCount`, `readSuccessCount`, `readFailCount`, `items[]` | AI Monitoring Console (Grafana) |
 
 이 분리를 명확히 해두면 백엔드에서 "운영 화면 API"와 "장비/모니터링 API"의 책임을 나누기 쉽습니다.
+
+## 18. 2026-05-13 Operational Stats MVP data decision
+
+This decision supersedes the older shortage/request-heavy Operational Stats model for MVP.
+
+Current MVP data sources:
+
+| UI area | Backend source | MVP use |
+|---|---|---|
+| Scope | Global TopBar scope | Reuse the app-wide scope selector. Do not duplicate scope inside this page. |
+| Period | frontend date range state | Today / 7 Days / 30 Days / Month. |
+| Local dropdown | supported query fields only | MVP starts with a simple zone dropdown such as `All Zones` / zone options. It is not a full filter drawer. |
+| Total Picking Events | `GET /analytics/stats` | Available value. In the latest layout, picking is primarily surfaced through Top Picked SKUs rather than a separate KPI card. |
+| Total Replenishment Events | `GET /analytics/stats` | Available value. In the latest layout, replenishment can remain in Recent Operational Events unless a dedicated card is added later. |
+| FEFO Compliance | `GET /analytics/stats`, `GET /analytics/kpi` | Keep FEFO. Backend should align compliance rate and violation count to the selected period. |
+| Inventory Accuracy | `GET /analytics/kpi` | Snapshot/latest KPI for the selected range. |
+| Operational Signals | mixed analytics sources | Top card combining Top Picked SKUs and FEFO Watch. |
+| Top Picked SKUs | `GET /analytics/outbound-frequency` | Current aggregation is picking-event based; label it as picked SKUs, not shipment/outbound orders. |
+| FEFO Watch | `GET /analytics/stats`, `GET /analytics/kpi` | Show compliance rate, violation count, and latest issue if available. Do not use expiry countdown rows here. |
+| KPI Trend | `GET /analytics/kpi` | Inventory accuracy and FEFO compliance trend. |
+| SKU Consumption | `GET /analytics/consumption` | Historical consumption; do not label as velocity/forecast unless backend provides a rule. |
+| Zone Activity | `GET /analytics/zone-access` | Show access count, confirmed count or derived confirmation rate, and avg dwell time. No status label in MVP. |
+| Recent Operational Events | `GET /analytics/events` | Bottom event table. |
+| Refill Requests | `GET /inventory/refill-requests` | Field refill request list entry. |
+| Create Purchase Order | no backend call in MVP | Placeholder modal only: external purchase-order API is not connected yet. |
+
+MVP exclusions:
+
+- OCR accuracy / OCR quality cards are excluded from Operational Stats. OCR evidence remains in Validity detail or AI Monitoring/Grafana contexts.
+- KPI change-rate badges are excluded unless backend provides a previous-period calculation aligned with Dashboard.
+- Zone `OPTIMAL` / `CONGESTED` status is excluded unless backend provides `status`, `status_reason`, and thresholds.
+- Active purchase-order submission is excluded. The MVP button only opens the integration-not-ready modal.

@@ -36,21 +36,33 @@ async function fetchDetail(skuId) {
     return;
   }
   inner.setState({ isLoading: true, error: null, skuId });
-  try {
-    const [detailRes, alertsRes] = await Promise.all([
-      fetchInventoryStockDetail(skuId),
-      fetchAlerts({ sku_id: skuId, limit: 20 }),
-    ]);
-    inner.setState({
-      isLoading:  false,
-      error:      null,
-      data:       { detail: detailRes.data, alerts: alertsRes.data },
-      skuId,
-      receivedAt: Date.now(),
-    });
-  } catch (err) {
-    inner.setState({ isLoading: false, error: err });
+
+  // Promise.allSettled — detail은 critical, alerts는 graceful (backend가 sku_id filter에서 500 가능).
+  //   alerts 실패 시 화면은 detail만으로도 표시되도록 빈 alerts로 fallback.
+  const [detailResult, alertsResult] = await Promise.allSettled([
+    fetchInventoryStockDetail(skuId),
+    fetchAlerts({ sku_id: skuId, limit: 20 }),
+  ]);
+
+  if (detailResult.status === 'rejected') {
+    inner.setState({ isLoading: false, error: detailResult.reason });
+    return;
   }
+
+  const alertsData = alertsResult.status === 'fulfilled'
+    ? alertsResult.value.data
+    : { items: [], totalCount: 0, pendingCount: 0, inProcessCount: 0, criticalCount: 0 };
+  if (alertsResult.status === 'rejected') {
+    console.warn('[skuDetailStore] alerts fetch failed (graceful fallback)', alertsResult.reason);
+  }
+
+  inner.setState({
+    isLoading:  false,
+    error:      null,
+    data:       { detail: detailResult.value.data, alerts: alertsData },
+    skuId,
+    receivedAt: Date.now(),
+  });
 }
 
 function reset() {

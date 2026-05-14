@@ -19,7 +19,6 @@ import { createStore } from '../core/createStore.js';
 import {
   fetchUsers,
   fetchUserPermissions,
-  fetchUserResetRequests,
 } from '../api/usersApi.js';
 
 const initialState = {
@@ -88,18 +87,20 @@ async function selectUser(userId) {
       error:         null,
     },
   });
-  // Promise.allSettled — permissions와 resetRequests를 독립적으로 처리.
-  // resetRequests endpoint는 backend 회신 대기 중(api_feedback/requests §3.3)이라
-  // 404 가능. permissions만 critical로 취급.
-  const [permResult, resetResult] = await Promise.allSettled([
-    fetchUserPermissions(userId),
-    fetchUserResetRequests(userId),
-  ]);
+  // resetRequests: backend에 user별 endpoint가 없음 (글로벌 큐 endpoint
+  //   `GET /admin/users/password-reset-requests`만 존재). 통합 큐 화면을
+  //   별도로 구현하는 다음 라운드에서 글로벌 endpoint 호출 + client-side
+  //   user_id 필터 패턴으로 다시 연결 (pending §2.38 결정 후).
+  //   본 라운드는 user 단위 lazy 조회 제거 — selected.resetRequests = null 고정.
+  const permResult = await fetchUserPermissions(userId).then(
+    (value) => ({ status: 'fulfilled', value }),
+    (reason) => ({ status: 'rejected', reason }),
+  );
   inner.setState({
     selected: {
       userId,
       permissions:   permResult.status === 'fulfilled' ? permResult.value.data : null,
-      resetRequests: resetResult.status === 'fulfilled' ? resetResult.value.data : null,
+      resetRequests: null,
       isLoading:     false,
       error:         permResult.status === 'rejected' ? permResult.reason : null,
     },

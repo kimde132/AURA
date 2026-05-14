@@ -73,6 +73,23 @@ function getAllowedScopeLevels() {
 // ─── breadcrumb 데이터 ───────────────────────────────────
 function buildBreadcrumbLevels(accessScope) {
   if (!accessScope) return [];
+
+  // Backend `/auth/me` 실 응답은 `{ site_id, zone_ids }`만 반환 (pending §2.26).
+  //   customer/region/warehouse 단계는 backend 미합의 — frontend가 mock 매핑으로
+  //   가짜 라벨을 표시하면 사용자가 mock 데이터를 실 데이터로 오인.
+  //   → customerIds 부재(실 API 모드 추정) 시 site_id 단일 라벨로 단순화.
+  //   → mock 모드 (MOCK_SCOPE_BY_ROLE이 customerIds 포함)에서는 기존 4단계 유지.
+  //   backend §2.5 회신(`/auth/me`에 customer/region/warehouse 추가) 받으면
+  //   본 분기 제거하고 4단계 정식 표시로 복귀.
+  if (accessScope.customerIds == null) {
+    return [{
+      key:         'site',
+      options:     null,
+      hasMultiple: false,
+      label:       accessScope.siteId ? `Site ${accessScope.siteId}` : 'Site',
+    }];
+  }
+
   const allowed = getAllowedScopeLevels();
   const levels = [];
   const tryPush = (key, ids) => {
@@ -183,6 +200,9 @@ function render() {
       <button type="button" class="topbar-util topbar-util-icon" data-action="toggle-theme" title="Theme (single in MVP)">
         <span class="material-symbols-outlined">dark_mode</span>
       </button>
+      <button type="button" class="topbar-util topbar-util-icon" data-action="sign-out" title="Sign out" aria-label="Sign out">
+        <span class="material-symbols-outlined">logout</span>
+      </button>
     </div>
   `;
 
@@ -217,6 +237,12 @@ function render() {
     if (action === 'toggle-theme') {
       // 단일 테마(DHL)라 placeholder. Post-MVP에서 활성.
       console.log('[TopBar] theme toggle — single theme in MVP');
+      return;
+    }
+    if (action === 'sign-out') {
+      authStore.logout();
+      window.location.hash = '#/login';
+      return;
     }
   };
   topbar.addEventListener('click', clickHandler);

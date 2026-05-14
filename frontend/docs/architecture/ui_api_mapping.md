@@ -420,7 +420,7 @@ POST /refill-requests
 
 ## 10 User Management (Phase 2 진행 중)
 
-- 출처 합의: [backend_user_management_request.md](api_feedback/requests/backend_user_management_request.md) (통합 요청서) — §3.1·§3.2 신설 요청 중, §3.3·§3.4 보류
+- 출처 합의: [backend_user_management_agreements.md](api_feedback/agreements/backend_user_management_agreements.md) (통합 합의서) — backend 4 신설 완료 (reset-password / password-reset-requests / display_name / 큐 endpoint). Frontend 측 워크플로우 결정 [pending §2.38](../pending_design_decisions.md)
 - 레이아웃: [page_layout_outline.md §15](../page_layout_outline.md) + wireframes `10-1_user_list_*.png` / `10-2_add_user_modal_*.png`
 - Mock: [src/mocks/usersMock.js](../../src/mocks/usersMock.js) (11명 user + zone_permissions + reset request 1건)
 - API 어댑터: [src/api/usersApi.js](../../src/api/usersApi.js)

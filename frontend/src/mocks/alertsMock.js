@@ -207,6 +207,13 @@ const ALERT_MASTER = [
 // ─── /alerts (목록 + filter / sort / pagination) ──────────
 //   query: sku_id, section_id, zone_id, status, alert_type, severity, sort_by, order, page, limit
 export function mockAlerts(params = {}) {
+  // counts는 항상 ALERT_MASTER 전체(=site 전체) 기준으로 계산.
+  //   layout outline §10: chip은 "운영자 actionable 상황을 한눈에" 보여주는 site-wide 지표이므로
+  //   filter / pagination과 무관해야 한다. backend 실 응답도 같은 모양으로 합의됨(ADR-019 §3.1).
+  const pending_count    = ALERT_MASTER.filter((a) => a.status === 'pending').length;
+  const in_process_count = ALERT_MASTER.filter((a) => a.status === 'in_process').length;
+  const critical_count   = ALERT_MASTER.filter((a) => a.severity === 'critical').length;
+
   let items = ALERT_MASTER.map((a) => ({ ...a, target: { ...a.target } }));
 
   // filter
@@ -238,11 +245,6 @@ export function mockAlerts(params = {}) {
   });
 
   const total_count = items.length;
-
-  // counts (filter 적용 후 기준 — mock 단순화. 실 backend는 site 전체 카운트일 가능성 高)
-  const pending_count    = items.filter((a) => a.status === 'pending').length;
-  const in_process_count = items.filter((a) => a.status === 'in_process').length;
-  const critical_count   = items.filter((a) => a.severity === 'critical').length;
 
   // pagination (default page=1, limit=10)
   const page  = Number(params.page)  || 1;

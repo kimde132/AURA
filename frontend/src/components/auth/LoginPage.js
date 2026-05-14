@@ -27,9 +27,13 @@
 
 import { authStore } from '../../store/authStore.js';
 import { router } from '../../core/router.js';
+import {
+  mountPasswordResetModal,
+  unmountPasswordResetModal,
+  openPasswordResetModal,
+} from './PasswordResetModal.js';
 
 const ROOT_ID    = 'login-root';
-const MODAL_ID   = 'password-reset-modal';
 const LOGO_PATH  = '/aura-logo.png';
 
 export default function LoginPage() {
@@ -84,6 +88,7 @@ export default function LoginPage() {
     html: `<section id="${ROOT_ID}" class="login-page"></section>`,
 
     mount() {
+      mountPasswordResetModal();
       rerender();
       const root = document.getElementById(ROOT_ID);
 
@@ -105,12 +110,18 @@ export default function LoginPage() {
         if (toggle) {
           e.preventDefault();
           passwordVisible = !passwordVisible;
-          // input element만 type 변경하면 충돌 없이 부드럽게 — re-render 대신 직접 토글
           const pwd = root?.querySelector('[data-field="password"]');
           if (pwd) pwd.type = passwordVisible ? 'text' : 'password';
-          // 아이콘만 토글
           const icon = toggle.querySelector('.material-symbols-outlined');
           if (icon) icon.textContent = passwordVisible ? 'visibility_off' : 'visibility';
+          return;
+        }
+
+        // Password reset link → modal open
+        const resetLink = e.target.closest('[data-action="open-password-reset"]');
+        if (resetLink) {
+          e.preventDefault();
+          openPasswordResetModal();
           return;
         }
       };
@@ -123,6 +134,7 @@ export default function LoginPage() {
       if (root && inputHandler)  root.removeEventListener('input',  inputHandler);
       if (root && clickHandler)  root.removeEventListener('click',  clickHandler);
       submitHandler = inputHandler = clickHandler = null;
+      unmountPasswordResetModal();
     },
   };
 }
@@ -205,47 +217,11 @@ function render({ submitting, errorMsg, username, password, passwordVisible }) {
         </button>
 
         <button type="button" class="login-reset-link"
-                data-bs-toggle="modal" data-bs-target="#${MODAL_ID}"
+                data-action="open-password-reset"
                 ${submitting ? 'disabled' : ''}>
           Request password reset
         </button>
       </form>
-    </div>
-
-    ${renderResetModal()}
-  `;
-}
-
-// ─── Password Reset Modal (Bootstrap 5) ────────────────────
-// Post-MVP — backend 호출 없음. 사용자에게 안내 노출용. Submit 클릭 시 모달 닫기만.
-function renderResetModal() {
-  return `
-    <div class="modal fade" id="${MODAL_ID}" tabindex="-1"
-         aria-labelledby="${MODAL_ID}-title" aria-hidden="true">
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h5 class="modal-title" id="${MODAL_ID}-title">Request password reset</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body">
-            <p class="text-muted small mb-3">
-              Enter your email and submit. An administrator will review the request and provide a temporary password.
-            </p>
-            <div class="mb-3">
-              <label for="reset-email" class="form-label small">Email</label>
-              <input type="email" id="reset-email" class="form-control" placeholder="you@example.com" />
-            </div>
-            <p class="text-muted small mb-0">
-              <em>Note: this feature is not connected to the backend yet (Post-MVP). Submitting will close this dialog without sending a request.</em>
-            </p>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-            <button type="button" class="btn btn-warning" data-bs-dismiss="modal">Submit request</button>
-          </div>
-        </div>
-      </div>
     </div>
   `;
 }

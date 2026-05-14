@@ -20,7 +20,6 @@ import { toCamel } from '../core/normalize.js';
 import {
   mockUsers,
   mockUserPermissions,
-  mockUserResetRequests,
   mockCreateUser,
   mockUpdateUser,
   mockResetPassword,
@@ -59,11 +58,18 @@ export function fetchUserPermissions(userId) {
   return http.get(`/admin/users/${encodeURIComponent(userId)}/permissions`);
 }
 
-// ─── GET /admin/users/{user_id}/reset-password-requests ─────
-//   옵션 C — backend §3.4-1번 신설 요청. 선택된 사용자만 lazy 호출
-export function fetchUserResetRequests(userId) {
-  if (USE_MOCK) return fromMock(mockUserResetRequests(userId));
-  return http.get(`/admin/users/${encodeURIComponent(userId)}/reset-password-requests`);
+// ─── GET /admin/users/password-reset-requests (글로벌 큐) ────
+//   Backend는 user별 endpoint를 신설하지 않고 글로벌 큐 endpoint만 운영.
+//   selectUser 시 user별 lazy 조회는 제거됨 (usersStore §selectUser).
+//   다음 라운드 (pending §2.38 결정 후)에 통합 큐 화면 또는 user 매칭으로 재연결.
+//
+//   query: status (default 'pending'), page, limit
+export function fetchPasswordResetRequestQueue(params = {}) {
+  if (USE_MOCK) {
+    // mock은 user별 응답을 그대로 변환 (다음 라운드에 mock 구조 정비 후 교체).
+    return Promise.resolve({ data: { items: [], totalCount: 0 }, message: null, receivedAt: Date.now() });
+  }
+  return http.get('/admin/users/password-reset-requests', params);
 }
 
 // ─── POST /admin/users ──────────────────────────────────

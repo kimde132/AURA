@@ -930,61 +930,84 @@ Use the existing hand-drawn wireframe direction, but reduce it to analytics-back
 MVP page role:
 - Operations manager analytics view.
 - Shows operational performance, flow, and recent events.
-- It is not a field request queue, order submission page, or AI report generation page in MVP.
+- It is not an AI/OCR monitoring page and does not show OCR accuracy in MVP.
+- It is not an active purchase-order submission page in MVP; purchase order creation is a placeholder modal only.
 
 Top controls:
-- Keep two data controls:
-  - Period selector: Today / 7 Days / 30 Days / Month
-  - Filter button: opens simple filter panel if needed
-- Keep two admin action entry buttons as placeholders:
-  - `Request List`
-  - `Create Refill Request`
-- `Request List` and `Create Refill Request` are visible navigation/action affordances only in MVP. The actual request queue/submission APIs remain Post-MVP or enterprise integration candidates.
-- Place the admin action buttons on the right side of the top control band so the page still reads as an operations-manager workspace.
+- Scope stays in the global TopBar, consistent with the other pages.
+- Keep the local Period selector: Today / 7 Days / 30 Days / Month.
+- Replace the separate Filter icon/button with a compact dropdown in the top control band.
+  - The dropdown is a local view selector, not a second scope selector.
+  - MVP options should stay simple, such as `All Zones` / zone options, and only affect panels where `zone_id` is supported.
+  - Do not add per-card filters in MVP; they add visual noise and make comparison harder.
+- Keep two admin action entry buttons:
+  - `Refill Requests`
+  - `Create Purchase Order`
+- `Refill Requests` opens or navigates to the field refill request list.
+- `Create Purchase Order` opens a placeholder modal explaining that the external purchase-order API is not connected yet.
 - Remove active `Export Report` / `Generate Report`.
 - Report export/generation is Post-MVP because `POST /reports` is not available.
 
 MVP panels:
-- KPI cards:
-  - Total Picking
-  - Total Replenishment
-  - FEFO Compliance
-  - Inventory Accuracy
-- Outbound Frequency Top 10:
+- Operational Signals:
+  - primary wide card at the top-left of the content area
+  - combines Top Picked SKUs and FEFO Watch
+  - FEFO Watch shows Compliance Rate, Violations, and Latest Issue
+- Right action/KPI rail:
+  - `Refill Requests`
+  - `Create Purchase Order`
+  - Inventory Accuracy KPI snapshot
+- Total Picking Events and Total Replenishment Events are available analytics values, but they are not required as separate top KPI cards in this visual direction.
+  - Picking is surfaced through Top Picked SKUs.
+  - Replenishment is surfaced through Recent Operational Events unless a later design needs a dedicated card.
+- Do not show change-rate badges on the KPI cards in MVP.
+  - If change rates are reintroduced, they must use the same previous-period calculation policy as Dashboard.
+- Top Picked SKUs:
   - sourced from `/analytics/outbound-frequency`
-  - list/bar hybrid panel
+  - label as picked SKUs because the current aggregation is based on picking events, not a separate outbound shipment API.
+  - compact ranked rows inside Operational Signals
+- FEFO Watch:
+  - sourced from `/analytics/stats` and `/analytics/kpi`
+  - show compliance rate, violation count, and latest issue if available
+  - do not replace this with expiry countdown rows, because expiry countdowns belong primarily to Validity Tracking
 - KPI Trend:
   - sourced from `/analytics/kpi`
-  - line chart for inventory accuracy and FEFO compliance
+  - line or restrained bar chart for inventory accuracy and FEFO compliance
 - SKU Consumption:
   - sourced from `/analytics/consumption`
-  - this is historical consumption/velocity, not forecasting
-  - do not label it as AI prediction or demand forecast in MVP
-  - avoid Class A/B/C unless frontend has a clear deterministic rule
+  - this is historical consumption for the selected period/month, not forecasting
+  - do not label it as velocity, AI prediction, or demand forecast in MVP
+  - avoid Class A/B/C unless backend provides an agreed classification rule
 - Zone Activity:
   - sourced from `/analytics/zone-access`
-  - show access count, confirmed count, average dwell time, and optional simple status
+  - show access count, confirmed count or derived confirmation rate, and average dwell time
+  - do not show `OPTIMAL` / `CONGESTED` status labels in MVP because backend does not provide threshold-backed status
 - Recent Operational Events:
   - sourced from `/analytics/events`
   - full-width table at the bottom
 
 Post-MVP / placeholder-only for MVP:
-- Field Request list content
-- Refill/order request submission flow
+- Active purchase order submission flow
 - Decision Candidates
 - AI report generation
 - Export Report button
 - Inbound Top aggregation
+- OCR quality/accuracy panels
 
-Panel layout should follow the provided wireframe:
+Panel layout should follow the latest Stitch direction:
 - top control band:
-  - left: Period selector
-  - right: Filter, Request List, Create Refill Request
-- four KPI cards
-- two-column analysis row:
-  - left wide: Outbound Frequency Top 10
-  - right narrow: KPI Trend
-- two-column second row:
+  - right-aligned Period selector and local zone dropdown under the global TopBar
+- top content row:
+  - left wide: Operational Signals
+    - Top Picked SKUs
+    - FEFO Watch with Compliance Rate, Violations, Latest Issue
+  - right narrow: action/KPI rail
+    - Refill Requests
+    - Create Purchase Order with API Offline status
+    - Inventory Accuracy
+- full-width middle row:
+  - KPI Trend
+- lower two-column row:
   - left: SKU Consumption
   - right: Zone Activity
 - bottom full-width Recent Operational Events table
