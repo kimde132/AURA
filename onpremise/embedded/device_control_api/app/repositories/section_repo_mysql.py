@@ -128,3 +128,22 @@ class SectionRepositoryMySQL(SectionRepositoryInterface):
                 affected: int = cur.rowcount
                 await conn.commit()
         return affected > 0
+
+    async def find_section_by_mapping(
+        self, camera_id: str, plotter_id: str
+    ) -> Optional[SectionResponse]:
+        s_cols = ", ".join(f"s.{c.strip()}" for c in _COLS.split(","))
+        async with self._pool.acquire() as conn:
+            async with conn.cursor() as cur:
+                await cur.execute(
+                    f"""
+                    SELECT {s_cols}
+                    FROM sections s
+                    JOIN camera_roi_mappings crm ON crm.section_id = s.section_id
+                    WHERE crm.camera_id = %s AND s.plotter_id = %s
+                    LIMIT 1
+                    """,
+                    (camera_id, plotter_id),
+                )
+                row = await cur.fetchone()
+        return _row(row) if row else None

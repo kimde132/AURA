@@ -7,8 +7,9 @@
   scan_task       : 스캔 진행 중인 asyncio.Task
 
 스캔 흐름 (_run_scan):
-  set_position → 루프:
-    shot_image → analyze_overview → next_action 처리
+  camera_id + plotter_id → camera_roi_mappings → section(int PK, section_no, 좌표)
+  set_position(section_no) → 루프:
+    get_position() → shot_image → analyze_overview → next_action 처리
       SECTION_FINISH : _handle_section_finish → 종료
       RETRY          : _handle_retry per target_item_id → set_position 복귀
       NEXT_AREA/MOVE_*: move(방향, mm) → 계속
@@ -21,7 +22,7 @@ import logging
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Optional
 
 import httpx
 
@@ -31,6 +32,7 @@ from app.repositories.interfaces.scan_repo_interface import ScanRepositoryInterf
 from app.services.interfaces.analysis_server_interface import AnalysisServerInterface
 from app.services.interfaces.jetson_client_interface import JetsonClientInterface
 from app.services.interfaces.site_config_interface import SiteConfigInterface
+from app.services.section_service import SectionService
 
 log = logging.getLogger(__name__)
 
@@ -46,6 +48,7 @@ _ACTION_TO_DIR: dict[str, str] = {
 
 MAX_ITERATIONS = 20
 MAX_RETRY = 3
+_FALLBACK_SECTION_ID = 0   # MySQL 미연결 또는 매핑 없을 때 fallback (Mock 모드용)
 
 
 @dataclass
@@ -66,30 +69,32 @@ class MotionService:
         settings: Settings,
         scan_repo: ScanRepositoryInterface,
         site_config: SiteConfigInterface,
+        section_service: Optional[SectionService] = None,
     ):
         self.jetson = jetson
         self.analysis = analysis
         self.settings = settings
         self.scan_repo = scan_repo
         self.site_config = site_config
+        self._section_service = section_service
         self._state: dict[str, SectionState] = {}
         self._lock = asyncio.Lock()
 
     # ===== 공개 API =====
 
     async def handle_event(self, event: dict[str, Any]) -> None:
-        # roi_id를 section 상태 키로 사용. site_id/zone_id는 클라우드가 매핑으로 결정.
-        section_id = event.get("roi_id") or ""
-        event_type = event["event_type"]
+        section_key = event.get("roi_id") or ""   # 상태 머신 string 키 (roi_id 그대로 사용)
+        camera_id   = event.get("camera_id") or ""
+        event_type  = event["event_type"]
 
         async with self._lock:
-            state = self._state.setdefault(section_id, SectionState())
+            state = self._state.setdefault(section_key, SectionState())
 
             if event_type == "enter":
                 state.person_count = 1
                 if state.scan_task and not state.scan_task.done():
                     state.scan_task.cancel()
-                    log.info("[%s] scan cancelled by re-entry", section_id)
+                    log.info("[%s] scan cancelled by re-entry", section_key)
             elif event_type == "exit":
                 state.person_count = 0
             elif event_type == "motion_detected":
@@ -100,7 +105,7 @@ class MotionService:
 
             if state.person_count == 0:
                 state.delay_task = asyncio.create_task(
-                    self._wait_then_scan("", "", section_id)
+                    self._wait_then_scan(camera_id, section_key)
                 )
 
     async def shutdown(self) -> None:
@@ -119,52 +124,102 @@ class MotionService:
 
     # ===== 내부 스캔 흐름 =====
 
-    async def _wait_then_scan(
-        self, site_id: str, zone_id: str, section_id: str
-    ) -> None:
+    async def _wait_then_scan(self, camera_id: str, section_key: str) -> None:
         try:
             await asyncio.sleep(self.settings.DELAY_SECONDS)
         except asyncio.CancelledError:
             return
 
         async with self._lock:
-            state = self._state.get(section_id)
+            state = self._state.get(section_key)
             if not state or state.person_count > 0:
                 return
             state.scan_task = asyncio.create_task(
-                self._run_scan(site_id, zone_id, section_id)
+                self._run_scan(camera_id, section_key)
             )
 
-    async def _run_scan(
-        self, site_id: str, zone_id: str, section_id: str
-    ) -> None:
+    async def _run_scan(self, camera_id: str, section_key: str) -> None:
+        # 1) camera_roi_mappings → Section 조회 (section_id, section_no, 좌표)
+        db_section_id: int = _FALLBACK_SECTION_ID
+        section_no_str: str = section_key   # fallback: roi_id as-is (DEVICE_MOCK_MODE)
+        zone_id: str = ""
+        section_x_mm: Optional[float] = None
+        section_y_mm: Optional[float] = None
+        section_z_mm: Optional[float] = None
+        section_camera_id: Optional[str] = None
+
+        if self._section_service is not None:
+            section = await self._section_service.find_section_by_mapping(
+                camera_id, self.settings.MQTT_PLOTTER_ID
+            )
+            if section is None:
+                log.error(
+                    "[%s] camera_roi_mapping 없음 camera_id=%s plotter_id=%s — 스캔 중단",
+                    section_key, camera_id, self.settings.MQTT_PLOTTER_ID,
+                )
+                return
+            db_section_id    = section.section_id
+            section_no_str   = str(section.section_no)
+            zone_id          = section.zone_id
+            section_x_mm     = section.x_mm
+            section_y_mm     = section.y_mm
+            section_z_mm     = section.z_mm
+            section_camera_id = section.camera_id
+        else:
+            log.warning(
+                "[%s] SectionService 미연결 — fallback section_id=%d (DEVICE_MOCK_MODE 확인)",
+                section_key, _FALLBACK_SECTION_ID,
+            )
+
         scan_id = f"scan_{uuid.uuid4().hex[:12]}"
         frame_id = 0
         iterations = 0
         last_response: AnalysisResponse | None = None
 
         try:
-            await self.scan_repo.create_scan_session(scan_id, section_id, site_id, zone_id)
-            await self.jetson.set_position(section_id)
+            await self.scan_repo.create_scan_session(
+                scan_id, str(db_section_id), "", zone_id
+            )
+            await self.jetson.set_position(section_no_str)
+
+            overview_x_mm: Optional[float] = None
+            overview_y_mm: Optional[float] = None
 
             while iterations < MAX_ITERATIONS:
                 iterations += 1
+
+                # 2) 플로터 실시간 좌표 조회 (p_z 신뢰도 낮으므로 overview_z_mm=None)
+                try:
+                    pos = await self.jetson.get_position()
+                    overview_x_mm = pos.get("p_x")
+                    overview_y_mm = pos.get("p_y")
+                except Exception as exc:
+                    log.warning("[%s] get_position 실패: %s", section_key, exc)
+                    overview_x_mm = overview_y_mm = None
+
                 jpeg = await self.jetson.shot_image()
                 response = await self.analysis.analyze_overview(
                     scan_id=scan_id,
-                    section_id=section_id,
+                    section_id=db_section_id,
                     frame_id=frame_id,
                     image_data=jpeg,
+                    x_mm=section_x_mm,
+                    y_mm=section_y_mm,
+                    z_mm=section_z_mm,
+                    camera_id=section_camera_id,
+                    calibration_id=None,   # HW팀 실측값 공유 전까지 None
                 )
                 frame_id += 1
                 last_response = response
 
-                await self._process_overview_items(scan_id, section_id, site_id, response)
+                await self._process_overview_items(scan_id, db_section_id, response)
 
                 next_action = response.next_action
 
                 if next_action == "SECTION_FINISH":
-                    await self._handle_section_finish(scan_id, section_id, site_id, response)
+                    await self._handle_section_finish(
+                        scan_id, db_section_id, zone_id, response
+                    )
                     return
 
                 elif next_action == "RETRY":
@@ -173,33 +228,43 @@ class MotionService:
                     retry_item_ids = [item.item_id for item in response.retry_items]
                     all_targets = list(dict.fromkeys(target_ids + retry_item_ids))
                     for target_id in all_targets:
-                        await self._handle_retry(scan_id, section_id, site_id, target_id)
-                    await self.jetson.set_position(section_id)
+                        await self._handle_retry(
+                            scan_id, db_section_id, target_id,
+                            x_mm=section_x_mm,
+                            y_mm=section_y_mm,
+                            z_mm=section_z_mm,
+                            camera_id=section_camera_id,
+                            overview_x_mm=overview_x_mm,
+                            overview_y_mm=overview_y_mm,
+                        )
+                    await self.jetson.set_position(section_no_str)
 
                 elif next_action in _ACTION_TO_DIR:
                     direction = _ACTION_TO_DIR[next_action]
                     await self.jetson.move(direction, int(response.next_action_mm or 0))
 
                 else:
-                    log.warning("[%s] unknown next_action=%s, stopping", section_id, next_action)
+                    log.warning("[%s] unknown next_action=%s, stopping", section_key, next_action)
                     break
 
             if iterations >= MAX_ITERATIONS:
                 log.error(
-                    "[%s] max_iterations=%d exceeded, forcing SECTION_FINISH",
-                    section_id, MAX_ITERATIONS,
+                    "[%s] max_iterations=%d 초과 — 강제 SECTION_FINISH",
+                    section_key, MAX_ITERATIONS,
                 )
-                await self._handle_section_finish(scan_id, section_id, site_id, last_response)
+                await self._handle_section_finish(
+                    scan_id, db_section_id, zone_id, last_response
+                )
 
         except asyncio.CancelledError:
-            log.info("[%s] scan interrupted, returning HOME", section_id)
+            log.info("[%s] scan interrupted, returning HOME", section_key)
             try:
                 await self.jetson.home()
-            except Exception as e:
-                log.warning("[%s] HOME after cancel failed: %s", section_id, e)
+            except Exception as exc:
+                log.warning("[%s] HOME after cancel failed: %s", section_key, exc)
             raise
         except Exception:
-            log.exception("[%s] scan failed", section_id)
+            log.exception("[%s] scan failed", section_key)
             try:
                 await self.jetson.home()
             except Exception:
@@ -208,8 +273,7 @@ class MotionService:
     async def _process_overview_items(
         self,
         scan_id: str,
-        section_id: str,
-        site_id: str,
+        section_id: int,
         response: AnalysisResponse,
     ) -> None:
         is_v2 = bool(
@@ -221,31 +285,30 @@ class MotionService:
 
         if is_v2:
             for item in response.confirmed_items:
-                await self._store_item(scan_id, section_id, site_id, item, retry_count=0)
+                await self._store_item(scan_id, section_id, item, retry_count=0)
             for item in response.pending_items:
                 log.info(
-                    "[%s] PENDING item_id=%d save_reason=%s",
+                    "[section=%d] PENDING item_id=%d save_reason=%s",
                     section_id, item.item_id, item.save_reason,
                 )
             # retry_items는 RETRY next_action 분기에서 처리
             for item in response.skipped_items:
-                log.debug("[%s] SKIPPED item_id=%d", section_id, item.item_id)
+                log.debug("[section=%d] SKIPPED item_id=%d", section_id, item.item_id)
         else:
             # 하위 호환: save_status 없는 v1 응답 — items 전체 저장
             for item in response.items:
-                await self._store_item(scan_id, section_id, site_id, item, retry_count=0)
+                await self._store_item(scan_id, section_id, item, retry_count=0)
 
     async def _store_item(
         self,
         scan_id: str,
-        section_id: str,
-        site_id: str,
+        section_id: int,
         item: AnalysisItem,
         retry_count: int,
     ) -> None:
         mapped_sku_id: str | None = None
         if item.read_success and item.barcode:
-            mapped_sku_id = await self.site_config.lookup_sku_by_barcode(site_id, item.barcode)
+            mapped_sku_id = await self.site_config.lookup_sku_by_barcode("", item.barcode)
 
         await self.scan_repo.upsert_item(scan_id, item.item_id, {
             "scan_id": scan_id,
@@ -267,9 +330,14 @@ class MotionService:
     async def _handle_retry(
         self,
         scan_id: str,
-        section_id: str,
-        site_id: str,
+        section_id: int,
         target_item_id: int,
+        x_mm: Optional[float] = None,
+        y_mm: Optional[float] = None,
+        z_mm: Optional[float] = None,
+        camera_id: Optional[str] = None,
+        overview_x_mm: Optional[float] = None,
+        overview_y_mm: Optional[float] = None,
     ) -> None:
         for attempt in range(1, MAX_RETRY + 1):
             jpeg = await self.jetson.shot_image()
@@ -279,6 +347,14 @@ class MotionService:
                 target_item_id=target_item_id,
                 retry_count=attempt,
                 image_data=jpeg,
+                x_mm=x_mm,
+                y_mm=y_mm,
+                z_mm=z_mm,
+                camera_id=camera_id,
+                calibration_id=None,
+                overview_x_mm=overview_x_mm,
+                overview_y_mm=overview_y_mm,
+                overview_z_mm=None,   # p_z 신뢰도 낮으므로 항상 None
             )
 
             if response.next_action in _ACTION_TO_DIR:
@@ -287,25 +363,25 @@ class MotionService:
 
             if response.item:
                 await self._store_item(
-                    scan_id, section_id, site_id, response.item, retry_count=attempt
+                    scan_id, section_id, response.item, retry_count=attempt
                 )
                 if response.item.read_success:
                     log.info(
-                        "[%s] retry success item_id=%d attempt=%d",
+                        "[section=%d] retry success item_id=%d attempt=%d",
                         section_id, target_item_id, attempt,
                     )
                     return
 
         log.warning(
-            "[%s] item_id=%d failed after %d retries → UNKNOWN",
+            "[section=%d] item_id=%d failed after %d retries → UNKNOWN",
             section_id, target_item_id, MAX_RETRY,
         )
 
     async def _handle_section_finish(
         self,
         scan_id: str,
-        section_id: str,
-        site_id: str,
+        section_id: int,
+        zone_id: str,
         last_response: AnalysisResponse | None,
     ) -> None:
         now = datetime.now(timezone.utc)
@@ -348,13 +424,13 @@ class MotionService:
         await self.scan_repo.save_inventory_snapshots(snapshots)
 
         log.info(
-            "[%s] SECTION_FINISH scan_id=%s items=%d identified=%d unknown=%d",
+            "[section=%d] SECTION_FINISH scan_id=%s items=%d identified=%d unknown=%d",
             section_id, scan_id, len(items), len(identified), len(unknown_items),
         )
 
         await self._send_scan_result({
             "scan_id": scan_id,
-            "site_id": site_id,
+            "zone_id": zone_id,
             "section_id": section_id,
             "items": items,
             "snapshots": snapshots,

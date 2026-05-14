@@ -31,7 +31,7 @@ class AnalysisItem(BaseModel):
 class AnalysisResponse(BaseModel):
     scan_id: int
     mode: Literal["overview", "retry"]
-    section_id: str
+    section_id: int
     frame_id: int
     next_action: str  # SECTION_FINISH | RETRY | NEXT_AREA | MOVE_*
     next_action_mm: float = 0.0
