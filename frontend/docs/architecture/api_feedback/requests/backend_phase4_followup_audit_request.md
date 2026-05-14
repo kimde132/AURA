@@ -14,9 +14,11 @@
 | §2.1 `/alerts` 500 — 응답 직렬화 추정 | 🔴 즉시 | ❌ 발생 | 05 Alert List, 02-2 SKU Detail Related Alerts |
 | §2.2 `/alerts` status 콤마 묶음 (선택) | 🟡 1차 | ❌ 미지원 | frontend가 두 번 호출로 우회 ✅ |
 | §2.3 CORS 헤더 — 에러 응답에도 부착 | 🟡 1차 | ❌ 누락 | 4xx/5xx 시 브라우저 콘솔에 CORS 에러로 표시 (혼란 유발) |
-| §2.4 `/analytics/*` period enum 정합 | 🟡 1차 | ❌ frontend가 변환 ✅ | 별도 차단 없음 (frontend 보강 완료) |
-| §2.5 `/auth/me` accessScope — Customer/Region/Warehouse 노출 | 🟡 1차 | ❌ zone_ids만 반환 | TopBar breadcrumb 일부 mock fallback (pending §2.26) |
-| §2.6 `/admin/users/{user_id}/reset-password-requests` user별 endpoint | 🟢 후순위 | ❌ 글로벌 큐만 있음 | frontend가 호출 제거로 정리 ✅ |
+| §2.4 `/auth/me` accessScope — Customer/Region/Warehouse 노출 | 🟡 1차 | ❌ zone_ids만 반환 | TopBar breadcrumb 일부 mock fallback (pending §2.26) |
+| §2.5 `password_reset_requests` 테이블 500 (GET + POST 동시) | 🔴 즉시 | ❌ 발생 | 10 User Mgmt 큐 + 00-2 Password Reset Modal — mock 우회 ✅ |
+| §2.6 `/analytics/*` schema 갭 + 시드 부재 | 🟡 1차 | ❌ 발생 | 07 Operational Stats — graceful "No data" ✅ |
+| §2.7 `POST /internal/scan/result` `expiry_date` BSON | 🟡 1차 | ❌ 발생 | scan 흐름 (backend 자체 발견) |
+| §2.8 socket.io emit 검증 협조 | 🟢 후순위 | ⏳ 합동 검증 대기 | Dashboard 실시간 갱신 (connect는 성공, emit 1회 검증만 남음) |
 
 ---
 
@@ -102,23 +104,7 @@ app.add_middleware(
 # + custom exception handler에서 response.headers["Access-Control-Allow-Origin"] = origin 부착
 ```
 
-### 2.4 `/analytics/*` period enum — frontend 변환 완료 — 🟡 1차
-
-#### 배경
-
-[`analytics.py`](../../../../../backend/app/api/v1/analytics.py) 6 endpoint 모두 `start_date` + `end_date` (필수, datetime 또는 date) + `period: daily/weekly/monthly` 받음. consumption만 `year` + `month` (선택).
-
-Frontend의 wireframe 정합 표기는 `period: today / 7d / 30d / month` 단일 파라미터 — backend와 모양 다름.
-
-#### Frontend 적용 결과
-
-[src/api/operationalStatsApi.js](../../../../src/api/operationalStatsApi.js)에 `periodToDateRange` / `periodToDateOnlyRange` / `periodToYearMonth` 변환 함수 추가 + Promise.allSettled로 graceful. backend 변경 없이 동작.
-
-#### Backend 측 검토 (선택)
-
-운영 시점에 frontend의 `period: today / 7d / 30d / month` enum을 직접 받는 흐름이 더 자연스러우시면 backend enum 확장도 가능합니다. 현재는 frontend 변환으로 동작하니 우선순위 후순위로 두셔도 됩니다.
-
-### 2.5 `/auth/me` accessScope — Customer/Region/Warehouse 노출 — 🟡 1차
+### 2.4 `/auth/me` accessScope — Customer/Region/Warehouse 노출 — 🟡 1차
 
 #### 증상
 
@@ -151,48 +137,24 @@ TopBar의 scope breadcrumb은 `Customer > Region > Warehouse > Zone` 4단계로 
 
 [src/components/common/Layout/TopBar.js](../../../../src/components/common/Layout/TopBar.js)에서 `accessScope.customerIds` 부재 시 site_id 단일 라벨로 단순화. backend 회신 받으면 본 분기 제거하고 정식 4단계로 복귀.
 
-### 2.6 `/admin/users/{user_id}/reset-password-requests` user별 endpoint — 🟢 후순위
-
-#### 배경
-
-[backend/app/api/v1/admin.py:153-181](../../../../../backend/app/api/v1/admin.py#L153) 에 글로벌 큐 endpoint(`GET /admin/users/password-reset-requests`)만 있음. frontend는 잘못 가정해서 user별 endpoint(`/admin/users/{user_id}/reset-password-requests`) 호출 → 404.
-
-#### Frontend 측 처리 (완료)
-
-- [src/store/usersStore.js](../../../../src/store/usersStore.js)에서 user별 lazy 조회 호출 제거 (frontend가 잘못 가정했던 부분).
-- 통합 큐 화면 신설(pending §2.38) 시점에 글로벌 큐 endpoint(`GET /admin/users/password-reset-requests`)로 다시 연결 예정.
-
-본 항목은 frontend 측 정정으로 끝납니다 — backend 작업 필요 없습니다.
-
 ---
 
-## 3. 우선순위 정리
-
-| 우선순위 | 항목 | 검토 영역 |
-|---|---|---|
-| 🔴 즉시 | §2.1 `/alerts` 500 직렬화 | repo/service 응답 가공 |
-| 🟡 1차 | §2.3 CORS 헤더 에러 응답 | middleware 또는 exception handler |
-| 🟡 1차 | §2.5 `/auth/me` access_scope 4단계 | 옵션 A/B/C 중 어느 게 편하실지 |
-| 🟢 후순위 | §2.2 alerts status 콤마 묶음 | 시간 여유 있으실 때 (frontend 우회 완료) |
-| 🟢 후순위 | §2.4 analytics period enum | 현 enum 유지 가능 (frontend 변환 완료) |
-| 🔴 즉시 | §2.7 `GET /admin/users/password-reset-requests` 500 | prod DB schema 반영 여부 확인 |
-| 🟡 1차 | §2.8 `/analytics/*` 응답 schema 갭 + 시드 데이터 부재 | 응답 필드 / 시드 데이터 |
-| 🟡 1차 | §2.9 `POST /internal/scan/result` `expiry_date` BSON | (Backend 자체 발견 항목) |
-| 🟢 후순위 | §2.10 socket.io emit 검증 협조 요청 | Frontend ↔ Backend 합동 검증 |
-
-🔴 §2.1 / §2.7 두 건이 가장 영향이 큽니다. 처리해주시면 05 Alert List / 02-2 SKU Detail / 10 User Management 동작이 같이 정상화됩니다.
-
----
-
-### 2.7 `GET /admin/users/password-reset-requests` 500 — 🔴 즉시
+### 2.5 `password_reset_requests` 테이블 관련 500 (GET + POST 동시) — 🔴 즉시
 
 #### 증상
 
-frontend가 글로벌 큐 endpoint 호출 시 500 반환.
+같은 테이블을 건드리는 **두 endpoint 모두 500 반환**:
+
+| Endpoint | 호출 위치 | 발견일 |
+|---|---|---|
+| `GET /admin/users/password-reset-requests` | 10 User Mgmt 글로벌 큐 list (추후 §2.38 큐 화면) | 2026-05-13 |
+| `POST /auth/password-reset-requests` | 00-2 Password Reset Modal (사용자 셀프 요청, `{username_or_email: "field1@aura.com"}` 호출 시) | 2026-05-14 추가 발견 |
+
+POST 호출 시 응답 `content-length: 10738`로 traceback 본문이 큰 것으로 보이지만 chrome DevTools가 `failed to load response data`로 잡지 못하는 경우가 있어, **서버 로그에서 직접 traceback 확인 부탁드립니다**.
 
 #### Frontend 시점 추정 원인 (참고)
 
-코드 로직과 DDL 정의는 정상으로 보였습니다 — 같은 SQL 패턴이 다른 admin endpoint에서는 잘 동작 중입니다. prod DB schema 반영 단계가 한 가설인데, `infra/mysql/init/01_ddl.sql`이 MySQL 컨테이너 첫 기동 시에만 실행되는 init script라 코드 push 이후 ALTER/CREATE가 별도로 돌지 않으면 prod DB에 반영이 안 되는 구조이기도 합니다. 다른 원인일 수도 있으니 traceback 한 번 봐 주시면 좋을 것 같습니다.
+두 endpoint 모두 `password_reset_requests` 테이블에 read/write합니다. 코드 로직과 DDL 정의는 정상으로 보였습니다 — 같은 SQL 패턴이 다른 admin endpoint에서는 잘 동작 중입니다. prod DB schema 반영 단계가 한 가설인데, `infra/mysql/init/01_ddl.sql`이 MySQL 컨테이너 첫 기동 시에만 실행되는 init script라 코드 push 이후 ALTER/CREATE가 별도로 돌지 않으면 prod DB에 반영이 안 되는 구조이기도 합니다. 다른 원인일 수도 있으니 traceback 한 번 봐 주시면 좋을 것 같습니다.
 
 #### 한 번 확인해보실 만한 부분 (참고)
 
@@ -207,10 +169,11 @@ DESC users;   -- display_name 컬럼 존재 여부
 
 #### Frontend 측 영향
 
-- 10 User Management의 user별 reset request lazy 조회는 **이미 제거됨** ([usersStore §selectUser](../../../../src/store/usersStore.js)). 현재 화면 자체엔 영향 없음.
-- 다음 라운드(통합 큐 화면 신설 시 — [pending §2.38](../../../pending_design_decisions.md))에 본 endpoint 정상 동작 가정.
+- **00-2 PasswordResetModal**: `authStore.requestPasswordReset()` 위임 완료 ([PasswordResetModal.js](../../../../src/components/auth/PasswordResetModal.js)). mock 모드에서는 정상 동작 / 실 API 모드에서 backend 픽스 전까지 사용자에게 일시적으로 "Failed to submit request" 메시지 노출 (graceful).
+- 10 User Management 측 큐 list 화면은 [pending §2.38](../../../pending_design_decisions.md) 결정 후 신설 예정. 그 시점엔 GET이 정상 동작한다고 가정.
+- 다음 라운드(통합 큐 화면 신설 시 — [pending §2.38](../../../pending_design_decisions.md))에 본 두 endpoint 정상 동작 가정.
 
-### 2.8 `/analytics/*` 응답 schema 갭 + 시드 데이터 부재 — 🟡 1차
+### 2.6 `/analytics/*` 응답 schema 갭 + 시드 데이터 부재 — 🟡 1차
 
 #### 증상
 
@@ -248,7 +211,7 @@ user-facing label은 Track 1 §66 / wireframe 표기를 따르고 backend 응답
 
 `Promise.allSettled` + 각 카드에 "No data" fallback 표시 ([OperationalStatsPage.js](../../../../src/components/operationalStats/OperationalStatsPage.js)). 본 항목 처리 전까지는 빈 카드 표시되지만 페이지 자체는 안전.
 
-### 2.9 `POST /internal/scan/result` `expiry_date` BSON 직렬화 — 🟡 1차 (Backend 자체 발견)
+### 2.7 `POST /internal/scan/result` `expiry_date` BSON 직렬화 — 🟡 1차 (Backend 자체 발견)
 
 > 본 항목은 backend 담당자가 자체 발견하여 정리한 후속 작업. frontend 측 영향 0 — 정보 통합 차원.
 
@@ -278,7 +241,7 @@ if isinstance(payload.get("expiry_date"), date) and not isinstance(payload["expi
 
 실 분석 서버가 항상 `expiry_date` 함께 보낼 텐데 그때 일관되게 터질 수 있으니 한 번 봐 주시면 좋겠습니다.
 
-### 2.10 Socket.io emit 검증 협조 요청 — 🟢 후순위 (Backend ↔ Frontend 합동)
+### 2.8 Socket.io emit 검증 협조 요청 — 🟢 후순위 (Backend ↔ Frontend 합동)
 
 > 본 항목은 backend 담당자가 socket.io 파이프라인 활성화 작업 마무리 단계에서 frontend 측에 합동 검증 협조 요청한 항목.
 
@@ -307,8 +270,25 @@ Change Stream이 자동 감지해서 frontend로 emit 흘려보내면 검증 끝
 
 #### 일정 / 우선순위
 
-- backend §2.1 / §2.7 처리 완료 후 시간 30초만 내주시면 됨.
+- backend §2.1 / §2.5 처리 완료 후 시간 30초만 내주시면 됨.
 - 검증 통과 시 socket.io 파이프라인 활성화 완료 선언.
+
+---
+
+## 3. 우선순위 정리
+
+| 우선순위 | 항목 | 검토 영역 |
+|---|---|---|
+| 🔴 즉시 | §2.1 `/alerts` 500 직렬화 | repo/service 응답 가공 |
+| 🔴 즉시 | §2.5 `password_reset_requests` 테이블 500 (GET + POST) | prod DB schema 반영 여부 확인 |
+| 🟡 1차 | §2.3 CORS 헤더 에러 응답 | middleware 또는 exception handler |
+| 🟡 1차 | §2.4 `/auth/me` access_scope 4단계 | 옵션 A/B/C 중 어느 게 편하실지 |
+| 🟡 1차 | §2.6 `/analytics/*` 응답 schema 갭 + 시드 데이터 부재 | 응답 필드 / 시드 데이터 |
+| 🟡 1차 | §2.7 `POST /internal/scan/result` `expiry_date` BSON | (Backend 자체 발견 항목) |
+| 🟢 후순위 | §2.2 alerts status 콤마 묶음 | 시간 여유 있으실 때 (frontend 우회 완료) |
+| 🟢 후순위 | §2.8 socket.io emit 검증 협조 요청 | Frontend ↔ Backend 합동 검증 |
+
+🔴 §2.1 / §2.5 두 건이 가장 영향이 큽니다. 처리해주시면 05 Alert List / 02-2 SKU Detail / 10 User Management / 00-2 Password Reset Modal 동작이 같이 정상화됩니다.
 
 ---
 
@@ -319,9 +299,9 @@ Change Stream이 자동 감지해서 frontend로 emit 흘려보내면 검증 끝
 | 1 | 로그인 → `#/alerts` 진입 | 200 + alert list 표시 | **500** (응답 body 비어있음) |
 | 2 | 로그인 → `#/inventory/sku-detail?id=sku-001` 진입 | 200 + Related Alerts 카드 표시 | **500** (alerts만 실패, detail은 graceful 표시 ✅) |
 | 3 | `/auth/me` 응답 확인 | `access_scope.customer_id / region_id / warehouse_id / zone_ids` 모두 있음 | `site_id` + `zone_ids` 만 있음 |
-| 4 | 잘못된 query로 `/analytics/stats` 호출 → 422 응답 | Network 탭에 422 + body의 detail 메시지 보임 | **CORS 에러로 표시** (실제는 422) |
-| 5 | 로그인 후 `GET /admin/users/password-reset-requests` 호출 | 200 + items list | **500** (DDL 미반영 의심) |
-| 6 | 로그인 → `#/operational-stats` 진입 | 카드별 실 데이터 표시 | **모두 No data** (200이지만 schema 갭 + 시드 부재) |
+| 4 | 로그인 후 `GET /admin/users/password-reset-requests` 호출 | 200 + items list | **500** (DDL 미반영 의심) |
+| 5 | 로그인 → `#/operational-stats` 진입 | 카드별 실 데이터 표시 | **모두 No data** (200이지만 schema 갭 + 시드 부재) |
+| 6 | 로그인 페이지 → "Request password reset" → email 입력 → Submit | 200 + 큐 등록 + "submitted" 화면 | **500** (`POST /auth/password-reset-requests` — §2.5 동일 원인 의심) |
 
 ---
 
@@ -333,9 +313,7 @@ Change Stream이 자동 감지해서 frontend로 emit 흘려보내면 검증 끝
 | [src/components/alerts/AlertListPage.js](../../../../src/components/alerts/AlertListPage.js) | `status='active'` 그대로 backend로 보냄 (api 어댑터가 합성 처리) |
 | [src/api/operationalStatsApi.js](../../../../src/api/operationalStatsApi.js) | period(`today/7d/30d/month`) → `start_date/end_date/period:daily` 변환 + Promise.allSettled |
 | [src/store/skuDetailStore.js](../../../../src/store/skuDetailStore.js) | Promise.allSettled — alerts 실패해도 detail 표시 |
-| [src/store/usersStore.js](../../../../src/store/usersStore.js) | `selectUser`에서 user별 `fetchUserResetRequests` 호출 제거 (글로벌 큐 endpoint만 backend 운영, §2.6) |
-| [src/api/usersApi.js](../../../../src/api/usersApi.js) | `fetchUserResetRequests` 제거 + `fetchPasswordResetRequestQueue` (글로벌 큐) 신설. 통합 큐 화면 신설(pending §2.38) 시 사용 |
-| [src/components/common/Layout/TopBar.js](../../../../src/components/common/Layout/TopBar.js) | `accessScope.customerIds` 부재 시 site_id 단일 라벨로 단순화 (옵션 B). mock 모드에서는 기존 4단계 유지. §2.5 회신 후 본 분기 제거 |
+| [src/components/common/Layout/TopBar.js](../../../../src/components/common/Layout/TopBar.js) | `accessScope.customerIds` 부재 시 site_id 단일 라벨로 단순화 (옵션 B). mock 모드에서는 기존 4단계 유지. §2.4 회신 후 본 분기 제거 |
 
 ---
 
@@ -343,5 +321,6 @@ Change Stream이 자동 감지해서 frontend로 emit 흘려보내면 검증 끝
 
 | 일자 | 내용 | 작성자 |
 |---|---|---|
-| 2026-05-14 | 초안 — Phase 4 실 API 검증 후 발견된 갭 6건 정리 | Frontend (BK) |
-| 2026-05-14 | §2.7 (password_reset DDL 반영), §2.8 (analytics schema 갭 + 시드 부재), §2.9 (scan/result expiry_date BSON), §2.10 (socket.io emit 합동 검증) 추가. Frontend 측 패치 (§2.6 fetchUserResetRequests 제거 / TopBar 옵션 B) 적용 + 이력 추가 | Frontend (BK) |
+| 2026-05-14 | 초안 — Phase 4 실 API 검증 후 발견된 갭 정리 | Frontend (BK) |
+| 2026-05-14 | §2.5 (password_reset DDL 반영), §2.6 (analytics schema 갭 + 시드 부재), §2.7 (scan/result expiry_date BSON), §2.8 (socket.io emit 합동 검증) 추가. Frontend 측 우회 패치 (alerts 두 호출 합성 / TopBar site 단순화 / skuDetail graceful) 적용 + 이력 추가 | Frontend (BK) |
+| 2026-05-14 | §2.5 확장 — `POST /auth/password-reset-requests` 500 추가 발견 (`{username_or_email: "field1@aura.com"}` 호출 시). §1 진척 표 + §3 우선순위 표 + §4 검증 시나리오 정합 | Frontend (BK) |

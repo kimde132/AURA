@@ -947,3 +947,14 @@ Clarification:
 - [ ] 02-3 implementation copy should also use the `Standard Qty` concept. The suggested request quantity is calculated as `max(Standard Qty - Current Qty, 0)`. Avoid `Target Qty` wording in the modal description, table, and helper text.
 - [ ] 02-3 visual refinement: the modal overlay background in the Stitch output is too dim/blurred. Implementation should use a restrained inactive-page overlay, not a heavy gray wash. Recommended baseline: black overlay around 35-45% opacity, subtle blur at most 2-4px, with the underlying page still recognizable.
 - [x] Request Refill submission success remains a confirmation dialog/overlay, not a toast-only result.
+
+# Wireframe acceptance note - 02-1 SKU List
+
+- [x] `02-1_sku_list.png` is accepted as the SKU-level aggregated inventory list baseline.
+- [x] SKU List rows are SKU-level summaries, not Batch/Lot rows. Batch/Lot and expiry information belong to SKU Detail Validity Summary and 04 Validity Tracking.
+- [x] Columns: checkbox, SKU ID, Product Name, Current Qty, Capacity Rate, Location, Status.
+- [x] `Capacity Rate` remains visible because it is a stock sufficiency metric: `currentQty / Standard Qty`.
+- [x] In SKU List, the Status pill is the primary severity indicator. The Capacity Rate bar is a secondary visual aid for percentage length only.
+- [x] Capacity Rate bars should be quiet and low-saturation. Prefer neutral/gray bars or very muted fills so they do not compete with Status pill colors.
+- [x] `Request Refill` is disabled until at least one refill-eligible SKU row is selected.
+- [x] `02-3_refill_request_modal.png` is one shared modal state. It handles both SKU List multi-select and SKU Detail single-SKU entry by changing the row count, not by introducing a separate modal design.
