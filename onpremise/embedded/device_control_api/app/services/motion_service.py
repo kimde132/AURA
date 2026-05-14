@@ -78,23 +78,21 @@ class MotionService:
     # ===== 공개 API =====
 
     async def handle_event(self, event: dict[str, Any]) -> None:
-        site_id = event["site_id"]
-        zone_id = event["zone_id"]
-        section_id = event["section_id"]
+        # roi_id를 section 상태 키로 사용. site_id/zone_id는 클라우드가 매핑으로 결정.
+        section_id = event.get("roi_id") or ""
         event_type = event["event_type"]
-        person_count = int(event.get("person_count", 0))
 
         async with self._lock:
             state = self._state.setdefault(section_id, SectionState())
 
             if event_type == "enter":
-                state.person_count = person_count
+                state.person_count = 1
                 if state.scan_task and not state.scan_task.done():
                     state.scan_task.cancel()
                     log.info("[%s] scan cancelled by re-entry", section_id)
             elif event_type == "exit":
-                state.person_count = person_count
-            elif event_type == "motion":
+                state.person_count = 0
+            elif event_type == "motion_detected":
                 state.last_motion_at = datetime.now(timezone.utc)
 
             if state.delay_task and not state.delay_task.done():
@@ -102,7 +100,7 @@ class MotionService:
 
             if state.person_count == 0:
                 state.delay_task = asyncio.create_task(
-                    self._wait_then_scan(site_id, zone_id, section_id)
+                    self._wait_then_scan("", "", section_id)
                 )
 
     async def shutdown(self) -> None:
@@ -161,8 +159,7 @@ class MotionService:
                 frame_id += 1
                 last_response = response
 
-                for item in response.items:
-                    await self._store_item(scan_id, section_id, site_id, item, retry_count=0)
+                await self._process_overview_items(scan_id, section_id, site_id, response)
 
                 next_action = response.next_action
 
@@ -171,7 +168,11 @@ class MotionService:
                     return
 
                 elif next_action == "RETRY":
-                    for target_id in response.retry_target_ids:
+                    # v1: retry_target_ids, v2: retry_items — 중복 제거 후 통합
+                    target_ids = list(response.retry_target_ids)
+                    retry_item_ids = [item.item_id for item in response.retry_items]
+                    all_targets = list(dict.fromkeys(target_ids + retry_item_ids))
+                    for target_id in all_targets:
                         await self._handle_retry(scan_id, section_id, site_id, target_id)
                     await self.jetson.set_position(section_id)
 
@@ -204,6 +205,36 @@ class MotionService:
             except Exception:
                 pass
 
+    async def _process_overview_items(
+        self,
+        scan_id: str,
+        section_id: str,
+        site_id: str,
+        response: AnalysisResponse,
+    ) -> None:
+        is_v2 = bool(
+            response.confirmed_items
+            or response.pending_items
+            or response.retry_items
+            or response.skipped_items
+        )
+
+        if is_v2:
+            for item in response.confirmed_items:
+                await self._store_item(scan_id, section_id, site_id, item, retry_count=0)
+            for item in response.pending_items:
+                log.info(
+                    "[%s] PENDING item_id=%d save_reason=%s",
+                    section_id, item.item_id, item.save_reason,
+                )
+            # retry_items는 RETRY next_action 분기에서 처리
+            for item in response.skipped_items:
+                log.debug("[%s] SKIPPED item_id=%d", section_id, item.item_id)
+        else:
+            # 하위 호환: save_status 없는 v1 응답 — items 전체 저장
+            for item in response.items:
+                await self._store_item(scan_id, section_id, site_id, item, retry_count=0)
+
     async def _store_item(
         self,
         scan_id: str,
@@ -228,6 +259,9 @@ class MotionService:
             "reason": item.reason,
             "quantity": item.quantity,
             "retry_count": retry_count,
+            "save_status": item.save_status or "CONFIRMED",
+            "save_reason": item.save_reason,
+            "column_status": item.column_status,
         })
 
     async def _handle_retry(

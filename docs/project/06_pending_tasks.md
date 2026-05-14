@@ -134,6 +134,30 @@
 ## 미결 사항
 ```
 
+⬜ embedded 팀 연동 (우선 작업)
+   → Device Control API ↔ Jetson (plotter_ws) 실제 연결 테스트
+     - MQTT plotter/cmd 발행 → Jetson 수신 확인
+     - Jetson plotter/res 응답 → Device Control API 수신 확인
+     - goto_sec Real 모드 (임베디드 Phase 3-B 완료 후)
+   → snap 이미지 전송 방식 확정 및 구현
+     - Jetson에서 촬영한 JPEG를 Device Control API로 전달하는 경로 없음
+     - MQTT 바이너리 / HTTP multipart / 공유 파일시스템 중 결정 필요
+     - jetson_client_real.py shot_image() 현재 b"" 반환 (TBD)
+   → Mosquitto 브로커 위치 결정
+     - 현재 EC2에 있으나 운영 시 노트북으로 이전 필요
+     - plotter_ws launch 파일에서 broker_host 파라미터 변경으로 전환 가능
+   → Real 모드 전환 테스트 (DEVICE_MOCK_MODE=false)
+     - 현재 Mock 모드로만 동작 확인됨
+     - Real 모드에서 전체 스캔 파이프라인 동작 확인 필요
+
+⬜ zone_access_events access_confirmed / dwell_time_sec 필드 불일치 해소
+   → analytics_repo.aggregate_zone_access()가 access_confirmed, dwell_time_sec 집계 중
+   → EventsService는 두 필드를 저장하지 않아 GET /analytics/zone-access 결과 항상 0/null
+   → 해결 방안 (협의 필요):
+     A. EventsService에 access_confirmed=False, dwell_time_sec=None 기본값 저장
+     B. ZONE_EXIT 이벤트 수신 시 대응 ROI_ENTER 도큐먼트 찾아 dwell_time_sec 계산 후 업데이트
+     C. 해당 집계 기능 MVP 범위 제외 처리
+
 ⬜ camera_roi_mappings 서버 DB 수동 반영
    → CREATE TABLE camera_roi_mappings 실행 필요
    → 시드 데이터 INSERT 필요 (fixed-camera-01 / roi-01 → zone-A)
@@ -214,6 +238,35 @@
    → AnalysisServerReal 구현 (현재 Mock만 존재)
    → other_api_spec.md §10 기준
 
+⬜ 분석 서버 응답 save_status 분기 구현 (기업 문서 v2 기준)
+   → 현재: read_success 기반 단순 저장 (모든 items 저장)
+   → 기업 문서: confirmed/pending/retry/skipped 분기
+     - confirmed_items: DB 확정 저장
+     - pending_items: 저장 보류
+     - retry_items: retry queue 등록
+     - skipped_items: 무시
+   → AnalysisItem 모델에 save_status 필드 추가 필요
+   → _store_item()에서 save_status 기반 분기 처리 필요
+   → 기업 측 save_status 필드명·값 확정 후 진행 (현재 Mock 기준 운영)
+
+⬜ MOVE_RIGHT_SECTION / MOVE_UP_SECTION next_action 처리 추가
+   → 기업 문서 기준 next_action 중 현재 미구현 2개:
+     MOVE_RIGHT_SECTION: section 단위 오른쪽 이동
+     MOVE_UP_SECTION: section 단위 위쪽 이동
+   → MotionService._ACTION_TO_DIR 딕셔너리에 추가 필요
+   → 기업 측 실제 action 명칭·동작 확정 후 매핑
+
+⬜ SECTION_FINISH 집계 기준 기업 측 협의
+   → 현재: 모든 scan_items 기준 (section_total_quantity = len(items))
+   → 기업 문서: confirmed_items 기준으로 집계
+   → save_status 분기 구현 완료 후 함께 정합 필요
+
+⬜ 분석 서버 호출 주체 기업 측 확인
+   → 기업 문서: 기업 분석 서버가 주도적으로 /move, /set-position, /shot-image 직접 호출
+   → 현재 구현: MotionService._run_scan()이 analyze_overview() 직접 호출 (SSAFY 주도)
+   → ADR-024에서 SSAFY 호출 구조로 설계했으나 기업 문서와 해석 차이 있음
+   → 기업 측과 최종 역할 확인 필요
+
 ✅ next_action 전체 처리 로직 구현
    → SECTION_FINISH / RETRY / NEXT_AREA / MOVE_* 명시적 분기
    → MAX_ITERATIONS=20 초과 시 강제 SECTION_FINISH
@@ -245,6 +298,16 @@
    → SECTION_FINISH 시 identified/unknown 집계 → finish_scan_session
    → inventory_snapshots: SKU별 수량 스냅샷 → save_inventory_snapshots
    → 최종 결과 backend POST /api/v1/internal/scan/result 전송
+
+⬜ POST /internal/ai/settings-sync 엔드포인트 신설 (ADR-027)
+   → AI 서버 기동 시 호출 (pull) + settings 변경 시 클라우드가 push
+   → 응답 필드: timezone, delay_sec, camera_plotter_mappings: [{camera_id, plotter_id}]
+   → settings 변경 감지 대상: alert_settings.delay_sec, sites.timezone, camera_roi_mappings
+
+⬜ camera_roi_mappings 테이블 roi_id 컬럼 제거 (ADR-027)
+   → plotter_id 컬럼으로 대체
+   → DDL 수정 (01_ddl.sql) + 기존 시드 데이터 마이그레이션
+   → EventsRepository.find_camera_roi_mapping 쿼리 수정
 
 ⬜ calibration_id 관리 방식 결정 및 구현 (08_enterprise_integration_spec.md §20)
    → 장비/카메라 보정값 저장 구조 결정 (DB 테이블 vs 정적 JSON 파일)
