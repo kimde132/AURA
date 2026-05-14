@@ -10,6 +10,7 @@ find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(std_srvs REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(plotter_section_interfaces REQUIRED)
 
 # ===== libmosquitto (외부 MQTT 브로커 통신) =====
 find_path(MOSQUITTO_INCLUDE_DIR mosquitto.h)
@@ -42,7 +43,7 @@ add_executable(plotter_mqtt_router_node src/plotter_mqtt_router_node.cpp)
 target_include_directories(plotter_mqtt_router_node
   PRIVATE ${NLOHMANN_JSON_INCLUDE_DIR})
 ament_target_dependencies(plotter_mqtt_router_node
-  rclcpp std_msgs std_srvs geometry_msgs)
+  rclcpp std_msgs std_srvs geometry_msgs plotter_section_interfaces)
 
 install(TARGETS
   plotter_mqtt_node
