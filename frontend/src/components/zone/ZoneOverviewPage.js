@@ -22,6 +22,7 @@
 import { zoneStore } from '../../store/zoneStore.js';
 import { dashboardStore } from '../../store/dashboardStore.js';
 import { appStore } from '../../store/appStore.js';
+import { scopeStatusStore } from '../../store/scopeStatusStore.js';
 import { t } from '../../core/i18n/index.js';
 
 const ROOT_ID = 'zone-overview-root';
@@ -50,6 +51,7 @@ export default function ZoneOverviewPage() {
   let unsubZone      = null;
   let unsubDashboard = null;
   let unsubApp       = null;
+  let unsubScope     = null;
 
   return {
     html: `<section id="${ROOT_ID}" class="zone-overview-page"></section>`,
@@ -58,20 +60,23 @@ export default function ZoneOverviewPage() {
       unsubZone = zoneStore.subscribe(rerender);
       unsubDashboard = dashboardStore.subscribe(rerender);
       unsubApp = appStore.subscribe(rerender);   // lang 변경 자동 리렌더
+      unsubScope = scopeStatusStore.subscribe(rerender);   // hidden pending alert overlay
       rerender();
 
-      // 03-1 데이터: zone overview + dashboard capacity(top_attention_list)
+      // 03-1 데이터: zone overview + dashboard capacity(top_attention_list) + scope status (hidden alerts)
       zoneStore.fetchOverview();
       if (!dashboardStore.getState().data) {
         dashboardStore.fetchSummary();
       }
+      scopeStatusStore.refresh();
     },
 
     destroy() {
       unsubZone?.();
       unsubDashboard?.();
       unsubApp?.();
-      unsubZone = unsubDashboard = unsubApp = null;
+      unsubScope?.();
+      unsubZone = unsubDashboard = unsubApp = unsubScope = null;
       zoneStore.reset();
     },
   };
@@ -141,8 +146,11 @@ function renderZoneCard(z) {
   const label = t('inventory.status.' + z.status);
   const tint  = STATUS_TINT[z.status]  ?? '';
   const detailHref = `#/zone/detail?id=${encodeURIComponent(z.zoneId)}`;
+  // hidden pending alert overlay — scopeStatusStore (5.7)
+  const hiddenCount = scopeStatusStore.getState().byZone[z.zoneId]?.count ?? 0;
+  const overlayCls = hiddenCount > 0 ? ' has-hidden-pending' : '';
   return `
-    <a href="${detailHref}" class="zone-card ${tint}">
+    <a href="${detailHref}" class="zone-card ${tint}${overlayCls}">
       <header class="zone-card-header">
         <h2 class="zone-card-title">${escapeHtml(z.zoneName ?? z.zoneId)}</h2>
         <span class="badge ${badge}">${escapeHtml(label)}</span>

@@ -10,6 +10,17 @@
 
 @import 'bootstrap/dist/css/bootstrap.min.css';
 
+/* ─── ChartCanvas 공용 (Phase 5 Chart.js 래퍼) ──────────── */
+.chart-canvas-wrap {
+  position: relative;
+  width: 100%;
+}
+.chart-canvas-wrap canvas {
+  display: block;
+  max-width: 100%;
+  /* Chart.js maintainAspectRatio: false 와 함께 부모 height에 맞춤 */
+}
+
 /* ─── DHL 브랜드 컬러 ─────────────────────────────────────── */
 :root {
   /* Brand */
@@ -736,68 +747,11 @@ code, pre {
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
 
-.top-items-list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-}
-
-.top-items-row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 0.4rem 0.5rem;
-  border-radius: 0.5rem;
-  text-decoration: none;
-  color: inherit;
-  cursor: pointer;
-  transition: background-color 0.12s;
-}
-
-.top-items-row:hover {
-  background-color: var(--aura-surface-high);
-  color: inherit;
-}
-
-.top-items-row-main {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.top-items-name {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--aura-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.top-items-qty {
-  font-size: 0.8rem;
-  color: var(--aura-text-variant);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.top-items-bar {
-  height: 6px;
-  background: var(--aura-surface-high);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.top-items-bar-fill {
-  height: 100%;
-  background: var(--aura-dhl-yellow);
-  border-radius: 999px;
-  transition: width 0.4s ease;
+/* Phase 5.2: Top Movement CSS 가로 막대 → Chart.js bar chart로 교체. 관련 .top-items-* 규칙 제거. */
+.top-items-chart-wrap {
+  position: relative;
+  width: 100%;
+  /* height는 호출처 inline style로 지정 (Chart.js maintainAspectRatio: false 사용) */
 }
 
 /* ─── Validity Top List (3-col + D-day pill) ──────────── */
@@ -3170,40 +3124,11 @@ code, pre {
 .op-stats-legend-accuracy { background: var(--aura-dhl-red, #d40511); }
 .op-stats-legend-fefo     { background: #0d6efd; }
 
-.op-stats-kpi-trend-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.85rem;
-  color: var(--bs-secondary-color, #6c757d);
-  padding: 0.5rem 0.7rem;
-  background: #f8f9fa;
-  border-radius: 0.4rem;
-  margin-bottom: 0.6rem;
-}
-
-.op-stats-kpi-trend-table {
+/* Phase 5.5: KPI Trend raw 표 → Chart.js line chart로 교체. 관련 .op-stats-kpi-trend-{note,placeholder,table*} 제거. */
+.op-stats-kpi-trend-chart-wrap {
+  position: relative;
   width: 100%;
-  border-collapse: collapse;
-  font-size: 0.88rem;
-}
-.op-stats-kpi-trend-table th,
-.op-stats-kpi-trend-table td {
-  text-align: center;
-  padding: 0.4rem 0.5rem;
-  border-bottom: 1px solid #f1f3f5;
-  font-variant-numeric: tabular-nums;
-}
-.op-stats-kpi-trend-table thead th {
-  background: #f8f9fa;
-  font-size: 0.78rem;
-  letter-spacing: 0.03em;
-  color: var(--bs-secondary-color, #6c757d);
-}
-.op-stats-kpi-trend-table tbody th {
-  text-align: left;
-  background: transparent;
-  font-weight: 600;
+  /* height는 호출처 inline style로 지정 (Chart.js maintainAspectRatio: false 사용) */
 }
 
 /* Bottom row */
@@ -3214,48 +3139,11 @@ code, pre {
 }
 @media (max-width: 960px) { .op-stats-bottom-row { grid-template-columns: 1fr; } }
 
-/* SKU Consumption */
-.op-stats-consumption-row {
-  display: grid;
-  grid-template-columns: 1.6rem minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid #f1f3f5;
-}
-.op-stats-consumption-row:last-child { border-bottom: none; }
-.op-stats-consumption-rank {
-  font-weight: 800;
-  text-align: center;
-  background: var(--aura-dhl-red, #d40511);
-  color: #fff;
-  border-radius: 0.25rem;
-  font-size: 0.85rem;
-  line-height: 1.4;
-}
-.op-stats-consumption-body { min-width: 0; }
-.op-stats-consumption-name {
-  font-weight: 600;
-  font-size: 0.92rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-bottom: 0.25rem;
-}
-.op-stats-consumption-bar {
-  height: 5px;
-  background: #f1f3f5;
-  border-radius: 999px;
-  overflow: hidden;
-}
-.op-stats-consumption-bar-fill {
-  height: 100%;
-  background: var(--aura-dhl-red, #d40511);
-  border-radius: 999px;
-}
-.op-stats-consumption-units {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
+/* Phase 5.6: SKU Consumption CSS 막대 → Chart.js bar로 교체. .op-stats-consumption-{row,rank,body,name,bar*,units} 제거. */
+.op-stats-consumption-chart-wrap {
+  position: relative;
+  width: 100%;
+  /* height는 호출처 inline style로 지정 */
 }
 
 /* Zone Activity */
@@ -3555,6 +3443,16 @@ code, pre {
 }
 
 /* Section tile */
+/* Phase 5.7: hidden pending alert overlay (scopeStatusStore roll-up).
+   stock_shortage / validity_risk pending 알림이 그 zone/section 안에 있을 때
+   카드/타일에 부드러운 빨간 후광 (애니메이션 없음, ambient signal).
+   본인이 critical이어도 overlay 적용 — 추가 시각 negative impact 없음. */
+.zone-card.has-hidden-pending,
+.section-tile.has-hidden-pending {
+  box-shadow: 0 0 0 2px rgba(220, 53, 69, 0.35),
+              0 0 12px rgba(220, 53, 69, 0.20);
+}
+
 .section-tile {
   display: flex;
   flex-direction: column;

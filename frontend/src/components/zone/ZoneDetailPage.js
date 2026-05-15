@@ -29,6 +29,7 @@
 
 import { zoneStore } from '../../store/zoneStore.js';
 import { appStore } from '../../store/appStore.js';
+import { scopeStatusStore } from '../../store/scopeStatusStore.js';
 import { t, tf } from '../../core/i18n/index.js';
 import { getSectionLayout } from '../../constants/sectionLayout.js';
 
@@ -60,6 +61,7 @@ export default function ZoneDetailPage({ params } = {}) {
   const zoneId = params?.id;
   let unsubStore = null;
   let unsubApp   = null;
+  let unsubScope = null;
   let clickHandler = null;
 
   return {
@@ -74,8 +76,10 @@ export default function ZoneDetailPage({ params } = {}) {
 
       unsubStore = zoneStore.subscribe(() => render(zoneId));
       unsubApp   = appStore.subscribe(() => render(zoneId));   // lang 변경 자동 리렌더
+      unsubScope = scopeStatusStore.subscribe(() => render(zoneId));   // hidden pending overlay
       render(zoneId);
       zoneStore.fetchSections(zoneId);
+      scopeStatusStore.refresh();
 
       const root = document.getElementById(ROOT_ID);
       clickHandler = (e) => {
@@ -97,7 +101,8 @@ export default function ZoneDetailPage({ params } = {}) {
     destroy() {
       unsubStore?.();
       unsubApp?.();
-      unsubStore = unsubApp = null;
+      unsubScope?.();
+      unsubStore = unsubApp = unsubScope = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler) root.removeEventListener('click', clickHandler);
       clickHandler = null;
@@ -197,9 +202,12 @@ function renderSectionTile(s, isSelected) {
   const skuCount = s.skuCount ?? 0;
   const skuLabel = skuCount === 1 ? t('zoneDetail.section.skuOne') : t('zoneDetail.section.skuOther');
   const statusLabel = t('inventory.status.' + status);
+  // hidden pending alert overlay — scopeStatusStore (5.7)
+  const hiddenCount = scopeStatusStore.getState().bySection[s.sectionId]?.count ?? 0;
+  const overlayCls = hiddenCount > 0 ? ' has-hidden-pending' : '';
   return `
     <button type="button"
-            class="section-tile ${tileCls} ${isSelected ? 'is-selected' : ''}"
+            class="section-tile ${tileCls} ${isSelected ? 'is-selected' : ''}${overlayCls}"
             data-action="select-section"
             data-section-id="${escapeHtml(s.sectionId)}">
       <div class="section-tile-name">${escapeHtml(s.sectionName ?? s.sectionId)}</div>

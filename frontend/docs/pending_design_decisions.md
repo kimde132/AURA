@@ -477,6 +477,42 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 - `frontend/src/constants/routes.js` — `scopeLevels: ['customer']` 메타
 - `frontend/src/components/common/Layout/TopBar.js` — `getAllowedScopeLevels()` + hashchange listener
 
+### 2.39 02-2 SKU Detail Stock Trend chart — backend 회신 대기 (2026-05-15)
+
+**배경**: Phase 5 (Chart.js 도입) 진입 시점에 SKU Detail의 `renderTrendPlaceholder`를 정식 Chart.js line chart로 교체 예정. 데이터는 [backend_inventory_agreements.md §3.5](architecture/api_feedback/agreements/backend_inventory_agreements.md) `GET /inventory/stock/{sku_id}/trend` 신설 endpoint에 의존.
+
+**현재 상태**:
+- Frontend 요청은 이미 합의서 §3.5에 정식 등록되어 있음 (period=7d/30d/custom + items[{date,qty,inbound_qty,outbound_qty}] schema)
+- §5.1 합의 결과 표에서 ⏳ (backend 회신 대기 중)
+- Phase 5 Session A (2026-05-15) 진입 시 사용자 결정: "**최대한 backend 변동 없어야**" → 회신까지 mock-only 진행 보류
+
+**결정 필요 시점**: backend가 §3.5에 회신 후 (또는 frontend 측 정책 변경 후) 다시 진입. 회신 결과에 따라:
+
+| 시나리오 | 결정 |
+|---|---|
+| backend `/inventory/stock/{sku_id}/trend` 신설 완료 | Phase 5.4로 즉시 진입 — frontend는 schema 그대로 받아 Chart.js plot |
+| backend 거절 또는 무기한 지연 | (a) mock-only 진입 — 실 API 모드에서 빈 차트 감수 / (b) Stock Trend 영구 placeholder 유지 / (c) Validity Summary와 통합해서 다른 시각으로 |
+
+**현재 frontend 코드 상태**: [SkuDetailPage.js `renderTrendPlaceholder`](src/components/inventory/SkuDetailPage.js) 가 텍스트 placeholder 유지. Phase 5 다른 페이지(Dashboard / OpStats) 차트는 정상 도입.
+
+**5.4 작업 분량 (참고)**: backend 회신 후 진입 시 약 30~40분. Phase 5 Session A의 ChartCanvas 패턴 (5.2 Dashboard Top Movement) 재사용.
+
+### 2.40 07 Operational Stats KPI Trend — 기간 필터 대응 재검토 (2026-05-15)
+
+**배경**: Phase 5.5에서 KPI Trend placeholder를 Chart.js line chart로 교체 완료. 다만 페이지 상단의 Period selector (Today / 7d / 30d / Month) 와 차트 X축이 항상 7일 고정으로 그려져 부정합.
+
+**현재 동작**:
+- Period 변경 시 backend `analyticsStore.fetchSummary` 다시 호출 → `kpi.days[]` 응답에 맞춰 차트 갱신은 됨
+- 단, period=30d 선택 시에도 차트는 backend가 반환한 7일치만 그림 (또는 30일치를 7개 점으로 압축 — backend 응답 schema 확인 필요)
+
+**검토 필요 항목**:
+1. backend `/analytics/summary` 응답이 period 별로 다른 길이의 `kpi.days[]`를 반환하는가? (7d → 7개 / 30d → 30개 / month → ~30개)
+2. Chart.js X축이 30개 점 표시 시 라벨 가독성 (auto-skip 정책)
+3. Today (1일) 선택 시 trend chart 자체가 의미 있는가? (1점 line chart는 시각 가치 0)
+4. 기간별 데이터 granularity 차이 (1d/7d = hourly? daily? / 30d/month = daily)
+
+**결정 트리거**: Phase 5 Session B 또는 Operational Stats 후속 개선 turn 진입 시.
+
 ---
 
 ## 3. 확정된 결정 사항 (이력)

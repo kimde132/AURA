@@ -26,8 +26,46 @@
 import { dashboardStore } from '../../store/dashboardStore.js';
 import { appStore } from '../../store/appStore.js';
 import { t, tf } from '../../core/i18n/index.js';
+import { createChartCanvas } from '../common/ChartCanvas.js';
+import { Chart as ChartJS } from 'chart.js';
 
 const ROOT_ID = 'dashboard-root';
+const TOP_ITEMS_CHART_ID = 'dashboard-top-items-chart';
+
+// ─── 인라인 datalabel 플러그인 (의존성 0) ─────────────────
+//   horizontal bar 막대 끝에 "1,234 units" 같은 라벨을 그림.
+//   opts.enabled / opts.unitsKey 로 호출처에서 활성·라벨 제어.
+//   Chart.js plugin spec: id + afterDatasetsDraw 표준 hook.
+const DATALABEL_RIGHT_PLUGIN = {
+  id: 'datalabelRight',
+  afterDatasetsDraw(chart, _args, opts) {
+    if (!opts?.enabled) return;
+    const { ctx, data, chartArea } = chart;
+    if (!chartArea) return;
+    const dataset = data.datasets?.[0];
+    if (!dataset) return;
+    const meta = chart.getDatasetMeta(0);
+    const unitsLabel = opts.unitsKey ? t(opts.unitsKey) : '';
+
+    ctx.save();
+    ctx.font = '12px system-ui, -apple-system, sans-serif';
+    ctx.fillStyle = '#40484c';      // var(--aura-text-variant) 대응
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    meta.data.forEach((bar, idx) => {
+      const value = dataset.data[idx];
+      if (value == null) return;
+      const text = `${Number(value).toLocaleString()}${unitsLabel ? ' ' + unitsLabel : ''}`;
+      const x = bar.x + 6;          // 막대 끝에서 6px 우측
+      const y = bar.y;
+      ctx.fillText(text, x, y);
+    });
+    ctx.restore();
+  },
+};
+
+ChartJS.register(DATALABEL_RIGHT_PLUGIN);
 
 export default function DashboardPage() {
   let unsubStore   = null;
@@ -38,8 +76,32 @@ export default function DashboardPage() {
   let activePeriod = 'today';     // 'today' | '1w' | '1m' | 'custom'
   let customRange  = initCustomRange();   // { start: 'YYYY-MM-DD', end: 'YYYY-MM-DD' }
 
+  // Chart instance — rerender 시 destroy → 새 canvas mount 사이클로 관리
+  let topItemsChart = null;
+
   function rerender() {
+    // canvas DOM 갱신 전에 기존 chart instance 정리 (memory leak 방지)
+    topItemsChart?.destroy();
+    topItemsChart = null;
+
     render(dashboardStore.getState(), { activeTopTab, activePeriod, customRange });
+
+    // innerHTML 갱신 후 chart 재생성 (data 도착 + canvas 존재 시에만)
+    mountTopItemsChart();
+  }
+
+  function mountTopItemsChart() {
+    const state = dashboardStore.getState();
+    if (!state.data) return;
+    if (!document.getElementById(TOP_ITEMS_CHART_ID)) return;
+
+    topItemsChart = createChartCanvas({
+      id: TOP_ITEMS_CHART_ID,
+      type: 'bar',
+      data:    () => buildTopItemsData(state.data.topItems, activeTopTab),
+      options: () => buildTopItemsOptions(state.data.topItems, activeTopTab),
+    });
+    topItemsChart.mount();
   }
 
   return {
@@ -93,6 +155,8 @@ export default function DashboardPage() {
     },
 
     destroy() {
+      topItemsChart?.destroy();
+      topItemsChart = null;
       unsubStore?.();
       unsubApp?.();
       unsubStore = unsubApp = null;
@@ -346,10 +410,12 @@ function renderTrend(rate, suffix) {
 }
 
 // ─── Top Movement (toggle Inbound/Outbound) ─────────────
+//   Phase 5.2: CSS 가로 막대 → Chart.js horizontal bar
+//   - 정책 (2026-05-15 사용자 결정):
+//     Q3: DHL yellow 단일. Q4: 막대 클릭 → SKU Detail navigate 유지.
+//     Q5: 데이터 라벨은 인라인 커스텀 플러그인 (의존성 0)
+//   - 토글 / 클릭 핸들러는 root delegated click handler가 그대로 처리. 차트는 canvas만 둠.
 function renderTopItemsCard({ inbound, outbound }, activeTab) {
-  const data = activeTab === 'outbound' ? outbound : inbound;
-  const maxQty = data.length ? Math.max(...data.map((r) => r.quantity)) : 1;
-
   return `
     <div class="dashboard-card dashboard-top-items">
       <div class="dashboard-card-header">
@@ -363,28 +429,88 @@ function renderTopItemsCard({ inbound, outbound }, activeTab) {
                   class="${activeTab === 'outbound' ? 'is-active' : ''}">${escapeHtml(t('dashboard.topItems.outbound'))}</button>
         </div>
       </div>
-      <ol class="top-items-list">
-        ${data.map((row) => topRow(row, maxQty)).join('')}
-      </ol>
+      <div class="top-items-chart-wrap" style="height: 260px;">
+        <canvas id="${TOP_ITEMS_CHART_ID}"></canvas>
+      </div>
     </div>
   `;
 }
 
-function topRow({ skuId, displayName, quantity }, maxQty) {
-  const fillPct = Math.round((quantity / maxQty) * 100);
-  return `
-    <li>
-      <a class="top-items-row" href="#/inventory/sku-detail?id=${encodeURIComponent(skuId)}">
-        <div class="top-items-row-main">
-          <span class="top-items-name">${escapeHtml(displayName)}</span>
-          <span class="top-items-qty">${quantity.toLocaleString()} ${escapeHtml(t('dashboard.topItems.units'))}</span>
-        </div>
-        <div class="top-items-bar">
-          <div class="top-items-bar-fill" style="width: ${fillPct}%"></div>
-        </div>
-      </a>
-    </li>
-  `;
+// Chart.js horizontal bar 데이터 생성. labels = SKU 표시명, dataset = quantity.
+// activeTab에 따라 inbound / outbound 둘 중 하나 선택.
+function buildTopItemsData(topItems, activeTab) {
+  const rows = activeTab === 'outbound' ? topItems.outbound : topItems.inbound;
+  return {
+    labels: rows.map((r) => r.displayName),
+    datasets: [{
+      label: t(activeTab === 'outbound' ? 'dashboard.topItems.outbound' : 'dashboard.topItems.inbound'),
+      data: rows.map((r) => r.quantity),
+      backgroundColor: getDhlYellow(),
+      hoverBackgroundColor: getDhlYellowHover(),
+      borderRadius: 4,
+      borderSkipped: false,
+      // 막대 두께: Chart.js 기본 0.9에서 약 9% 축소 (사용자 피드백 2026-05-15)
+      barPercentage: 0.82,
+      // skuId를 raw 데이터에 보관 — onClick에서 navigate 시 사용
+      _skuIds: rows.map((r) => r.skuId),
+    }],
+  };
+}
+
+function buildTopItemsOptions(topItems, activeTab) {
+  return {
+    indexAxis: 'y',         // 가로 막대
+    maintainAspectRatio: false,
+    responsive: true,
+    layout: { padding: { right: 56 } },  // datalabel 자리 확보
+    plugins: {
+      legend:  { display: false },
+      tooltip: {
+        callbacks: {
+          label: (ctx) => `${ctx.parsed.x.toLocaleString()} ${t('dashboard.topItems.units')}`,
+        },
+      },
+      // 인라인 datalabel 플러그인 (의존성 0). 키는 plugin.id (`datalabelRight`)와 일치해야 함.
+      datalabelRight: { enabled: true, unitsKey: 'dashboard.topItems.units' },
+    },
+    scales: {
+      x: {
+        beginAtZero: true,
+        ticks:    { display: false },
+        grid:     { display: false },
+        border:   { display: false },
+      },
+      y: {
+        ticks:    { autoSkip: false, font: { size: 12 } },
+        grid:     { display: false },
+        border:   { display: false },
+      },
+    },
+    onClick: (_evt, elements, chart) => {
+      if (!elements.length) return;
+      const idx = elements[0].index;
+      const dataset = chart.data.datasets?.[0];
+      const skuId = dataset?._skuIds?.[idx];
+      if (skuId) {
+        window.location.hash = '#/inventory/sku-detail?id=' + encodeURIComponent(skuId);
+      }
+    },
+    onHover: (evt, elements) => {
+      const target = evt.native?.target;
+      if (target) target.style.cursor = elements.length ? 'pointer' : 'default';
+    },
+  };
+}
+
+function getDhlYellow() {
+  // CSS 변수에서 직접 읽기 (테마 변경 시 자동 반영). fallback은 #ffcc00
+  const root = document.documentElement;
+  return getComputedStyle(root).getPropertyValue('--aura-dhl-yellow').trim() || '#ffcc00';
+}
+
+function getDhlYellowHover() {
+  // 약간 진한 톤
+  return '#e6b800';
 }
 
 // ─── Validity Top List (3-col simplified) ────────────────

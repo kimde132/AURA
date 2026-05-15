@@ -33,8 +33,11 @@
 import { operationalStatsStore } from '../../store/operationalStatsStore.js';
 import { appStore } from '../../store/appStore.js';
 import { t, tf } from '../../core/i18n/index.js';
+import { createChartCanvas } from '../common/ChartCanvas.js';
 
 const ROOT_ID = 'operational-stats-root';
+const KPI_TREND_CHART_ID   = 'op-stats-kpi-trend-chart';
+const CONSUMPTION_CHART_ID = 'op-stats-consumption-chart';
 
 const PERIOD_VALUES = ['today', '7d', '30d', 'month'];
 
@@ -47,6 +50,10 @@ export default function OperationalStatsPage() {
   let clickHandler  = null;
   let changeHandler = null;
 
+  // Chart instance들 — rerender 시 destroy → 새 canvas mount 사이클 (Dashboard 5.2 패턴 동일)
+  let kpiTrendChart    = null;
+  let consumptionChart = null;
+
   function buildParams() {
     const q = { period };
     if (zoneFilter !== 'all') q.zone_id = zoneFilter;
@@ -58,7 +65,45 @@ export default function OperationalStatsPage() {
   }
 
   function rerender() {
+    // canvas DOM 갱신 전에 기존 chart instance 정리 (Dashboard 5.2 패턴)
+    kpiTrendChart?.destroy();
+    consumptionChart?.destroy();
+    kpiTrendChart = consumptionChart = null;
+
     render(operationalStatsStore.getState(), { period, zoneFilter });
+
+    mountKpiTrendChart();
+    mountConsumptionChart();
+  }
+
+  function mountKpiTrendChart() {
+    const state = operationalStatsStore.getState();
+    const days = state.data?.kpi?.days;
+    if (!days || days.length === 0) return;
+    if (!document.getElementById(KPI_TREND_CHART_ID)) return;
+
+    kpiTrendChart = createChartCanvas({
+      id: KPI_TREND_CHART_ID,
+      type: 'line',
+      data:    () => buildKpiTrendData(days),
+      options: () => buildKpiTrendOptions(),
+    });
+    kpiTrendChart.mount();
+  }
+
+  function mountConsumptionChart() {
+    const state = operationalStatsStore.getState();
+    const items = state.data?.consumption?.items;
+    if (!items || items.length === 0) return;
+    if (!document.getElementById(CONSUMPTION_CHART_ID)) return;
+
+    consumptionChart = createChartCanvas({
+      id: CONSUMPTION_CHART_ID,
+      type: 'bar',
+      data:    () => buildConsumptionData(items),
+      options: () => buildConsumptionOptions(),
+    });
+    consumptionChart.mount();
   }
 
   return {
@@ -108,6 +153,9 @@ export default function OperationalStatsPage() {
     },
 
     destroy() {
+      kpiTrendChart?.destroy();
+      consumptionChart?.destroy();
+      kpiTrendChart = consumptionChart = null;
       unsubStore?.();
       unsubApp?.();
       unsubStore = unsubApp = null;
@@ -303,7 +351,10 @@ function renderInventoryAccuracyCard(stats) {
   `;
 }
 
-// ─── KPI Trend (Chart.js Phase 5 placeholder) ──────────
+// ─── KPI Trend (Phase 5.2 패턴 — Chart.js line) ────────
+//   raw 표 → Chart.js line chart 교체.
+//   2 series: inventoryAccuracy / fefoCompliance (모두 0~1 → %)
+//   데이터는 기존 응답 (`kpi.days[]`) 그대로 사용 — backend 변동 없음.
 function renderKpiTrendCard(kpi) {
   const days = kpi?.days ?? [];
   return `
@@ -315,59 +366,170 @@ function renderKpiTrendCard(kpi) {
           <span class="op-stats-legend-dot op-stats-legend-fefo ms-3"></span> ${escapeHtml(t('opStats.kpi.legend.fefo'))}
         </div>
       </header>
-      <div class="op-stats-kpi-trend-placeholder">
-        <div class="op-stats-kpi-trend-note">
-          <span class="material-symbols-outlined">show_chart</span>
-          ${escapeHtml(t('opStats.kpi.placeholderNote'))}
-        </div>
-        <table class="op-stats-kpi-trend-table">
-          <thead>
-            <tr>
-              <th>${escapeHtml(t('opStats.kpi.col.day'))}</th>
-              ${days.map((d) => `<th>${escapeHtml(d.label)}</th>`).join('')}
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th>${escapeHtml(t('opStats.kpi.row.accuracy'))}</th>
-              ${days.map((d) => `<td>${d.inventoryAccuracy != null ? (d.inventoryAccuracy * 100).toFixed(1) + '%' : '—'}</td>`).join('')}
-            </tr>
-            <tr>
-              <th>${escapeHtml(t('opStats.kpi.row.fefo'))}</th>
-              ${days.map((d) => `<td>${d.fefoCompliance != null ? (d.fefoCompliance * 100).toFixed(1) + '%' : '—'}</td>`).join('')}
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      ${days.length === 0
+        ? `<div class="text-muted text-center py-5">${escapeHtml(t('opStats.noData'))}</div>`
+        : `<div class="op-stats-kpi-trend-chart-wrap" style="height: 260px;"><canvas id="${KPI_TREND_CHART_ID}"></canvas></div>`}
     </article>
   `;
 }
 
-// ─── SKU Consumption ────────────────────────────────────
+// 2 series: accuracy (DHL red) + fefo compliance (blue). 둘 다 0~1 → 100 곱해서 %로 plot.
+function buildKpiTrendData(days) {
+  return {
+    labels: days.map((d) => d.label),
+    datasets: [
+      {
+        label: t('opStats.kpi.legend.accuracy'),
+        data: days.map((d) => d.inventoryAccuracy != null ? d.inventoryAccuracy * 100 : null),
+        borderColor: getOpStatsAccuracyColor(),
+        backgroundColor: getOpStatsAccuracyColor(),
+        borderWidth: 2,
+        tension: 0.3,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        spanGaps: true,
+      },
+      {
+        label: t('opStats.kpi.legend.fefo'),
+        data: days.map((d) => d.fefoCompliance != null ? d.fefoCompliance * 100 : null),
+        borderColor: getOpStatsFefoColor(),
+        backgroundColor: getOpStatsFefoColor(),
+        borderWidth: 2,
+        tension: 0.3,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        spanGaps: true,
+      },
+    ],
+  };
+}
+
+function buildKpiTrendOptions() {
+  return {
+    maintainAspectRatio: false,
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },   // 카드 헤더에 이미 legend 있음
+      tooltip: {
+        callbacks: {
+          label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y?.toFixed(1) ?? '—'}%`,
+        },
+      },
+    },
+    scales: {
+      x: {
+        grid:   { display: false },
+        border: { display: false },
+        ticks:  { font: { size: 11 } },
+      },
+      y: {
+        min: 0,
+        max: 100,
+        ticks: {
+          stepSize: 25,
+          callback: (val) => val + '%',
+          font: { size: 11 },
+        },
+        grid: { color: '#f1f3f5' },
+        border: { display: false },
+      },
+    },
+  };
+}
+
+function getOpStatsAccuracyColor() {
+  const root = document.documentElement;
+  return getComputedStyle(root).getPropertyValue('--aura-dhl-red').trim() || '#d40511';
+}
+
+function getOpStatsFefoColor() {
+  return '#0d6efd';   // Bootstrap blue (.op-stats-legend-fefo와 동일)
+}
+
+// ─── SKU Consumption (Phase 5.6 — Chart.js horizontal bar) ─
+//   기존 CSS 그라데이션 막대 → Chart.js bar (5.2 Dashboard Top Movement 패턴 동일)
+//   - rank는 Y축 라벨 prefix로 ("1. Aspirin 81mg")
+//   - 막대 색: DHL red (기존 CSS와 일관)
+//   - 데이터 라벨: 5.2에서 등록한 datalabelRight 플러그인 재사용
+//   - 클릭 → SKU Detail navigate (Dashboard Top Movement와 일관)
 function renderSkuConsumption(consumption) {
   const items = consumption?.items ?? [];
-  const max = items.reduce((m, x) => Math.max(m, x.consumedUnits ?? 0), 0) || 1;
-
   return `
     <article class="op-stats-card op-stats-consumption">
       <header><h2 class="h6 fw-bold mb-3">${escapeHtml(t('opStats.consumption.title'))}</h2></header>
       ${items.length === 0
         ? `<div class="text-muted small">${escapeHtml(t('opStats.noData'))}</div>`
-        : items.map((row) => `
-            <div class="op-stats-consumption-row">
-              <div class="op-stats-consumption-rank">${row.rank ?? ''}</div>
-              <div class="op-stats-consumption-body">
-                <div class="op-stats-consumption-name">${escapeHtml(row.displayName ?? row.skuId)}</div>
-                <div class="op-stats-consumption-bar">
-                  <div class="op-stats-consumption-bar-fill"
-                       style="width: ${Math.round((row.consumedUnits ?? 0) / max * 100)}%"></div>
-                </div>
-              </div>
-              <div class="op-stats-consumption-units">${(row.consumedUnits ?? 0).toLocaleString()} <span class="text-muted small">${escapeHtml(t('opStats.consumption.units'))}</span></div>
-            </div>
-          `).join('')}
+        : `<div class="op-stats-consumption-chart-wrap" style="height: 220px;"><canvas id="${CONSUMPTION_CHART_ID}"></canvas></div>`}
     </article>
   `;
+}
+
+function buildConsumptionData(items) {
+  return {
+    labels: items.map((r) => `${r.rank ?? '·'}. ${r.displayName ?? r.skuId}`),
+    datasets: [{
+      label: t('opStats.consumption.title'),
+      data: items.map((r) => r.consumedUnits ?? 0),
+      backgroundColor: getConsumptionColor(),
+      hoverBackgroundColor: getConsumptionColorHover(),
+      borderRadius: 4,
+      borderSkipped: false,
+      barPercentage: 0.82,
+      _skuIds: items.map((r) => r.skuId),
+    }],
+  };
+}
+
+function buildConsumptionOptions() {
+  return {
+    indexAxis: 'y',
+    maintainAspectRatio: false,
+    responsive: true,
+    layout: { padding: { right: 64 } },   // datalabel 자리 확보
+    plugins: {
+      legend:  { display: false },
+      tooltip: {
+        callbacks: {
+          label: (ctx) => `${ctx.parsed.x.toLocaleString()} ${t('opStats.consumption.units')}`,
+        },
+      },
+      // 5.2에서 ChartJS.register로 전역 등록한 인라인 플러그인 재사용
+      datalabelRight: { enabled: true, unitsKey: 'opStats.consumption.units' },
+    },
+    scales: {
+      x: {
+        beginAtZero: true,
+        ticks:  { display: false },
+        grid:   { display: false },
+        border: { display: false },
+      },
+      y: {
+        ticks:  { autoSkip: false, font: { size: 12 } },
+        grid:   { display: false },
+        border: { display: false },
+      },
+    },
+    onClick: (_evt, elements, chart) => {
+      if (!elements.length) return;
+      const idx = elements[0].index;
+      const skuId = chart.data.datasets?.[0]?._skuIds?.[idx];
+      if (skuId) window.location.hash = '#/inventory/sku-detail?id=' + encodeURIComponent(skuId);
+    },
+    onHover: (evt, elements) => {
+      const target = evt.native?.target;
+      if (target) target.style.cursor = elements.length ? 'pointer' : 'default';
+    },
+  };
+}
+
+function getConsumptionColor() {
+  const root = document.documentElement;
+  return getComputedStyle(root).getPropertyValue('--aura-dhl-red').trim() || '#d40511';
+}
+
+function getConsumptionColorHover() {
+  return '#a40410';
 }
 
 // ─── Zone Activity (CONFIRMED → Confirm Rate derive) ───
