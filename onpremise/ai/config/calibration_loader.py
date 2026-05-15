@@ -226,7 +226,7 @@ def _default_region_id(region_type: str, index: int) -> str:
         return f"plotter-{index:03d}"
     if region_type == "zone":
         return f"zone-{index:03d}"
-    return f"S-{index:03d}"
+    return f"S-{index}"
 
 
 def _bbox_to_points(bbox: list[int]) -> list[list[int]]:

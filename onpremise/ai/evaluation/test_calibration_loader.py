@@ -94,13 +94,13 @@ class CalibrationLoaderTest(unittest.TestCase):
         ]
         sections = [
             {
-                "id": "S-002",
+                "id": "S-2",
                 "type": "section",
                 "plotter_id": "plotter-001",
                 "points": [[10, 10], [20, 10], [20, 20], [10, 20]],
             },
             {
-                "id": "S-001",
+                "id": "S-1",
                 "type": "section",
                 "plotter_id": "plotter-001",
                 "points": [[30, 10], [40, 10], [40, 20], [30, 20]],
@@ -114,7 +114,7 @@ class CalibrationLoaderTest(unittest.TestCase):
             saved = json.loads(path.read_text(encoding="utf-8"))
 
         self.assertEqual([plotter["id"] for plotter in saved["plotters"]], ["plotter-001", "plotter-002"])
-        self.assertEqual([section["id"] for section in saved["sections"]], ["S-001", "S-002"])
+        self.assertEqual([section["id"] for section in saved["sections"]], ["S-1", "S-2"])
 
     def test_save_calibration_rejects_duplicate_ids(self):
         plotters = [

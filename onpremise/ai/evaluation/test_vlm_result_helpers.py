@@ -181,12 +181,14 @@ class VLMResultHelperTests(unittest.TestCase):
                     result_dir=temp_dir,
                     pose_candidates=["A-1"],
                     all_sections=["A-1", "A-2"],
+                    event_metadata={"plotter_id": "plotter-001"},
                     event_id="event-test",
                     on_complete=lambda event_id, payload: completed.append((event_id, payload)),
                 )
                 vlm_queue.join()
 
         self.assertEqual(completed[0][0], "event-test")
+        self.assertEqual(completed[0][1]["plotter_id"], "plotter-001")
         self.assertEqual(completed[0][1]["final_candidate_sections"], ["A-1", "A-2"])
 
 

@@ -298,7 +298,7 @@ class CalibrationTool:
 
         index = 1
         while True:
-            candidate = f"{prefix}-{index:03d}"
+            candidate = f"{prefix}-{index:03d}" if region_type == "plotter" else f"{prefix}-{index}"
             if candidate not in used_ids:
                 return candidate
             index += 1

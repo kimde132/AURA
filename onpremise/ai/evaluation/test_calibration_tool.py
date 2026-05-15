@@ -28,11 +28,18 @@ class CalibrationToolTest(unittest.TestCase):
     def test_duplicate_id_is_global_across_plotters_and_sections(self):
         tool = CalibrationTool.__new__(CalibrationTool)
         tool.plotters = [{"id": "plotter-001"}]
-        tool.sections = [{"id": "S-001"}]
+        tool.sections = [{"id": "S-1"}]
 
         self.assertTrue(tool._is_duplicate_id("plotter-001"))
-        self.assertTrue(tool._is_duplicate_id("S-001"))
-        self.assertFalse(tool._is_duplicate_id("S-002"))
+        self.assertTrue(tool._is_duplicate_id("S-1"))
+        self.assertFalse(tool._is_duplicate_id("S-2"))
+
+    def test_next_section_id_uses_short_number_format(self):
+        tool = CalibrationTool.__new__(CalibrationTool)
+        tool.plotters = [{"id": "plotter-001"}]
+        tool.sections = [{"id": "S-1"}]
+
+        self.assertEqual(tool._next_region_id("section"), "S-2")
 
 
 if __name__ == "__main__":

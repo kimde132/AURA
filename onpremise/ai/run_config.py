@@ -71,6 +71,9 @@ def write_run_config(
         "mediapipe_pose": {
             "model_path": settings.POSE_LANDMARKER_MODEL_PATH,
             "visibility_threshold": thresholds.POSE_VISIBILITY_THRESHOLD,
+            "wrist_scoring_visibility_threshold": thresholds.WRIST_SCORING_VISIBILITY_THRESHOLD,
+            "shoulder_scoring_visibility_threshold": thresholds.SHOULDER_SCORING_VISIBILITY_THRESHOLD,
+            "wrist_memory_max_missing_frames": thresholds.WRIST_MEMORY_MAX_MISSING_FRAMES,
             "num_poses": POSE_NUM_POSES,
             "min_pose_detection_confidence": POSE_MIN_DETECTION_CONFIDENCE,
             "min_pose_presence_confidence": POSE_MIN_PRESENCE_CONFIDENCE,

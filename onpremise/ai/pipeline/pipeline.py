@@ -530,6 +530,7 @@ class AIPipeline:
         target_yolo_fps = self._target_yolo_fps()
         yolo_inference_executed = False
         pose_inference_executed = False
+        pose_tracking_reused = False
         yolo_interval = self._fps_interval(target_yolo_fps)
 
         if now - self.last_yolo_inference_time >= yolo_interval:
@@ -607,6 +608,7 @@ class AIPipeline:
         elif pose_enabled:
             pose_result = self.last_pose_result
             pose_duration = self.last_pose_duration
+            pose_tracking_reused = True
         else:
             pose_result = {"pose_detected": False, "motion_detected": False}
             pose_duration = 0.0
@@ -750,6 +752,7 @@ class AIPipeline:
                     event_metadata={
                         "event_id": event_id,
                         "event_index": event_info["event_index"],
+                        "plotter_id": event_info.get("plotter_id"),
                         "video_name": self.video_name,
                         "source_video_path": self.source_video_path,
                     },
@@ -862,6 +865,7 @@ class AIPipeline:
             "vlm_called": vlm_called,
             "yolo_inference_executed": yolo_inference_executed,
             "pose_inference_executed": pose_inference_executed,
+            "pose_tracking_reused": pose_tracking_reused,
             "target_yolo_fps": target_yolo_fps,
             "target_pose_fps": target_pose_fps,
             "yolo_fps": self._duration_to_fps(yolo_duration),
