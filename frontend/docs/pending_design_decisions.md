@@ -477,25 +477,20 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 - `frontend/src/constants/routes.js` — `scopeLevels: ['customer']` 메타
 - `frontend/src/components/common/Layout/TopBar.js` — `getAllowedScopeLevels()` + hashchange listener
 
-### 2.39 02-2 SKU Detail Stock Trend chart — backend 회신 대기 (2026-05-15)
+### 2.39 02-2 SKU Detail Stock Trend chart — backend 구현 확인 완료, 진입 가능 (2026-05-15)
 
-**배경**: Phase 5 (Chart.js 도입) 진입 시점에 SKU Detail의 `renderTrendPlaceholder`를 정식 Chart.js line chart로 교체 예정. 데이터는 [backend_inventory_agreements.md §3.5](architecture/api_feedback/agreements/backend_inventory_agreements.md) `GET /inventory/stock/{sku_id}/trend` 신설 endpoint에 의존.
+**배경**: Phase 5 (Chart.js 도입) 진입 시점에 SKU Detail의 `renderTrendPlaceholder`를 정식 Chart.js line chart로 교체 예정. 데이터는 [backend_inventory_agreements.md §3.5](architecture/api_feedback/agreements/backend_inventory_agreements.md) `GET /inventory/stock/{sku_id}/trend` endpoint에 의존.
 
-**현재 상태**:
-- Frontend 요청은 이미 합의서 §3.5에 정식 등록되어 있음 (period=7d/30d/custom + items[{date,qty,inbound_qty,outbound_qty}] schema)
-- §5.1 합의 결과 표에서 ⏳ (backend 회신 대기 중)
-- Phase 5 Session A (2026-05-15) 진입 시 사용자 결정: "**최대한 backend 변동 없어야**" → 회신까지 mock-only 진행 보류
+**2026-05-15 Agreement Audit 결과**:
+- ✅ backend가 endpoint를 정확히 구현해놓음: `backend/app/api/v1/inventory.py:56` (`GET /stock/{sku_id}/trend?period=7d|30d`)
+- agreements 표에서 ⏳로 남아있던 건 단순 update 누락 — `inventory.py:56`에 `period` query까지 합의 schema 그대로 구현됨
+- frontend 5.4 진입 시 **mock-only 아니라 실 API와 즉시 정합 가능**
 
-**결정 필요 시점**: backend가 §3.5에 회신 후 (또는 frontend 측 정책 변경 후) 다시 진입. 회신 결과에 따라:
+**진입 조건 충족** — Phase 5.4 작업 가능 상태. mock 합성 + 실 API 양쪽 동작.
 
-| 시나리오 | 결정 |
-|---|---|
-| backend `/inventory/stock/{sku_id}/trend` 신설 완료 | Phase 5.4로 즉시 진입 — frontend는 schema 그대로 받아 Chart.js plot |
-| backend 거절 또는 무기한 지연 | (a) mock-only 진입 — 실 API 모드에서 빈 차트 감수 / (b) Stock Trend 영구 placeholder 유지 / (c) Validity Summary와 통합해서 다른 시각으로 |
+**5.4 작업 분량**: 30~40분. Phase 5 Session A의 ChartCanvas 패턴 (5.2 Dashboard Top Movement) 재사용.
 
-**현재 frontend 코드 상태**: [SkuDetailPage.js `renderTrendPlaceholder`](src/components/inventory/SkuDetailPage.js) 가 텍스트 placeholder 유지. Phase 5 다른 페이지(Dashboard / OpStats) 차트는 정상 도입.
-
-**5.4 작업 분량 (참고)**: backend 회신 후 진입 시 약 30~40분. Phase 5 Session A의 ChartCanvas 패턴 (5.2 Dashboard Top Movement) 재사용.
+**참고**: 응답 schema (`items: [{date, qty, inbound_qty, outbound_qty}]`)는 [backend_inventory_agreements.md §3.5](architecture/api_feedback/agreements/backend_inventory_agreements.md#L297) 참조. backend `models/inventory.py`에 별도 trend response model은 안 보이지만 service 단에서 dict 응답 가능.
 
 ### 2.40 07 Operational Stats KPI Trend — 기간 필터 대응 재검토 (2026-05-15)
 

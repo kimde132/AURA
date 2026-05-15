@@ -218,11 +218,13 @@ backend `users` 테이블에 `username` 컬럼 1개만 있고, **실명 표시�
 
 ## 5. 합의 결과 (backend 회신 후 갱신)
 
+> **갱신 2026-05-15 (audit)**: 변경 이력에 2026-05-11에 backend가 §3.1·§3.2를 ✅·🔵로 확정한 기록이 있는데 본 표는 ⏳로 남아있어 정합 정정. 또한 §3.4도 backend 코드 cross-check 결과 옵션 A (display_name 컬럼) 채택 확인.
+
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.1 `/auth/me` 신설 (또는 login 응답 확장) | — | ⏳ |
-| 3.2 `POST /auth/password-reset-requests` 신설 | — | ⏳ |
-| 3.4 `display_name` 컬럼 추가 (옵션 A) vs `username` 활용 (옵션 B) | — | ⏳ |
+| 3.1 `/auth/me` 신설 (또는 login 응답 확장) | — | ✅ `backend/app/api/v1/auth.py:90` (B안 채택 — 별도 endpoint 신설, 2026-05-11) |
+| 3.2 `POST /auth/password-reset-requests` 신설 | — | ✅ `backend/app/api/v1/auth.py:79` (구현 완료. 단 임시 비밀번호 자동 발송 정책은 🔵 Post-MVP — 별도 결정) |
+| 3.4 `display_name` 컬럼 추가 (옵션 A) vs `username` 활용 (옵션 B) | — | ✅ 옵션 A 채택 — `users.display_name` 컬럼 추가 확인 (`backend/app/services/auth_service.py:88-89` fallback 로직 — `display_name` 우선, 없으면 `username`) |
 
 ---
 

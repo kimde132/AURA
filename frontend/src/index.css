@@ -1479,6 +1479,195 @@ code, pre {
 
 .sku-detail-placeholder { background: var(--aura-surface-low); }
 
+/* Phase 4 fill (2026-05-15) — wireframe 02-2_sku_detail.png 정합 */
+
+/* KPI 5-card row */
+.sku-detail-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0.5rem 0 1rem;
+}
+@media (max-width: 1024px) {
+  .sku-detail-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.sku-detail-kpi-card {
+  background: #fff;
+  border: 1px solid var(--bs-border-color, #dee2e6);
+  border-radius: 0.5rem;
+  padding: 0.75rem 0.9rem;
+}
+.sku-detail-kpi-label {
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bs-secondary-color, #6c757d);
+  margin-bottom: 0.4rem;
+}
+.sku-detail-kpi-value {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--aura-text, #212529);
+  line-height: 1.2;
+}
+.sku-detail-kpi-unit {
+  font-size: 0.85rem;
+  font-weight: 500;
+  margin-left: 0.2rem;
+}
+.sku-detail-kpi-baseline.is-below .sku-detail-kpi-value { color: var(--aura-dhl-red, #d40511); }
+.sku-detail-kpi-baseline.is-above .sku-detail-kpi-value { color: #198754; }
+.sku-detail-kpi-baseline { border-color: rgba(212, 5, 17, 0.35); }
+.sku-detail-kpi-baseline.is-above { border-color: rgba(25, 135, 84, 0.35); }
+.sku-detail-kpi-sub {
+  margin-top: 0.25rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+}
+
+/* Body 2-column (Stock Trend 좌측, Info+Validity+Alerts 우측) */
+.sku-detail-body-2col {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+@media (max-width: 1024px) {
+  .sku-detail-body-2col { grid-template-columns: 1fr; }
+}
+.sku-detail-body-left,
+.sku-detail-body-right {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* Validity Summary */
+.sku-detail-validity-nearest {
+  font-size: 0.75rem;
+  padding: 0.25rem 0.5rem;
+}
+.sku-detail-validity-lots {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.sku-detail-validity-lot {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  background: var(--aura-surface-low, #fbfbfb);
+  border-radius: 0.4rem;
+}
+.sku-detail-validity-lot-tag {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: #e9ecef;
+  color: #495057;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.25rem;
+}
+.sku-detail-validity-lot-id {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.sku-detail-validity-lot-qty { font-variant-numeric: tabular-nums; }
+.sku-detail-validity-lot-dday {
+  font-weight: 700;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  min-width: 3rem;
+  text-align: right;
+}
+.sku-detail-validity-lot-dday.is-critical { color: var(--aura-dhl-red, #d40511); }
+.sku-detail-validity-lot-dday.is-warning  { color: #b8860b; }
+
+/* Related Alerts compact link banner (Related Alerts 카드 wireframe 정합 후 단순화, 2026-05-15) */
+.sku-detail-alerts-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 1rem;
+  padding: 0.5rem 0.9rem;
+  background: rgba(212, 5, 17, 0.08);
+  color: var(--aura-dhl-red, #d40511);
+  border: 1px solid rgba(212, 5, 17, 0.2);
+  border-radius: 0.4rem;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+.sku-detail-alerts-link:hover {
+  background: rgba(212, 5, 17, 0.14);
+  color: var(--aura-dhl-red, #d40511);
+}
+.sku-detail-alerts-link .material-symbols-outlined { font-size: 1.05rem; }
+
+/* Recent Stock Events table */
+.sku-detail-events-card { background: #fff; }
+.sku-detail-events-table-wrap { overflow-x: auto; }
+.sku-detail-events-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+.sku-detail-events-table thead th {
+  background: #f8f9fa;
+  text-align: left;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bs-secondary-color, #6c757d);
+  padding: 0.55rem 0.7rem;
+  border-bottom: 1px solid var(--bs-border-color, #dee2e6);
+  font-weight: 600;
+}
+.sku-detail-events-table tbody td {
+  padding: 0.6rem 0.7rem;
+  border-bottom: 1px solid #f1f3f5;
+  vertical-align: middle;
+}
+.sku-detail-events-table tbody tr:last-child td { border-bottom: none; }
+.sku-detail-events-adj.is-positive { color: #198754; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sku-detail-events-adj.is-negative { color: var(--aura-dhl-red, #d40511); font-weight: 600; font-variant-numeric: tabular-nums; }
+.sku-detail-events-status.is-status-completed  { background: rgba(25, 135, 84, 0.12); color: #198754; }
+.sku-detail-events-status.is-status-processing { background: rgba(13, 110, 253, 0.12); color: #0d6efd; }
+.sku-detail-events-status.is-status-verified   { background: rgba(108, 117, 125, 0.12); color: #6c757d; }
+.sku-detail-events-status.is-status-pending    { background: rgba(255, 193, 7, 0.18); color: #997404; }
+
+/* Phase 5.4 — Stock Trend chart (Chart.js line) */
+.sku-detail-trend-toggle {
+  display: inline-flex;
+  border: 1px solid var(--bs-border-color, #dee2e6);
+  border-radius: 0.4rem;
+  overflow: hidden;
+}
+.sku-detail-trend-toggle button {
+  border: 0;
+  background: transparent;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.85rem;
+  color: var(--bs-secondary-color, #6c757d);
+  cursor: pointer;
+}
+.sku-detail-trend-toggle button.is-active {
+  background: var(--aura-dhl-red, #d40511);
+  color: #fff;
+}
+.sku-detail-trend-chart-wrap {
+  position: relative;
+  width: 100%;
+  /* height는 호출처 inline style로 지정 */
+}
+
 /* Info */
 .sku-detail-info {
   display: grid;

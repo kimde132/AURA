@@ -20,6 +20,9 @@ import { toCamel } from '../core/normalize.js';
 import {
   mockInventoryStock,
   mockInventoryStockDetail,
+  mockInventoryStockTrend,
+  mockInventoryBatches,
+  mockInventoryEvents,
   mockCreateRefillRequest,
 } from '../mocks/inventoryMock.js';
 
@@ -51,6 +54,34 @@ export function fetchInventoryStockDetail(skuId) {
     return fromMock(mockInventoryStockDetail(skuId));
   }
   return http.get(`/inventory/stock/${encodeURIComponent(skuId)}`);
+}
+
+// ─── /inventory/stock/{sku_id}/trend (Phase 5.4) ────────
+//   backend_inventory_agreements §3.5 — period=7d|30d, items=[{date,qty,inbound_qty,outbound_qty}]
+//   backend 구현 완료 (`inventory.py:56`). frontend는 mock + 실 API 양쪽 정합.
+export function fetchInventoryStockTrend(skuId, period = '7d') {
+  if (USE_MOCK) {
+    return fromMock(mockInventoryStockTrend(skuId, period));
+  }
+  return http.get(`/inventory/stock/${encodeURIComponent(skuId)}/trend`, { period });
+}
+
+// ─── /inventory/batches?sku_id={sku_id} (SKU Detail Validity Summary) ─
+//   backend `inventory.py:90` 정합. items=[{batch_id, expiry_date, qty, ...}]
+export function fetchInventoryBatches(skuId) {
+  if (USE_MOCK) {
+    return fromMock(mockInventoryBatches(skuId));
+  }
+  return http.get('/inventory/batches', { sku_id: skuId });
+}
+
+// ─── /inventory/events?sku_id={sku_id} (SKU Detail Recent Stock Events) ─
+//   backend `inventory.py:138` 정합. items=[{event_id, event_type, ...}]
+export function fetchInventoryEvents(skuId, limit = 10) {
+  if (USE_MOCK) {
+    return fromMock(mockInventoryEvents(skuId, limit));
+  }
+  return http.get('/inventory/events', { sku_id: skuId, limit });
 }
 
 // ─── POST /refill-requests ──────────────────────────────

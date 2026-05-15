@@ -34,8 +34,8 @@
 | `/admin/users/{user_id}/permissions` | POST | 10-4 Zone 권한 부여 | ✅ |
 | `/admin/users/{user_id}/permissions/{zone_id}` | DELETE | 10-4 Zone 권한 회수 | ✅ |
 | `/auth/password` | PATCH | 09 Self password change (`current_password` 필요) | ✅ |
-| **`/admin/users/{user_id}/reset-password`** | POST | 10-3 운영자 reset / temp 재발급 | ⏳ **신설 요청** |
-| **`/auth/password-reset-requests`** | POST | 00-2 비로그인 사용자 reset 요청 (큐 등록) | ⏳ **확인 / 신설** |
+| **`/admin/users/{user_id}/reset-password`** | POST | 10-3 운영자 reset / temp 재발급 | ✅ 구현 완료 `backend/app/api/v1/admin.py:55` |
+| **`/auth/password-reset-requests`** | POST | 00-2 비로그인 사용자 reset 요청 (큐 등록) | ✅ 구현 완료 `backend/app/api/v1/auth.py:79` |
 
 ### 1.1 `/admin/users` 응답 row schema ([admin_repo.py:22~33](../../../../backend/app/repositories/admin_repo.py#L22))
 

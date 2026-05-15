@@ -359,16 +359,18 @@ SKU List는 검색 / 필터 / 정렬이 핵심 UX입니다. 다음 파라미터 
 
 ### 5.1 02 SKU 페이지군 합의 결과
 
+> **갱신 2026-05-15 (audit)**: Phase 5 진입 시 backend 코드 cross-check 결과, 모든 ⏳ 항목이 실제로 구현되어 있음을 확인. ⏳ → ✅ 정합 정정.
+
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.1 search/status/sort query 파라미터 추가 | — | ⏳ |
-| 3.2 명명 통일 (`sku_name`→`display_name`, `capacity`→`standard_qty`) | — | ⏳ |
-| 3.2 응답 추가 필드 (`stock_status`, `capacity_rate`, `zone_name`, `section_id/name`) | — | ⏳ |
-| 3.2.1 `shortage_qty` 처리 — 본 단계엔 변경 없음. Post-MVP / Alert Settings 작업 시점에 재검토 | — | (이연) |
-| 3.3 단건 SKU 상세 endpoint (`GET /inventory/stock/{sku_id}` 신설) | — | ⏳ |
-| 3.4 POST /refill-requests 신설 | — | ⏳ |
-| 3.5 `GET /inventory/stock/{sku_id}/trend` 신설 (SKU Detail Stock Trend chart) | — | ⏳ |
-| 3.6 GET /refill-requests (후순위) | — | ⏳ |
+| 3.1 search/status/sort query 파라미터 추가 | — | ✅ `backend/app/api/v1/inventory.py:37-40` (search, status, sort_by, order, page, limit 모두 구현) |
+| 3.2 명명 통일 (`sku_name`→`display_name`, `capacity`→`standard_qty`) | — | ✅ `backend/app/models/inventory.py:116, 123` (StockItem) |
+| 3.2 응답 추가 필드 (`stock_status`, `capacity_rate`, `zone_name`, `section_id/name`) | — | ✅ `backend/app/models/inventory.py:117-126` (StockItem 모든 필드 포함) |
+| 3.2.1 `shortage_qty` 처리 — 본 단계엔 변경 없음. Post-MVP / Alert Settings 작업 시점에 재검토 | — | (이연) — backend StockItem에는 `shortage_qty` 필드 추가됨 (`models/inventory.py:128`) |
+| 3.3 단건 SKU 상세 endpoint (`GET /inventory/stock/{sku_id}` 신설) | — | ✅ `backend/app/api/v1/inventory.py:73`, `models/inventory.py:140` (StockDetail) |
+| 3.4 POST /refill-requests 신설 | — | ✅ `backend/app/api/v1/inventory.py:161`, `models/inventory.py:242` (RefillRequestCreateRequest) |
+| 3.5 `GET /inventory/stock/{sku_id}/trend` 신설 (SKU Detail Stock Trend chart) | — | ✅ `backend/app/api/v1/inventory.py:56` (period=7d\|30d query 정확히 구현) — **Phase 5.4 진입 가능** |
+| 3.6 GET /refill-requests (후순위) | — | ✅ `backend/app/api/v1/inventory.py:182`, `models/inventory.py:269` (RefillRequestListResponse) |
 
 ### 5.2 03 Zone 페이지군 합의 결과
 

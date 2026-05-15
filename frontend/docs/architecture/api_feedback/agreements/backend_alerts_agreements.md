@@ -385,20 +385,22 @@ socket.on('alert', (payload) => {
 
 ### 5.1 02-2 SKU Detail "관련 알림" (§3.1, §3.2)
 
-| 항목 | 요청 | 결과 |
-|---|---|---|
-| 3.1 `GET /alerts`에 `sku_id` / `section_id` / `zone_id` query 추가 | — | ⏳ |
-| 3.2.A `status` 3단계 → 4단계 (`pending/in_process/completed/cancelled`) | — | ⏳ |
-| 3.2.B `priority` 개념 제거 + `severity` 단일 enum 통일 | — | ⏳ |
-| 3.2.C `target` dict denormalize (`display_name`, `zone_name`, `section_name`) + alert_type별 schema 가이드 | — | ⏳ |
-| 3.2.D 옵션 2 채택 — `title`/`message` 자유 텍스트 제거, `alert_type` + `target`만 (frontend i18n 활용) | — | ⏳ |
-
-### 5.2 05 Alert List (§3.3, §3.4) — Phase 5 진입 시 추가
+> **갱신 2026-05-15 (audit)**: backend 코드 cross-check 결과 §3.1/§3.2.A/§3.2.B/§3.2.C는 모두 구현 완료. §3.2.D는 backend가 옵션 1 (title/message 자동 생성) 채택 + target denormalize 병행 → **하이브리드**.
 
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.3 추가 query 합의 (`status`, `alert_type`, `sku_id`, sort default 등) | — | ⏳ |
-| 3.4 응답에 `in_process_count` + `critical_count` 추가 (Summary chips용) | — | ⏳ |
+| 3.1 `GET /alerts`에 `sku_id` / `section_id` / `zone_id` query 추가 | — | ✅ `backend/app/api/v1/alerts.py:29-31` |
+| 3.2.A `status` 3단계 → 4단계 (`pending/in_process/completed/cancelled`) | — | ✅ `backend/app/models/alerts.py:11` (AlertStatus Literal) |
+| 3.2.B `priority` 개념 제거 + `severity` 단일 enum 통일 | — | ✅ `backend/app/models/alerts.py:10` (AlertSeverity Literal — priority 필드 제거됨) |
+| 3.2.C `target` dict denormalize (`display_name`, `zone_name`, `section_name`) + alert_type별 schema 가이드 | — | ✅ `backend/app/core/alert_jobs.py:247-251, 339-343` (alert 생성 시 target dict에 denormalize 채움) |
+| 3.2.D **하이브리드 채택** — backend가 `title`/`message` 자동 생성 (옵션 1 유지) + §3.2.C `target` denormalize 병행 (2026-05-15 frontend가 backend 구현에 맞춰 확정) | — | ✅ `backend/app/core/alert_jobs.py:243,256,335,348` (`title_for()` / `message` 자동 생성) + `:247-251, 339-343` (target에 `display_name` / `zone_name` / `section_name` denormalize). Frontend는 `AlertDetailModal` / `AlertListPage`에서 `a.title` / `a.message`를 그대로 표시하고 `a.target`은 위치 정보 표시에 활용 — backend 출력 활용 |
+
+### 5.2 05 Alert List (§3.3, §3.4)
+
+| 항목 | 요청 | 결과 |
+|---|---|---|
+| 3.3 추가 query 합의 (`status`, `alert_type`, `sku_id`, sort default 등) | — | ✅ `backend/app/api/v1/alerts.py:26-33` (status / alert_type / severity / sku_id / section_id / zone_id / page / limit 모두 구현) |
+| 3.4 응답에 `in_process_count` + `critical_count` 추가 (Summary chips용) | — | ✅ `backend/app/models/alerts.py:28-30` (`pending_count`, `in_process_count`, `critical_count` 모두 AlertsListResponse에 포함) |
 
 ### 5.3 06 Alert Settings (§3.5) — Phase 5 진입 시 추가
 

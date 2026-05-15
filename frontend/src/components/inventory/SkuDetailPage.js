@@ -21,6 +21,8 @@ import { appStore } from '../../store/appStore.js';
 import { t, tf } from '../../core/i18n/index.js';
 import { createRefillRequest } from '../../api/inventoryApi.js';
 import { stockStatusBadgeClass } from '../../utils/statusDisplay.js';
+import { createChartCanvas } from '../common/ChartCanvas.js';
+import { Chart as ChartJS } from 'chart.js';
 import {
   mountRefillModal,
   unmountRefillModal,
@@ -28,6 +30,7 @@ import {
 } from './RefillRequestModal.js';
 
 const ROOT_ID = 'sku-detail-root';
+const TREND_CHART_ID = 'sku-detail-trend-chart';
 // 모든 라벨은 i18n 키 사용 (inventory.status.*, alert.severity.*, alert.status.*)
 
 export default function SkuDetailPage({ params } = {}) {
@@ -35,9 +38,30 @@ export default function SkuDetailPage({ params } = {}) {
   let unsubStore   = null;
   let unsubApp     = null;
   let clickHandler = null;
+  let trendChart   = null;
 
   function rerender() {
+    // canvas DOM 갱신 전에 기존 chart instance 정리 (5.2 패턴)
+    trendChart?.destroy();
+    trendChart = null;
+
     render(skuDetailStore.getState());
+
+    mountTrendChart();
+  }
+
+  function mountTrendChart() {
+    const trend = skuDetailStore.getState().trend;
+    if (!trend.items || trend.items.length === 0) return;
+    if (!document.getElementById(TREND_CHART_ID)) return;
+
+    trendChart = createChartCanvas({
+      id: TREND_CHART_ID,
+      type: 'line',
+      data:    () => buildTrendData(skuDetailStore.getState().trend.items),
+      options: () => buildTrendOptions(),
+    });
+    trendChart.mount();
   }
 
   return {
@@ -69,13 +93,27 @@ export default function SkuDetailPage({ params } = {}) {
           }]);
           return;
         }
+
+        // Phase 5.4 — Trend period 토글 (7d / 30d)
+        const periodBtn = e.target.closest('[data-action="trend-period"]');
+        if (periodBtn) {
+          const next = periodBtn.dataset.period;
+          const cur = skuDetailStore.getState().trend.period;
+          if (next && next !== cur) skuDetailStore.fetchTrend(skuId, next);
+          return;
+        }
       };
       root?.addEventListener('click', clickHandler);
 
       skuDetailStore.fetchDetail(skuId);
+      skuDetailStore.fetchTrend(skuId, '7d');
+      skuDetailStore.fetchBatches(skuId);
+      skuDetailStore.fetchEvents(skuId, 10);
     },
 
     destroy() {
+      trendChart?.destroy();
+      trendChart = null;
       unsubStore?.();
       unsubApp?.();
       unsubStore = unsubApp = null;
@@ -112,13 +150,21 @@ function render(state) {
 
     ${renderHero(detail)}
 
-    <div class="sku-detail-body">
-      ${renderInfo(detail)}
-      ${renderAlerts(alerts)}
-      ${renderTrendPlaceholder()}
-      ${renderValidityPlaceholder()}
-      ${renderEventsPlaceholder()}
+    ${renderKpiRow(detail)}
+
+    <div class="sku-detail-body sku-detail-body-2col">
+      <div class="sku-detail-body-left">
+        ${renderTrendCard(detail)}
+      </div>
+      <div class="sku-detail-body-right">
+        ${renderInfo(detail)}
+        ${renderValidityCard(detail)}
+      </div>
     </div>
+
+    ${renderEventsCard(detail)}
+
+    ${renderAlertsLink(detail, alerts)}
   `;
 }
 
@@ -182,7 +228,63 @@ function renderHero(detail) {
   `;
 }
 
-// ─── SKU Information ─────────────────────────────────────
+// ─── KPI 5-card row (wireframe 정합) ─────────────────────
+//   Capacity Rate / Current Qty / Baseline Status / Location / Last Scan
+function renderKpiRow(detail) {
+  const capacityPct = Math.round((detail.capacityRate ?? 0) * 100);
+  const diff = (detail.currentQty ?? 0) - (detail.standardQty ?? 0);
+  let baselineMain, baselineCls;
+  if (diff < 0) {
+    baselineMain = tf('skuDetail.kpi.belowTarget', { n: Math.abs(diff).toLocaleString() });
+    baselineCls = 'is-below';
+  } else if (diff > 0) {
+    baselineMain = tf('skuDetail.kpi.aboveTarget', { n: diff.toLocaleString() });
+    baselineCls = 'is-above';
+  } else {
+    baselineMain = t('skuDetail.kpi.atTarget');
+    baselineCls = '';
+  }
+  const targetLine = tf('skuDetail.kpi.targetLabel', {
+    n: (detail.standardQty ?? 0).toLocaleString(),
+    uom: detail.uom ?? t('skuDetail.kpi.units'),
+  });
+  const location = detail.locationLabel
+    || `${detail.zoneName ?? ''}${detail.sectionName ? ' / ' + detail.sectionName : ''}`;
+  const lastScan = formatRelative(detail.lastUpdatedAt);
+
+  return `
+    <div class="sku-detail-kpi-row">
+      ${kpiCard(t('skuDetail.kpi.capacityRate'), `${capacityPct}%`, '')}
+      ${kpiCard(t('skuDetail.kpi.currentQty'), `${(detail.currentQty ?? 0).toLocaleString()}`, escapeHtml(detail.uom ?? t('skuDetail.kpi.units')))}
+      ${kpiCardBaseline(t('skuDetail.kpi.baselineStatus'), baselineMain, targetLine, baselineCls)}
+      ${kpiCard(t('skuDetail.kpi.location'), escapeHtml(location || '—'), '')}
+      ${kpiCard(t('skuDetail.kpi.lastScan'), escapeHtml(lastScan), '')}
+    </div>
+  `;
+}
+
+function kpiCard(label, value, suffix) {
+  return `
+    <div class="sku-detail-kpi-card">
+      <div class="sku-detail-kpi-label">${escapeHtml(label)}</div>
+      <div class="sku-detail-kpi-value">${value}${suffix ? ` <span class="sku-detail-kpi-unit text-muted">${suffix}</span>` : ''}</div>
+    </div>
+  `;
+}
+
+function kpiCardBaseline(label, mainText, subText, cls) {
+  return `
+    <div class="sku-detail-kpi-card sku-detail-kpi-baseline ${cls}">
+      <div class="sku-detail-kpi-label">${escapeHtml(label)}</div>
+      <div class="sku-detail-kpi-value">${escapeHtml(mainText)}</div>
+      <div class="sku-detail-kpi-sub text-muted small">${escapeHtml(subText)}</div>
+    </div>
+  `;
+}
+
+// ─── SKU Information (wireframe 정합 + 중복 정리, 2026-05-15) ─
+//   Category / Supplier / UoM 만 표시. Warehouse / Zone / Section은 KPI Location 카드와
+//   중복이라 제외 (사용자 결정 — 와이어프레임 정합보다 정보 중복 회피 우선).
 function renderInfo(detail) {
   return `
     <section class="sku-detail-card">
@@ -191,92 +293,347 @@ function renderInfo(detail) {
         <dt>${escapeHtml(t('skuDetail.info.category'))}</dt>      <dd>${escapeHtml(detail.category ?? '—')}</dd>
         <dt>${escapeHtml(t('skuDetail.info.supplier'))}</dt>      <dd>${escapeHtml(detail.supplier ?? '—')}</dd>
         <dt>${escapeHtml(t('skuDetail.info.uom'))}</dt>           <dd>${escapeHtml(detail.uom ?? '—')}</dd>
-        <dt>${escapeHtml(t('skuDetail.info.safetyStock'))}</dt>   <dd>${(detail.safetyStock ?? 0).toLocaleString()}</dd>
-        <dt>${escapeHtml(t('skuDetail.info.lastUpdated'))}</dt>   <dd>${formatDateTime(detail.lastUpdatedAt)}</dd>
       </dl>
     </section>
   `;
 }
 
-// ─── Related Alerts (ADR-019 schema) ─────────────────────
-function renderAlerts(alerts) {
-  const items = alerts?.items ?? [];
+// ─── Related Alerts — wireframe 정합 후 compact link banner로 단순화 (2026-05-15)
+//   기존 Related Alerts 카드는 와이어프레임에 없어 우측 column에서 제거.
+//   대신 alerts 존재 시 "X alerts on this SKU — View All →" 한 줄 link로 alert 진입점 보존.
+function renderAlertsLink(detail, alerts) {
   const total = alerts?.totalCount ?? 0;
-
+  if (total === 0) return '';
+  const href = `#/alerts?sku_id=${encodeURIComponent(detail.skuId)}`;
   return `
-    <section class="sku-detail-card">
+    <a href="${href}" class="sku-detail-alerts-link">
+      <span class="material-symbols-outlined">notifications</span>
+      <span>${escapeHtml(tf('skuDetail.alerts.viewAll', { total }))}</span>
+    </a>
+  `;
+}
+
+// ─── Stock Trend (Phase 5.4 — Chart.js line, wireframe 정합) ─
+//   backend §3.5 GET /inventory/stock/{sku_id}/trend (period=7d|30d) 활용.
+//   wireframe: line + 점선 standard threshold + 우측 현재 값 annotation
+function renderTrendCard(detail) {
+  const trend = skuDetailStore.getState().trend;
+  return `
+    <section class="sku-detail-card sku-detail-trend">
       <header class="sku-detail-card-header">
-        <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.alerts.title'))}</h2>
-        ${total > 0 ? `<a href="#/alerts?sku_id=${encodeURIComponent(alerts?.items?.[0]?.target?.skuId ?? '')}" class="sku-detail-card-link small">${escapeHtml(tf('skuDetail.alerts.viewAll', { total }))}</a>` : ''}
+        <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.trend.title'))}</h2>
+        <div class="sku-detail-trend-toggle" role="tablist">
+          <button type="button" role="tab"
+                  data-action="trend-period" data-period="7d"
+                  class="${trend.period === '7d' ? 'is-active' : ''}">${escapeHtml(t('skuDetail.trend.period.7d'))}</button>
+          <button type="button" role="tab"
+                  data-action="trend-period" data-period="30d"
+                  class="${trend.period === '30d' ? 'is-active' : ''}">${escapeHtml(t('skuDetail.trend.period.30d'))}</button>
+        </div>
       </header>
-      ${items.length === 0 ? `
-        <div class="sku-detail-empty text-muted small">${escapeHtml(t('skuDetail.alerts.empty'))}</div>
-      ` : `
-        <ul class="sku-detail-alerts">
-          ${items.map(alertRow).join('')}
-        </ul>
-      `}
+      ${renderTrendBody(trend, detail)}
     </section>
   `;
 }
 
-function alertRow(a) {
-  const sevCls    = `bg-severity-${a.severity}`;
-  const statusCls = `bg-alert-status-${a.status}`;
-  const sevLabel    = t('alert.severity.' + a.severity);
-  const statusLabel = t('alert.status.' + a.status);
+function renderTrendBody(trend, _detail) {
+  if (trend.error) {
+    return `<div class="text-danger small">${escapeHtml(t('skuDetail.trend.error'))}</div>`;
+  }
+  if (trend.isLoading && trend.items.length === 0) {
+    return `<div class="text-muted small">${escapeHtml(t('skuDetail.trend.loading'))}</div>`;
+  }
+  if (trend.items.length === 0) {
+    return `<div class="text-muted small">${escapeHtml(t('skuDetail.trend.empty'))}</div>`;
+  }
+  return `<div class="sku-detail-trend-chart-wrap" style="height: 280px;"><canvas id="${TREND_CHART_ID}"></canvas></div>`;
+}
+
+// 인라인 plugin — 차트 안 standard threshold 점선 + 마지막 점 위에 "Current: N" 박스.
+const TREND_OVERLAY_PLUGIN = {
+  id: 'skuDetailTrendOverlay',
+  afterDatasetsDraw(chart, _args, opts) {
+    if (!opts?.enabled) return;
+    const { ctx, chartArea, scales } = chart;
+    if (!chartArea || !scales?.y) return;
+    const standardQty = Number(opts.standardQty);
+    // dashed threshold line
+    if (Number.isFinite(standardQty) && standardQty > 0) {
+      const yPos = scales.y.getPixelForValue(standardQty);
+      if (yPos > chartArea.top && yPos < chartArea.bottom) {
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = '#9ca3af';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(chartArea.left, yPos);
+        ctx.lineTo(chartArea.right, yPos);
+        ctx.stroke();
+        // label
+        ctx.setLineDash([]);
+        ctx.font = '10px system-ui, -apple-system, sans-serif';
+        ctx.fillStyle = '#6c757d';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(opts.thresholdLabel ?? '', chartArea.right - 4, yPos - 2);
+        ctx.restore();
+      }
+    }
+    // current value annotation — 마지막 데이터 포인트 옆 박스
+    const meta = chart.getDatasetMeta(0);
+    const lastBar = meta?.data?.[meta.data.length - 1];
+    if (lastBar && opts.currentLabel) {
+      ctx.save();
+      const x = lastBar.x;
+      const y = lastBar.y;
+      const text = opts.currentLabel;
+      ctx.font = '11px system-ui, -apple-system, sans-serif';
+      const padX = 6;
+      const w = ctx.measureText(text).width + padX * 2;
+      const h = 18;
+      // 박스 위치: 마지막 점 좌측 아래 (그래프 밖으로 안 나가게)
+      const boxX = Math.min(x - w - 6, chartArea.right - w - 4);
+      const boxY = Math.min(y + 10, chartArea.bottom - h - 2);
+      ctx.fillStyle = 'var(--aura-dhl-red, #d40511)';
+      ctx.fillStyle = '#d40511';
+      ctx.beginPath();
+      // rounded rect manual fallback (Chart.js canvas)
+      const r = 3;
+      ctx.moveTo(boxX + r, boxY);
+      ctx.lineTo(boxX + w - r, boxY);
+      ctx.quadraticCurveTo(boxX + w, boxY, boxX + w, boxY + r);
+      ctx.lineTo(boxX + w, boxY + h - r);
+      ctx.quadraticCurveTo(boxX + w, boxY + h, boxX + w - r, boxY + h);
+      ctx.lineTo(boxX + r, boxY + h);
+      ctx.quadraticCurveTo(boxX, boxY + h, boxX, boxY + h - r);
+      ctx.lineTo(boxX, boxY + r);
+      ctx.quadraticCurveTo(boxX, boxY, boxX + r, boxY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, boxX + padX, boxY + h / 2);
+      ctx.restore();
+    }
+  },
+};
+
+// 등록 (Chart.js 전역). DashboardPage의 datalabelRight와 같은 패턴.
+ChartJS.register(TREND_OVERLAY_PLUGIN);
+
+function buildTrendData(items) {
+  return {
+    labels: items.map((r) => r.date),
+    datasets: [{
+      label: t('skuDetail.trend.qtyLabel'),
+      data: items.map((r) => r.qty),
+      borderColor: getTrendColor(),
+      backgroundColor: getTrendFillColor(),
+      borderWidth: 2,
+      tension: 0.3,
+      pointRadius: 2,
+      pointHoverRadius: 5,
+      fill: true,
+      spanGaps: true,
+    }],
+  };
+}
+
+function buildTrendOptions() {
+  const detail = skuDetailStore.getState().data?.detail ?? {};
+  const standardQty = detail.standardQty;
+  const trend = skuDetailStore.getState().trend;
+  const currentValue = trend.items?.[trend.items.length - 1]?.qty ?? detail.currentQty;
+  return {
+    maintainAspectRatio: false,
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    layout: { padding: { top: 20, right: 16 } },   // threshold 라벨 / annotation 자리
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y?.toLocaleString() ?? '—'}`,
+        },
+      },
+      skuDetailTrendOverlay: {
+        enabled: true,
+        standardQty,
+        thresholdLabel: tf('skuDetail.trend.thresholdLabel', { n: (standardQty ?? 0).toLocaleString() }),
+        currentLabel:   tf('skuDetail.trend.currentLabel',   { n: (currentValue ?? 0).toLocaleString() }),
+      },
+    },
+    scales: {
+      x: {
+        grid:   { display: false },
+        border: { display: false },
+        ticks:  { font: { size: 11 }, maxRotation: 0, autoSkip: true, maxTicksLimit: 8 },
+      },
+      y: {
+        beginAtZero: true,
+        ticks:  { font: { size: 11 } },
+        grid:   { color: '#f1f3f5' },
+        border: { display: false },
+      },
+    },
+  };
+}
+
+function getTrendColor() {
+  const root = document.documentElement;
+  return getComputedStyle(root).getPropertyValue('--aura-dhl-red').trim() || '#d40511';
+}
+
+function getTrendFillColor() {
+  return 'rgba(212, 5, 17, 0.08)';
+}
+
+// ─── Validity Summary (wireframe 정합) ───────────────────
+//   backend `/inventory/batches?sku_id={id}` 활용. Top 3 lot + drill-down link.
+function renderValidityCard(detail) {
+  const batches = skuDetailStore.getState().batches;
+  if (batches.error) {
+    return `
+      <section class="sku-detail-card">
+        <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.validity.title'))}</h2>
+        <div class="text-danger small">${escapeHtml(t('skuDetail.errorTitle'))}</div>
+      </section>
+    `;
+  }
+  if (batches.isLoading && batches.items.length === 0) {
+    return `
+      <section class="sku-detail-card">
+        <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.validity.title'))}</h2>
+        <div class="text-muted small">${escapeHtml(t('skuDetail.validity.loading'))}</div>
+      </section>
+    `;
+  }
+
+  const top3 = (batches.items ?? []).slice(0, 3);
+  const nearestDays = top3[0]?.daysRemaining;
+  const validityHref = `#/validity?sku_id=${encodeURIComponent(detail.skuId)}`;
+
   return `
-    <li class="sku-detail-alert">
-      <div class="sku-detail-alert-head">
-        <span class="badge ${sevCls}">${escapeHtml(sevLabel)}</span>
-        <span class="sku-detail-alert-title">${escapeHtml(a.title)}</span>
-        <span class="badge ${statusCls}">${escapeHtml(statusLabel)}</span>
-      </div>
-      <div class="sku-detail-alert-msg text-muted small">${escapeHtml(a.message)}</div>
-      <div class="sku-detail-alert-time text-muted small">${formatDateTime(a.createdAt)}</div>
+    <section class="sku-detail-card sku-detail-validity">
+      <header class="sku-detail-card-header">
+        <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.validity.title'))}</h2>
+        ${Number.isFinite(nearestDays)
+          ? `<span class="sku-detail-validity-nearest badge bg-danger-subtle text-danger">${escapeHtml(tf('skuDetail.validity.nearestExp', { n: nearestDays }))}</span>`
+          : ''}
+      </header>
+      ${top3.length === 0
+        ? `<div class="text-muted small">${escapeHtml(t('skuDetail.validity.empty'))}</div>`
+        : `<ul class="sku-detail-validity-lots">
+            ${top3.map(renderLotRow).join('')}
+          </ul>
+          <a href="${validityHref}" class="sku-detail-card-link small">${escapeHtml(t('skuDetail.validity.viewAll'))} →</a>`}
+    </section>
+  `;
+}
+
+function renderLotRow(lot) {
+  const days = lot.daysRemaining;
+  const dCls = days <= 7 ? 'is-critical' : days <= 30 ? 'is-warning' : '';
+  const dText = days < 0 ? `D+${Math.abs(days)}` : `D-${days}`;
+  return `
+    <li class="sku-detail-validity-lot">
+      <span class="sku-detail-validity-lot-tag">${escapeHtml(t('skuDetail.validity.lotPrefix'))}</span>
+      <span class="sku-detail-validity-lot-id">${escapeHtml(lot.batchId ?? '')}</span>
+      <span class="sku-detail-validity-lot-qty text-muted small">${(lot.qty ?? 0).toLocaleString()}</span>
+      <span class="sku-detail-validity-lot-dday ${dCls}">${escapeHtml(dText)}</span>
     </li>
   `;
 }
 
-// ─── 후순위 영역 (Phase 4 후반에 채움) ─────────────────
-function renderTrendPlaceholder() {
+// ─── Recent Stock Events (wireframe 정합) ────────────────
+//   backend `/inventory/events?sku_id={id}` 활용. full-width table 형식.
+function renderEventsCard(_detail) {
+  const events = skuDetailStore.getState().events;
+  if (events.error) {
+    return `
+      <section class="sku-detail-card sku-detail-events-card">
+        <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.events.title'))}</h2>
+        <div class="text-danger small">${escapeHtml(t('skuDetail.errorTitle'))}</div>
+      </section>
+    `;
+  }
+  if (events.isLoading && events.items.length === 0) {
+    return `
+      <section class="sku-detail-card sku-detail-events-card">
+        <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.events.title'))}</h2>
+        <div class="text-muted small">${escapeHtml(t('skuDetail.events.loading'))}</div>
+      </section>
+    `;
+  }
+
+  const items = events.items ?? [];
+  // "View All Events" 링크는 전용 페이지가 없어 제거 (2026-05-15). 최근 10건만 표시.
+
   return `
-    <section class="sku-detail-card sku-detail-placeholder">
-      <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.trend.title'))}</h2>
-      <p class="text-muted small mb-0">${escapeHtml(t('skuDetail.trend.placeholder'))}</p>
+    <section class="sku-detail-card sku-detail-events-card">
+      <header class="sku-detail-card-header">
+        <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.events.title'))}</h2>
+      </header>
+      ${items.length === 0
+        ? `<div class="text-muted small">${escapeHtml(t('skuDetail.events.empty'))}</div>`
+        : renderEventsTable(items)}
     </section>
   `;
 }
 
-function renderValidityPlaceholder() {
+function renderEventsTable(items) {
   return `
-    <section class="sku-detail-card sku-detail-placeholder">
-      <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.validity.title'))}</h2>
-      <p class="text-muted small mb-0">${escapeHtml(t('skuDetail.validity.placeholder'))}</p>
-    </section>
+    <div class="sku-detail-events-table-wrap">
+      <table class="sku-detail-events-table">
+        <thead>
+          <tr>
+            <th>${escapeHtml(t('skuDetail.events.col.type'))}</th>
+            <th>${escapeHtml(t('skuDetail.events.col.timestamp'))}</th>
+            <th class="text-end">${escapeHtml(t('skuDetail.events.col.adjustment'))}</th>
+            <th class="text-end">${escapeHtml(t('skuDetail.events.col.finalBalance'))}</th>
+            <th>${escapeHtml(t('skuDetail.events.col.status'))}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items.map(renderEventRow).join('')}
+        </tbody>
+      </table>
+    </div>
   `;
 }
 
-function renderEventsPlaceholder() {
+function renderEventRow(ev) {
+  const adj = ev.adjustment ?? 0;
+  const adjCls = adj > 0 ? 'is-positive' : adj < 0 ? 'is-negative' : '';
+  const adjText = adj > 0 ? `+${adj.toLocaleString()}` : adj.toLocaleString();
+  const eventTypeLabel = t('skuDetail.events.type.' + ev.eventType) || ev.eventType;
+  const statusLabel    = t('skuDetail.events.status.' + ev.status) || ev.status;
+  const statusCls = `is-status-${ev.status ?? 'pending'}`;
   return `
-    <section class="sku-detail-card sku-detail-placeholder">
-      <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.events.title'))}</h2>
-      <p class="text-muted small mb-0">${escapeHtml(t('skuDetail.events.placeholder'))}</p>
-    </section>
+    <tr>
+      <td class="fw-semibold">${escapeHtml(eventTypeLabel)}</td>
+      <td class="text-muted small">${escapeHtml(formatRelative(ev.occurredAt))}</td>
+      <td class="text-end sku-detail-events-adj ${adjCls}">${escapeHtml(adjText)}</td>
+      <td class="text-end">${ev.finalBalance != null ? ev.finalBalance.toLocaleString() : '—'}</td>
+      <td><span class="badge sku-detail-events-status ${statusCls}">${escapeHtml(statusLabel)}</span></td>
+    </tr>
   `;
 }
 
 // ─── helpers ────────────────────────────────────────────
-function formatDateTime(s) {
-  if (!s) return '—';
-  const d = new Date(s);
-  if (Number.isNaN(d.getTime())) return '—';
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+function formatRelative(iso) {
+  if (!iso) return '—';
+  const diff = Date.now() - new Date(iso).getTime();
+  if (Number.isNaN(diff)) return '—';
+  const min = Math.floor(diff / 60000);
+  if (min < 1)  return t('alertList.relative.justNow');
+  if (min < 60) return tf('alertList.relative.minutes', { n: min });
+  const hr = Math.floor(min / 60);
+  if (hr < 24)  return tf('alertList.relative.hours', { n: hr });
+  return tf('alertList.relative.days', { n: Math.floor(hr / 24) });
 }
 
-function pad2(n) {
-  return n < 10 ? `0${n}` : `${n}`;
-}
 
 function escapeHtml(s) {
   if (s == null) return '';
