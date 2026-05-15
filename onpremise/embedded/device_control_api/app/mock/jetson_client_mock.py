@@ -33,6 +33,12 @@ class JetsonClientMock(JetsonClientInterface):
         self._x, self._y = 0, 0
         return True
 
+    async def stop(self) -> bool:
+        log.info("[mock] jetson stop")
+        await self._mqtt.publish("plotter/cmd", {"action": "stop", "param": {}})
+        await asyncio.sleep(0.05)
+        return True
+
     async def move(self, direction: str, distance_mm: int) -> bool:
         log.info("[mock] jetson move dir=%s dist=%s", direction, distance_mm)
         await self._mqtt.publish("plotter/cmd", {
@@ -47,6 +53,15 @@ class JetsonClientMock(JetsonClientInterface):
         await self._mqtt.publish("plotter/cmd", {
             "action": "goto_sec",
             "param": {"type": "SECTION", "num": position},
+        })
+        await asyncio.sleep(0.05)
+        return True
+
+    async def move_z(self, direction: str, distance_mm: float) -> bool:
+        log.info("[mock] jetson move_z dir=%s dist=%s", direction, distance_mm)
+        await self._mqtt.publish("plotter/cmd", {
+            "action": "move_z",
+            "param": {"dir": direction, "dist": distance_mm},
         })
         await asyncio.sleep(0.05)
         return True

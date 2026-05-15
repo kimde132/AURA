@@ -29,6 +29,12 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'pub_topic', default_value='plotter/res',
             description='MQTT topic to publish (responses to backend)'),
+        DeclareLaunchArgument(
+            'username', default_value='s302',
+            description='MQTT username (mqtt_api_v4.md §1)'),
+        DeclareLaunchArgument(
+            'password', default_value='1',
+            description='MQTT password (mqtt_api_v4.md §1)'),
 
         # MQTT 브리지 (mosquitto <-> ROS topic)
         Node(
@@ -41,6 +47,8 @@ def generate_launch_description():
                 'broker_port': LaunchConfiguration('broker_port'),
                 'sub_topic':   LaunchConfiguration('sub_topic'),
                 'pub_topic':   LaunchConfiguration('pub_topic'),
+                'username':    LaunchConfiguration('username'),
+                'password':    LaunchConfiguration('password'),
             }],
         ),
 

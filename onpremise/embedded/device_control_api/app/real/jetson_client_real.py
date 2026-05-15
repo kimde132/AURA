@@ -11,8 +11,11 @@ asyncio.Future 는 이벤트 루프 스레드에서만 안전하게 조작할 �
   get_position → action="get_position" param={}
   shot_image   → action="snap"        param={}
 
-snap 응답은 파일명(image_name, depth_name)만 포함.
-이미지 본문 전송 방식은 미확정 (mqtt_api.md §6 TBD) — 현재 b"" 반환.
+snap 흐름:
+  1) MQTT snap cmd 발행 → plotter/res 대기 (T_ID 매칭, 10초 타임아웃)
+  2) bool=true → image_name 추출 / bool=false → 예외
+  3) POST /internal/snap 으로 Jetson 이 이미지 업로드 → Future resolve (30초 타임아웃)
+  4) JPEG 바이너리 반환
 """
 from __future__ import annotations
 
@@ -28,6 +31,8 @@ from app.services.interfaces.mqtt_publisher_interface import MqttPublisherInterf
 log = logging.getLogger(__name__)
 
 _CMD_TOPIC = "plotter/cmd"
+_SNAP_MQTT_TIMEOUT: float = 10.0   # MQTT plotter/res 응답 대기 (초)
+_SNAP_HTTP_TIMEOUT: float = 30.0   # POST /internal/snap 이미지 수신 대기 (초)
 
 
 class MqttTimeoutError(TimeoutError):
@@ -39,12 +44,14 @@ class JetsonClientReal(JetsonClientInterface):
         self,
         mqtt: MqttPublisherInterface,
         plotter_id: str = "plotter-1",
-        timeout: float = 10.0,
+        timeout: float = _SNAP_MQTT_TIMEOUT,
     ) -> None:
         self._mqtt = mqtt
         self._plotter_id = plotter_id
         self._timeout = timeout
-        self._pending: dict[str, asyncio.Future] = {}
+        self._pending: dict[str, asyncio.Future] = {}       # T_ID → MQTT 응답 Future
+        self._image_pending: dict[str, asyncio.Future] = {}  # image_name → JPEG bytes Future
+        self._image_buffer: dict[str, bytes] = {}            # 早着 HTTP 이미지 (Future 등록 전 도착분)
         self._lock = threading.Lock()
         self._loop: asyncio.AbstractEventLoop | None = None
         mqtt.set_response_callback(self._on_response)
@@ -65,7 +72,7 @@ class JetsonClientReal(JetsonClientInterface):
     # ----- 내부 헬퍼 -----
 
     def _new_tid(self) -> str:
-        return f"task-{uuid.uuid4().hex[:8]}"
+        return str(uuid.uuid4())
 
     async def _send_and_wait(
         self, action: str, param: dict[str, Any]
@@ -99,8 +106,19 @@ class JetsonClientReal(JetsonClientInterface):
         res = await self._send_and_wait("home", {})
         return bool(res.get("bool"))
 
+    async def stop(self) -> bool:
+        res = await self._send_and_wait("stop", {})
+        return bool(res.get("bool"))
+
     async def move(self, direction: str, distance_mm: int) -> bool:
         res = await self._send_and_wait("goto_xy", {
+            "dir": direction,
+            "dist": float(distance_mm),
+        })
+        return bool(res.get("bool"))
+
+    async def move_z(self, direction: str, distance_mm: float) -> bool:
+        res = await self._send_and_wait("move_z", {
             "dir": direction,
             "dist": float(distance_mm),
         })
@@ -123,12 +141,37 @@ class JetsonClientReal(JetsonClientInterface):
         }
 
     async def shot_image(self) -> bytes:
+        if self._loop is None:
+            self._loop = asyncio.get_running_loop()
+
+        # 1) MQTT snap 명령 → plotter/res 대기 (timeout=self._timeout)
         res = await self._send_and_wait("snap", {})
-        log.info(
-            "snap: image=%s.%s depth=%s.%s",
-            res.get("image_name"), res.get("ext"),
-            res.get("depth_name"), res.get("depth_ext"),
-        )
-        # 이미지 본문 전송 방식 미확정 (mqtt_api.md §6 TBD).
-        # 파일명 로그 후 빈 바이트 반환 — 향후 S3/HTTP 전송 구현 시 교체.
-        return b""
+        if not res.get("bool"):
+            raise RuntimeError(f"snap MQTT 응답 bool=false: {res}")
+
+        image_name = res.get("image_name")
+        if not image_name:
+            raise RuntimeError("snap MQTT 응답에 image_name 없음")
+
+        log.info("snap OK image=%s.%s — 이미지 확인", image_name, res.get("ext"))
+
+        # 2) ADR-022: Jetson은 HTTP를 MQTT보다 먼저 전송한다.
+        #    MQTT 응답 처리 전에 HTTP가 이미 도착해 _image_buffer에 적재됐을 수 있음.
+        if image_name in self._image_buffer:
+            jpeg = self._image_buffer.pop(image_name)
+            log.info("snap image_name=%s 버퍼에서 즉시 반환 (%d bytes)", image_name, len(jpeg))
+            return jpeg
+
+        # 3) HTTP가 아직 미도착인 경우 Future를 등록하고 대기
+        fut: asyncio.Future[bytes] = self._loop.create_future()
+        self._image_pending[image_name] = fut
+        try:
+            jpeg = await asyncio.wait_for(fut, timeout=_SNAP_HTTP_TIMEOUT)
+        except asyncio.TimeoutError:
+            raise TimeoutError(
+                f"HTTP 이미지 업로드 타임아웃 image_name={image_name}"
+            )
+        finally:
+            self._image_pending.pop(image_name, None)
+
+        return jpeg

@@ -18,12 +18,12 @@ class EventsService(EventsServiceInterface):
             dict with keys: site_id, zone_id, section_id
 
         Raises:
-            ValueError: camera_id + roi_id 조합이 매핑 테이블에 없을 때
+            ValueError: camera_id + plotter_id 조합이 매핑 테이블에 없을 때
         """
         camera_id = payload["camera_id"]
-        roi_id = payload.get("roi_id")
+        plotter_id = payload.get("plotter_id")
 
-        mapping = await self.repo.find_camera_roi_mapping(camera_id, roi_id)
+        mapping = await self.repo.find_camera_roi_mapping(camera_id, plotter_id)
         if mapping is None:
             raise ValueError("camera_roi_mapping not found")
 
@@ -35,7 +35,7 @@ class EventsService(EventsServiceInterface):
         doc = {
             "event_type": payload["event_type"],
             "camera_id": camera_id,
-            "roi_id": roi_id,
+            "plotter_id": plotter_id,
             "zone_id": zone_id,
             "section_id": section_id,
             "site_id": site_id,

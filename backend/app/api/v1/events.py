@@ -47,7 +47,7 @@ async def post_zone_access_event(
                 "event_type": payload.event_type,
                 "zone_id": result["zone_id"],
                 "section_id": result["section_id"],
-                "roi_id": payload.roi_id,
+                "plotter_id": payload.plotter_id,
                 "timestamp": payload.timestamp.isoformat(),
             },
             room=f"site_{result['site_id']}",
