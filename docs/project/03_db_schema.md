@@ -53,15 +53,16 @@ updated_at   DATETIME     NULL ON UPDATE CURRENT_TIMESTAMP
 ### camera_roi_mappings 테이블 구조 (현행)
 ```
 id          BIGINT       PK AUTO_INCREMENT
-site_id     VARCHAR(36)  FK → sites
+site_id     VARCHAR(36)  NOT NULL FK → sites
 camera_id   VARCHAR(50)  NOT NULL
-roi_id      VARCHAR(50)  NULL               -- TODO: 제거 예정 (ADR-027)
-zone_id     VARCHAR(36)  NULL FK → zones
-section_id  INT          NULL FK → sections
-roi_coords  JSON         NULL
+plotter_id  VARCHAR(36)  NOT NULL FK → plotters
+zone_id     VARCHAR(36)  NULL     FK → zones
+section_id  INT          NULL     FK → sections
 description VARCHAR(200) NULL
+created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 
-TODO (S14P31S302-597): roi_id 컬럼 제거, plotter_id 컬럼 추가 (plotter_id 기반 매핑으로 전환)
+UNIQUE KEY (camera_id, plotter_id)
 ```
 
 ### plotters 테이블 구조

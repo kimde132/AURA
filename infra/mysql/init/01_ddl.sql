@@ -324,9 +324,9 @@ CREATE TABLE IF NOT EXISTS refill_requests (
 CREATE TABLE IF NOT EXISTS camera_roi_mappings (
   id          BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
   site_id     VARCHAR(36)  NOT NULL,
-  camera_id   VARCHAR(100) NOT NULL COMMENT '고정 카메라 식별자',
+  camera_id   VARCHAR(50)  NOT NULL COMMENT '고정 카메라 식별자',
   plotter_id  VARCHAR(36)  NOT NULL COMMENT '해당 카메라가 감시하는 플로터',
-  zone_id     VARCHAR(36)  NOT NULL,
+  zone_id     VARCHAR(36)  NULL,
   section_id  INT          NULL COMMENT '매핑된 Section (선택)',
   description VARCHAR(200) NULL,
   created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
