@@ -188,10 +188,12 @@ UNIQUE key: `(site_id, section_id, sku_id)` — 한 섹션에 같은 SKU 의 배
   "alert_id": "alert_xxx",
   "site_id": "site-001",
   "alert_type": "expiry_warning",
+  "severity": "warning",
+  "title": "유통기한 경고",
   "status": "pending",
   "target": {
     "sku_id": "sku-001",
-    "section_id": "sec-A1",
+    "section_id": 1,
     "batch_id": "batch-001",
     "days_remaining": 25
   },
@@ -199,6 +201,7 @@ UNIQUE key: `(site_id, section_id, sku_id)` — 한 섹션에 같은 SKU 의 배
   "created_at": "..."
 }
 ```
+`status` 허용값: `pending` | `in_process` | `completed` | `cancelled`
 
 ### Redis 상태 키
 ```
