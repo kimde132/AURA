@@ -4,6 +4,7 @@ from pathlib import Path
 
 import cv2
 
+from api.settings_sync import sync as settings_sync, watch_calibration
 from input_source import VideoCaptureSource, VideoCaptureSourceError
 from monitoring.metrics import ai_pipeline_error_total, start_metrics_server
 from monitoring.resource_metrics import start_resource_metrics_collector
@@ -70,6 +71,9 @@ def main() -> None:
 
     start_metrics_server(port=METRICS_PORT)
     start_resource_metrics_collector(interval_seconds=2)
+
+    settings_sync()
+    watch_calibration()
 
     log("AI monitoring pipeline started. Press q to quit.")
 
