@@ -108,6 +108,35 @@ const SECTION_SKUS = {
   ],
 };
 
+const SECTION_EVENTS = {
+  'sec-A1': [
+    { event_id: 'evt-sec-a1-1', occurred_at: '2026-05-15T14:20:00+09:00', event_type: 'picking', display_name: 'Aspirin 500mg', sku_id: 'sku-001', qty_delta: -5, action: 'snapshot' },
+    { event_id: 'evt-sec-a1-2', occurred_at: '2026-05-15T12:15:00+09:00', event_type: 'count_change', display_name: 'Multiple', sku_id: null, qty_delta: 0, action: 'snapshot' },
+    { event_id: 'evt-sec-a1-3', occurred_at: '2026-05-15T09:45:00+09:00', event_type: 'replenishment', display_name: 'Aspirin 500mg', sku_id: 'sku-001', qty_delta: 10, action: 'snapshot' },
+  ],
+  'sec-A2': [
+    { event_id: 'evt-sec-a2-1', occurred_at: '2026-05-15T13:50:00+09:00', event_type: 'picking', display_name: 'Omeprazole 20mg', sku_id: 'sku-007', qty_delta: -12, action: 'snapshot' },
+    { event_id: 'evt-sec-a2-2', occurred_at: '2026-05-15T10:10:00+09:00', event_type: 'picking', display_name: 'Amoxicillin 250mg', sku_id: 'sku-004', qty_delta: -8, action: 'snapshot' },
+  ],
+  'sec-B1': [
+    { event_id: 'evt-sec-b1-1', occurred_at: '2026-05-15T11:35:00+09:00', event_type: 'picking', display_name: 'Ibuprofen 200mg', sku_id: 'sku-003', qty_delta: -6, action: 'snapshot' },
+  ],
+};
+
+const SECTION_ALERTS = {
+  'sec-A1': [
+    { alert_id: 'al-sec-a1-1', severity: 'critical', message: 'Below standard (2 units short)' },
+    { alert_id: 'al-sec-a1-2', severity: 'warning', message: 'Refill review recommended' },
+  ],
+  'sec-A2': [
+    { alert_id: 'al-sec-a2-1', severity: 'critical', message: 'Below standard (65 units short)' },
+    { alert_id: 'al-sec-a2-2', severity: 'warning', message: 'High outbound movement detected' },
+  ],
+  'sec-B1': [
+    { alert_id: 'al-sec-b1-1', severity: 'warning', message: 'FEFO review recommended' },
+  ],
+};
+
 // 6단계 stockStatus derive (metric_definitions §5)
 function classifyStock(currentQty, standardQty) {
   if (standardQty <= 0) return 'normal';
@@ -160,7 +189,7 @@ export function mockZoneSectionDetail(zoneId, sectionId) {
 
   // open_alert_count — mock은 section 단위로 임의값 (Phase 6 socket / alerts 연결 시 정합)
   const openAlertCountMap = {
-    'sec-A2': 2, 'sec-B1': 1, 'sec-B3': 3,
+    'sec-A1': 2, 'sec-A2': 2, 'sec-B1': 1, 'sec-B3': 3,
   };
 
   return envelope({
@@ -174,5 +203,9 @@ export function mockZoneSectionDetail(zoneId, sectionId) {
     stock_status:  classifyStock(sec.total_qty, sec.standard_qty),
     skus,
     open_alert_count: openAlertCountMap[sectionId] ?? 0,
+    warehouse_name: 'Warehouse 1',
+    last_updated_at: '2026-05-15T14:20:00+09:00',
+    recent_events: SECTION_EVENTS[sectionId] ?? [],
+    related_alerts: SECTION_ALERTS[sectionId] ?? [],
   });
 }

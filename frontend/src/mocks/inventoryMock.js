@@ -397,6 +397,75 @@ export function mockInventoryEvents(skuId, limit = 10) {
   });
 }
 
+// ─── GET — Section list for selected Zone (New Inbound Modal helper) ─
+// 모달 안에서 Zone 변경 시 가능한 section 옵션을 좁히기 위한 단순 헬퍼.
+// 실 API에선 `/inventory/zones/{zone_id}/sections`를 호출한다.
+export function mockSectionsByZone(zoneId) {
+  const seen = new Map();
+  for (const row of SKU_MASTER) {
+    if (zoneId && row.zone_id !== zoneId) continue;
+    if (!seen.has(row.section_id)) {
+      seen.set(row.section_id, {
+        section_id:   row.section_id,
+        section_name: row.section_name,
+        zone_id:      row.zone_id,
+        zone_name:    row.zone_name,
+      });
+    }
+  }
+  return envelope({ items: Array.from(seen.values()) });
+}
+
+// ─── GET — Zone list (New Inbound Modal helper) ──────────
+export function mockZones() {
+  const seen = new Map();
+  for (const row of SKU_MASTER) {
+    if (!seen.has(row.zone_id)) {
+      seen.set(row.zone_id, { zone_id: row.zone_id, zone_name: row.zone_name });
+    }
+  }
+  return envelope({ items: Array.from(seen.values()) });
+}
+
+// ─── POST /inventory/inbound ────────────────────────────
+// 02-4 New Inbound Modal submit — backend `inventory.py:222` 정합.
+//   payload: { sku_id, section_id, expiry_date, qty }
+//   backend 제약: 기존 (site_id, section_id, sku_id) batch 문서 없으면 400.
+//   mock에선 SKU_MASTER에 (sku_id, section_id)가 존재해야만 성공으로 처리.
+//   성공 시 SKU_MASTER의 current_qty를 증가시켜 후속 list/detail에 즉시 반영.
+export function mockRegisterInbound(payload) {
+  const skuId     = payload?.sku_id;
+  const sectionId = payload?.section_id;
+  const qty       = Number(payload?.qty);
+  const expiry    = payload?.expiry_date;
+
+  if (!skuId || sectionId == null || !expiry || !Number.isFinite(qty) || qty <= 0) {
+    return { success: false, data: null, message: 'Invalid inbound payload.' };
+  }
+
+  const target = SKU_MASTER.find((r) => r.sku_id === skuId && r.section_id === sectionId);
+  if (!target) {
+    return {
+      success: false,
+      data: null,
+      message: '섹션 정보가 등록되어 있지 않습니다. 먼저 섹션·SKU 매핑이 필요합니다.',
+    };
+  }
+
+  target.current_qty += qty;
+  target.last_updated_at = new Date().toISOString();
+
+  return envelope({
+    batch_id:      `batch_${Math.random().toString(36).slice(2, 14)}`,
+    sku_id:        skuId,
+    section_id:    sectionId,
+    expiry_date:   expiry,
+    qty,
+    registered_by: 'mock-user',
+    created_at:    new Date().toISOString(),
+  });
+}
+
 // ─── POST /refill-requests ──────────────────────────────
 // 02-3 Refill Request Modal submit — backend §3.4 후순위, mock으로 시작
 //   payload: { items: [{ sku_id, requested_qty }, ...], reason?: string }

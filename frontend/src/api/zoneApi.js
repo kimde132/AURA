@@ -62,9 +62,10 @@ export function fetchZoneSections(zoneId) {
 export async function fetchZoneSectionDetail(zoneId, sectionId) {
   if (USE_MOCK) return fromMock(mockZoneSectionDetail(zoneId, sectionId));
 
-  const [sectionsRes, detailRes] = await Promise.all([
+  const [sectionsRes, detailRes, eventsRes] = await Promise.all([
     http.get(`/inventory/zones/${encodeURIComponent(zoneId)}/sections`),
     http.get(`/inventory/zones/${encodeURIComponent(zoneId)}/sections/${encodeURIComponent(sectionId)}`),
+    http.get('/inventory/events', { section_id: sectionId, limit: 5 }).catch(() => ({ data: { items: [] } })),
   ]);
   const aggregate = (sectionsRes?.data?.items ?? []).find((s) => s.sectionId === sectionId);
   const detail = detailRes?.data ?? {};
@@ -78,6 +79,8 @@ export async function fetchZoneSectionDetail(zoneId, sectionId) {
       standardQty:  detail.standardQty  ?? aggregate?.standardQty,
       capacityRate: detail.capacityRate ?? aggregate?.capacityRate,
       stockStatus:  detail.stockStatus  ?? aggregate?.stockStatus,
+      recentEvents: detail.recentEvents ?? eventsRes?.data?.items ?? [],
+      relatedAlerts: detail.relatedAlerts ?? [],
     },
   };
 }

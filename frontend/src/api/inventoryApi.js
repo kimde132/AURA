@@ -24,6 +24,9 @@ import {
   mockInventoryBatches,
   mockInventoryEvents,
   mockCreateRefillRequest,
+  mockRegisterInbound,
+  mockZones,
+  mockSectionsByZone,
 } from '../mocks/inventoryMock.js';
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
@@ -92,4 +95,38 @@ export function createRefillRequest(payload) {
     return fromMock(mockCreateRefillRequest(payload));
   }
   return http.post('/refill-requests', payload);
+}
+
+// ─── POST /inventory/inbound (Phase 2 — New Inbound Modal) ─
+//   backend `inventory.py:222` 정합. payload: { sku_id, section_id, expiry_date, qty }
+//   실패 시 message 키를 그대로 surface — 모달이 "기존 batch 문서 없음" 분기에서 활용.
+export function registerInbound(payload) {
+  if (USE_MOCK) {
+    const env = mockRegisterInbound(payload);
+    if (!env.success) {
+      return Promise.reject({ body: { message: env.message }, message: env.message });
+    }
+    return fromMock(env);
+  }
+  return http.post('/inventory/inbound', payload);
+}
+
+// ─── GET /inventory/zones (New Inbound Modal helper) ─────
+//   mock 전용 헬퍼. 실 API는 `/admin/zones` 또는 dashboard scope에서 derive.
+//   현재 실 모드에서는 stock 목록 응답으로부터 추출하므로 별도 호출 불요.
+export function fetchInventoryZones() {
+  if (USE_MOCK) {
+    return fromMock(mockZones());
+  }
+  // 실 모드에서는 호출자 측에서 stock 목록에서 zone을 derive 한다.
+  return Promise.resolve({ data: { items: [] }, message: null, receivedAt: Date.now() });
+}
+
+// ─── GET /inventory/zones/{zone_id}/sections (New Inbound Modal helper) ─
+//   backend `inventory.py:106` 정합. mock은 SKU_MASTER에서 derive.
+export function fetchSectionsByZone(zoneId) {
+  if (USE_MOCK) {
+    return fromMock(mockSectionsByZone(zoneId));
+  }
+  return http.get(`/inventory/zones/${encodeURIComponent(zoneId)}/sections`);
 }

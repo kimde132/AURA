@@ -24,7 +24,7 @@
 import { skuListStore } from '../../store/skuListStore.js';
 import { appStore } from '../../store/appStore.js';
 import { t, tf } from '../../core/i18n/index.js';
-import { createRefillRequest } from '../../api/inventoryApi.js';
+import { createRefillRequest, registerInbound } from '../../api/inventoryApi.js';
 import {
   stockStatusBadgeClass,
   stockStatusRank,
@@ -34,6 +34,11 @@ import {
   unmountRefillModal,
   openRefillModal,
 } from './RefillRequestModal.js';
+import {
+  mountNewInboundModal,
+  unmountNewInboundModal,
+  openNewInboundModal,
+} from './NewInboundModal.js';
 
 const ROOT_ID    = 'sku-list-root';
 const PAGE_LIMIT = 10;
@@ -94,6 +99,16 @@ export default function SkuListPage() {
           // 제출 성공 시 선택 초기화 (다음 작업 흐름)
           selectedIds = new Set();
           rerender();
+          return result;
+        },
+      });
+
+      // New Inbound modal — body에 1회 mount. 성공 시 SKU List refetch
+      mountNewInboundModal({
+        onSubmit: async (payload) => {
+          const result = await registerInbound(payload);
+          selectedIds = new Set();
+          refetch();
           return result;
         },
       });
@@ -167,10 +182,28 @@ export default function SkuListPage() {
           return;
         }
 
-        // 신규 입고 — Post-MVP (layout outline §02-1, pending §2.18)
+        // 신규 입고 — 02-4 New Inbound Modal 진입 (단일 SKU 입력)
+        //   1행 선택 시 SKU/Zone/Section prefill, 그 외에는 빈 form.
+        //   skuOptions는 현재 페이지의 stock row를 그대로 사용 (Zone/Section 옵션 derive 포함).
         const inboundBtn = e.target.closest('[data-action="new-inbound"]');
         if (inboundBtn) {
-          console.warn('[SkuList] New inbound entry is Post-MVP.');
+          const items = skuListStore.getState().data?.items ?? [];
+          const skuOptions = items.map((r) => ({
+            skuId:       r.skuId,
+            displayName: r.displayName,
+            zoneId:      r.zoneId,
+            zoneName:    r.zoneName,
+            sectionId:   r.sectionId,
+            sectionName: r.sectionName,
+            currentQty:  r.currentQty,
+            standardQty: r.standardQty,
+            uom:         r.uom,
+          }));
+          const prefillId = selectedIds.size === 1 ? [...selectedIds][0] : null;
+          openNewInboundModal({
+            skuOptions,
+            prefill: prefillId ? { skuId: prefillId } : null,
+          });
           return;
         }
       };
@@ -227,6 +260,7 @@ export default function SkuListPage() {
       if (root && changeHandler) root.removeEventListener('change', changeHandler);
       clickHandler = inputHandler = changeHandler = null;
       unmountRefillModal();
+      unmountNewInboundModal();
       skuListStore.reset();
     },
   };

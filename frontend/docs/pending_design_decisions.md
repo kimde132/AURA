@@ -1005,6 +1005,8 @@ Clarification:
 - [x] `Recent Section Events` shows only recent rows on the page. `View all events` opens a filtered history drawer/modal or equivalent event-history surface.
 - [x] `Related Alerts > View all alerts` routes to 05 Alert List with the section filter applied.
 - [x] Section Detail does not use `Main SKU`; the SKU list itself is the source for which SKUs are in the section.
+- [ ] Zone Detail 반응형 동작: 데스크톱에서는 선택된 Section 요약을 우측 고정 패널로 유지한다. 다만 좁은 화면/모바일에서 이 패널을 우측 drawer, bottom sheet, modal 중 무엇으로 접을지, 또는 Section grid 아래 inline 영역으로 내릴지는 미결정이다. 03-2 구현 구조와 반응형 polish에 영향을 주므로 구현 전에 결정 필요.
+- [ ] Section Detail 실데이터 연결: 03-3 화면 자체는 진입 가능하지만 `Recent Section Events`와 `Related Alerts`는 관련 API/store 연결 전까지 placeholder/빈 상태로 남을 수 있다. 정적 최근 이벤트는 `GET /inventory/events?section_id=...` 연결로 먼저 표시 가능하고, Phase 6 socket fan-out은 이후 실시간 갱신을 담당한다. 구현 시 "페이지 미구현"이 아니라 "관련 이벤트/알림 피드 대기" 상태로 구분해서 처리한다.
 - [ ] Track2 check: confirm backend supports section-filtered alerts and section-filtered inventory events without frontend over-fetching.
 
 # Wireframe modal planning note
@@ -1012,3 +1014,4 @@ Clarification:
 - [x] Main page wireframes are prioritized first; secondary modal screens can be refined after the large layouts are accepted.
 - [ ] Next modal candidates: 04 validity detail modal, 05 alert detail modal, 07 purchase-order integration unavailable modal, 10 user detail/edit permission flows.
 - [ ] Prefer modal only for focused short tasks or view-only detail. Use a drawer/right panel when the content needs scanning, comparison, or longer history.
+- [ ] New Inbound emergency modal: 기존에는 F-014 신규 입고를 Post-MVP 버튼 위치만 유지로 두었지만, 비상 상황 대비 입력 모달은 MVP 범위에 포함한다. 독립 페이지는 만들지 않고 02-1 SKU List 상단 `New Inbound` 버튼에서 focused modal을 연다. 현재 백엔드 `POST /inventory/inbound`는 `{ sku_id, section_id, expiry_date, qty }`만 받으므로 모달도 SKU, Zone/Section, Expiry Date, Inbound Qty 중심의 짧은 입력으로 제한한다. supplier/memo/barcode/batch code/approval은 백엔드 schema 확장 전까지 넣지 않는다.

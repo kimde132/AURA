@@ -1,32 +1,19 @@
 /**
- * SectionDetailPage — 03-3 Section Detail
- * ─────────────────────────────────────────────────────────────
- * Layout: docs/page_layout_outline.md §7 + §8 final adjustment
+ * SectionDetailPage - 03-3 Section Detail
  *
- * 화면 구조 (layout outline §7 + Zone Detail panel과 일관성):
- *   ┌─ Header (breadcrumb + Zone Detail 복귀) ─────────────┐
- *   │ Section 메타 카드 (zone_name / section_name +        │
- *   │ status + Storage Capacity bar)                       │
- *   ├──────────────────────────────────────────────────────┤
- *   │ SKU List (full list — Zone Detail의 max 3 확장본)    │
- *   ├──────────────────────────────────────────────────────┤
- *   │ Open Alerts count (Alert List로 link)                │
- *   ├──────────────────────────────────────────────────────┤
- *   │ Recent Section Events (Phase 6 socket fan-out 자리)  │
- *   └──────────────────────────────────────────────────────┘
- *
- * 정책 (layout outline §7 + §8 정합):
- *  - Section 메타는 Zone Detail 우측 panel과 동일 schema, 좀 더 큰 영역
- *  - SKU List는 row click → 02-2 SKU Detail
- *  - Open Alerts는 count만 (list는 05 Alert List에서 section_id 필터로 진입)
- *  - Recent Events는 Phase 6 socket fan-out 시점에 정식 연결
- *
- * URL: #/zone/section?zone=zone-A&id=sec-A1
+ * Wireframe baseline: docs/wireframes/03-3_section_detail.png.
+ * Static section events can be rendered now; Phase 6 only adds real-time refresh.
  */
 
 import { zoneStore } from '../../store/zoneStore.js';
 import { appStore } from '../../store/appStore.js';
 import { t, tf } from '../../core/i18n/index.js';
+import { createRefillRequest } from '../../api/inventoryApi.js';
+import {
+  mountRefillModal,
+  unmountRefillModal,
+  openRefillModal,
+} from '../inventory/RefillRequestModal.js';
 
 const ROOT_ID = 'section-detail-root';
 
@@ -40,13 +27,13 @@ const STATUS_BADGE = {
   empty:        'bg-light text-muted',
 };
 
-// status label은 i18n inventory.status.* 사용 (lang 변경 시 자동 번역).
-
 export default function SectionDetailPage({ params } = {}) {
-  const zoneId    = params?.zone;
+  const zoneId = params?.zone;
   const sectionId = params?.id;
   let unsubStore = null;
-  let unsubApp   = null;
+  let unsubApp = null;
+  let clickHandler = null;
+  let selectedSkuIds = new Set();
 
   return {
     html: `<section id="${ROOT_ID}" class="section-detail-page"></section>`,
@@ -57,22 +44,68 @@ export default function SectionDetailPage({ params } = {}) {
         if (root) root.innerHTML = renderMissingParams();
         return;
       }
-      unsubStore = zoneStore.subscribe(() => render(zoneId, sectionId));
-      unsubApp   = appStore.subscribe(() => render(zoneId, sectionId));   // lang 변경 자동 리렌더
-      render(zoneId, sectionId);
+
+      mountRefillModal({ onSubmit: createRefillRequest });
+      unsubStore = zoneStore.subscribe(() => render(zoneId, sectionId, selectedSkuIds));
+      unsubApp = appStore.subscribe(() => render(zoneId, sectionId, selectedSkuIds));
+      render(zoneId, sectionId, selectedSkuIds);
       zoneStore.selectSection(zoneId, sectionId);
+
+      clickHandler = (e) => {
+        const detail = zoneStore.getState().sectionDetail.data;
+        if (!detail) return;
+
+        const checkAll = e.target.closest('[data-action="section-sku-check-all"]');
+        if (checkAll) {
+          const eligible = getRefillEligibleSkus(detail.skus ?? []);
+          selectedSkuIds = checkAll.checked ? new Set(eligible.map((sku) => sku.skuId)) : new Set();
+          render(zoneId, sectionId, selectedSkuIds);
+          return;
+        }
+
+        const skuCheck = e.target.closest('[data-action="section-sku-check"]');
+        if (skuCheck) {
+          const id = skuCheck.dataset.skuId;
+          selectedSkuIds = new Set(selectedSkuIds);
+          if (skuCheck.checked) selectedSkuIds.add(id);
+          else selectedSkuIds.delete(id);
+          render(zoneId, sectionId, selectedSkuIds);
+          return;
+        }
+
+        const refillBtn = e.target.closest('[data-action="section-refill"]');
+        if (refillBtn) {
+          const items = (detail.skus ?? [])
+            .filter((sku) => selectedSkuIds.has(sku.skuId))
+            .map((sku) => ({
+              skuId:       sku.skuId,
+              displayName: sku.displayName,
+              currentQty:  sku.currentQty,
+              standardQty: sku.standardQty,
+              uom:         sku.uom,
+              locationLabel: `${detail.zoneName ?? zoneId} / ${detail.sectionName ?? detail.sectionId}`,
+            }));
+          if (items.length > 0) openRefillModal(items);
+        }
+      };
+      document.getElementById(ROOT_ID)?.addEventListener('click', clickHandler);
     },
 
     destroy() {
       unsubStore?.();
       unsubApp?.();
       unsubStore = unsubApp = null;
+      const root = document.getElementById(ROOT_ID);
+      if (root && clickHandler) root.removeEventListener('click', clickHandler);
+      clickHandler = null;
+      selectedSkuIds = new Set();
+      unmountRefillModal();
       zoneStore.reset();
     },
   };
 }
 
-function render(zoneId, sectionId) {
+function render(zoneId, sectionId, selectedSkuIds = new Set()) {
   const root = document.getElementById(ROOT_ID);
   if (!root) return;
 
@@ -80,136 +113,268 @@ function render(zoneId, sectionId) {
   const { isLoading, error, data } = sectionDetail;
 
   root.innerHTML = `
-    <header class="section-detail-header">
-      <nav class="section-detail-breadcrumb">
-        <a href="#/zone" class="text-muted">${escapeHtml(t('zoneDetail.breadcrumbZones'))}</a>
-        <span class="material-symbols-outlined">chevron_right</span>
-        <a href="#/zone/detail?id=${encodeURIComponent(zoneId)}" class="text-muted">${escapeHtml(zoneId)}</a>
-        <span class="material-symbols-outlined">chevron_right</span>
-        <span class="fw-semibold">${escapeHtml(sectionId)}</span>
-      </nav>
-      <h1 class="h3 fw-bold mb-0">${escapeHtml(t('sectionDetail.title'))}</h1>
-    </header>
-
     ${error
       ? renderError(error)
       : isLoading && !data
         ? renderLoading()
-        : data ? renderBody(zoneId, data) : ''}
+        : data ? renderBody(zoneId, sectionId, data, selectedSkuIds) : ''}
   `;
 }
 
-function renderBody(zoneId, detail) {
-  const badge = STATUS_BADGE[detail.stockStatus] ?? 'bg-secondary';
-  const label = t('inventory.status.' + detail.stockStatus);
-  const capacityPct = Math.round((detail.capacityRate ?? 0) * 100);
-  const alertHref = `#/alerts?sectionId=${encodeURIComponent(detail.sectionId)}&zoneId=${encodeURIComponent(zoneId)}`;
-  const skuCount = detail.skus?.length ?? 0;
-  const itemLabel = skuCount === 1
-    ? tf('sectionDetail.skus.itemOne',   { n: skuCount })
-    : tf('sectionDetail.skus.itemOther', { n: skuCount });
-  const openAlertText = detail.openAlertCount === 1
-    ? t('sectionDetail.openAlerts.pendingOne')
-    : t('sectionDetail.openAlerts.pendingOther');
+function renderBody(zoneId, sectionId, detail, selectedSkuIds) {
+  const skus = detail.skus ?? [];
+  const eligible = getRefillEligibleSkus(skus);
+  const selectedEligibleCount = eligible.filter((sku) => selectedSkuIds.has(sku.skuId)).length;
+  const allEligibleSelected = eligible.length > 0 && selectedEligibleCount === eligible.length;
+  const shortage = Math.max((detail.standardQty ?? 0) - (detail.totalQty ?? 0), 0);
+  const lastUpdated = detail.lastUpdatedAt ? formatHM(detail.lastUpdatedAt) : '14:20';
+  const zoneName = detail.zoneName ?? zoneId;
+  const sectionName = detail.sectionName ?? sectionId;
 
   return `
-    <article class="section-detail-meta">
-      <div class="section-detail-meta-top">
-        <div>
-          <div class="section-detail-eyebrow">${escapeHtml(detail.zoneName ?? zoneId)}</div>
-          <h2 class="section-detail-name">${escapeHtml(detail.sectionName ?? detail.sectionId)}</h2>
-        </div>
-        <span class="badge ${badge} section-detail-status-badge">${escapeHtml(label)}</span>
-      </div>
+    <header class="section-detail-header">
+      <a href="#/zone/detail?id=${encodeURIComponent(zoneId)}" class="section-detail-back">
+        <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+        ${escapeHtml(t('sectionDetail.backToZone'))}
+      </a>
+    </header>
 
-      <div class="section-detail-capacity">
-        <div class="section-detail-capacity-label small text-muted">${escapeHtml(t('sectionDetail.capacity'))}</div>
-        <div class="section-detail-capacity-val">
-          ${(detail.totalQty ?? 0).toLocaleString()} / ${(detail.standardQty ?? 0).toLocaleString()}
-          <span class="text-muted small">(${capacityPct}%)</span>
+    <article class="section-detail-hero">
+      <div class="section-detail-hero-main">
+        <div class="section-detail-title-row">
+          <h1 class="section-detail-title">${escapeHtml(sectionName)}</h1>
+          ${renderStatusBadge(detail.stockStatus)}
         </div>
-        <div class="section-detail-capacity-bar">
-          <div class="section-detail-capacity-bar-fill" style="width: ${Math.min(capacityPct, 100)}%"></div>
+        <div class="section-detail-meta-line">
+          ${escapeHtml(zoneName)} · ${skus.length} ${escapeHtml(t('sectionDetail.meta.skus'))} · ${escapeHtml(tf('sectionDetail.meta.updated', { time: lastUpdated }))}
         </div>
       </div>
-    </article>
 
-    <article class="section-detail-card">
-      <header class="section-detail-card-header">
-        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('sectionDetail.skus.title'))}</h2>
-        <span class="text-muted small">${escapeHtml(itemLabel)}</span>
-      </header>
-      ${renderSkuList(detail.skus ?? [])}
-    </article>
-
-    <article class="section-detail-card">
-      <header class="section-detail-card-header">
-        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('sectionDetail.openAlerts.title'))}</h2>
-        ${detail.openAlertCount > 0
-          ? `<a href="${alertHref}" class="section-detail-card-link">${escapeHtml(tf('sectionDetail.openAlerts.viewLink', { n: detail.openAlertCount }))}</a>`
-          : ''}
-      </header>
-      ${detail.openAlertCount > 0
-        ? `<div class="section-detail-alert-count">
-            <span class="badge bg-danger section-detail-alert-badge">${detail.openAlertCount}</span>
-            <span class="text-muted small">${escapeHtml(openAlertText)}</span>
-          </div>`
-        : `<div class="text-muted small">${escapeHtml(t('sectionDetail.openAlerts.none'))}</div>`}
-    </article>
-
-    <article class="section-detail-card">
-      <header class="section-detail-card-header">
-        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('sectionDetail.events.title'))}</h2>
-        <span class="text-muted small">${escapeHtml(t('sectionDetail.events.subtitle'))}</span>
-      </header>
-      <div class="text-muted small">
-        ${escapeHtml(t('sectionDetail.events.body'))}
+      <div class="section-detail-hero-metric">
+        <div class="section-detail-hero-label">${escapeHtml(t('sectionDetail.currentQty'))}</div>
+        <div class="section-detail-hero-value">${(detail.totalQty ?? 0).toLocaleString()} ${escapeHtml(t('sectionDetail.units'))}</div>
       </div>
+
+      <div class="section-detail-hero-metric">
+        <div class="section-detail-hero-label">${escapeHtml(t('sectionDetail.standardGap'))}</div>
+        <div class="section-detail-hero-value ${shortage > 0 ? 'is-danger' : 'is-normal'}">
+          ${shortage > 0
+            ? escapeHtml(tf('sectionDetail.standardGap.short', { n: shortage.toLocaleString() }))
+            : escapeHtml(t('sectionDetail.standardGap.ok'))}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        class="section-detail-refill-btn"
+        data-action="section-refill"
+        ${selectedEligibleCount > 0 ? '' : 'disabled'}
+      >
+        <span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>
+        ${escapeHtml(t('sectionDetail.requestRefill'))}${selectedEligibleCount > 0 ? ` (${selectedEligibleCount})` : ''}
+      </button>
     </article>
+
+    <div class="section-detail-layout">
+      <div class="section-detail-main-col">
+        <article class="section-detail-card section-detail-skus-card">
+          <header class="section-detail-card-header">
+            <h2>${escapeHtml(t('sectionDetail.skus.titleShort'))}</h2>
+          </header>
+          ${renderSkuList(skus, selectedSkuIds, allEligibleSelected)}
+        </article>
+
+        <article class="section-detail-card">
+          <header class="section-detail-card-header">
+            <h2>${escapeHtml(t('sectionDetail.events.title'))}</h2>
+            <a href="#/zone/section?zone=${encodeURIComponent(zoneId)}&id=${encodeURIComponent(sectionId)}" class="section-detail-card-link">
+              ${escapeHtml(t('sectionDetail.events.viewAll'))}
+            </a>
+          </header>
+          ${renderEvents(detail.recentEvents ?? [])}
+        </article>
+      </div>
+
+      <aside class="section-detail-side-col">
+        <article class="section-detail-card">
+          <header class="section-detail-card-header">
+            <h2>${escapeHtml(t('sectionDetail.info.title'))}</h2>
+          </header>
+          ${renderInfo(detail, zoneName, sectionName, lastUpdated)}
+        </article>
+
+        <article class="section-detail-card section-detail-related-alerts">
+          <header class="section-detail-alert-title">
+            <span class="material-symbols-outlined" aria-hidden="true">notifications_active</span>
+            <h2>${escapeHtml(t('sectionDetail.relatedAlerts.title'))}</h2>
+          </header>
+          ${renderRelatedAlerts(detail.relatedAlerts ?? [], zoneId, detail.sectionId)}
+        </article>
+      </aside>
+    </div>
   `;
 }
 
-function renderSkuList(skus) {
+function renderSkuList(skus, selectedSkuIds, allEligibleSelected) {
   if (skus.length === 0) {
     return `<div class="text-muted small">${escapeHtml(t('sectionDetail.skus.empty'))}</div>`;
   }
+
   return `
     <table class="section-detail-sku-table">
       <thead>
         <tr>
-          <th>${escapeHtml(t('sectionDetail.skus.col.sku'))}</th>
-          <th class="text-end">${escapeHtml(t('sectionDetail.skus.col.currentQty'))}</th>
-          <th class="text-end">${escapeHtml(t('sectionDetail.skus.col.standardQty'))}</th>
-          <th class="text-end">${escapeHtml(t('sectionDetail.skus.col.capacity'))}</th>
+          <th class="section-detail-check-col">
+            <input
+              type="checkbox"
+              class="form-check-input"
+              data-action="section-sku-check-all"
+              ${allEligibleSelected ? 'checked' : ''}
+              aria-label="${escapeHtml(t('sectionDetail.skus.selectAll'))}"
+            />
+          </th>
+          <th>${escapeHtml(t('sectionDetail.skus.col.skuId'))}</th>
+          <th>${escapeHtml(t('sectionDetail.skus.col.productName'))}</th>
+          <th class="text-end">${escapeHtml(t('sectionDetail.skus.col.qty'))}</th>
           <th>${escapeHtml(t('sectionDetail.skus.col.status'))}</th>
-          <th>${escapeHtml(t('sectionDetail.skus.col.fefo'))}</th>
         </tr>
       </thead>
       <tbody>
-        ${skus.map(renderSkuRow).join('')}
+        ${skus.map((sku) => renderSkuRow(sku, selectedSkuIds)).join('')}
       </tbody>
     </table>
   `;
 }
 
-function renderSkuRow(sku) {
-  const badge = STATUS_BADGE[sku.stockStatus] ?? 'bg-secondary';
-  const label = t('inventory.status.' + sku.stockStatus);
-  const capacityPct = Math.round((sku.capacityRate ?? 0) * 100);
+function renderSkuRow(sku, selectedSkuIds) {
+  const isEligible = isRefillEligible(sku);
   const skuLink = `#/inventory/sku-detail?id=${encodeURIComponent(sku.skuId)}`;
   return `
     <tr>
-      <td>
-        <a href="${skuLink}" class="section-detail-sku-link fw-semibold">${escapeHtml(sku.displayName ?? sku.skuId)}</a>
-        <div class="text-muted small">${escapeHtml(sku.skuId ?? '')}</div>
+      <td class="section-detail-check-col">
+        <input
+          type="checkbox"
+          class="form-check-input"
+          data-action="section-sku-check"
+          data-sku-id="${escapeHtml(sku.skuId)}"
+          ${selectedSkuIds.has(sku.skuId) ? 'checked' : ''}
+          ${isEligible ? '' : 'disabled'}
+          aria-label="${escapeHtml(tf('sectionDetail.skus.selectSku', { skuId: sku.skuId }))}"
+        />
       </td>
+      <td class="text-muted">${escapeHtml(sku.skuId ?? '')}</td>
+      <td><a href="${skuLink}" class="section-detail-sku-link">${escapeHtml(sku.displayName ?? sku.skuId)}</a></td>
       <td class="text-end">${(sku.currentQty ?? 0).toLocaleString()}</td>
-      <td class="text-end">${(sku.standardQty ?? 0).toLocaleString()}</td>
-      <td class="text-end">${capacityPct}%</td>
-      <td><span class="badge ${badge}">${escapeHtml(label)}</span></td>
-      <td class="small text-muted">${escapeHtml(sku.fefoStatus ?? '—')}</td>
+      <td>${renderStatusBadge(sku.stockStatus, getStockStatusLabel(sku))}</td>
     </tr>
   `;
+}
+
+function renderInfo(detail, zoneName, sectionName, lastUpdated) {
+  return `
+    <dl class="section-detail-info-list">
+      <div>
+        <dt>${escapeHtml(t('sectionDetail.info.warehouse'))}</dt>
+        <dd>${escapeHtml(detail.warehouseName ?? 'Warehouse 1')}</dd>
+      </div>
+      <div>
+        <dt>${escapeHtml(t('sectionDetail.info.zone'))}</dt>
+        <dd>${escapeHtml(zoneName)}</dd>
+      </div>
+      <div>
+        <dt>${escapeHtml(t('sectionDetail.info.section'))}</dt>
+        <dd>${escapeHtml(sectionName)}</dd>
+      </div>
+      <div>
+        <dt>${escapeHtml(t('sectionDetail.info.lastUpdated'))}</dt>
+        <dd>${escapeHtml(lastUpdated)}</dd>
+      </div>
+    </dl>
+  `;
+}
+
+function renderRelatedAlerts(alerts, zoneId, sectionId) {
+  if (!alerts.length) {
+    return `<div class="text-muted small">${escapeHtml(t('sectionDetail.relatedAlerts.empty'))}</div>`;
+  }
+  return `
+    <div class="section-detail-alert-list">
+      ${alerts.slice(0, 3).map((alert) => `
+        <div class="section-detail-alert-item is-${escapeHtml(alert.severity ?? 'warning')}">
+          ${escapeHtml(alert.message ?? alert.title ?? '')}
+        </div>
+      `).join('')}
+    </div>
+    <a href="#/alerts?sectionId=${encodeURIComponent(sectionId)}&zoneId=${encodeURIComponent(zoneId)}" class="section-detail-alert-link">
+      ${escapeHtml(t('sectionDetail.relatedAlerts.viewAll'))}
+      <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+    </a>
+  `;
+}
+
+function renderEvents(events) {
+  if (!events.length) {
+    return `<div class="text-muted small">${escapeHtml(t('sectionDetail.events.empty'))}</div>`;
+  }
+  return `
+    <table class="section-detail-events-table">
+      <thead>
+        <tr>
+          <th>${escapeHtml(t('sectionDetail.events.col.time'))}</th>
+          <th>${escapeHtml(t('sectionDetail.events.col.event'))}</th>
+          <th>${escapeHtml(t('sectionDetail.events.col.sku'))}</th>
+          <th>${escapeHtml(t('sectionDetail.events.col.change'))}</th>
+          <th>${escapeHtml(t('sectionDetail.events.col.action'))}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${events.slice(0, 5).map(renderEventRow).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+function renderEventRow(event) {
+  const delta = event.qtyDelta ?? event.deltaQty ?? 0;
+  return `
+    <tr>
+      <td>${escapeHtml(formatHM(event.occurredAt ?? event.createdAt))}</td>
+      <td>${escapeHtml(getEventLabel(event.eventType ?? event.event_type))}</td>
+      <td>${escapeHtml(event.displayName ?? event.skuId ?? event.sku_id ?? t('sectionDetail.events.multiple'))}</td>
+      <td>${delta > 0 ? '+' : ''}${Number(delta).toLocaleString()}</td>
+      <td>
+        <button type="button" class="section-detail-icon-btn" aria-label="${escapeHtml(t('sectionDetail.events.viewSnapshot'))}">
+          <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+        </button>
+      </td>
+    </tr>
+  `;
+}
+
+function renderStatusBadge(status, label = null) {
+  const badge = STATUS_BADGE[status] ?? 'bg-secondary';
+  return `<span class="badge ${badge} section-detail-status-badge">${escapeHtml(label ?? t('inventory.status.' + status))}</span>`;
+}
+
+function getRefillEligibleSkus(skus) {
+  return skus.filter(isRefillEligible);
+}
+
+function isRefillEligible(sku) {
+  return sku?.stockStatus !== 'overstock';
+}
+
+function getStockStatusLabel(sku) {
+  if ((sku.standardQty ?? 0) > 0 && (sku.currentQty ?? 0) < (sku.standardQty ?? 0)) {
+    return t('sectionDetail.status.belowStandard');
+  }
+  return t('inventory.status.' + sku.stockStatus);
+}
+
+function getEventLabel(type) {
+  const key = `sectionDetail.events.type.${type}`;
+  const label = t(key);
+  return label === key ? String(type ?? '').replace(/_/g, ' ') : label;
 }
 
 function renderLoading() {
@@ -237,6 +402,17 @@ function renderMissingParams() {
       <div class="small mt-1">${escapeHtml(t('sectionDetail.missingBody'))}</div>
     </div>
   `;
+}
+
+function formatHM(value) {
+  if (!value) return '--:--';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '--:--';
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+}
+
+function pad2(n) {
+  return n < 10 ? `0${n}` : `${n}`;
 }
 
 function escapeHtml(s) {
