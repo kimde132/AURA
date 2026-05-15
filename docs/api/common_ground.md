@@ -98,10 +98,6 @@ plotter_id
   → AI 서버가 calibration.json 픽셀 영역 기반으로 결정
   → settings-sync로 수신한 section_mappings로 section_code → section_id 변환
 
-roi_id
-  → AI 서버 내부 전용. camera_roi_mappings의 pixel 영역으로 대체됨
-  → 외부 API로 전달하지 않음
-
 section_id
   → int 타입. DB PK. 전 레이어 int 통일 (ADR-028/030)
 
@@ -252,8 +248,4 @@ camera_id + plotter_id → camera_roi_mappings 테이블 → zone_id / section_i
 
 | 항목 | 내용 | 관련 팀 |
 | --- | --- | --- |
-| `plotter_id` 명명 규칙 | `plotter-01` 형식 확정 필요 | AI / Device Control |
-| `camera_id` 명명 규칙 | `fixed-camera-01` 형식 확정 필요 | AI / Device Control |
-| `section_id` vs `section_no` | 기업 분석 서버와 우리 시스템 간 매핑 기준 | 백엔드 / 기업 분석 서버 |
 | AI 서버 캐시 저장 방식 | SQLite vs 메모리 캐시 | AI |
-| snap 이미지 전송 방식 | MQTT 바이너리 / HTTP multipart / 공유 파일시스템 | HW / Device Control |
