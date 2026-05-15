@@ -13,6 +13,7 @@ execute_analyze_retry  — /analyze/retry 처리:
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timezone
 from typing import Any, Optional
@@ -36,7 +37,7 @@ _ACTION_TO_DIR: dict[str, str] = {
     "MOVE_UP":    "+y",
     "MOVE_DOWN":  "-y",
     "NEXT_AREA":  "+x",
-    # TODO: 기업 측 방향값 확정 전 플레이스홀더 — 실측 후 수정 필요
+    # MVP 미사용 — 한 Section이 overview 1장에 들어오는 환경 기준
     "MOVE_RIGHT_SECTION": "+x",
     "MOVE_UP_SECTION":    "+y",
 }
@@ -124,7 +125,11 @@ class MotionService:
 
         await self._process_overview_items(scan_id_str, section_id, response)
 
-        if response.next_action in _FINISH_ACTIONS:
+        if response.next_action in ("MOVE_FRONT", "MOVE_BACK"):
+            await self._handle_z_action(
+                response.next_action, response.next_action_mm, z_mm, section_id
+            )
+        elif response.next_action in _FINISH_ACTIONS:
             await self._handle_section_finish(scan_id_str, section_id, zone_id, response)
 
         return response
@@ -171,10 +176,63 @@ class MotionService:
         if response.item:
             await self._store_item(scan_id_str, section_id, response.item, retry_count=retry_count)
 
-        if response.next_action in _FINISH_ACTIONS:
+        if response.next_action in ("MOVE_FRONT", "MOVE_BACK"):
+            await self._handle_z_action(
+                response.next_action, response.next_action_mm, z_mm, section_id
+            )
+        elif response.next_action in _FINISH_ACTIONS:
             await self._handle_section_finish(scan_id_str, section_id, zone_id, response)
 
         return response
+
+    # ── Z축 이동 (MOVE_FRONT / MOVE_BACK) ────────────────────────────────
+
+    async def _handle_z_action(
+        self,
+        next_action: str,
+        next_action_mm: float,
+        current_z: Optional[float],
+        section_id: int,
+    ) -> None:
+        """MOVE_FRONT/MOVE_BACK next_action을 Z축 이동으로 실행.
+
+        MOVE_FRONT: Z 감소 (overview → close-up). Z < 0 clamp.
+        MOVE_BACK:  Z 증가 (close-up → overview 복귀).
+        이동 후 asyncio.sleep(2.0) 으로 안정화 대기.
+        """
+        z = current_z
+        if z is None and self._section_service is not None:
+            try:
+                sec = await self._section_service.get_section(section_id)
+                z = sec.z_mm
+            except Exception:
+                log.warning(
+                    "Z 이동 중 section %d z_mm 조회 실패 — 이동 생략", section_id
+                )
+                return
+        if z is None:
+            log.warning(
+                "Z 이동 중 current_z 불명 section_id=%d — 이동 생략", section_id
+            )
+            return
+
+        if next_action == "MOVE_FRONT":
+            # Z를 줄이는 방향. z=0 미만으로 내려가지 않도록 clamp.
+            dist = min(next_action_mm, z)
+            if dist <= 0:
+                log.info("MOVE_FRONT: 이미 Z=0, 이동 생략 (current_z=%.1f)", z)
+                return
+            direction = "-z"
+        else:  # MOVE_BACK
+            dist = next_action_mm
+            direction = "+z"
+
+        log.info(
+            "Z 이동: %s dir=%s dist=%.1fmm current_z=%.1f",
+            next_action, direction, dist, z,
+        )
+        await self.jetson.move_z(direction, dist)
+        await asyncio.sleep(2.0)  # 이동 후 안정화 대기
 
     # ── 아이템 처리 (유지) ────────────────────────────────────────────────
 

@@ -619,28 +619,68 @@ distance/rate 기반 대기 후 응답
 
 ---
 
-## 7-4. retry 흐름
+## 7-4. next_action ↔ goto_xy 방향 매핑
 
 ```text
-1. get_position {}  → 현재 XY 위치 기록
+플로터 이동과 이미지 내 라벨 이동 방향은 반대:
+  플로터 +X 이동 → 이미지 속 라벨은 왼쪽으로 이동
+  플로터 +Y 이동 → 이미지 속 라벨은 아래쪽으로 이동
 
-2. move_z { dir: "+z", dist: 15~30mm }
-   → 근접 촬영 준비
-
-3. snap {}
-   → 판독 실패 item 재촬영
-
-4. 결과 수신
-   → 성공: scan_items 갱신
-   → 실패: UNKNOWN 확정 (MAX_RETRY=3)
-
-5. move_z { dir: "-z", dist: 뺀 거리 }  → Z 복귀
-   또는 goto_sec으로 overview 위치 복귀
+SSS는 bbox를 화면 중앙으로 맞추기 위해 아래 기준으로 action 반환:
+  MOVE_RIGHT → goto_xy +x (target이 화면 오른쪽 → 라벨을 왼쪽으로)
+  MOVE_LEFT  → goto_xy -x (target이 화면 왼쪽 → 라벨을 오른쪽으로)
+  MOVE_UP    → goto_xy +y (target이 화면 위 → 라벨을 아래로)
+  MOVE_DOWN  → goto_xy -y (target이 화면 아래 → 라벨을 위로)
 ```
 
 ---
 
-## 7-5. 긴급 정지 흐름
+## 7-5. MOVE_FRONT/BACK Z축 정책
+
+```text
+overview 기본 촬영 위치: Z=30mm
+close-up 촬영 위치: Z=0mm
+
+MOVE_FRONT next_action_mm
+  Z를 줄이는 방향 (선반 접근, overview → close-up)
+  현재 Z에서 next_action_mm만큼 감소
+  Z < 0 clamp: 최종 Z가 0 미만이면 Z=0까지만 이동
+  예) 현재 Z=30, MOVE_FRONT 30 → Z=0
+      현재 Z=10, MOVE_FRONT 30 → Z=0 (clamp)
+
+MOVE_BACK next_action_mm
+  Z를 늘리는 방향 (close-up → overview 복귀)
+  현재 Z에서 next_action_mm만큼 증가
+  안전 한계 80mm 초과 불가
+
+구현: move_z 액션으로 처리
+  MOVE_FRONT → move_z { dir: "-z", dist: next_action_mm } (clamp 적용)
+  MOVE_BACK  → move_z { dir: "+z", dist: next_action_mm }
+```
+
+---
+
+## 7-6. retry 흐름
+
+```text
+1. next_action 확인
+   SSS가 반환한 next_action 방향으로 next_action_mm만큼 goto_xy 이동
+   이동량은 SSS가 bbox 중심 오차 기반으로 동적 계산해서 전달
+   (X축: 4.062 px/mm, Y축: 4.026 px/mm 기준)
+
+2. 이동 후 2초 안정화 대기 (goto_settle_s)
+
+3. snap → SSS /analyze/retry 호출 (target_item_id 유지)
+
+4. retry 완료 또는 MAX_RETRY=3 초과 시 UNKNOWN 확정
+
+5. MOVE_BACK 수신 시 overview 위치로 Z 복귀
+   → goto_sec으로 overview 위치 복귀 또는 MOVE_BACK next_action_mm 적용
+```
+
+---
+
+## 7-7. 긴급 정지 흐름
 
 ```text
 stop {}  (최우선, 즉시 실행)
@@ -708,6 +748,7 @@ MQTT 인증 설정
 | `plotter/event` 토픽 | 미사용 확정 |
 | LWT | 미사용 확정 |
 | `add_sec` ~ `set_shelf` | 추후 개발 예정 |
+| `MOVE_RIGHT_SECTION` / `MOVE_UP_SECTION` | MVP 미사용 확정. 한 Section이 overview 1장에 들어오는 환경 기준. 추후 한 장에 들어오지 않는 경우 대비 확장 action. |
 | `goto_sec.num` ↔ section 매핑 | `goto_sec.num` = `sections.section_no` (임베디드 이동용 정수). SSS `section_id` = `sections.section_id` (DB PK integer). 별개 필드로 분리 |
 | `sections.section_id` 타입 | integer (auto increment PK). 의미있는 문자열(p1s1 등) 사용 안 함. 이유: MVP 이후 플로터 재배치·섹션 재구성·다중 현장 확장 시 ID 재발급 문제 발생. 표시용은 `section_name` 컬럼으로 분리. |
 
@@ -754,3 +795,7 @@ MQTT 인증 설정
 | 2026-05-14 | **plotter/state 주기** — 200ms 확정 |
 | 2026-05-14 | **get_position 자동 호출 없음** 명시 — goto_xy 도착 감지는 Jetson 내부 state 폴링으로 처리. get_position은 명시적 호출 시에만 실행 |
 | 2026-05-14 | §4 명령 우선순위 및 큐 정책 섹션 신설 |
+| 2026-05-15 | retry 흐름 수정 — bbox 중심 기반 동적 이동량, 2초 안정화 명시 |
+| 2026-05-15 | MOVE_LEFT/RIGHT/UP/DOWN ↔ goto_xy 방향 매핑 섹션(§7-4) 추가 |
+| 2026-05-15 | MOVE_FRONT/BACK Z축 정책 섹션(§7-5) 추가 (overview=30mm, close-up=0mm, clamp) |
+| 2026-05-15 | MOVE_RIGHT_SECTION/MOVE_UP_SECTION MVP 미사용 확정 |

@@ -678,7 +678,7 @@ POST /analyze/retry
 ```
 - scan_id
 - section_id
-- target_item_id 또는 target_slot_id
+- target_item_id
 - retry_count
 - image
 ```
@@ -846,7 +846,7 @@ expiry_date는 OCR 또는 barcode 정보에서 확인 가능한 경우에만 반
 }
 ```
 
-SSAFY 측은 retry 응답을 받으면 `target_item_id` 또는 `target_slot_id` 기준으로 기존 `scan_items` 데이터를 갱신합니다.
+SSAFY 측은 retry 응답을 받으면 `target_item_id` 기준으로 기존 `scan_items` 데이터를 갱신합니다.
 
 ---
 
@@ -878,12 +878,14 @@ retry 응답 수신
 | next_action | 의미 | SSAFY 측 처리 |
 | --- | --- | --- |
 | `RETRY` | 일부 항목 재촬영 필요 | 대상 위치로 이동 후 재촬영 |
-| `MOVE_FRONT` | 가까이 이동 필요 | `/move`에서 FRONT 방향 이동 |
-| `MOVE_BACK` | 뒤로 이동 필요 | `/move`에서 BACK 방향 이동 |
-| `MOVE_LEFT` | 왼쪽 이동 필요 | `/move`에서 LEFT 방향 이동 |
-| `MOVE_RIGHT` | 오른쪽 이동 필요 | `/move`에서 RIGHT 방향 이동 |
-| `MOVE_UP` | 위쪽 이동 필요 | `/move`에서 UP 방향 이동 |
-| `MOVE_DOWN` | 아래쪽 이동 필요 | `/move`에서 DOWN 방향 이동 |
+| `MOVE_FRONT` | 가까이 이동 필요 | `move_z -z` (Z 감소, clamp Z≥0) |
+| `MOVE_BACK` | 뒤로 이동 필요 | `move_z +z` (Z 증가, overview 복귀) |
+| `MOVE_LEFT` | 왼쪽 이동 필요 | `goto_xy -x` (플로터 -X 이동) |
+| `MOVE_RIGHT` | 오른쪽 이동 필요 | `goto_xy +x` (플로터 +X 이동) |
+| `MOVE_UP` | 위쪽 이동 필요 | `goto_xy +y` (플로터 +Y 이동) |
+| `MOVE_DOWN` | 아래쪽 이동 필요 | `goto_xy -y` (플로터 -Y 이동) |
+| `MOVE_RIGHT_SECTION` | 다음 section 열(column)으로 이동 | MVP 미사용 |
+| `MOVE_UP_SECTION` | 다음 section 행(row)으로 이동 | MVP 미사용 |
 | `NEXT_AREA` | 다음 촬영 구역으로 이동 필요 | 응답값 기준 이동 후 재촬영 (DCA 미구현 — 기업 측 실사용 여부 확인 필요) |
 | `SECTION_FINISH` | 현재 section scan 완료 | scan 결과 집계 및 DB 반영 |
 
@@ -1118,7 +1120,7 @@ overview 촬영
 
 | 값 | 설명 |
 | --- | --- |
-| `target_item_id` 또는 `target_slot_id` | 어떤 상품을 다시 찍는지 |
+| `target_item_id` | 어떤 상품을 다시 찍는지 |
 | `overview_position` | 원래 overview 촬영 위치 |
 | `retry_position` | close-up 촬영 위치 |
 | `retry_count` | 몇 번째 재촬영인지 |
@@ -1318,14 +1320,15 @@ FRONT 50mm
 ### Case A. RETRY
 
 ```
-1. 재촬영 대상 ID 확인
+1. 재촬영 대상 ID (target_item_id) 확인
 2. 현재 overview 위치 저장
-3. 대상 위치로 이동
-4. 필요 시 FRONT 이동
-5. shot-image 재촬영
-6. retry 분석 요청
-7. 성공/실패 결과를 해당 item에 갱신
-8. BACK 또는 set-position으로 overview 위치 복귀
+3. SSS next_action 방향으로 next_action_mm만큼 goto_xy 이동
+4. 이동 후 2초 안정화 대기
+5. 필요 시 MOVE_FRONT → move_z -z (Z 감소, close-up)
+6. shot-image 재촬영
+7. retry 분석 요청 (target_item_id 유지)
+8. 성공/실패 결과를 해당 item에 갱신
+9. MOVE_BACK → move_z +z 또는 goto_sec으로 overview 위치 복귀
 ```
 
 ### Case B. MOVE 계열

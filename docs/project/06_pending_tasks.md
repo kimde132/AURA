@@ -257,7 +257,7 @@
    → common_ground.md §4: section_code S-1, camera-001, plotter-001, section_name 행 추가
      plotter_id/roi_id/section_id/section_code 주의사항 갱신 (ADR-032/034)
    → common_ground.md §5: /set-position → /scan-queue
-   → common_ground.md §6: AI 서버 /scan-queue, 기업 분析 서버 /analyze/overview 추가
+   → common_ground.md §6: AI 서버 /scan-queue, 기업 분석 서버 /analyze/overview 추가
    → common_ground.md §7: ai_api_spec /scan-queue 반영
    → 04_api_endpoints.md: PLOTTER_ENTER|PLOTTER_EXIT 확정, DCA 섹션 호출 주체별 재정렬
      settings-sync MongoDB calibrations 저장 명시
@@ -271,7 +271,7 @@
    → 04_api_endpoints.md: 전체 엔드포인트 목록 현행화
      PLOTTER_ENTER|PLOTTER_EXIT 명시, ZONE_EXIT DCA 내부 전용 명시
      DCA 섹션: AI 서버 전용 / 기업 analysis server 전용 그룹 재정렬
-   → ai_api_spec_final.md: 한자 제거 (분析→analysis server)
+   → ai_api_spec_final.md: 한자 제거 (분석→analysis server)
    → 08_enterprise_integration_spec.md:
      section_id string→int 전환
      /set-position 기업 analysis server 전용 명시
@@ -318,11 +318,11 @@
 ⬜ SECTION_FINISH 집계 기준 (save_status 분기 완료 후)
    → save_status 구현 완료 시 confirmed_items 기준으로 집계 변경 필요
 
-✅ 분析 서버 호출 주체 확정 (ADR-029)
-   → 스캔 루프 주체: 기업 분析 서버
+✅ 분석 서버 호출 주체 확정 (ADR-029)
+   → 스캔 루프 주체: 기업 분석 서버
    → AI 서버: 고정 카메라로 사람 유무 판단 → current_person_count 지속 공급 (스캔 루프 불개입)
    → SSAFY: analyze_overview()로 이미지 올려주면 기업 서버가 응답만 반환
-   → retry 트리거: 기업 분析 서버 자체 주도
+   → retry 트리거: 기업 분석 서버 자체 주도
    → Device Control API: 기업 요청 큐 보관, 인원 캐시 0 되면 순차 실행
    → MotionService 리팩토링 필요 (Claude Code 작업 대상, 아래 별도 항목)
 
@@ -482,7 +482,7 @@
    → AI 팀과 연동 테스트 필요
 
 ⬜ 용어 통일 (코드 + 문서)
-   → 분析 → 분석 코드 내 잔여 확인
+   → 분석 → 분석 코드 내 잔여 확인
    → event_type 값 통일 (enter/exit/motion_detected → PLOTTER_ENTER/ZONE_EXIT)
    → Section Scan Server 용어 통일
 
