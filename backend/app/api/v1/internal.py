@@ -1,14 +1,17 @@
 """내부 수신 API.
 
-Device Control API 전용. 외부 클라이언트 접근 금지.
+Device Control API / AI 서버 전용. 외부 클라이언트 접근 금지.
 현재는 네트워크 단계 신뢰만 가정 (별도 인증 미구현 — 추후 API key/mTLS 도입 필요).
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone as dt_tz
 from typing import Any
 
 from fastapi import APIRouter, Depends, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
+from pydantic import BaseModel
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_mongo_db, get_mysql_session
@@ -20,6 +23,23 @@ from app.repositories.scan_repo import ScanRepository
 from app.services.internal_service import InternalService
 
 router = APIRouter()
+
+
+class _CalibrationResolution(BaseModel):
+    width: int
+    height: int
+
+
+class _CalibrationData(BaseModel):
+    plotters: list[dict[str, Any]]
+    sections: list[dict[str, Any]]
+    camera_resolution: _CalibrationResolution
+
+
+class AiSettingsSyncRequest(BaseModel):
+    site_id: str
+    camera_id: str
+    calibration: _CalibrationData
 
 
 def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> InternalService:
@@ -52,3 +72,61 @@ async def post_scan_item_update(
 ):
     data = await _service(db, session).update_scan_item(payload)
     return SuccessResponse(data=data)
+
+
+@router.post("/ai/settings-sync", response_model=SuccessResponse)
+async def post_ai_settings_sync(
+    payload: AiSettingsSyncRequest,
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    """AI 서버 calibration push + 설정 응답 (ADR-034 B안).
+
+    AI 서버가 calibration.json을 body에 포함하여 호출.
+    MongoDB calibrations 컬렉션에 upsert 후 timezone/section_mappings 반환.
+    """
+    await db["calibrations"].update_one(
+        {"site_id": payload.site_id, "camera_id": payload.camera_id},
+        {
+            "$set": {
+                "site_id": payload.site_id,
+                "camera_id": payload.camera_id,
+                "plotters": payload.calibration.plotters,
+                "sections": payload.calibration.sections,
+                "camera_resolution": payload.calibration.camera_resolution.model_dump(),
+                "updated_at": datetime.now(dt_tz.utc),
+            }
+        },
+        upsert=True,
+    )
+
+    site_row = (
+        await session.execute(
+            text("SELECT timezone FROM sites WHERE site_id = :site_id"),
+            {"site_id": payload.site_id},
+        )
+    ).mappings().first()
+    timezone_str = site_row["timezone"] if site_row else "Asia/Seoul"
+
+    section_rows = (
+        await session.execute(
+            text(
+                "SELECT section_id, section_code, section_no"
+                " FROM sections"
+                " WHERE is_active = TRUE"
+            )
+        )
+    ).mappings().all()
+
+    return SuccessResponse(data={
+        "timezone": timezone_str,
+        "delay_sec": 5,
+        "section_mappings": [
+            {
+                "section_code": r["section_code"],
+                "section_id": r["section_id"],
+                "section_no": r["section_no"],
+            }
+            for r in section_rows
+        ],
+    })

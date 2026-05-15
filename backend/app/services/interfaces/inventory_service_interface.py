@@ -12,7 +12,7 @@ class InventoryServiceInterface(ABC):
         self,
         site_id: str,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         search: str | None = None,
         status: str | None = None,
         sort_by: str = "capacity_rate",
@@ -35,7 +35,7 @@ class InventoryServiceInterface(ABC):
         self,
         site_id: str,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         sku_id: str | None = None,
     ) -> dict[str, Any]: ...
 
@@ -45,7 +45,7 @@ class InventoryServiceInterface(ABC):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -66,7 +66,7 @@ class InventoryServiceInterface(ABC):
         self,
         site_id: str,
         zone_id: str,
-        section_id: str,
+        section_id: int,
         lang: str = "ko",
     ) -> dict[str, Any]: ...
 
@@ -82,8 +82,7 @@ class InventoryServiceInterface(ABC):
     async def create_refill_requests(
         self,
         site_id: str,
-        sku_ids: list[str],
-        requested_qty: int,
+        items: list[dict[str, Any]],
         reason: str | None,
         requested_by: str,
     ) -> dict[str, Any]: ...
@@ -103,7 +102,7 @@ class InventoryServiceInterface(ABC):
         self,
         site_id: str,
         sku_id: str,
-        section_id: str,
+        section_id: int,
         adjusted_qty: int,
         reason: str,
         adjusted_by: str,
@@ -114,7 +113,7 @@ class InventoryServiceInterface(ABC):
         self,
         site_id: str,
         sku_id: str,
-        section_id: str,
+        section_id: int,
         expiry_date: date,
         qty: int,
         registered_by: str,

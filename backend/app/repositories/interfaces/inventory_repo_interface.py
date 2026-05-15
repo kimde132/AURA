@@ -14,20 +14,20 @@ class InventoryRepositoryInterface(ABC):
         self,
         site_id: str,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         sku_id: str | None = None,
     ) -> list[dict[str, Any]]: ...
 
     @abstractmethod
     async def get_batch_document(
-        self, site_id: str, section_id: str, sku_id: str
+        self, site_id: str, section_id: int, sku_id: str
     ) -> dict[str, Any] | None: ...
 
     @abstractmethod
     async def replace_batches(
         self,
         site_id: str,
-        section_id: str,
+        section_id: int,
         sku_id: str,
         batches: list[dict[str, Any]],
         total_qty: int,
@@ -39,7 +39,7 @@ class InventoryRepositoryInterface(ABC):
     async def push_batch(
         self,
         site_id: str,
-        section_id: str,
+        section_id: int,
         sku_id: str,
         batch: dict[str, Any],
         zone_id: str,
@@ -56,7 +56,7 @@ class InventoryRepositoryInterface(ABC):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -71,7 +71,7 @@ class InventoryRepositoryInterface(ABC):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -149,7 +149,7 @@ class InventoryRepositoryInterface(ABC):
 
     @abstractmethod
     async def find_capacity_settings(
-        self, site_id: str, sku_id: str | None = None, section_id: str | None = None
+        self, site_id: str, sku_id: str | None = None, section_id: int | None = None
     ) -> list[dict[str, Any]]: ...
 
     # ===== MySQL: skus =====
@@ -182,7 +182,7 @@ class InventoryRepositoryInterface(ABC):
 
     @abstractmethod
     async def count_open_alerts_for_section(
-        self, site_id: str, section_id: str
+        self, site_id: str, section_id: int
     ) -> int: ...
 
     # ===== Scheduler 전용 =====

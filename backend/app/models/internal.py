@@ -20,7 +20,7 @@ class SlotResult(BaseModel):
     section_id 가 어느 섹션 소속인지, item_id 가 그 섹션 내 임시 식별자(분석 서버 부여).
     (구 slot_id 필드는 section_id 로 통일됨 — slot 개념 제거)
     """
-    section_id: str
+    section_id: int
     item_id: int | None = None
     barcode: str | None = None
     ocr_text: str | None = None
@@ -34,7 +34,7 @@ class SlotResult(BaseModel):
 
 class SlotDepth(BaseModel):
     """Section 단위 Depth 측정값 (mm). 클래스명은 호환을 위해 유지."""
-    section_id: str
+    section_id: int
     depth_mm: float
 
 
@@ -50,7 +50,7 @@ class ScanResultRequest(BaseModel):
     scan_id: int
     site_id: str
     zone_id: str
-    section_id: str
+    section_id: int
     mode: str | None = None
     next_action: str | None = None
     next_action_mm: float | None = None
@@ -70,7 +70,7 @@ class FefoViolation(BaseModel):
 
     expected_*는 정렬 1순위(가장 짧은 expiry) 배치, actual_*는 실제 피킹된 배치.
     """
-    section_id: str
+    section_id: int
     sku_id: str
     expected_batch_id: str
     expected_expiry: date
