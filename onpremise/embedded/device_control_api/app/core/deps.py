@@ -1,4 +1,4 @@
-"""DI: DEVICE_MOCK_MODE 토글에 따라 Mock/Real 구현 주입."""
+"""DI: DEVICE_MOCK_MODE 토글에 따라 Mock/Real 구현 주입 (ADR-029)."""
 from __future__ import annotations
 
 import logging
@@ -9,6 +9,7 @@ from fastapi import Request
 from app.core.config import Settings
 from app.services.motion_service import MotionService
 from app.services.plotter_service import PlotterService
+from app.services.queue_service import QueueService
 
 log = logging.getLogger(__name__)
 
@@ -16,7 +17,7 @@ log = logging.getLogger(__name__)
 async def _build_mysql_pool(settings: Settings) -> Any | None:
     """aiomysql 풀 생성. 연결 실패 시 None 반환 (SectionService 비활성화)."""
     try:
-        import aiomysql  # aiomysql 패키지 필요
+        import aiomysql
         pool = await aiomysql.create_pool(
             host=settings.MYSQL_HOST,
             port=settings.MYSQL_PORT,
@@ -77,7 +78,10 @@ async def build_services(settings: Settings) -> dict[str, Any]:
             timeout=settings.MQTT_RESPONSE_TIMEOUT,
         )
 
-    # MySQL + SectionService — MotionService 주입 전 먼저 빌드 (연결 실패 시 None → 503)
+    queue_service = QueueService(mock_mode=settings.DEVICE_MOCK_MODE)
+    await queue_service.connect(settings.REDIS_HOST, settings.REDIS_PORT)
+
+    # MySQL + SectionService — sections.py CRUD 용
     db_pool = await _build_mysql_pool(settings)
     section_service = None
     if db_pool is not None:
@@ -86,7 +90,15 @@ async def build_services(settings: Settings) -> dict[str, Any]:
         section_service = SectionService(SectionRepositoryMySQL(db_pool))
 
     plotter_service = PlotterService(jetson)
-    motion_service = MotionService(jetson, analysis, settings, scan_repo, site_config, section_service)
+    motion_service = MotionService(
+        jetson=jetson,
+        analysis=analysis,
+        queue_service=queue_service,
+        settings=settings,
+        scan_repo=scan_repo,
+        site_config=site_config,
+        section_service=section_service,
+    )
 
     return {
         "mqtt": mqtt,
@@ -95,6 +107,7 @@ async def build_services(settings: Settings) -> dict[str, Any]:
         "scan_repo": scan_repo,
         "site_config": site_config,
         "plotter_service": plotter_service,
+        "queue_service": queue_service,
         "motion_service": motion_service,
         "db_pool": db_pool,
         "section_service": section_service,
@@ -105,6 +118,9 @@ async def dispose_services(services: dict[str, Any]) -> None:
     motion = services.get("motion_service")
     if motion is not None:
         await motion.shutdown()
+    queue = services.get("queue_service")
+    if queue is not None:
+        await queue.disconnect()
     mqtt = services.get("mqtt")
     if mqtt is not None:
         await mqtt.disconnect()
@@ -121,3 +137,7 @@ def get_motion_service(request: Request) -> MotionService:
 
 def get_plotter_service(request: Request) -> PlotterService:
     return request.app.state.services["plotter_service"]
+
+
+def get_queue_service(request: Request) -> QueueService:
+    return request.app.state.services["queue_service"]

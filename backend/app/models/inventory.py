@@ -57,7 +57,7 @@ class TopAttentionItem(BaseModel):
     current_qty: int
     standard_qty: int
     capacity_rate: float           # current_qty / standard_qty, 0~1+
-    section_id: str
+    section_id: int
     section_name: str
     zone_id: str
     zone_name: str
@@ -88,7 +88,7 @@ class TopItemsResponse(BaseModel):
 class ValidityListItem(BaseModel):
     sku_id: str
     display_name: str
-    section_id: str
+    section_id: int
     section_name: str
     zone_id: str
     zone_name: str
@@ -114,7 +114,7 @@ class StockItem(BaseModel):
     """
     sku_id: str
     display_name: str
-    section_id: str
+    section_id: int
     section_name: str | None = None
     zone_id: str
     zone_name: str | None = None
@@ -164,7 +164,7 @@ class Batch(BaseModel):
 
 class SectionBatches(BaseModel):
     """Section + SKU 단위 배치 묶음 (구 SlotBatches)."""
-    section_id: str
+    section_id: int
     zone_id: str
     sku_id: str
     sku_name: str
@@ -197,7 +197,7 @@ class InventoryEvent(BaseModel):
     event_type: Literal["picking", "replenishment"]
     sku_id: str
     sku_name: str
-    section_id: str
+    section_id: int
     zone_id: str
     before_qty: int
     after_qty: int
@@ -219,7 +219,7 @@ class InventoryEventsResponse(BaseModel):
 
 class ManualAdjustRequest(BaseModel):
     sku_id: str
-    section_id: str
+    section_id: int
     adjusted_qty: int
     reason: str
 
@@ -234,9 +234,13 @@ class ManualAdjustResponse(BaseModel):
 
 # ---------- POST /inventory/refill-requests ----------
 
-class RefillRequestCreateRequest(BaseModel):
-    sku_ids: list[str]
+class RefillRequestCreateItem(BaseModel):
+    sku_id: str
     requested_qty: int
+
+
+class RefillRequestCreateRequest(BaseModel):
+    items: list[RefillRequestCreateItem]
     reason: str | None = None
 
 
@@ -273,7 +277,7 @@ class RefillRequestListResponse(BaseModel):
 
 class InboundCreateRequest(BaseModel):
     sku_id: str
-    section_id: str
+    section_id: int
     expiry_date: date
     qty: int
 
@@ -281,7 +285,7 @@ class InboundCreateRequest(BaseModel):
 class InboundCreateResponse(BaseModel):
     batch_id: str
     sku_id: str
-    section_id: str
+    section_id: int
     expiry_date: date
     qty: int
     registered_by: str

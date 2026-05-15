@@ -121,6 +121,7 @@ services:
     depends_on:
       - mosquitto
       - backend
+      - redis
     networks:
       - app-network
     restart: unless-stopped

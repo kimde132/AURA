@@ -33,7 +33,7 @@ def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> InventoryServic
 @router.get("/stock", response_model=SuccessResponse)
 async def get_stock(
     zone_id: str | None = None,
-    section_id: str | None = None,
+    section_id: int | None = None,
     search: str | None = None,
     status: str | None = None,
     sort_by: Literal["capacity_rate", "current_qty", "display_name"] = "capacity_rate",
@@ -90,7 +90,7 @@ async def get_stock_by_sku(
 @router.get("/batches", response_model=SuccessResponse)
 async def get_batches(
     zone_id: str | None = None,
-    section_id: str | None = None,
+    section_id: int | None = None,
     sku_id: str | None = None,
     user: dict = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
@@ -120,7 +120,7 @@ async def get_zone_sections(
 @router.get("/zones/{zone_id}/sections/{section_id}", response_model=SuccessResponse)
 async def get_zone_section_detail(
     zone_id: str,
-    section_id: str,
+    section_id: int,
     user: dict = Depends(get_current_user),
     lang: str = Depends(get_language),
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
@@ -139,7 +139,7 @@ async def get_zone_section_detail(
 async def get_events(
     sku_id: str | None = None,
     zone_id: str | None = None,
-    section_id: str | None = None,
+    section_id: int | None = None,
     event_type: Literal["picking", "replenishment"] | None = None,
     start_date: datetime | None = None,
     end_date: datetime | None = None,
@@ -168,8 +168,7 @@ async def create_refill_requests(
     try:
         data = await _service(db, session).create_refill_requests(
             site_id=user["site_id"],
-            sku_ids=req.sku_ids,
-            requested_qty=req.requested_qty,
+            items=[i.model_dump() for i in req.items],
             reason=req.reason,
             requested_by=user["sub"],
         )

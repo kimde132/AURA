@@ -11,7 +11,7 @@ from pydantic import BaseModel
 
 class ScanLogItem(BaseModel):
     scan_id: int
-    section_id: str
+    section_id: int
     zone_id: str
     failure_reason: str
     confidence: float

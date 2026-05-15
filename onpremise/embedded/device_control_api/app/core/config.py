@@ -1,6 +1,6 @@
 """Device Control API 환경 설정.
 
-운영(온프레미스): MQTT 브로커/Jetson/분析 서버 실제 호스트
+운영(온프레미스): MQTT 브로커/Jetson/분석 서버 실제 호스트
 개발(EC2 또는 로컬): Mock 모드로 단독 실행 가능
 
 `.env` 파일에서 값을 읽고, 없으면 docker-compose 기준 기본값 사용.
@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     MQTT_USERNAME: str = "s302"
     MQTT_PASSWORD: str = "1"
 
-    # Mock 토글: true 면 MQTT/Jetson/分析서버 Mock 구현체 주입
+    # Mock 토글: true 면 MQTT/Jetson/분석서버 Mock 구현체 주입
     DEVICE_MOCK_MODE: bool = True
 
     # 클라우드 백엔드 — 스캔 결과 POST 대상
@@ -33,13 +33,17 @@ class Settings(BaseSettings):
     # 고정 카메라 장치 식별자 — /events/access relay 시 camera_id 필드에 사용
     CAMERA_ID: str = "fixed-camera-01"
 
-    # 기업 分析 서버 (SSS) — Mock/Real 토글 및 Base URL
+    # 기업 분석 서버 (SSS) — Mock/Real 토글 및 Base URL
     ANALYSIS_MOCK_MODE: bool = True
     SSS_BASE_URL: str = "http://paymentinapp.iptime.org:9000"
 
     # ADR-014 딜레이 정책
     DELAY_SECONDS: float = 5.0
     NOISE_DELTA_THRESHOLD: int = 1
+
+    # Redis — person_count 캐시 (ADR-029)
+    REDIS_HOST: str = "redis"
+    REDIS_PORT: int = 6379
 
     # MySQL — sections 마스터 데이터 (Section CRUD API)
     MYSQL_HOST: str = "mysql"

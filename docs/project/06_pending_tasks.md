@@ -125,6 +125,23 @@
    → camera_roi_mappings 테이블 신설 (01_ddl.sql)
    → POST /events/access 클라우드 백엔드 신설
    → /motion/event relay 로직 추가 (Device Control API)
+✅ Jenkins 완전 복구 (볼륨 날아간 후 재설정)
+   → GitLab credentials, Mattermost webhook 재등록
+   → docker compose 환경 정상화
+   → MySQL DDL 새 구조 반영
+   → MYSQL_USER=root 환경변수 제거
+✅ MQTT 브로커 인증 구현 완료
+   → MQTT_USERNAME=s302, MQTT_PASSWORD=1 환경변수 추가 (config.py)
+   → mqtt_publisher_real.py username_pw_set() 적용
+✅ JetsonClientInterface stop(), move_z() 구현 완료
+   → PlotterService.stop(): stop → home 한 세트 자동 실행
+   → POST /stop, POST /move-z 엔드포인트 신설
+   → XY 이동 전 move_z(-z) 복귀, 이후 move_z(+z) 재상승 삽입
+   → MOVE_FRONT/BACK _ACTION_TO_DIR에서 제거 → move_z 액션으로 분리
+✅ mqtt_api_v5.md 기준 Device Control API 코드 정합성 수정 완료
+   → T_ID: task-{hex[:8]} → str(uuid.uuid4()) full uuid4 형식으로 수정
+   → dist 음수 방지: max(0, int(next_action_mm or 0))
+   → plotter/event, plotter/status 미구독 확인 (plotter/res 단일 구독)
 ```
 
 ## 진행 중
@@ -133,6 +150,37 @@
 
 ## 미결 사항
 ```
+
+✅ MotionService 리팩토링 (ADR-029) — 1차
+   → motion_service.py: _run_scan 루프, _handle_retry, MAX_ITERATIONS, _wait_then_scan, SectionState 제거
+     유지: AnalysisServerInterface, scan_repo, site_config, section_service 의존성
+     유지: _process_overview_items, _store_item, _handle_section_finish, _send_scan_result
+     신규: handle_event (PLOTTER_ENTER/ZONE_EXIT 인원 캐시 갱신)
+     추가: MOVE_RIGHT_SECTION, MOVE_UP_SECTION (_ACTION_TO_DIR, TODO 주석 포함)
+   → queue_service.py: 신규. Redis person_count 캐시 + plotter_id별 asyncio.Queue
+     enqueue_or_execute(plotter_id, action_fn: Callable) — callable 기반 범용 등록
+     drain_queue(plotter_id) — ZONE_EXIT 시 대기 큐 순차 실행
+     Mock 모드: in-memory fallback
+   → api/v1/motion.py: POST /motion/event → POST /event/access 변경
+     AccessEvent 모델 (PLOTTER_ENTER/PLOTTER_EXIT, plotter_id, current_person_count)
+     ZONE_EXIT 하위 호환 수용
+   → api/v1/plotter.py: /set-position, /stop, /move-z 기존 유지
+   → core/deps.py: QueueService 빌드/주입 추가. MotionService 생성자 단순화
+   → core/config.py: REDIS_HOST, REDIS_PORT 추가
+   → docker-compose.yml: device_control depends_on redis 추가
+
+✅ MotionService 리팩토링 (ADR-029) — 2차 (/shot-image 복구 + /analyze 신설)
+   → api/v1/plotter.py: POST /shot-image
+     ShotImageRequest 제거, JPEG 반환 복구
+     queue_service 경유 + plotter_service.shot_image() 호출로 정리
+   → motion_service.py:
+     execute_shot 제거
+     execute_analyze_overview 신설 — 이미지 + 컨텍스트 → SSS forward → SECTION_FINISH 처리
+     execute_analyze_retry 신설 — 이미지 + 컨텍스트 → SSS forward → 아이템 저장 → SECTION_FINISH 처리
+   → api/v1/analyze.py (신규):
+     POST /analyze/overview — multipart(image + Form 필드) → execute_analyze_overview → SSS 응답 JSON 반환
+     POST /analyze/retry — 동일 구조 → execute_analyze_retry → SSS 응답 JSON 반환
+   → router.py: analyze.router include 추가
 
 ⬜ embedded 팀 연동 (이동 명령 관련)
    → Device Control API ↔ Jetson MQTT 실제 연결 테스트
@@ -150,13 +198,14 @@
      C. 해당 집계 기능 MVP 범위 제외 처리
 
 ⬜ camera_roi_mappings 서버 DB 수동 반영
-   → CREATE TABLE camera_roi_mappings 실행 필요
-   → 시드 데이터 INSERT 필요 (fixed-camera-01 / roi-01 → zone-A)
+   → CREATE TABLE 실행 필요 (ADR-034 B안 기준, pixel 컬럼 없음)
+   → 시드 데이터 INSERT 필요 (camera-001 / plotter-001 → zone-A)
 
-⬜ AI 서버 /motion/event 호출 구현 (AI팀 작업 대기)
-   → ai_api_reply.md 전달 완료
-   → CAMERA_ID 환경변수 추가 필요
-   → pipeline.py EXIT 확정 / ROI_ENTER 확정 시점에 호출 추가
+⬜ AI 서버 /event/access 호출 구현 (AI팀 작업)
+   → ai_team_feedback_v5_1.md 전달 완료
+   → PLOTTER_ENTER / PLOTTER_EXIT 이벤트 전송 구현
+   → calibration.json → settings-sync body 전송 구현
+   → /set-position → /scan-queue 경로 변경
 
 ⬜ Mosquitto + Device Control API 온프레미스 노트북 이전 (운영 환경)
    → 현재 EC2 임시 배포 상태
@@ -204,6 +253,30 @@
    → refill_requests 테이블 추가 (01_ddl.sql), overstock 422 검증
    → sku_ids 배열 → row 분리 저장, status csv 필터, lang display_name
 
+✅ common_ground.md + 04_api_endpoints.md 최신화 (2026-05-14)
+   → common_ground.md §4: section_code S-1, camera-001, plotter-001, section_name 행 추가
+     plotter_id/roi_id/section_id/section_code 주의사항 갱신 (ADR-032/034)
+   → common_ground.md §5: /set-position → /scan-queue
+   → common_ground.md §6: AI 서버 /scan-queue, 기업 분析 서버 /analyze/overview 추가
+   → common_ground.md §7: ai_api_spec /scan-queue 반영
+   → 04_api_endpoints.md: PLOTTER_ENTER|PLOTTER_EXIT 확정, DCA 섹션 호출 주체별 재정렬
+     settings-sync MongoDB calibrations 저장 명시
+
+✅ 문서 최신화 전체 완료 (2026-05-14)
+   → common_ground.md: ADR-029~035 전면 반영
+     §4 식별자: section_code S-1, camera-001, plotter-001, section_name 행 추가
+     §4 주의사항: ADR-032 명명 규칙, plotter_pixel_mappings→section_mappings
+     §5 통신 흐름: /set-position → /scan-queue
+     §6 담당 범위: AI 서버 /scan-queue, 기업 analysis server /analyze/overview 추가
+   → 04_api_endpoints.md: 전체 엔드포인트 목록 현행화
+     PLOTTER_ENTER|PLOTTER_EXIT 명시, ZONE_EXIT DCA 내부 전용 명시
+     DCA 섹션: AI 서버 전용 / 기업 analysis server 전용 그룹 재정렬
+   → ai_api_spec_final.md: 한자 제거 (분析→analysis server)
+   → 08_enterprise_integration_spec.md:
+     section_id string→int 전환
+     /set-position 기업 analysis server 전용 명시
+     NEXT_AREA 미구현 주석 추가
+
 ⬜ 프론트 API 요청서 합의 결과 §5 업데이트
    → backend_inventory_request.md
    → backend_alerts_request.md
@@ -213,13 +286,11 @@
    → image_roi_x1/y1/x2/y2: Section 드래그 UI MVP 제외로 Deprecated
    → x_mm, y_mm, z_mm, camera_id는 P0-2(S14P31S302-558)에서 유지
 
-⬜ Section 관리 API 구현
-   → POST /sections
-   → GET /sections
-   → GET /sections/{section_id}
-   → PUT /sections/{section_id}
-   → DELETE /sections/{section_id}
-   → other_api_spec.md §9 기준 (SSAFY 측 백엔드 구현 대상)
+✅ Section 관리 CRUD API + DDL 구현 완료 (S14P31S302-558)
+   → section_id: integer auto increment PK
+   → section_no: 임베디드 goto_sec.num 매핑용
+   → section_name: 표시용
+   → image_roi 컬럼 미포함 (Deprecated)
 
 ✅ Section Scan Server(SSS) outbound 페이로드 확정 및 AnalysisServerReal 구현
    → SSS Base URL: http://paymentinapp.iptime.org:9000 (인증 없음)
@@ -240,23 +311,20 @@
    → _store_item()에서 save_status 기반 분기 처리 필요
    → 기업 측 save_status 필드명·값 확정 후 진행 (현재 Mock 기준 운영)
 
-⬜ MOVE_RIGHT_SECTION / MOVE_UP_SECTION next_action 처리 추가
-   → 기업 문서 기준 next_action 중 현재 미구현 2개:
-     MOVE_RIGHT_SECTION: section 단위 오른쪽 이동
-     MOVE_UP_SECTION: section 단위 위쪽 이동
-   → MotionService._ACTION_TO_DIR 딕셔너리에 추가 필요
-   → 기업 측 실제 action 명칭·동작 확정 후 매핑
+⬜ MOVE_RIGHT_SECTION / MOVE_UP_SECTION next_action 매핑 (SSS 확인 필요)
+   → _ACTION_TO_DIR에 TODO 주석으로 플레이스홀더 추가됨
+   → SSS 실제 action 명칭·동작 확정 후 매핑
 
-⬜ SECTION_FINISH 집계 기준 기업 측 협의
-   → 현재: 모든 scan_items 기준 (section_total_quantity = len(items))
-   → 기업 문서: confirmed_items 기준으로 집계
-   → save_status 분기 구현 완료 후 함께 정합 필요
+⬜ SECTION_FINISH 집계 기준 (save_status 분기 완료 후)
+   → save_status 구현 완료 시 confirmed_items 기준으로 집계 변경 필요
 
-⬜ 분석 서버 호출 주체 기업 측 확인
-   → 기업 문서: 기업 분석 서버가 주도적으로 /move, /set-position, /shot-image 직접 호출
-   → 현재 구현: MotionService._run_scan()이 analyze_overview() 직접 호출 (SSAFY 주도)
-   → ADR-024에서 SSAFY 호출 구조로 설계했으나 기업 문서와 해석 차이 있음
-   → 기업 측과 최종 역할 확인 필요
+✅ 분析 서버 호출 주체 확정 (ADR-029)
+   → 스캔 루프 주체: 기업 분析 서버
+   → AI 서버: 고정 카메라로 사람 유무 판단 → current_person_count 지속 공급 (스캔 루프 불개입)
+   → SSAFY: analyze_overview()로 이미지 올려주면 기업 서버가 응답만 반환
+   → retry 트리거: 기업 분析 서버 자체 주도
+   → Device Control API: 기업 요청 큐 보관, 인원 캐시 0 되면 순차 실행
+   → MotionService 리팩토링 필요 (Claude Code 작업 대상, 아래 별도 항목)
 
 ✅ next_action 전체 처리 로직 구현
    → SECTION_FINISH / RETRY / NEXT_AREA / MOVE_* 명시적 분기
@@ -290,21 +358,105 @@
    → inventory_snapshots: SKU별 수량 스냅샷 → save_inventory_snapshots
    → 최종 결과 backend POST /api/v1/internal/scan/result 전송
 
-⬜ POST /internal/ai/settings-sync 엔드포인트 신설 (ADR-027)
-   → AI 서버 기동 시 호출 (pull) + settings 변경 시 클라우드가 push
-   → 응답 필드: timezone, delay_sec, camera_plotter_mappings: [{camera_id, plotter_id}]
-   → settings 변경 감지 대상: alert_settings.delay_sec, sites.timezone, camera_roi_mappings
+✅ POST /internal/ai/settings-sync 엔드포인트 구현 (ADR-034)
+   → calibration body 수신 → MongoDB calibrations upsert + MySQL camera_roi_mappings upsert
+   → 응답: timezone, delay_sec, section_mappings: [{section_code, section_id, section_no}]
 
-⬜ camera_roi_mappings 테이블 roi_id 컬럼 제거 (ADR-027)
-   → plotter_id 컬럼으로 대체
-   → DDL 수정 (01_ddl.sql) + 기존 시드 데이터 마이그레이션
-   → EventsRepository.find_camera_roi_mapping 쿼리 수정
+✅ common_ground.md 플로터 용어 통일 (2026-05-14)
+   → §1 한 줄 요약: "선반 접근" → "플로터 접근"
+   → §3 장비 구조: 플로터 결합 Unit 정의로 교체
+   → §4 식별자 체계: section_id int + section_code 추가, plotter_id/roi_id 주의사항 갱신
+   → §8 용어 통일: 선반(Shelf) 행 삭제, 플로터 행 통합 + UI 표시 전용 경고 추가
+   → §5 통신 흐름: "선반 접근 확정" → "플로터 영역 진입 감지"
 
-⬜ calibration_id 관리 방식 결정 및 구현
-   → calibration_id 측정 및 관리는 HW팀 담당으로 변경
-   → SSAFY 측은 HW팀으로부터 calibration_id 수신 후
-     SSS analyze_overview / analyze_retry 호출 시 선택 필드로 전달
-   → HW팀 실측값 공유 전까지 None으로 전달 (SSS 선택 필드)
+✅ 데이터 정합성 Phase 1 — DDL 확정 (2026-05-14)
+   → 1-1: sections — section_code VARCHAR(20) UNIQUE + is_active BOOLEAN 추가
+   → 1-2: camera_roi_mappings — roi_id/roi_coords/pixel 컬럼 제거, plotter_id 추가 (ADR-034 B안)
+   → 1-3: 02_data.sql 샘플 데이터 갱신
+
+✅ 데이터 정합성 Phase 2 — section_id str→int 전 레이어 통일 (CRITICAL C1/C5)
+   → Pydantic 모델 5개 파일
+   → API(alerts.py, inventory.py), Services, Repositories, Interfaces 전 계층
+   → MongoDB 필터 int 기준, FastAPI path/query param int 파싱 확인
+
+✅ 데이터 정합성 Phase 3 — DCA scan_id 타입 수정 (CRITICAL C4)
+   → motion_service.py _send_scan_result: scan_id → int(scan_id)
+
+✅ 데이터 정합성 Phase 4 — settings-sync 엔드포인트 구현 (ADR-034 B안)
+   → calibration body 수신, MongoDB calibrations upsert
+   → 응답: section_mappings (plotter_pixel_mappings 제거)
+
+✅ 데이터 정합성 Phase 5 — Events 계층 roi_id → plotter_id 전면 교체
+   → repo/service/model/api 전 계층 반영
+
+✅ 데이터 정합성 Phase 6-3 (W7) — uom/warehouse_id/location_label
+   → 코드 변경 불필요 확인 (기존 매핑으로 커버)
+
+✅ 데이터 정합성 Phase 6-1 (W10) — refill-requests 필드 수정
+   → 프론트 방식으로 통일: sku_ids → items: [{sku_id, requested_qty}]
+   → models/inventory.py: RefillRequestCreateItem 신규, 요청 모델 교체
+   → api/v1/inventory.py: items 기반으로 전달
+   → inventory_service.py: qty_by_sku 딕셔너리로 requested_qty 저장
+   → inventory_service_interface.py: 시그니처 동기화
+   → DDL: requested_qty INT NOT NULL 이미 존재 확인
+
+✅ 데이터 정합성 Phase 6-2 (W8) — 03_db_schema.md alerts.status 정정
+   → status 허용값: pending | in_process | completed | cancelled
+   → section_id: "sec-A1" → 1 (INT 타입 정정)
+   → severity, title 필드 예시 추가
+
+✅ 데이터 정합성 Phase 7-1 — event_type 확정 (ADR-033)
+   → PLOTTER_ENTER | PLOTTER_EXIT 확정
+   → ZONE_EXIT: DCA 내부 relay 변환 전용 (폴백 유지)
+   → result.md 반영 완료
+
+✅ result.md 최신화 + audit 폴더 정리 (2026-05-15)
+   → CRITICAL 5개 전부 해소 상태 전환
+   → WARNING 9개 해소, W5(NEXT_AREA) 외부 대기 유지
+   → INFO I2(02_backend_structure.md) 미반영 유지
+   → docs/audit/result.md → docs/result.md 이동
+   → docs/audit/ 폴더 전체 삭제 (step1~step7 중간 산출물 제거)
+
+✅ 02_backend_structure.md 최신화 (2026-05-15)
+   → 백엔드: events.py 추가, 서비스 인터페이스 11개, 레포 인터페이스 9개
+     Python 파일 약 80개, 엔드포인트 62개, AuthService.logout 구현 완료
+   → DCA 전면 재작성:
+     motion.py: /motion/event → /event/access + 클라우드 relay 명시
+     analyze.py 신규: /analyze/overview, /analyze/retry (SSS forward)
+     scan_queue.py 신규: /scan-queue (ADR-031)
+     plotter.py: /set-position 스키마 명시 (position_type, section_id:int, section_no:int)
+     queue_service.py 신규: Redis person_count 캐시 + asyncio.Queue
+     motion_service.py: _run_scan 루프 제거 및 기업 analysis server 스캔 루프 주체 명시
+     models/ 폴더 신규, core/config.py Redis 설정 추가
+     클라우드 internal 엔드포인트 3개 상세 표 추가
+
+✅ 데이터 정합성 Phase 7-2 (W1) — /set-position 엔드포인트 분리 (ADR-031)
+   → /scan-queue 신규 (AI 서버 전용, 기존 /set-position 로직 이관)
+   → /set-position 스키마 변경 (SSS 전용, position_type/section_id/section_no)
+   → router.py scan_queue 라우터 include 완료
+
+✅ 데이터 정합성 Phase 7-3 (W3/W4) — 누락 파라미터 추가
+   → W3: /analyze/retry — overview_z_mm: Optional[float] = Form(None) 추가
+   → W4: /analyze/overview + /analyze/retry — calibration_id: Optional[str] = Form(None) 추가
+   → motion_service.py execute_analyze_overview/retry 파라미터 전달로 변경
+   → HW팀 실측값 공유 전까지 None으로 전달
+
+✅ ADR-033~035 코드베이스 기반 추가 + B안 전체 구현 완료 (2026-05-14)
+   → ADR-033: event_type 확정 (PLOTTER_EXIT 추가, ZONE_ENTER 제거)
+     PLOTTER_EXIT → ZONE_EXIT 변환 relay 명문화
+   → ADR-034: calibration 연동 B안 완전 구현
+     01_ddl.sql: camera_roi_mappings pixel_x1/y1/x2/y2 컬럼 제거
+     02_data.sql: INSERT pixel 값 제거
+     internal.py: POST /internal/ai/settings-sync 전면 재작성
+       calibration body 수신 → MongoDB calibrations upsert
+       응답: timezone, delay_sec, section_mappings
+   → ADR-035: refill-requests items 구조 확정 완료
+   → W3/W4: analyze.py calibration_id + overview_z_mm 추가 완료
+     motion_service.py 서비스 레이어 pass-through 완료
+
+⬜ calibration_id HW팀 실측값 수신 (HW팀 의존)
+   → DCA /analyze/overview, /analyze/retry: Optional[str] = None 구현 완료
+   → HW팀 실측값 공유 시 환경변수 또는 settings-sync로 주입
 
 ✅ retry 흐름 상태 관리 구현
    → _handle_retry: MAX_RETRY=3, target_item_id 기준 scan_items upsert
@@ -322,6 +474,26 @@
    → AnalysisServerReal + JetsonClientReal 통합 E2E 테스트
    → goto_sec Real 모드 연동 (임베디드 Phase 3-B 완료 후)
    → 전체 스캔 파이프라인 Real 모드 동작 확인
+
+⬜ AI 서버 ↔ Device Control API 파이프라인 연결
+   → /motion/event 엔드포인트 event_type 업데이트 필요
+     현재: 'enter', 'exit', 'motion_detected'
+     목표: 'PLOTTER_ENTER', 'ZONE_EXIT' (ADR-027 기준)
+   → AI 팀과 연동 테스트 필요
+
+⬜ 용어 통일 (코드 + 문서)
+   → 분析 → 분석 코드 내 잔여 확인
+   → event_type 값 통일 (enter/exit/motion_detected → PLOTTER_ENTER/ZONE_EXIT)
+   → Section Scan Server 용어 통일
+
+⬜ snap HTTP 선착 race condition 보완
+   → Jetson이 HTTP 업로드 완료 후 MQTT 응답 순서 보장하는지 임베 팀 확인
+   → 보장 안 되면 역방향 버퍼 로직 추가 필요
+
+⬜ 04_api_endpoints.md 업데이트
+   → /motion/event 엔드포인트 event_type 수정 반영
+   → Section CRUD API 엔드포인트 추가
+   → POST /stop, POST /move-z 추가
 ```
 
 ## HW팀 의존 미결 사항
@@ -335,6 +507,8 @@
 
 ⬜ sections 테이블 장비 좌표 실측
    → x_mm, y_mm, z_mm 실제 값은 HW팀 장비 세팅 후 측정
+   → z_mm = NULL이면 move_z 스킵 (현재 안전 처리)
+   → 실측 후 sections API (PUT /sections/{section_id})로 업데이트
    → calibration_id 관리 방식 HW팀 협의 필요
 ```
 
@@ -358,15 +532,23 @@
 
 ## 기술 부채
 ```
-ScanRepository: InternalService에서 분리 완료
-session.commit()이 service 레이어에 있음
-  → 향후 UoW 패턴 검토
-/internal/* 무인증
-  → 향후 API key/mTLS 도입 필요
-models/inventory.py에 dashboard 모델 포함
-  → models/dashboard.py 분리 권장
+✅ ScanRepository: InternalService에서 분리 완료
 ✅ AnalysisServerReal 구현 완료
-  → SSS URL/인증 확정 (http://paymentinapp.iptime.org:9000, 인증 없음)
-  → ANALYSIS_MOCK_MODE=false 설정으로 Real 전환 가능
-  → SSS 응답 JSON 구조 최종 확인 필요 (현재 swagger에 "string"으로만 표시)
+   → SSS URL: http://paymentinapp.iptime.org:9000 (인증 없음)
+   → ANALYSIS_MOCK_MODE=false 설정으로 Real 전환 가능
+✅ AuthService logout Redis blacklist 구현 완료
+✅ /internal/* 네트워크 신뢰 가정으로 무인증 유지 (의도적 미구현)
+
+⬜ session.commit()이 service 레이어에 있음
+   → Post-MVP: UoW 패턴 검토
+
+⬜ models/inventory.py에 dashboard 모델 포함
+   → Post-MVP: models/dashboard.py 분리 권장
+
+⬜ /internal/* 무인증
+   → Post-MVP: API key/mTLS 도입 검토
+
+⬜ SSS 응답 JSON 구조 최종 확인 필요
+   → 현재 swagger "string" 타입으로만 표시
+   → AnalysisResponse 모델 정합 후 save_status 분기 연계
 ```

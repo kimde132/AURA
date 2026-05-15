@@ -33,6 +33,37 @@ slots (제거, ADR-020)
   → section_id 가 재고 관리 최소 단위
 ```
 
+### sections 테이블 구조
+```
+section_id   INT          PK AUTO_INCREMENT  -- SSS section_id 전달용 (DB PK)
+section_name VARCHAR(100) NOT NULL           -- 표시용
+section_no   INT          NOT NULL           -- goto_sec.num 매핑용 (임베디드 이동 번호)
+zone_id      VARCHAR(36)  NOT NULL FK → zones
+plotter_id   VARCHAR(50)  NULL               -- 담당 플로터
+x_mm         DECIMAL(7,1) NULL               -- 절대 좌표 X (mm)
+y_mm         DECIMAL(7,1) NULL               -- 절대 좌표 Y (mm)
+z_mm         DECIMAL(7,1) NULL               -- Z 오프셋 (NULL이면 move_z 스킵)
+camera_id    VARCHAR(50)  NULL               -- 담당 고정 카메라
+created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+updated_at   DATETIME     NULL ON UPDATE CURRENT_TIMESTAMP
+
+주의: image_roi_x1/y1/x2/y2, site_id, description, shelf_depth_mm, is_active 미포함 (Deprecated)
+```
+
+### camera_roi_mappings 테이블 구조 (현행)
+```
+id          BIGINT       PK AUTO_INCREMENT
+site_id     VARCHAR(36)  FK → sites
+camera_id   VARCHAR(50)  NOT NULL
+roi_id      VARCHAR(50)  NULL               -- TODO: 제거 예정 (ADR-027)
+zone_id     VARCHAR(36)  NULL FK → zones
+section_id  INT          NULL FK → sections
+roi_coords  JSON         NULL
+description VARCHAR(200) NULL
+
+TODO (S14P31S302-597): roi_id 컬럼 제거, plotter_id 컬럼 추가 (plotter_id 기반 매핑으로 전환)
+```
+
 ### plotters 테이블 구조
 ```
 plotter_id    VARCHAR(36)  PK
@@ -48,7 +79,7 @@ updated_at    DATETIME
 ```
 id          BIGINT       PK (AUTO_INCREMENT)
 plotter_id  VARCHAR(36)  FK → plotters
-section_id  VARCHAR(36)  FK → sections
+section_id  INT          FK → sections
 priority    INT          NOT NULL DEFAULT 1
                          -- 동일 Section 다수 플로터 담당 시 우선순위
 created_at  DATETIME
@@ -157,10 +188,12 @@ UNIQUE key: `(site_id, section_id, sku_id)` — 한 섹션에 같은 SKU 의 배
   "alert_id": "alert_xxx",
   "site_id": "site-001",
   "alert_type": "expiry_warning",
+  "severity": "warning",
+  "title": "유통기한 경고",
   "status": "pending",
   "target": {
     "sku_id": "sku-001",
-    "section_id": "sec-A1",
+    "section_id": 1,
     "batch_id": "batch-001",
     "days_remaining": 25
   },
@@ -168,6 +201,7 @@ UNIQUE key: `(site_id, section_id, sku_id)` — 한 섹션에 같은 SKU 의 배
   "created_at": "..."
 }
 ```
+`status` 허용값: `pending` | `in_process` | `completed` | `cancelled`
 
 ### Redis 상태 키
 ```

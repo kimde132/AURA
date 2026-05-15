@@ -27,13 +27,14 @@ VALUES
 
 -- ============================================================
 -- 3. sections — 각 Zone당 2개 (section_id: INT AUTO_INCREMENT, section_no: goto_sec.num 매핑)
+-- section_code: AI 서버 영상 임베딩용 짧은 코드 (ADR-030), CONCAT('S-', section_no) 기본값
 -- ============================================================
-INSERT INTO sections (section_name, section_no, zone_id, plotter_id)
+INSERT INTO sections (section_name, section_code, section_no, zone_id, plotter_id)
 VALUES
-  ('SEC-A1', 1, 'zone-A', 'plotter-001'),
-  ('SEC-A2', 2, 'zone-A', 'plotter-001'),
-  ('SEC-B1', 3, 'zone-B', 'plotter-001'),
-  ('SEC-B2', 4, 'zone-B', 'plotter-001');
+  ('SEC-A1', 'S-1', 1, 'zone-A', 'plotter-001'),
+  ('SEC-A2', 'S-2', 2, 'zone-A', 'plotter-001'),
+  ('SEC-B1', 'S-3', 3, 'zone-B', 'plotter-001'),
+  ('SEC-B2', 'S-4', 4, 'zone-B', 'plotter-001');
 
 -- ============================================================
 -- 4. plotters — 플로터 1대 (개발/테스트용)
@@ -124,8 +125,9 @@ VALUES
   ('site-001', 'sku-006', NULL, 20, 'user-001');
 
 -- ============================================================
--- 10. camera_roi_mappings — 고정 카메라 ROI 기본 매핑
+-- 10. camera_roi_mappings — 고정 카메라-플로터 정형 매핑 (ADR-027/034)
+-- pixel 좌표는 MongoDB calibrations 컬렉션 관리 (ADR-034 B안)
 -- ============================================================
-INSERT INTO camera_roi_mappings (site_id, camera_id, roi_id, zone_id, section_id, description)
+INSERT INTO camera_roi_mappings (site_id, camera_id, plotter_id, zone_id, section_id, description)
 VALUES
-  ('site-001', 'fixed-camera-01', 'roi-01', 'zone-A', NULL, '기본 고정 카메라 ROI');
+  ('site-001', 'fixed-camera-01', 'plotter-001', 'zone-A', NULL, 'plotter-001 감시 카메라 (개발용)');

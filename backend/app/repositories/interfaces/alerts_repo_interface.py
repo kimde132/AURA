@@ -15,7 +15,7 @@ class AlertsRepositoryInterface(ABC):
         alert_type: str | None = None,
         severity: str | None = None,
         sku_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         zone_id: str | None = None,
         skip: int = 0,
         limit: int = 20,
@@ -29,7 +29,7 @@ class AlertsRepositoryInterface(ABC):
         alert_type: str | None = None,
         severity: str | None = None,
         sku_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         zone_id: str | None = None,
     ) -> int: ...
 

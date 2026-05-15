@@ -6,4 +6,5 @@ httpx
 paho-mqtt
 python-multipart>=0.0.9
 aiomysql
+redis[asyncio]
 python-jose[cryptography]

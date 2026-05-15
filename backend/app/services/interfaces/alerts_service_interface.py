@@ -14,7 +14,7 @@ class AlertsServiceInterface(ABC):
         alert_type: str | None = None,
         severity: str | None = None,
         sku_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         zone_id: str | None = None,
         page: int = 1,
         limit: int = 20,

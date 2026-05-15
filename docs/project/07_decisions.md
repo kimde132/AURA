@@ -1,5 +1,8 @@
 # 07. 주요 결정사항 요약
 
+> ADR 상세는 `docs/adr/` 개별 파일 참조.
+> 이 문서는 ADR 목록 오버뷰 + 전 팀 공유 수치 정책만 유지.
+
 ## ADR 목록
 
 | # | 제목 | 결정 |
@@ -19,20 +22,30 @@
 | 013 | FEFO 위반 감지 정책 | 피킹 위반 현황 존재 여부만 감지, 보충은 준수 가정 |
 | 014 | Device Control API 딜레이 정책 | Section 단위 타이머, 기본 5초, 재진입 시 HOME 복귀 |
 | 015 | 플로터-Section N:M 매핑 | plotters + plotter_sections 테이블, Rack 미도입 |
-| 016 | Device Control API 설계 | 엔드포인트 5개, AI추론/분석서버 호출 주체 분리, Mock 레이어 |
+| 016 | Device Control API 설계 | 엔드포인트 분리, Mock 레이어 |
 | 017 | 저신뢰도 슬롯 처리 정책 | scan_logs 기록 후 스킵, pendingReview 미사용 |
 | 018 | Inventory API 명명 및 응답 정책 | display_name, standard_qty, stock_status 6단계, section/zone denormalize |
 | 019 | Alerts status 4단계 및 필드 정책 | pending/in_process/completed/cancelled, severity/title insert, target denormalize |
 | 020 | slot 개념 제거 및 section 단위 재고 관리 | slots 테이블 제거, section이 재고 최소 단위, item_id 도입 |
 | 021 | Section Capacity/Status 집계 정책 | worst-case 승격, 합산 기준 capacity_rate, overstock 제외 |
-| 022 | MQTT Real 연동 구조 | paho+Future 브리지, T_ID 매칭, 타임아웃 504 |
-| 023 | Frontend 빌드 구조 전환 | multi-stage Dockerfile, Jenkins docker build, nginx 서비스명 유지 |
-| 024 | 분석 서버 응답 처리 파이프라인 | analyze_overview/retry 분리, Mock 우선 구현, ScanRepositoryMemory, MAX_ITERATIONS=20 |
-| 025 | 선반 진열 정책 및 재고 계산 방식 확정 | MVP 한 층 진열 확정, 바코드/OCR 역할 재정의, depth Post-MVP 실측 조건부 검토, DDL 사전 확장 |
-| 026 | 온프레미스 통신 아키텍처 확정 | AI 서버 단일 창구(Device Control API), camera_id+roi_id 매핑, relay 게이트웨이 (→ ADR-027로 일부 변경) |
-| 027 | AI 서버 ↔ Device Control API 연동 구조 확정 | /event/access, plotter_id 매핑, AI 캐시 동기화 |
+| 022 | MQTT Real 연동 구조 | paho+Future 브리지, T_ID(uuid4) 매칭, 타임아웃, MQTT 인증(s302/1) |
+| 023 | Frontend 빌드 구조 전환 | multi-stage Dockerfile, Jenkins docker build |
+| 024 | 분석 서버 응답 처리 파이프라인 | analyze_overview/retry 분리, Mock 우선, ScanRepositoryMemory |
+| 025 | 선반 진열 정책 및 재고 계산 방식 확정 | MVP 한 층 진열, 바코드/OCR 역할 재정의, DDL 사전 확장 |
+| 026 | 온프레미스 통신 아키텍처 확정 | AI 서버 단일 창구(DCA), relay 게이트웨이 |
+| 027 | AI 서버 ↔ Device Control API 연동 구조 확정 | /event/access, plotter_id 매핑, settings-sync |
+| 028 | Section ID 정수형 PK + section_name 분리 | INT AUTO_INCREMENT PK, section_name/no 분리 |
+| 029 | 스캔 루프 주체 및 역할 확정 | 기업 분석 서버 주도 루프, DCA 큐+캐시 기반 실행 판단 |
+| 030 | Section 식별자 체계 확정 | section_id(INT) + section_code(VARCHAR) 추가, 레이어별 사용 분리 |
+| 031 | /set-position 엔드포인트 분리 | SSS용 /set-position, AI 서버용 /scan-queue 신설 |
+| 032 | 식별자 명명 규칙 확정 | site/plotter/camera-001 숫자, zone-A/B 알파벳, section_code S-1/S-2 |
+| 033 | event_type 집합 재정의 및 relay 전략 확정 | PLOTTER_EXIT 추가, ZONE_ENTER 제거, relay 변환 테이블 확정 |
+| 034 | calibration 연동 구조 확정 (B안) | AI 서버 calibration.json → MongoDB upsert, pixel 컬럼 폐기 |
+| 035 | refill-requests 복수 SKU 개별 수량 지정 | items: [{sku_id, requested_qty}] 배열로 교체 |
 
-## 핵심 정책 결정
+---
+
+## 핵심 수치 정책
 
 ### 재고 상태 6단계 (capacityRate 기준)
 ```
@@ -44,84 +57,7 @@ normal:        0.95 <= rate <= 1.05  (알림 없음)
 overstock:     rate > 1.05
 ```
 
-### 유통기한 알림 정책
-```
-SKU별 warning_days/critical_days 설정 가능
-NULL이면 alert_settings 기본값 (30일/7일) 사용
-날짜 기준, 라벨 표시 (프론트 i18n)
-```
-
-### 알림 중복 방지
-```
-Redis 이전 상태 저장
-상태 변화 시에만 알림 발송
-Socket.io emit은 Change Stream 단일 경로
-```
-
-### standard_coverage 계산식
-```
-sum(min(currentQty, standard_qty)) / sum(standard_qty)
-→ 상한 100% (overstock SKU 왜곡 방지)
-```
-
-### 언어 정책
-```
-Accept-Language 헤더로 분기
-en → sku_name_en
-ko (기본) → sku_name
-응답 필드: display_name
-```
-
-### 공간 계층 (ADR-020)
-```
-Zone → Section → Batch (slot 레이어 제거)
-section: 재고 관리 / 플로터 담당 / 타이머 최소 단위
-화면 최소 공간 단위: section (ADR-011, ADR-018)
-item_id: 기업 분석 서버 감지 항목 임시 ID (scan_items 저장, retry 기준점)
-```
-
-### 알림 발송 조건
-
-**유통기한**
-```
-normal → expiry_warning  : 발송
-normal → expiry_critical : 발송
-expiry_warning → expiry_critical : 발송
-any → expired : 발송
-회복 : 발송 없음
-```
-
-**재고**
-```
-watch → warning : 발송
-warning → critical : 발송
-critical → out_of_stock : 발송
-any → overstock : 발송
-normal, watch : 발송 없음
-회복 : 발송 없음
-```
-
-### FEFO 위반 감지 (피킹)
-```
-위반 조건: batch_1.qty == 0 이어야 하는데
-          after 스캔에서 해당 expiry 잔존 시 경고
-"누가"는 추적 안 함 → 위반 현황 존재 여부만 감지
-노이즈 필터: delta <= 1 이면 보류 (오탐 방지)
-fefo_compliant 필드: 피킹 시 동적 판정
-보충 위반: 감지 안 함 (이상적 준수 가정)
-```
-
-### Device Control 딜레이 정책
-```
-트리거 단위: Section
-조건: ROI 사람 == 0 AND 마지막 모션 후 N초
-기본값: 5초 (관리자 설정 가능: 3초/5초/직접 입력)
-재진입 시: 즉시 스캔 중단 → HOME 복귀 → 타이머 리셋
-스캔보다 사람 작업 우선 (병목 방지)
-타임아웃 중간 스캔 (30초+): Post-MVP
-```
-
-### Section Capacity/Status 정책
+### Section Capacity/Status 집계
 ```
 total_qty:     section 내 모든 SKU current_qty 합산
 standard_qty:  section 내 모든 SKU standard_qty 합산
@@ -131,149 +67,56 @@ stock_status:  section 내 SKU 중 worst-case 승격
   overstock는 위험 승격 대상 제외 (normal과 동급 취급)
 ```
 
-### 재고 적재 정책 (2026-05-11 확정)
+### standard_coverage 계산식
 ```
-섹션당 최대 3개 SKU
-parcel당 label/barcode 1개
-열 정렬 유지 (라벨 잘림 판단 기준)
-Zone Detail main_sku 기각 (혼합 정책으로 대표 SKU 선정 기준 없음)
+sum(min(currentQty, standard_qty)) / sum(standard_qty)
+→ 상한 100% (overstock SKU 왜곡 방지)
 ```
 
-### 플로터 매핑 정책
+### 유통기한 알림 정책
 ```
-타이머 단위: Section (플로터 담당 단위와 일치)
-plotters + plotter_sections (N:M, priority 포함)
-  → 플로터 1대 ↔ Section 여러 개
-  → Section 1개 ↔ 플로터 여러 대
-Camera-ROI 매핑: section_id 단위로 세분화
-권한 단위: zone 유지 (rack/section 권한 미도입)
-화면 최소 단위 section 유지 (plotter_id 응답 미노출)
-Rack 레이어 미도입 — plotters 매핑으로 대체
+SKU별 warning_days/critical_days 설정 가능
+NULL이면 alert_settings 기본값 (30일/7일) 사용
+날짜 기준, 라벨 표시 (프론트 i18n)
 ```
 
-### Device Control API
-```
-온프레미스 배포, 개발 환경은 EC2 임시 배포
-호출 주체: AI 추론 서버(/motion/event), 기업 분석 서버(나머지 4개)
-딜레이 로직은 내부 비즈니스 로직 (ADR-014)
-Mock 레이어 인터페이스 추상화 (MQTT/Jetson/분석서버)
-S3 이미지/영상 저장: 미확정 (추후 추가 가능)
-```
+### 알림 발송 조건
 
-### 온프레미스 통신 아키텍처 (ADR-026)
+**유통기한**
 ```
-역할 분리:
-  AI 서버:            감지/판단 전담. Device Control API 단일 창구로만 통신
-  기업 분석 서버:     판단 전담. Device Control API로만 통신
-  Device Control API: 판단 없이 전달/제어 전담 (게이트웨이)
-    ZONE_EXIT/ROI_ENTER relay → 클라우드 POST /events/access
-    장비 제어 → MQTT → Jetson
-    스캔 결과 → 클라우드 POST /internal/scan/result
-  클라우드 백엔드:    저장/표시 전담. Device Control API 단일 소스
-
-camera_id + roi_id 매핑:
-  AI 서버는 camera_id, roi_id만 전송 (zone_id 불필요)
-  클라우드 백엔드가 camera_roi_mappings에서 zone_id, section_id 결정
-
-event_type 매핑:
-  exit            → ZONE_EXIT  (relay + 스캔 트리거)
-  motion_detected → ROI_ENTER  (relay + 스캔 트리거)
-  enter           → relay 없음 (로그만)
+normal → expiry_warning  : 발송
+normal → expiry_critical : 발송
+expiry_warning → expiry_critical : 발송
+any → expired            : 발송
+회복                     : 발송 없음
 ```
 
-### 저신뢰도 슬롯 처리
+**재고**
 ```
-confidence 80% 미만 → scan_logs 기록 + delta 계산 제외
-before 값 유지, 다음 스캔에서 자연스럽게 덮어씌워짐
-pendingReview 큐 미사용 (운영 복잡도/재고 오염 방지)
-```
-
-### Inventory API 명명 (ADR-018)
-```
-display_name (Accept-Language 분기), standard_qty (legacy alias 해제)
-stock_status 6단계 enum, capacity_rate float
-section_id / section_name / zone_name denormalize
-GET /inventory/stock/{sku_id} 단건 조회 신설
-location_label 은 backend 제공 ("{zone_name} / {section_name}")
+watch → warning          : 발송
+warning → critical       : 발송
+critical → out_of_stock  : 발송
+any → overstock          : 발송
+normal, watch            : 발송 없음
+회복                     : 발송 없음
 ```
 
-### Alerts 필드 정책 (ADR-019)
+### 알림 중복 방지
 ```
-status 4단계: pending / in_process / completed / cancelled
-  (구 unread/read/dismissed 마이그레이션)
-severity / title insert 시점 저장 (alert_type 별 매핑)
-target denormalize: display_name / zone_name / section_name / slot_id
-응답 카운트: pending_count, in_process_count, critical_count
+Redis 이전 상태 저장
+상태 변화 시에만 알림 발송
+Socket.io emit은 Change Stream 단일 경로
 ```
 
-### AI 서버 ↔ Device Control API 연동 (ADR-027)
+### 언어 정책
 ```
-엔드포인트
-  POST /event/access  : AI 서버 → 이벤트 전달
-  POST /set-position  : AI 서버 → section 이동 요청
-
-공간·장비 매핑
-  선반 1대 ↔ 플로터 1대 (물리적 1:1)
-  선반 1대 → Section 여러 개 (ADR-015 N:M 유지)
-  plotter_id = 선반 식별자
-  roi_id = AI 서버 내부 전용 (외부 전달 안 함)
-  camera_roi_mappings 테이블: roi_id 컬럼 제거, plotter_id 기반 매핑으로 전환
-
-event_type
-  PLOTTER_ENTER : 선반 접근 확정 → relay + 딜레이 후 스캔 트리거
-  ZONE_EXIT     : Zone 이탈 확정 → relay
-  ZONE_ENTER    : Zone 진입 → 로그만
-
-/event/access 요청 필드
-  event_type  : PLOTTER_ENTER | ZONE_EXIT | ZONE_ENTER
-  camera_id   : 고정 카메라 식별자
-  plotter_id  : 선반/플로터 식별자 (ZONE_EXIT/ENTER 시 null 가능)
-  timestamp   : UTC ISO 8601
-
-current_person_count 판단 주체
-  AI 서버가 계산 후 /set-position 호출 시 전달
-  Device Control API는 전달값 기준으로 이동 가능 여부만 판단 (자체 판단 없음)
-  current_person_count > 0  → 이동 보류
-  current_person_count == 0 → 이동 실행
-
-응답 구조
-  { "status": "success"|"fail", "message": "..." }
-  백엔드 {"success": bool} 구조와 별도 — AI ↔ Device Control 구간 전용
-
-timestamp 동기화
-  AI 서버 로컬 캐시 DB에서 timezone 조회 (클라우드 왕복 제거)
-  캐시 대상: timezone / delay_sec / camera_id→plotter_id 매핑
-  동기화 트리거 1: AI 서버 기동 시 POST /internal/ai/settings-sync 호출 (pull)
-  동기화 트리거 2: 클라우드 settings 변경 시 AI 서버로 webhook (push)
-
-딜레이 정책 (ADR-014 연계)
-  PLOTTER_ENTER 수신 후 조건 충족 시 스캔 트리거
-  조건: current_person_count == 0 AND 마지막 모션 후 delay_sec 경과
-  delay_sec: AI 서버 캐시에서 조회 (기본 5초, 관리자 변경 가능)
-  재진입 시: 진행 중 스캔 중단 → HOME 복귀 → 타이머 리셋
-
-ADR-026 변경 사항
-  /motion/event            → /event/access
-  camera_id + roi_id 매핑  → camera_id + plotter_id 매핑
-  roi_id 클라우드 전달     → AI 서버 내부 전용
-  ROI_ENTER                → PLOTTER_ENTER
-  set-position 호출 주체   기업 분석 서버 전용 → AI 서버도 호출 가능
-  timestamp 기준 미정      → UTC + AI 캐시 동기화
+Accept-Language 헤더로 분기
+  en → sku_name_en
+  ko (기본) → sku_name
+응답 필드: display_name
 ```
 
-### 분석 서버 연동 정책 (ADR-024)
-```
-AnalysisServerInterface: analyze_overview / analyze_retry 분리
-  (overview와 retry는 요청/응답 구조가 달라 단일 메서드로 표현 불가)
-기업 문서의 sku 필드 → 우리 시스템 sku_id로 통일 (매핑 후 채워넣는 구조)
-SKU 매핑 우선순위: barcode → skus.barcode 컬럼 조회, 실패 시 UNKNOWN
-  read_success(판독 성공) / sku_identified(SKU 매핑 성공) 분리 관리
-ScanRepository: Real 전환 전까지 in-memory (서버 재시작 시 초기화)
-  Real 전환 시 ScanRepositoryMongo로 interface 교체
-MAX_ITERATIONS=20: 무한루프 방지, 초과 시 강제 SECTION_FINISH + 에러 로그
-MAX_RETRY=3: retry 상한, 초과 시 UNKNOWN 확정
-AnalysisServerReal: 기업 측 API URL/인증 확정 후 구현 예정
-```
+---
 
 ## 거부된 요청
 ```

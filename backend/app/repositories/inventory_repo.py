@@ -30,7 +30,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         self,
         site_id: str,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         sku_id: str | None = None,
     ) -> list[dict[str, Any]]:
         filter_: dict[str, Any] = {"site_id": site_id}
@@ -44,7 +44,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         return await cursor.to_list(length=None)
 
     async def get_batch_document(
-        self, site_id: str, section_id: str, sku_id: str
+        self, site_id: str, section_id: int, sku_id: str
     ) -> dict[str, Any] | None:
         return await self.db.batches.find_one(
             {"site_id": site_id, "section_id": section_id, "sku_id": sku_id}
@@ -53,7 +53,7 @@ class InventoryRepository(InventoryRepositoryInterface):
     async def replace_batches(
         self,
         site_id: str,
-        section_id: str,
+        section_id: int,
         sku_id: str,
         batches: list[dict[str, Any]],
         total_qty: int,
@@ -76,7 +76,7 @@ class InventoryRepository(InventoryRepositoryInterface):
     async def push_batch(
         self,
         site_id: str,
-        section_id: str,
+        section_id: int,
         sku_id: str,
         batch: dict[str, Any],
         zone_id: str,
@@ -104,7 +104,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -128,7 +128,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -270,7 +270,7 @@ class InventoryRepository(InventoryRepositoryInterface):
     # ===== MySQL: capacity_settings =====
 
     async def find_capacity_settings(
-        self, site_id: str, sku_id: str | None = None, section_id: str | None = None
+        self, site_id: str, sku_id: str | None = None, section_id: int | None = None
     ) -> list[dict[str, Any]]:
         sql = "SELECT sku_id, section_id, standard_qty, updated_at FROM capacity_settings WHERE site_id = :site_id"
         params: dict[str, Any] = {"site_id": site_id}
@@ -369,7 +369,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         return [dict(r) for r in result.mappings().all()]
 
     async def count_open_alerts_for_section(
-        self, site_id: str, section_id: str
+        self, site_id: str, section_id: int
     ) -> int:
         return await self.db.alerts.count_documents({
             "site_id": site_id,
@@ -528,7 +528,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,

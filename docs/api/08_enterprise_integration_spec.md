@@ -513,12 +513,15 @@ FRONT/BACK은 카메라가 상품에 가까워지거나 멀어지는 방향을 �
 
 ## 7-2. `POST /set-position`
 
+> ⚠️ 이 엔드포인트는 기업 analysis server 전용입니다.
+> AI 서버는 `/scan-queue`를 사용합니다. (ADR-031)
+
 HOME 또는 특정 section 시작 위치로 이동합니다.
 
 ```
 {
   "position_type":"SECTION",
-  "section_id":"A-1"
+  "section_id":1
 }
 ```
 
@@ -602,7 +605,7 @@ section 설정 UI와 section 좌표 저장 기능은 **SSAFY 측 구현 대상**
 
 ```
 {
-  "section_id":"A-1",
+  "section_id":1,
   "section_no":1,
   "section_name":"Shelf A / Section 1",
   "x_mm":120,
@@ -687,12 +690,12 @@ Base URL: http://paymentinapp.iptime.org:9000
 인증: 없음
 
 POST /analyze/overview (multipart/form-data)
-  필수: scan_id(int), section_id(str), image(binary)
+  필수: scan_id(int), section_id(int), image(binary)
   선택: frame_id, x_mm, y_mm, z_mm, camera_id, calibration_id
   제외: section_x/y_start/end_ratio (MVP 미사용)
 
 POST /analyze/retry (multipart/form-data)
-  필수: scan_id(int), section_id(str), image(binary)
+  필수: scan_id(int), section_id(int), image(binary)
   선택: target_item_id(int), retry_count(int),
         x_mm, y_mm, z_mm,
         overview_x_mm, overview_y_mm, overview_z_mm,
@@ -755,7 +758,7 @@ SSAFY 측은 분석 서버 응답을 받아 아래 작업을 수행합니다.
 {
   "scan_id":101,
   "mode":"overview",
-  "section_id":"A-1",
+  "section_id":1,
   "frame_id":0,
   "next_action":"SECTION_FINISH",
   "next_action_mm":0,
@@ -824,7 +827,7 @@ expiry_date는 OCR 또는 barcode 정보에서 확인 가능한 경우에만 반
 {
   "scan_id":101,
   "mode":"retry",
-  "section_id":"A-1",
+  "section_id":1,
   "frame_id":0,
   "target_item_id":2,
   "next_action":"MOVE_BACK",
@@ -881,7 +884,7 @@ retry 응답 수신
 | `MOVE_RIGHT` | 오른쪽 이동 필요 | `/move`에서 RIGHT 방향 이동 |
 | `MOVE_UP` | 위쪽 이동 필요 | `/move`에서 UP 방향 이동 |
 | `MOVE_DOWN` | 아래쪽 이동 필요 | `/move`에서 DOWN 방향 이동 |
-| `NEXT_AREA` | 다음 촬영 구역으로 이동 필요 | 응답값 기준 이동 후 재촬영 |
+| `NEXT_AREA` | 다음 촬영 구역으로 이동 필요 | 응답값 기준 이동 후 재촬영 (DCA 미구현 — 기업 측 실사용 여부 확인 필요) |
 | `SECTION_FINISH` | 현재 section scan 완료 | scan 결과 집계 및 DB 반영 |
 
 참고:

@@ -23,7 +23,7 @@ AI 서버는 Device Control API 단일 창구로만 통신.
       → ZONE_EXIT/ROI_ENTER relay → 클라우드 POST /events/access
       → 스캔 트리거 → MotionService → MQTT → Jetson
       → 스캔 결과 → 클라우드 POST /internal/scan/result
-  기업 分析 서버 → POST /move, /set-position 등 → Device Control API
+  기업 분석 서버 → POST /move, /set-position 등 → Device Control API
 
 ### 역할 분리
   AI 서버:            감지/판단만. 클라우드 URL/인증 불필요

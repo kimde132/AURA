@@ -4,11 +4,23 @@
 
 ### Jenkinsfile Stage 구성
 ```
-Checkout       → GitLab에서 소스 체크아웃
-Deploy Backend → backend/** 변경 시 Docker 빌드+배포
-Deploy Frontend → frontend/** 변경 시 배포
-Reload Infra   → infra/**, docker-compose.yml 변경 시
-                  또는 수동 빌드(triggeredBy UserIdCause) 시
+Checkout              → GitLab에서 소스 체크아웃
+Deploy Backend        → backend/** 변경 시 Docker 빌드+배포
+Deploy Device Control → onpremise/embedded/device_control_api/** 변경 시
+                         docker compose up -d --build device_control
+Deploy Frontend       → frontend/** 변경 시 배포
+Reload Infra          → infra/**, docker-compose.yml 변경 시
+                         또는 수동 빌드(triggeredBy UserIdCause) 시
+```
+
+### docker compose 직접 실행
+```bash
+# EC2에서 직접 실행 시 실제 경로 사용
+sudo docker compose \
+  -f /var/lib/docker/volumes/app_jenkins_data/_data/workspace/S14P31S302/docker-compose.yml \
+  up -d {서비스명}
+
+# /home/ubuntu/docker-compose.yml은 구버전일 수 있으므로 주의
 ```
 
 ### 주의사항
@@ -21,6 +33,30 @@ Reload Infra   → infra/**, docker-compose.yml 변경 시
 .env 변경 시
 → docker restart 안 됨 (환경변수 미반영)
 → 컨테이너 재생성 필요
+```
+
+### Jenkins 복구 주의사항 (볼륨 삭제 후)
+```
+docker compose down -v 실행 시 jenkins 볼륨도 삭제됨
+→ 재설정 필요 항목:
+  1. Jenkins 플러그인 재설치 (GitLab, Docker, Mattermost 등)
+  2. GitLab credentials 재등록 (Username/Password)
+  3. Mattermost webhook URL 재등록
+  4. 파이프라인 재생성 또는 GitLab에서 재연결
+  5. jenkins 컨테이너 내부 docker compose 재설치
+  6. jenkins 그룹 GID=988로 docker.sock 권한 설정
+     (hostgroup: jenkins, GID와 docker.sock GID 일치 필요)
+```
+
+## MQTT 브로커 (Mosquitto)
+```
+포트: 1883 (TCP), 9001 (WebSocket)
+인증: username=s302, password=1
+설정: infra/mosquitto/mosquitto.conf
+
+Device Control API → Jetson
+  plotter/cmd (QoS 1, publish)
+  plotter/res (QoS 1, subscribe)
 ```
 
 ## Socket.io + Change Stream

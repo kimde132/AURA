@@ -1,4 +1,4 @@
-"""Mock 기업 分析 서버.
+"""Mock 기업 분석 서버.
 
 analyze_overview: 3회 순환 (MOVE_RIGHT → RETRY → SECTION_FINISH)
 analyze_retry:    항상 OCR 성공 응답 반환

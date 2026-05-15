@@ -14,16 +14,16 @@ class EventsRepository(EventsRepositoryInterface):
         self.session = session
 
     async def find_camera_roi_mapping(
-        self, camera_id: str, roi_id: str | None
+        self, camera_id: str, plotter_id: str | None
     ) -> dict | None:
-        if roi_id is not None:
+        if plotter_id is not None:
             sql = text(
                 "SELECT zone_id, section_id, site_id"
                 " FROM camera_roi_mappings"
-                " WHERE camera_id = :camera_id AND roi_id = :roi_id"
+                " WHERE camera_id = :camera_id AND plotter_id = :plotter_id"
                 " LIMIT 1"
             )
-            params = {"camera_id": camera_id, "roi_id": roi_id}
+            params = {"camera_id": camera_id, "plotter_id": plotter_id}
         else:
             sql = text(
                 "SELECT zone_id, section_id, site_id"
