@@ -1,0 +1,883 @@
+<!--
+  DCA (Device Control API) 수동 테스트 페이지
+  목적: SSS·Jetson과의 독립 통신 검증. 각 엔드포인트를 단위 실행하고 request/response 육안 확인.
+
+  EC2에서 실행
+  cd onpremise/embedded/device_control_api/test
+  python3 -m http.server 8888
+  접근: http://43.203.121.15:8888/dca_test.html
+
+  로컬에서 실행 (CORS 없는 경우)
+  DCA가 http://localhost:8001 에서 실행 중이어야 함
+  브라우저에서 file:// 로 열거나 python3 -m http.server 로 서빙
+
+  주의: 브라우저 CORS 정책으로 직접 fetch가 막힐 경우
+        DCA 서버에 CORS 미들웨어 추가 또는 --disable-web-security 옵션 사용
+-->
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DCA Test Tool</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #0d1117;
+      --surface:  #161b22;
+      --surface2: #21262d;
+      --border:   #30363d;
+      --text:     #e6edf3;
+      --muted:    #8b949e;
+      --blue:     #58a6ff;
+      --green:    #3fb950;
+      --red:      #f85149;
+      --orange:   #d29922;
+      --purple:   #bc8cff;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    /* ── Header ── */
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .header h1 { font-size: 15px; font-weight: 600; color: var(--blue); white-space: nowrap; }
+    .url-row { display: flex; align-items: center; gap: 8px; flex: 1; }
+    .url-row label { color: var(--muted); white-space: nowrap; }
+    .url-row input {
+      flex: 1; max-width: 320px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 12px;
+    }
+
+    /* ── Context bar ── */
+    .ctx-bar {
+      background: var(--surface2);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 20px;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .ctx-bar span { color: var(--text); }
+    .ctx-val { font-family: monospace; color: var(--orange); }
+
+    /* ── Layout ── */
+    .main { padding: 16px 20px; display: flex; flex-direction: column; gap: 16px; max-width: 1200px; }
+
+    /* ── Panel ── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+    }
+    .panel-header .title { font-weight: 600; font-size: 13px; }
+    .panel-header .desc { color: var(--muted); font-size: 12px; margin-left: auto; }
+
+    .badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-family: monospace;
+      letter-spacing: 0.5px;
+    }
+    .badge.post { background: #1f3a6b; color: #79b8ff; border: 1px solid #2d5a9e; }
+
+    .endpoint { font-family: monospace; font-size: 13px; color: var(--blue); }
+
+    .panel-body { padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+
+    /* ── Form fields ── */
+    .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 11px; color: var(--muted); }
+    .field input, .field select, .field textarea {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-family: monospace;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .field input:focus, .field select:focus { border-color: var(--blue); }
+    .field select option { background: var(--surface2); }
+    .field .opt-label { font-size: 10px; color: #555; margin-top: 1px; }
+
+    /* ── Action row ── */
+    .action-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .btn {
+      padding: 6px 14px;
+      border-radius: 4px;
+      border: none;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: opacity 0.15s;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: #1f6feb; color: #fff; }
+    .btn-secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+    .btn-ts { background: var(--surface2); color: var(--orange); border: 1px solid var(--border); font-size: 11px; }
+
+    .status-pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 600;
+      display: none;
+    }
+    .status-pill.ok  { background: #0d3320; color: var(--green); display: inline-block; }
+    .status-pill.err { background: #3d1a1a; color: var(--red);   display: inline-block; }
+    .status-pill.loading { background: #1f2d3d; color: var(--blue); display: inline-block; }
+
+    /* ── Request / Response ── */
+    .req-res { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 700px) { .req-res { grid-template-columns: 1fr; } }
+
+    .code-block { display: flex; flex-direction: column; gap: 4px; }
+    .code-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+    .code-pre {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 10px;
+      font-family: monospace;
+      font-size: 11px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      min-height: 60px;
+      max-height: 280px;
+      overflow-y: auto;
+      color: var(--muted);
+    }
+    .code-pre.ok  { color: var(--green); }
+    .code-pre.err { color: var(--red); }
+
+    /* ── Image preview ── */
+    .preview-wrap { display: flex; flex-direction: column; gap: 6px; }
+    .preview-wrap img {
+      max-width: 100%;
+      max-height: 260px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      display: none;
+      object-fit: contain;
+    }
+
+    /* ── Items table (analyze response) ── */
+    .items-table { width: 100%; border-collapse: collapse; font-size: 11px; font-family: monospace; }
+    .items-table th {
+      background: var(--surface2);
+      color: var(--muted);
+      text-align: left;
+      padding: 4px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .items-table td { padding: 3px 8px; border-bottom: 1px solid #21262d; }
+    .items-table tr:last-child td { border-bottom: none; }
+    .items-wrap { overflow-x: auto; max-height: 200px; overflow-y: auto; }
+    .items-wrap { display: none; }
+
+    .divider { border: none; border-top: 1px solid var(--border); }
+
+    .file-label {
+      display: inline-block;
+      padding: 5px 10px;
+      background: var(--surface2);
+      border: 1px dashed var(--border);
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--muted);
+      transition: border-color 0.15s;
+    }
+    .file-label:hover { border-color: var(--blue); color: var(--blue); }
+    input[type="file"] { display: none; }
+    .file-name { font-family: monospace; font-size: 11px; color: var(--text); }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      padding: 4px 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Header ── -->
+<div class="header">
+  <h1>DCA Test Tool</h1>
+  <div class="url-row">
+    <label>Base URL</label>
+    <input type="text" id="baseUrl" value="http://localhost:8001">
+  </div>
+</div>
+
+<!-- ── Context bar ── -->
+<div class="ctx-bar">
+  <span>마지막 컨텍스트</span>
+  <span>scan_id: <span class="ctx-val" id="ctxScanId">-</span></span>
+  <span>section_id: <span class="ctx-val" id="ctxSectionId">-</span></span>
+  <span style="color:#555; font-size:11px;">← analyze 응답에서 자동 추출. 하위 패널 "이전 값 적용"으로 채워넣기</span>
+</div>
+
+<div class="main">
+
+  <!-- ══════════════════════════════════════════════
+       Panel 1: POST /event/access
+  ══════════════════════════════════════════════ -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="badge post">POST</span>
+      <span class="endpoint">/event/access</span>
+      <span class="title">AI 서버 인원 감지 이벤트 수신</span>
+      <span class="desc">AI 서버 → DCA. 인원 캐시 갱신 + 클라우드 relay</span>
+    </div>
+    <div class="panel-body">
+      <div class="fields">
+        <div class="field">
+          <label>event_type</label>
+          <select id="access_event_type">
+            <option value="PLOTTER_ENTER">PLOTTER_ENTER</option>
+            <option value="PLOTTER_EXIT">PLOTTER_EXIT</option>
+            <option value="ZONE_EXIT">ZONE_EXIT</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>plotter_id</label>
+          <input type="text" id="access_plotter_id" value="plotter-001">
+        </div>
+        <div class="field">
+          <label>current_person_count</label>
+          <input type="number" id="access_person_count" value="1" min="0">
+        </div>
+        <div class="field">
+          <label>camera_id</label>
+          <input type="text" id="access_camera_id" value="camera-001">
+        </div>
+        <div class="field">
+          <label>timestamp</label>
+          <input type="text" id="access_timestamp" placeholder="2026-05-13T06:30:00Z">
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button class="btn btn-primary" onclick="sendAccess()">Send</button>
+        <button class="btn btn-ts" onclick="fillUtcNow('access_timestamp')">UTC 자동입력</button>
+        <span class="status-pill" id="access_status"></span>
+      </div>
+
+      <div class="req-res">
+        <div class="code-block">
+          <span class="code-label">Request</span>
+          <pre class="code-pre" id="access_req">-</pre>
+        </div>
+        <div class="code-block">
+          <span class="code-label">Response</span>
+          <pre class="code-pre" id="access_res">-</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       Panel 2: POST /scan-queue
+  ══════════════════════════════════════════════ -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="badge post">POST</span>
+      <span class="endpoint">/scan-queue</span>
+      <span class="title">AI 서버 스캔 section 큐 등록</span>
+      <span class="desc">AI 서버 전용 (ADR-031). section_id 목록 → DCA 큐</span>
+    </div>
+    <div class="panel-body">
+      <div class="fields">
+        <div class="field">
+          <label>plotter_id</label>
+          <input type="text" id="sq_plotter_id" value="plotter-001">
+        </div>
+        <div class="field">
+          <label>sections (쉼표 구분, int)</label>
+          <input type="text" id="sq_sections" value="1, 2, 3" placeholder="1, 2, 3">
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button class="btn btn-primary" onclick="sendScanQueue()">Send</button>
+        <span class="status-pill" id="sq_status"></span>
+      </div>
+
+      <div class="req-res">
+        <div class="code-block">
+          <span class="code-label">Request</span>
+          <pre class="code-pre" id="sq_req">-</pre>
+        </div>
+        <div class="code-block">
+          <span class="code-label">Response</span>
+          <pre class="code-pre" id="sq_res">-</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       Panel 3: POST /shot-image
+  ══════════════════════════════════════════════ -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="badge post">POST</span>
+      <span class="endpoint">/shot-image</span>
+      <span class="title">플로터 카메라 촬영</span>
+      <span class="desc">SSS 전용. 인원 캐시 확인 후 즉시 촬영 또는 큐 대기. 응답: image/jpeg</span>
+    </div>
+    <div class="panel-body">
+      <div style="font-size:11px; color:var(--muted); background:var(--surface2); padding:6px 10px; border-radius:4px; border-left:3px solid var(--orange);">
+        /shot-image는 요청 Body 없음. scan_id/section_id/frame_id는 컨텍스트 추적용 로컬 메모.
+      </div>
+
+      <div class="fields">
+        <div class="field">
+          <label>scan_id <span style="color:#555">(컨텍스트용)</span></label>
+          <input type="number" id="si_scan_id" placeholder="101">
+        </div>
+        <div class="field">
+          <label>section_id <span style="color:#555">(컨텍스트용)</span></label>
+          <input type="number" id="si_section_id" placeholder="1">
+        </div>
+        <div class="field">
+          <label>frame_id <span style="color:#555">(컨텍스트용)</span></label>
+          <input type="number" id="si_frame_id" value="0">
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button class="btn btn-primary" onclick="sendShotImage()">Send</button>
+        <button class="btn btn-secondary" onclick="applyCtx(['si_scan_id','si_section_id'])">이전 값 적용</button>
+        <span class="status-pill" id="si_status"></span>
+      </div>
+
+      <div class="req-res">
+        <div class="code-block">
+          <span class="code-label">Request</span>
+          <pre class="code-pre" id="si_req">-</pre>
+        </div>
+        <div class="code-block">
+          <span class="code-label">Response</span>
+          <pre class="code-pre" id="si_res">-</pre>
+          <div class="preview-wrap">
+            <span class="code-label">Image Preview</span>
+            <img id="si_preview" alt="JPEG preview">
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       Panel 4: POST /analyze/overview
+  ══════════════════════════════════════════════ -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="badge post">POST</span>
+      <span class="endpoint">/analyze/overview</span>
+      <span class="title">기업 분석 서버 overview 분석 요청</span>
+      <span class="desc">SSS 전용. multipart/form-data. DCA → SSS forward.</span>
+    </div>
+    <div class="panel-body">
+      <div class="section-title">필수 필드</div>
+      <div class="fields">
+        <div class="field">
+          <label>scan_id</label>
+          <input type="number" id="ao_scan_id" placeholder="101">
+        </div>
+        <div class="field">
+          <label>section_id</label>
+          <input type="number" id="ao_section_id" placeholder="1">
+        </div>
+        <div class="field">
+          <label>frame_id</label>
+          <input type="number" id="ao_frame_id" value="0">
+        </div>
+        <div class="field">
+          <label>image 파일</label>
+          <label class="file-label" for="ao_image">📂 파일 선택</label>
+          <input type="file" id="ao_image" accept="image/*" onchange="showFileName('ao_image','ao_filename')">
+          <span class="file-name" id="ao_filename">-</span>
+        </div>
+      </div>
+
+      <div class="section-title">선택 필드</div>
+      <div class="fields">
+        <div class="field">
+          <label>calibration_id</label>
+          <input type="text" id="ao_calibration_id" placeholder="CALIB_2026_05_04_A">
+          <span class="opt-label">optional</span>
+        </div>
+        <div class="field">
+          <label>x_mm</label>
+          <input type="number" id="ao_x_mm" placeholder="" step="0.1">
+          <span class="opt-label">optional</span>
+        </div>
+        <div class="field">
+          <label>y_mm</label>
+          <input type="number" id="ao_y_mm" placeholder="" step="0.1">
+          <span class="opt-label">optional</span>
+        </div>
+        <div class="field">
+          <label>z_mm</label>
+          <input type="number" id="ao_z_mm" placeholder="" step="0.1">
+          <span class="opt-label">optional</span>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button class="btn btn-primary" onclick="sendAnalyzeOverview()">Send</button>
+        <button class="btn btn-secondary" onclick="applyCtx(['ao_scan_id','ao_section_id'])">이전 값 적용</button>
+        <span class="status-pill" id="ao_status"></span>
+      </div>
+
+      <div class="req-res">
+        <div class="code-block">
+          <span class="code-label">Request (multipart fields)</span>
+          <pre class="code-pre" id="ao_req">-</pre>
+        </div>
+        <div class="code-block">
+          <span class="code-label">Response</span>
+          <pre class="code-pre" id="ao_res">-</pre>
+        </div>
+      </div>
+
+      <div class="items-wrap" id="ao_items_wrap">
+        <span class="code-label">Items</span>
+        <table class="items-table" id="ao_items_table">
+          <thead>
+            <tr>
+              <th>item_id</th><th>sku</th><th>barcode</th>
+              <th>expiry_date</th><th>read_success</th><th>read_method</th><th>quantity</th>
+            </tr>
+          </thead>
+          <tbody id="ao_items_body"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       Panel 5: POST /analyze/retry
+  ══════════════════════════════════════════════ -->
+  <div class="panel">
+    <div class="panel-header">
+      <span class="badge post">POST</span>
+      <span class="endpoint">/analyze/retry</span>
+      <span class="title">기업 분석 서버 retry 분석 요청</span>
+      <span class="desc">SSS 전용. multipart/form-data. 판독 실패 항목 재촬영 분석.</span>
+    </div>
+    <div class="panel-body">
+      <div class="section-title">필수 필드</div>
+      <div class="fields">
+        <div class="field">
+          <label>scan_id</label>
+          <input type="number" id="ar_scan_id" placeholder="101">
+        </div>
+        <div class="field">
+          <label>section_id</label>
+          <input type="number" id="ar_section_id" placeholder="1">
+        </div>
+        <div class="field">
+          <label>target_item_id</label>
+          <input type="number" id="ar_target_item_id" placeholder="2">
+        </div>
+        <div class="field">
+          <label>retry_count</label>
+          <input type="number" id="ar_retry_count" value="1" min="1">
+        </div>
+        <div class="field">
+          <label>image 파일</label>
+          <label class="file-label" for="ar_image">📂 파일 선택</label>
+          <input type="file" id="ar_image" accept="image/*" onchange="showFileName('ar_image','ar_filename')">
+          <span class="file-name" id="ar_filename">-</span>
+        </div>
+      </div>
+
+      <div class="section-title">선택 필드</div>
+      <div class="fields">
+        <div class="field">
+          <label>overview_x_mm</label>
+          <input type="number" id="ar_overview_x_mm" placeholder="" step="0.1">
+          <span class="opt-label">optional — overview 촬영 위치</span>
+        </div>
+        <div class="field">
+          <label>overview_y_mm</label>
+          <input type="number" id="ar_overview_y_mm" placeholder="" step="0.1">
+          <span class="opt-label">optional</span>
+        </div>
+        <div class="field">
+          <label>overview_z_mm</label>
+          <input type="number" id="ar_overview_z_mm" placeholder="" step="0.1">
+          <span class="opt-label">optional</span>
+        </div>
+        <div class="field">
+          <label>calibration_id</label>
+          <input type="text" id="ar_calibration_id" placeholder="CALIB_2026_05_04_A">
+          <span class="opt-label">optional</span>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button class="btn btn-primary" onclick="sendAnalyzeRetry()">Send</button>
+        <button class="btn btn-secondary" onclick="applyCtx(['ar_scan_id','ar_section_id'])">이전 값 적용</button>
+        <span class="status-pill" id="ar_status"></span>
+      </div>
+
+      <div class="req-res">
+        <div class="code-block">
+          <span class="code-label">Request (multipart fields)</span>
+          <pre class="code-pre" id="ar_req">-</pre>
+        </div>
+        <div class="code-block">
+          <span class="code-label">Response</span>
+          <pre class="code-pre" id="ar_res">-</pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- .main -->
+
+<script>
+  // ── 공통 유틸 ────────────────────────────────────────────────
+
+  function baseUrl() {
+    return document.getElementById('baseUrl').value.replace(/\/+$/, '');
+  }
+
+  // 전역 컨텍스트: analyze 응답에서 추출한 scan_id / section_id
+  const ctx = { scan_id: null, section_id: null };
+
+  function updateCtx(data) {
+    if (!data || typeof data !== 'object') return;
+    if (data.scan_id != null)    ctx.scan_id    = data.scan_id;
+    if (data.section_id != null) ctx.section_id = data.section_id;
+    document.getElementById('ctxScanId').textContent    = ctx.scan_id    ?? '-';
+    document.getElementById('ctxSectionId').textContent = ctx.section_id ?? '-';
+  }
+
+  // 필드 ID 배열을 받아 ctx 값으로 채움 (매핑: 필드 suffix → ctx 키)
+  function applyCtx(fieldIds) {
+    const map = {
+      si_scan_id:    'scan_id',
+      si_section_id: 'section_id',
+      ao_scan_id:    'scan_id',
+      ao_section_id: 'section_id',
+      ar_scan_id:    'scan_id',
+      ar_section_id: 'section_id',
+    };
+    fieldIds.forEach(id => {
+      const key = map[id];
+      const el  = document.getElementById(id);
+      if (el && key && ctx[key] != null) el.value = ctx[key];
+    });
+  }
+
+  function fillUtcNow(id) {
+    document.getElementById(id).value = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+  }
+
+  function showFileName(inputId, nameId) {
+    const f = document.getElementById(inputId).files[0];
+    document.getElementById(nameId).textContent = f ? f.name : '-';
+  }
+
+  function setStatus(panelId, state, label) {
+    const el = document.getElementById(`${panelId}_status`);
+    el.className = `status-pill ${state}`;
+    el.textContent = label;
+  }
+
+  function showReq(panelId, obj) {
+    document.getElementById(`${panelId}_req`).textContent = JSON.stringify(obj, null, 2);
+  }
+
+  function showRes(panelId, obj, ok) {
+    const el = document.getElementById(`${panelId}_res`);
+    el.textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+    el.className = `code-pre ${ok ? 'ok' : 'err'}`;
+  }
+
+  // ── Panel 1: POST /event/access ──────────────────────────────
+
+  async function sendAccess() {
+    const payload = {
+      event_type:           document.getElementById('access_event_type').value,
+      camera_id:            document.getElementById('access_camera_id').value,
+      plotter_id:           document.getElementById('access_plotter_id').value || null,
+      current_person_count: parseInt(document.getElementById('access_person_count').value) || 0,
+      timestamp:            document.getElementById('access_timestamp').value || new Date().toISOString(),
+    };
+    showReq('access', payload);
+    setStatus('access', 'loading', '요청 중…');
+    try {
+      const r = await fetch(`${baseUrl()}/event/access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await r.json();
+      showRes('access', data, r.ok);
+      setStatus('access', r.ok ? 'ok' : 'err', `HTTP ${r.status}`);
+    } catch (e) {
+      showRes('access', `Network Error: ${e.message}`, false);
+      setStatus('access', 'err', 'Error');
+    }
+  }
+
+  // ── Panel 2: POST /scan-queue ─────────────────────────────────
+
+  async function sendScanQueue() {
+    const raw = document.getElementById('sq_sections').value;
+    const sections = raw.split(',').map(s => parseInt(s.trim())).filter(n => !isNaN(n));
+    const payload = {
+      sections,
+      plotter_id: document.getElementById('sq_plotter_id').value,
+    };
+    showReq('sq', payload);
+    setStatus('sq', 'loading', '요청 중…');
+    try {
+      const r = await fetch(`${baseUrl()}/scan-queue`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await r.json();
+      showRes('sq', data, r.ok);
+      setStatus('sq', r.ok ? 'ok' : 'err', `HTTP ${r.status}`);
+    } catch (e) {
+      showRes('sq', `Network Error: ${e.message}`, false);
+      setStatus('sq', 'err', 'Error');
+    }
+  }
+
+  // ── Panel 3: POST /shot-image ─────────────────────────────────
+
+  async function sendShotImage() {
+    // /shot-image 는 body 없음 — scan_id 등은 로컬 컨텍스트 추적용
+    const localCtx = {
+      note:       'POST /shot-image — no request body (returns image/jpeg binary)',
+      scan_id:    document.getElementById('si_scan_id').value   || null,
+      section_id: document.getElementById('si_section_id').value || null,
+      frame_id:   document.getElementById('si_frame_id').value  || 0,
+    };
+    showReq('si', localCtx);
+    setStatus('si', 'loading', '요청 중…');
+
+    try {
+      const r = await fetch(`${baseUrl()}/shot-image`, { method: 'POST' });
+      if (!r.ok) {
+        const text = await r.text();
+        showRes('si', `HTTP ${r.status}: ${text}`, false);
+        setStatus('si', 'err', `HTTP ${r.status}`);
+        return;
+      }
+      const blob = await r.blob();
+      const url  = URL.createObjectURL(blob);
+
+      // 이미지 미리보기
+      const img = document.getElementById('si_preview');
+      img.src   = url;
+      img.style.display = 'block';
+
+      showRes('si', `JPEG received — ${(blob.size / 1024).toFixed(1)} KB`, true);
+      setStatus('si', 'ok', `HTTP ${r.status} · ${(blob.size/1024).toFixed(1)} KB`);
+
+      // 컨텍스트 갱신 (scan_id / section_id 입력값 기준)
+      const sid = parseInt(localCtx.scan_id);
+      const sec = parseInt(localCtx.section_id);
+      if (!isNaN(sid)) ctx.scan_id    = sid;
+      if (!isNaN(sec)) ctx.section_id = sec;
+      updateCtx({});  // re-render
+    } catch (e) {
+      showRes('si', `Network Error: ${e.message}`, false);
+      setStatus('si', 'err', 'Error');
+    }
+  }
+
+  // ── Panel 4: POST /analyze/overview ──────────────────────────
+
+  async function sendAnalyzeOverview() {
+    const fileEl = document.getElementById('ao_image');
+    if (!fileEl.files.length) { alert('이미지 파일을 선택해주세요.'); return; }
+
+    const scanId    = document.getElementById('ao_scan_id').value;
+    const sectionId = document.getElementById('ao_section_id').value;
+    const frameId   = document.getElementById('ao_frame_id').value || '0';
+    const calibId   = document.getElementById('ao_calibration_id').value;
+    const xMm       = document.getElementById('ao_x_mm').value;
+    const yMm       = document.getElementById('ao_y_mm').value;
+    const zMm       = document.getElementById('ao_z_mm').value;
+
+    const formData = new FormData();
+    formData.append('image',      fileEl.files[0]);
+    formData.append('scan_id',    scanId);
+    formData.append('section_id', sectionId);
+    formData.append('frame_id',   frameId);
+    if (calibId) formData.append('calibration_id', calibId);
+    if (xMm)     formData.append('x_mm', xMm);
+    if (yMm)     formData.append('y_mm', yMm);
+    if (zMm)     formData.append('z_mm', zMm);
+
+    const reqDisplay = {
+      scan_id:        parseInt(scanId),
+      section_id:     parseInt(sectionId),
+      frame_id:       parseInt(frameId),
+      calibration_id: calibId || null,
+      x_mm:           xMm ? parseFloat(xMm) : null,
+      y_mm:           yMm ? parseFloat(yMm) : null,
+      z_mm:           zMm ? parseFloat(zMm) : null,
+      image:          fileEl.files[0].name,
+    };
+    showReq('ao', reqDisplay);
+    setStatus('ao', 'loading', '요청 중…');
+
+    // items 초기화
+    document.getElementById('ao_items_wrap').style.display = 'none';
+
+    try {
+      const r    = await fetch(`${baseUrl()}/analyze/overview`, { method: 'POST', body: formData });
+      const data = await r.json();
+      updateCtx(data);
+      showRes('ao', data, r.ok);
+      setStatus('ao', r.ok ? 'ok' : 'err', `HTTP ${r.status}`);
+
+      // items 테이블 렌더링
+      if (r.ok && Array.isArray(data.items) && data.items.length > 0) {
+        renderItemsTable('ao', data.items);
+      }
+    } catch (e) {
+      showRes('ao', `Network Error: ${e.message}`, false);
+      setStatus('ao', 'err', 'Error');
+    }
+  }
+
+  // ── Panel 5: POST /analyze/retry ─────────────────────────────
+
+  async function sendAnalyzeRetry() {
+    const fileEl = document.getElementById('ar_image');
+    if (!fileEl.files.length) { alert('이미지 파일을 선택해주세요.'); return; }
+
+    const scanId      = document.getElementById('ar_scan_id').value;
+    const sectionId   = document.getElementById('ar_section_id').value;
+    const targetId    = document.getElementById('ar_target_item_id').value;
+    const retryCnt    = document.getElementById('ar_retry_count').value;
+    const calibId     = document.getElementById('ar_calibration_id').value;
+    const ovX         = document.getElementById('ar_overview_x_mm').value;
+    const ovY         = document.getElementById('ar_overview_y_mm').value;
+    const ovZ         = document.getElementById('ar_overview_z_mm').value;
+
+    const formData = new FormData();
+    formData.append('image',          fileEl.files[0]);
+    formData.append('scan_id',        scanId);
+    formData.append('section_id',     sectionId);
+    formData.append('target_item_id', targetId);
+    formData.append('retry_count',    retryCnt);
+    if (calibId) formData.append('calibration_id',  calibId);
+    if (ovX)     formData.append('overview_x_mm',   ovX);
+    if (ovY)     formData.append('overview_y_mm',   ovY);
+    if (ovZ)     formData.append('overview_z_mm',   ovZ);
+
+    const reqDisplay = {
+      scan_id:        parseInt(scanId),
+      section_id:     parseInt(sectionId),
+      target_item_id: parseInt(targetId),
+      retry_count:    parseInt(retryCnt),
+      calibration_id: calibId || null,
+      overview_x_mm:  ovX ? parseFloat(ovX) : null,
+      overview_y_mm:  ovY ? parseFloat(ovY) : null,
+      overview_z_mm:  ovZ ? parseFloat(ovZ) : null,
+      image:          fileEl.files[0].name,
+    };
+    showReq('ar', reqDisplay);
+    setStatus('ar', 'loading', '요청 중…');
+
+    try {
+      const r    = await fetch(`${baseUrl()}/analyze/retry`, { method: 'POST', body: formData });
+      const data = await r.json();
+      updateCtx(data);
+      showRes('ar', data, r.ok);
+      setStatus('ar', r.ok ? 'ok' : 'err', `HTTP ${r.status}`);
+    } catch (e) {
+      showRes('ar', `Network Error: ${e.message}`, false);
+      setStatus('ar', 'err', 'Error');
+    }
+  }
+
+  // ── Items 테이블 렌더링 ───────────────────────────────────────
+
+  function renderItemsTable(panelId, items) {
+    const tbody = document.getElementById(`${panelId}_items_body`);
+    tbody.innerHTML = items.map(it => `
+      <tr>
+        <td>${it.item_id ?? '-'}</td>
+        <td>${it.sku ?? '<span style="color:var(--muted)">null</span>'}</td>
+        <td>${it.barcode ?? '-'}</td>
+        <td>${it.expiry_date ?? '-'}</td>
+        <td style="color:${it.read_success ? 'var(--green)' : 'var(--red)'}">${it.read_success}</td>
+        <td>${it.read_method ?? '-'}</td>
+        <td>${it.quantity ?? '-'}</td>
+      </tr>
+    `).join('');
+    document.getElementById(`${panelId}_items_wrap`).style.display = 'block';
+  }
+
+  // ── 초기화 ───────────────────────────────────────────────────
+
+  // 페이지 로드 시 timestamp 자동 입력
+  document.addEventListener('DOMContentLoaded', () => {
+    fillUtcNow('access_timestamp');
+  });
+</script>
+</body>
+</html>
