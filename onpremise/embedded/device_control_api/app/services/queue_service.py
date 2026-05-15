@@ -79,6 +79,14 @@ class QueueService:
             "enqueue plotter=%s (person_count=%d) — HTTP 응답 대기",
             plotter_id, count,
         )
+
+        # TOCTOU 방어: get_person_count(①)와 queue.put(②) 사이에
+        # PLOTTER_EXIT + drain_queue가 실행되면 빈 큐를 보고 drain이 먼저 반환된다.
+        # put 직후 count를 재확인해서 이미 0이면 drain을 즉시 호출한다.
+        if await self.get_person_count(plotter_id) == 0:
+            log.info("put 후 count==0 확인 — drain 즉시 실행 plotter=%s", plotter_id)
+            await self.drain_queue(plotter_id)
+
         return await fut
 
     async def drain_queue(self, plotter_id: str) -> None:
@@ -94,6 +102,17 @@ class QueueService:
                 break
             if fut.done():
                 continue
+
+            # 아이템 실행 전 person_count 재확인: drain 중 PLOTTER_ENTER가 오면 즉시 중단
+            count = await self.get_person_count(plotter_id)
+            if count > 0:
+                await queue.put((action_fn, fut))  # 꺼낸 아이템 복원, 다음 EXIT 때 재개
+                log.info(
+                    "drain_queue 중단: person_count=%d plotter=%s — 다음 EXIT 때 재개",
+                    count, plotter_id,
+                )
+                break
+
             try:
                 result = await action_fn()
                 fut.set_result(result)
