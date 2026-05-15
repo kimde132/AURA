@@ -51,6 +51,7 @@ class JetsonClientReal(JetsonClientInterface):
         self._timeout = timeout
         self._pending: dict[str, asyncio.Future] = {}       # T_ID → MQTT 응답 Future
         self._image_pending: dict[str, asyncio.Future] = {}  # image_name → JPEG bytes Future
+        self._image_buffer: dict[str, bytes] = {}            # 早着 HTTP 이미지 (Future 등록 전 도착분)
         self._lock = threading.Lock()
         self._loop: asyncio.AbstractEventLoop | None = None
         mqtt.set_response_callback(self._on_response)
@@ -152,9 +153,16 @@ class JetsonClientReal(JetsonClientInterface):
         if not image_name:
             raise RuntimeError("snap MQTT 응답에 image_name 없음")
 
-        log.info("snap OK image=%s.%s — HTTP 업로드 대기", image_name, res.get("ext"))
+        log.info("snap OK image=%s.%s — 이미지 확인", image_name, res.get("ext"))
 
-        # 2) image_name 기준 Future 등록 → POST /internal/snap 이 resolve
+        # 2) ADR-022: Jetson은 HTTP를 MQTT보다 먼저 전송한다.
+        #    MQTT 응답 처리 전에 HTTP가 이미 도착해 _image_buffer에 적재됐을 수 있음.
+        if image_name in self._image_buffer:
+            jpeg = self._image_buffer.pop(image_name)
+            log.info("snap image_name=%s 버퍼에서 즉시 반환 (%d bytes)", image_name, len(jpeg))
+            return jpeg
+
+        # 3) HTTP가 아직 미도착인 경우 Future를 등록하고 대기
         fut: asyncio.Future[bytes] = self._loop.create_future()
         self._image_pending[image_name] = fut
         try:
