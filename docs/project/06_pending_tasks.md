@@ -107,21 +107,21 @@
    → 3계층 구조: interface → repo → service → api 순으로 확장
 ✅ POST /events/access 신설 + Device Control API relay 추가 (camera_id 기반 매핑)
    → DDL: camera_roi_mappings 테이블 추가 (17번, FK: site/zone/section)
-   → 02_data.sql: fixed-camera-01 / roi-01 → zone-A 기본 매핑 시드
-   → ZoneAccessEventRequest: event_type, camera_id, roi_id, timestamp
+   → 02_data.sql: camera-001 / plotter-001 → zone-A 기본 매핑 시드
+   → ZoneAccessEventRequest: event_type, camera_id, plotter_id, timestamp
      (zone_id 제거 — camera_roi_mappings에서 서버 측 조회)
-   → EventsRepository.find_camera_roi_mapping: camera_id+roi_id → zone_id/section_id/site_id
+   → EventsRepository.find_camera_roi_mapping: camera_id+plotter_id → zone_id/section_id/site_id
    → EventsService: 매핑 None → ValueError("camera_roi_mapping not found")
    → API 400 반환 시 {"success": false, "message": "camera_roi_mapping not found"}
-   → Socket.io emit "zone_access": zone_id/section_id/roi_id/timestamp
+   → Socket.io emit "zone_access": event_type/zone_id/section_id/plotter_id/timestamp
    → device_control_api config DEVICE_ID → CAMERA_ID
    → relay payload: camera_id 전송, zone_id 제거
-     exit → ZONE_EXIT, motion → ROI_ENTER (roi_id=section_id), enter → 생략
+     exit → ZONE_EXIT, motion → PLOTTER_ENTER (plotter_id 기준), enter → 생략
 ✅ 온프레미스 아키텍처 확정 및 통신 구조 설계 (ADR-026)
    → AI 서버 단일 창구 원칙: Device Control API만 통신
    → Device Control API 게이트웨이 역할 확정
      (ZONE_EXIT/ROI_ENTER relay → 클라우드 POST /events/access)
-   → camera_id + roi_id → zone_id 매핑 구조 확정 (ADR-026)
+   → camera_id + plotter_id → zone_id 매핑 구조 확정 (ADR-026)
    → camera_roi_mappings 테이블 신설 (01_ddl.sql)
    → POST /events/access 클라우드 백엔드 신설
    → /motion/event relay 로직 추가 (Device Control API)
@@ -255,7 +255,7 @@
 
 ✅ common_ground.md + 04_api_endpoints.md 최신화 (2026-05-14)
    → common_ground.md §4: section_code S-1, camera-001, plotter-001, section_name 행 추가
-     plotter_id/roi_id/section_id/section_code 주의사항 갱신 (ADR-032/034)
+     plotter_id/section_id/section_code 주의사항 갱신 (ADR-032/034)
    → common_ground.md §5: /set-position → /scan-queue
    → common_ground.md §6: AI 서버 /scan-queue, 기업 분석 서버 /analyze/overview 추가
    → common_ground.md §7: ai_api_spec /scan-queue 반영
@@ -365,7 +365,7 @@
 ✅ common_ground.md 플로터 용어 통일 (2026-05-14)
    → §1 한 줄 요약: "선반 접근" → "플로터 접근"
    → §3 장비 구조: 플로터 결합 Unit 정의로 교체
-   → §4 식별자 체계: section_id int + section_code 추가, plotter_id/roi_id 주의사항 갱신
+   → §4 식별자 체계: section_id int + section_code 추가, plotter_id 주의사항 갱신
    → §8 용어 통일: 선반(Shelf) 행 삭제, 플로터 행 통합 + UI 표시 전용 경고 추가
    → §5 통신 흐름: "선반 접근 확정" → "플로터 영역 진입 감지"
 

@@ -64,5 +64,5 @@ class SectionService:
     async def find_section_by_mapping(
         self, camera_id: str, plotter_id: str
     ) -> Optional[SectionResponse]:
-        """camera_roi_mappings lookup — motion_service의 roi_id → section_id(int) 매핑용."""
+        """camera_roi_mappings lookup — (camera_id, plotter_id) → section_id(int) 매핑용."""
         return await self._repo.find_section_by_mapping(camera_id, plotter_id)
