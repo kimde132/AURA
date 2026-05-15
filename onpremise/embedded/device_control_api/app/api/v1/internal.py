@@ -28,6 +28,14 @@ async def receive_snap_image(
     image_pending: dict | None = getattr(jetson, "_image_pending", None)
 
     if image_pending is None or image_name not in image_pending:
+        # ADR-022: HTTP는 MQTT보다 먼저 도착한다. shot_image()가 아직 Future를
+        # 등록하기 전일 수 있으므로 _image_buffer에 적재해 두고 성공 응답한다.
+        image_buffer: dict | None = getattr(jetson, "_image_buffer", None)
+        if image_buffer is not None:
+            jpeg = await file.read()
+            image_buffer[image_name] = jpeg
+            log.info("POST /internal/snap early arrival buffered image_name=%s size=%d", image_name, len(jpeg))
+            return {"status": "success", "message": "image buffered"}
         log.warning("POST /internal/snap unknown image_name=%s", image_name)
         return {"status": "fail", "message": "unknown image_name"}
 
