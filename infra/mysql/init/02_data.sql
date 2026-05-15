@@ -130,4 +130,4 @@ VALUES
 -- ============================================================
 INSERT INTO camera_roi_mappings (site_id, camera_id, plotter_id, zone_id, section_id, description)
 VALUES
-  ('site-001', 'fixed-camera-01', 'plotter-001', 'zone-A', NULL, 'plotter-001 감시 카메라 (개발용)');
+  ('site-001', 'camera-001', 'plotter-001', 'zone-A', NULL, 'plotter-001 감시 카메라 (개발용)');
