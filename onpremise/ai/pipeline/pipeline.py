@@ -1,9 +1,12 @@
+import os
 import time
 import json
 import uuid
 
 import cv2
 
+from api.event_client import post_event_access
+from api.settings_sync import now_utc_iso, resolve_plotter_id
 from config.settings import LOG_SECTION_SCORE, POSE_ACTIVE_FPS, YOLO_ACTIVE_FPS, YOLO_IDLE_FPS
 from config.thresholds import FRAME_SECTION_SCORE_THRESHOLD
 from detectors.person_detector import PersonDetector
@@ -56,7 +59,6 @@ from utils.logger import log
 from utils.video_recorder import VideoRecorder
 from utils.vlm_task import get_pending_vlm_task_count, run_vlm_analysis, vlm_queue
 from utils.vlm_result import normalize_section_list
-import os
 import threading
 
 
@@ -115,6 +117,7 @@ class AIPipeline:
         self.video_name = video_name or "camera"
         self.source_video_path = source_video_path or self.video_name
         self.event_index_counter = 0
+        self._session_plotter_id: str | None = None
 
     @staticmethod
     def _duration_to_fps(duration: float) -> float:
@@ -613,10 +616,36 @@ class AIPipeline:
                 # [VLM 통합] 세션 시작 시 녹화기 초기화
                 self.recorder = VideoRecorder("primary", self.recordings_dir, fps=self.recorder_fps)
 
+                # plotter_id 결정 + PLOTTER_ENTER 전송
+                camera_id = os.environ.get("CAMERA_ID", "camera-001")
+                cx = primary_detection.bbox.x + primary_detection.bbox.width / 2 if primary_detection else 0.0
+                cy = primary_detection.bbox.y + primary_detection.bbox.height / 2 if primary_detection else 0.0
+                plotter_id = resolve_plotter_id(cx, cy) or os.environ.get("DEFAULT_PLOTTER_ID", "plotter-001")
+                self._session_plotter_id = plotter_id
+                post_event_access(
+                    event_type="PLOTTER_ENTER",
+                    plotter_id=plotter_id,
+                    current_person_count=1,
+                    camera_id=camera_id,
+                    timestamp=now_utc_iso(),
+                )
+
             if event in {"ENTER", "APPROACH_CONFIRMED"}:
                 event_info = {"event_type": event}
 
         if event == "EXIT" and event_info is not None:
+            # PLOTTER_EXIT 전송
+            camera_id = os.environ.get("CAMERA_ID", "camera-001")
+            plotter_id = self._session_plotter_id or os.environ.get("DEFAULT_PLOTTER_ID", "plotter-001")
+            post_event_access(
+                event_type="PLOTTER_EXIT",
+                plotter_id=plotter_id,
+                current_person_count=0,
+                camera_id=camera_id,
+                timestamp=now_utc_iso(),
+            )
+            self._session_plotter_id = None
+
             log(
                 "이탈(EXIT): ROI 상태가 outside로 변경되었습니다. "
                 f"이유={self._exit_reason_label(event_info['exit_reason'])}"
