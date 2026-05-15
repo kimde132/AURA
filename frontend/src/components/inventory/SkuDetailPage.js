@@ -17,6 +17,8 @@
  */
 
 import { skuDetailStore } from '../../store/skuDetailStore.js';
+import { appStore } from '../../store/appStore.js';
+import { t, tf } from '../../core/i18n/index.js';
 import { createRefillRequest } from '../../api/inventoryApi.js';
 import { stockStatusBadgeClass } from '../../utils/statusDisplay.js';
 import {
@@ -26,32 +28,12 @@ import {
 } from './RefillRequestModal.js';
 
 const ROOT_ID = 'sku-detail-root';
-
-const STATUS_LABEL = {
-  out_of_stock: 'Out of stock',
-  critical:     'Critical',
-  warning:      'Warning',
-  watch:        'Watch',
-  normal:       'Normal',
-  overstock:    'Overstock',
-};
-
-const SEVERITY_LABEL = {
-  info:     'Info',
-  warning:  'Warning',
-  critical: 'Critical',
-};
-
-const ALERT_STATUS_LABEL = {
-  pending:    'Pending',
-  in_process: 'In process',
-  completed:  'Completed',
-  cancelled:  'Cancelled',
-};
+// 모든 라벨은 i18n 키 사용 (inventory.status.*, alert.severity.*, alert.status.*)
 
 export default function SkuDetailPage({ params } = {}) {
   const skuId = params?.id;
   let unsubStore   = null;
+  let unsubApp     = null;
   let clickHandler = null;
 
   function rerender() {
@@ -63,6 +45,7 @@ export default function SkuDetailPage({ params } = {}) {
 
     mount() {
       unsubStore = skuDetailStore.subscribe(rerender);
+      unsubApp   = appStore.subscribe(rerender);   // lang 변경 자동 리렌더
       rerender();
 
       mountRefillModal({
@@ -94,7 +77,8 @@ export default function SkuDetailPage({ params } = {}) {
 
     destroy() {
       unsubStore?.();
-      unsubStore = null;
+      unsubApp?.();
+      unsubStore = unsubApp = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler) root.removeEventListener('click', clickHandler);
       clickHandler = null;
@@ -123,7 +107,7 @@ function render(state) {
   root.innerHTML = `
     <a href="#/inventory/skus" class="sku-detail-back">
       <span class="material-symbols-outlined">arrow_back</span>
-      Back to SKU List
+      ${escapeHtml(t('skuDetail.backToList'))}
     </a>
 
     ${renderHero(detail)}
@@ -142,7 +126,7 @@ function renderLoading() {
   return `
     <div class="sku-detail-loading">
       <div class="spinner-border text-warning" role="status"></div>
-      <span class="ms-2 text-muted">Loading SKU detail…</span>
+      <span class="ms-2 text-muted">${escapeHtml(t('skuDetail.loading'))}</span>
     </div>
   `;
 }
@@ -151,11 +135,11 @@ function renderError(err) {
   return `
     <a href="#/inventory/skus" class="sku-detail-back">
       <span class="material-symbols-outlined">arrow_back</span>
-      Back to SKU List
+      ${escapeHtml(t('skuDetail.backToList'))}
     </a>
     <div class="alert alert-danger m-4" role="alert">
-      <strong>Failed to load SKU detail.</strong>
-      <div class="small mt-1">${escapeHtml(err?.message ?? 'Unknown error')}</div>
+      <strong>${escapeHtml(t('skuDetail.errorTitle'))}</strong>
+      <div class="small mt-1">${escapeHtml(err?.message ?? t('common.error'))}</div>
     </div>
   `;
 }
@@ -165,7 +149,7 @@ function renderHero(detail) {
   const isOverstock = detail.stockStatus === 'overstock';
   const capacityPct = Math.round((detail.capacityRate ?? 0) * 100);
   const badgeClass  = stockStatusBadgeClass(detail.stockStatus);
-  const statusLabel = STATUS_LABEL[detail.stockStatus] ?? detail.stockStatus;
+  const statusLabel = t('inventory.status.' + detail.stockStatus);
   const location    = detail.locationLabel
     || `${detail.zoneName ?? ''}${detail.sectionName ? ' / ' + detail.sectionName : ''}`;
 
@@ -183,7 +167,7 @@ function renderHero(detail) {
       </div>
 
       <div class="sku-detail-hero-status">
-        <span class="badge ${badgeClass} sku-detail-status-badge">${statusLabel}</span>
+        <span class="badge ${badgeClass} sku-detail-status-badge">${escapeHtml(statusLabel)}</span>
         <div class="sku-detail-capacity">
           <span class="sku-detail-capacity-pct">${capacityPct}%</span>
           <span class="sku-detail-capacity-qty text-muted">
@@ -191,7 +175,7 @@ function renderHero(detail) {
           </span>
         </div>
         <button type="button" class="btn btn-warning sku-detail-refill" data-action="refill" ${isOverstock ? 'disabled' : ''}>
-          Request Refill
+          ${escapeHtml(t('skuDetail.refill'))}
         </button>
       </div>
     </header>
@@ -202,13 +186,13 @@ function renderHero(detail) {
 function renderInfo(detail) {
   return `
     <section class="sku-detail-card">
-      <h2 class="sku-detail-card-title">SKU Information</h2>
+      <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.info.title'))}</h2>
       <dl class="sku-detail-info">
-        <dt>Category</dt>      <dd>${escapeHtml(detail.category ?? '—')}</dd>
-        <dt>Supplier</dt>      <dd>${escapeHtml(detail.supplier ?? '—')}</dd>
-        <dt>UoM</dt>           <dd>${escapeHtml(detail.uom ?? '—')}</dd>
-        <dt>Safety stock</dt>  <dd>${(detail.safetyStock ?? 0).toLocaleString()}</dd>
-        <dt>Last updated</dt>  <dd>${formatDateTime(detail.lastUpdatedAt)}</dd>
+        <dt>${escapeHtml(t('skuDetail.info.category'))}</dt>      <dd>${escapeHtml(detail.category ?? '—')}</dd>
+        <dt>${escapeHtml(t('skuDetail.info.supplier'))}</dt>      <dd>${escapeHtml(detail.supplier ?? '—')}</dd>
+        <dt>${escapeHtml(t('skuDetail.info.uom'))}</dt>           <dd>${escapeHtml(detail.uom ?? '—')}</dd>
+        <dt>${escapeHtml(t('skuDetail.info.safetyStock'))}</dt>   <dd>${(detail.safetyStock ?? 0).toLocaleString()}</dd>
+        <dt>${escapeHtml(t('skuDetail.info.lastUpdated'))}</dt>   <dd>${formatDateTime(detail.lastUpdatedAt)}</dd>
       </dl>
     </section>
   `;
@@ -222,11 +206,11 @@ function renderAlerts(alerts) {
   return `
     <section class="sku-detail-card">
       <header class="sku-detail-card-header">
-        <h2 class="sku-detail-card-title">Related Alerts</h2>
-        ${total > 0 ? `<a href="#/alerts?sku_id=${encodeURIComponent(alerts?.items?.[0]?.target?.skuId ?? '')}" class="sku-detail-card-link small">View all (${total}) →</a>` : ''}
+        <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.alerts.title'))}</h2>
+        ${total > 0 ? `<a href="#/alerts?sku_id=${encodeURIComponent(alerts?.items?.[0]?.target?.skuId ?? '')}" class="sku-detail-card-link small">${escapeHtml(tf('skuDetail.alerts.viewAll', { total }))}</a>` : ''}
       </header>
       ${items.length === 0 ? `
-        <div class="sku-detail-empty text-muted small">No alerts for this SKU.</div>
+        <div class="sku-detail-empty text-muted small">${escapeHtml(t('skuDetail.alerts.empty'))}</div>
       ` : `
         <ul class="sku-detail-alerts">
           ${items.map(alertRow).join('')}
@@ -239,12 +223,14 @@ function renderAlerts(alerts) {
 function alertRow(a) {
   const sevCls    = `bg-severity-${a.severity}`;
   const statusCls = `bg-alert-status-${a.status}`;
+  const sevLabel    = t('alert.severity.' + a.severity);
+  const statusLabel = t('alert.status.' + a.status);
   return `
     <li class="sku-detail-alert">
       <div class="sku-detail-alert-head">
-        <span class="badge ${sevCls}">${SEVERITY_LABEL[a.severity] ?? a.severity}</span>
+        <span class="badge ${sevCls}">${escapeHtml(sevLabel)}</span>
         <span class="sku-detail-alert-title">${escapeHtml(a.title)}</span>
-        <span class="badge ${statusCls}">${ALERT_STATUS_LABEL[a.status] ?? a.status}</span>
+        <span class="badge ${statusCls}">${escapeHtml(statusLabel)}</span>
       </div>
       <div class="sku-detail-alert-msg text-muted small">${escapeHtml(a.message)}</div>
       <div class="sku-detail-alert-time text-muted small">${formatDateTime(a.createdAt)}</div>
@@ -256,10 +242,8 @@ function alertRow(a) {
 function renderTrendPlaceholder() {
   return `
     <section class="sku-detail-card sku-detail-placeholder">
-      <h2 class="sku-detail-card-title">Stock Trend</h2>
-      <p class="text-muted small mb-0">
-        7일 / 30일 토글 + Chart.js line chart — Phase 4 후반 (backend_inventory_request §3.5).
-      </p>
+      <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.trend.title'))}</h2>
+      <p class="text-muted small mb-0">${escapeHtml(t('skuDetail.trend.placeholder'))}</p>
     </section>
   `;
 }
@@ -267,10 +251,8 @@ function renderTrendPlaceholder() {
 function renderValidityPlaceholder() {
   return `
     <section class="sku-detail-card sku-detail-placeholder">
-      <h2 class="sku-detail-card-title">Validity Summary</h2>
-      <p class="text-muted small mb-0">
-        Top 3 Lot/Batch 임박 + Validity Tracking 페이지로 drill-down — Phase 4 후반.
-      </p>
+      <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.validity.title'))}</h2>
+      <p class="text-muted small mb-0">${escapeHtml(t('skuDetail.validity.placeholder'))}</p>
     </section>
   `;
 }
@@ -278,10 +260,8 @@ function renderValidityPlaceholder() {
 function renderEventsPlaceholder() {
   return `
     <section class="sku-detail-card sku-detail-placeholder">
-      <h2 class="sku-detail-card-title">Recent Stock Events</h2>
-      <p class="text-muted small mb-0">
-        최근 입출고 / 스캔 / 보정 이벤트 — Phase 4 후반.
-      </p>
+      <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.events.title'))}</h2>
+      <p class="text-muted small mb-0">${escapeHtml(t('skuDetail.events.placeholder'))}</p>
     </section>
   `;
 }

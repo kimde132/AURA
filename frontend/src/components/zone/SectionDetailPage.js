@@ -25,6 +25,8 @@
  */
 
 import { zoneStore } from '../../store/zoneStore.js';
+import { appStore } from '../../store/appStore.js';
+import { t, tf } from '../../core/i18n/index.js';
 
 const ROOT_ID = 'section-detail-root';
 
@@ -38,20 +40,13 @@ const STATUS_BADGE = {
   empty:        'bg-light text-muted',
 };
 
-const STATUS_LABEL = {
-  out_of_stock: 'Out of stock',
-  critical:     'Critical',
-  warning:      'Warning',
-  watch:        'Watch',
-  normal:       'Normal',
-  overstock:    'Overstock',
-  empty:        'Empty',
-};
+// status label은 i18n inventory.status.* 사용 (lang 변경 시 자동 번역).
 
 export default function SectionDetailPage({ params } = {}) {
   const zoneId    = params?.zone;
   const sectionId = params?.id;
   let unsubStore = null;
+  let unsubApp   = null;
 
   return {
     html: `<section id="${ROOT_ID}" class="section-detail-page"></section>`,
@@ -63,13 +58,15 @@ export default function SectionDetailPage({ params } = {}) {
         return;
       }
       unsubStore = zoneStore.subscribe(() => render(zoneId, sectionId));
+      unsubApp   = appStore.subscribe(() => render(zoneId, sectionId));   // lang 변경 자동 리렌더
       render(zoneId, sectionId);
       zoneStore.selectSection(zoneId, sectionId);
     },
 
     destroy() {
       unsubStore?.();
-      unsubStore = null;
+      unsubApp?.();
+      unsubStore = unsubApp = null;
       zoneStore.reset();
     },
   };
@@ -85,13 +82,13 @@ function render(zoneId, sectionId) {
   root.innerHTML = `
     <header class="section-detail-header">
       <nav class="section-detail-breadcrumb">
-        <a href="#/zone" class="text-muted">Zones</a>
+        <a href="#/zone" class="text-muted">${escapeHtml(t('zoneDetail.breadcrumbZones'))}</a>
         <span class="material-symbols-outlined">chevron_right</span>
         <a href="#/zone/detail?id=${encodeURIComponent(zoneId)}" class="text-muted">${escapeHtml(zoneId)}</a>
         <span class="material-symbols-outlined">chevron_right</span>
         <span class="fw-semibold">${escapeHtml(sectionId)}</span>
       </nav>
-      <h1 class="h3 fw-bold mb-0">Section Detail</h1>
+      <h1 class="h3 fw-bold mb-0">${escapeHtml(t('sectionDetail.title'))}</h1>
     </header>
 
     ${error
@@ -104,9 +101,16 @@ function render(zoneId, sectionId) {
 
 function renderBody(zoneId, detail) {
   const badge = STATUS_BADGE[detail.stockStatus] ?? 'bg-secondary';
-  const label = STATUS_LABEL[detail.stockStatus] ?? detail.stockStatus;
+  const label = t('inventory.status.' + detail.stockStatus);
   const capacityPct = Math.round((detail.capacityRate ?? 0) * 100);
   const alertHref = `#/alerts?sectionId=${encodeURIComponent(detail.sectionId)}&zoneId=${encodeURIComponent(zoneId)}`;
+  const skuCount = detail.skus?.length ?? 0;
+  const itemLabel = skuCount === 1
+    ? tf('sectionDetail.skus.itemOne',   { n: skuCount })
+    : tf('sectionDetail.skus.itemOther', { n: skuCount });
+  const openAlertText = detail.openAlertCount === 1
+    ? t('sectionDetail.openAlerts.pendingOne')
+    : t('sectionDetail.openAlerts.pendingOther');
 
   return `
     <article class="section-detail-meta">
@@ -115,11 +119,11 @@ function renderBody(zoneId, detail) {
           <div class="section-detail-eyebrow">${escapeHtml(detail.zoneName ?? zoneId)}</div>
           <h2 class="section-detail-name">${escapeHtml(detail.sectionName ?? detail.sectionId)}</h2>
         </div>
-        <span class="badge ${badge} section-detail-status-badge">${label}</span>
+        <span class="badge ${badge} section-detail-status-badge">${escapeHtml(label)}</span>
       </div>
 
       <div class="section-detail-capacity">
-        <div class="section-detail-capacity-label small text-muted">Storage Capacity</div>
+        <div class="section-detail-capacity-label small text-muted">${escapeHtml(t('sectionDetail.capacity'))}</div>
         <div class="section-detail-capacity-val">
           ${(detail.totalQty ?? 0).toLocaleString()} / ${(detail.standardQty ?? 0).toLocaleString()}
           <span class="text-muted small">(${capacityPct}%)</span>
@@ -132,34 +136,34 @@ function renderBody(zoneId, detail) {
 
     <article class="section-detail-card">
       <header class="section-detail-card-header">
-        <h2 class="h6 fw-bold mb-0">SKUs in this Section</h2>
-        <span class="text-muted small">${detail.skus?.length ?? 0} item${(detail.skus?.length ?? 0) === 1 ? '' : 's'}</span>
+        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('sectionDetail.skus.title'))}</h2>
+        <span class="text-muted small">${escapeHtml(itemLabel)}</span>
       </header>
       ${renderSkuList(detail.skus ?? [])}
     </article>
 
     <article class="section-detail-card">
       <header class="section-detail-card-header">
-        <h2 class="h6 fw-bold mb-0">Open Alerts</h2>
+        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('sectionDetail.openAlerts.title'))}</h2>
         ${detail.openAlertCount > 0
-          ? `<a href="${alertHref}" class="section-detail-card-link">View ${detail.openAlertCount} in Alert List →</a>`
+          ? `<a href="${alertHref}" class="section-detail-card-link">${escapeHtml(tf('sectionDetail.openAlerts.viewLink', { n: detail.openAlertCount }))}</a>`
           : ''}
       </header>
       ${detail.openAlertCount > 0
         ? `<div class="section-detail-alert-count">
             <span class="badge bg-danger section-detail-alert-badge">${detail.openAlertCount}</span>
-            <span class="text-muted small">pending or in-process alert${detail.openAlertCount === 1 ? '' : 's'} for this Section.</span>
+            <span class="text-muted small">${escapeHtml(openAlertText)}</span>
           </div>`
-        : `<div class="text-muted small">No open alerts for this Section.</div>`}
+        : `<div class="text-muted small">${escapeHtml(t('sectionDetail.openAlerts.none'))}</div>`}
     </article>
 
     <article class="section-detail-card">
       <header class="section-detail-card-header">
-        <h2 class="h6 fw-bold mb-0">Recent Section Events</h2>
-        <span class="text-muted small">Phase 6 socket fan-out 시점 연결 예정</span>
+        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('sectionDetail.events.title'))}</h2>
+        <span class="text-muted small">${escapeHtml(t('sectionDetail.events.subtitle'))}</span>
       </header>
       <div class="text-muted small">
-        Section 단위 events feed (<code>/inventory/events?section_id=...</code>)는 Phase 6 실시간 push와 함께 본 카드로 fan-out 됩니다.
+        ${escapeHtml(t('sectionDetail.events.body'))}
       </div>
     </article>
   `;
@@ -167,18 +171,18 @@ function renderBody(zoneId, detail) {
 
 function renderSkuList(skus) {
   if (skus.length === 0) {
-    return `<div class="text-muted small">No SKU in this Section.</div>`;
+    return `<div class="text-muted small">${escapeHtml(t('sectionDetail.skus.empty'))}</div>`;
   }
   return `
     <table class="section-detail-sku-table">
       <thead>
         <tr>
-          <th>SKU</th>
-          <th class="text-end">Current Qty</th>
-          <th class="text-end">Standard Qty</th>
-          <th class="text-end">Capacity</th>
-          <th>Status</th>
-          <th>FEFO</th>
+          <th>${escapeHtml(t('sectionDetail.skus.col.sku'))}</th>
+          <th class="text-end">${escapeHtml(t('sectionDetail.skus.col.currentQty'))}</th>
+          <th class="text-end">${escapeHtml(t('sectionDetail.skus.col.standardQty'))}</th>
+          <th class="text-end">${escapeHtml(t('sectionDetail.skus.col.capacity'))}</th>
+          <th>${escapeHtml(t('sectionDetail.skus.col.status'))}</th>
+          <th>${escapeHtml(t('sectionDetail.skus.col.fefo'))}</th>
         </tr>
       </thead>
       <tbody>
@@ -190,7 +194,7 @@ function renderSkuList(skus) {
 
 function renderSkuRow(sku) {
   const badge = STATUS_BADGE[sku.stockStatus] ?? 'bg-secondary';
-  const label = STATUS_LABEL[sku.stockStatus] ?? sku.stockStatus;
+  const label = t('inventory.status.' + sku.stockStatus);
   const capacityPct = Math.round((sku.capacityRate ?? 0) * 100);
   const skuLink = `#/inventory/sku-detail?id=${encodeURIComponent(sku.skuId)}`;
   return `
@@ -202,7 +206,7 @@ function renderSkuRow(sku) {
       <td class="text-end">${(sku.currentQty ?? 0).toLocaleString()}</td>
       <td class="text-end">${(sku.standardQty ?? 0).toLocaleString()}</td>
       <td class="text-end">${capacityPct}%</td>
-      <td><span class="badge ${badge}">${label}</span></td>
+      <td><span class="badge ${badge}">${escapeHtml(label)}</span></td>
       <td class="small text-muted">${escapeHtml(sku.fefoStatus ?? '—')}</td>
     </tr>
   `;
@@ -212,7 +216,7 @@ function renderLoading() {
   return `
     <div class="section-detail-loading">
       <div class="spinner-border text-warning" role="status"></div>
-      <span class="ms-2 text-muted">Loading section…</span>
+      <span class="ms-2 text-muted">${escapeHtml(t('sectionDetail.loading'))}</span>
     </div>
   `;
 }
@@ -220,8 +224,8 @@ function renderLoading() {
 function renderError(err) {
   return `
     <div class="alert alert-danger m-4">
-      <strong>Failed to load section.</strong>
-      <div class="small mt-1">${escapeHtml(err?.message ?? 'Unknown error')}</div>
+      <strong>${escapeHtml(t('sectionDetail.errorTitle'))}</strong>
+      <div class="small mt-1">${escapeHtml(err?.message ?? t('common.error'))}</div>
     </div>
   `;
 }
@@ -229,8 +233,8 @@ function renderError(err) {
 function renderMissingParams() {
   return `
     <div class="alert alert-warning m-4">
-      <strong>Section not specified.</strong>
-      <div class="small mt-1">URL에 <code>?zone=...&id=...</code> 가 필요합니다. Zone Detail에서 진입하세요.</div>
+      <strong>${escapeHtml(t('sectionDetail.missingTitle'))}</strong>
+      <div class="small mt-1">${escapeHtml(t('sectionDetail.missingBody'))}</div>
     </div>
   `;
 }

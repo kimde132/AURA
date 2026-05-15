@@ -24,11 +24,14 @@
  */
 
 import { dashboardStore } from '../../store/dashboardStore.js';
+import { appStore } from '../../store/appStore.js';
+import { t, tf } from '../../core/i18n/index.js';
 
 const ROOT_ID = 'dashboard-root';
 
 export default function DashboardPage() {
   let unsubStore   = null;
+  let unsubApp     = null;
   let clickHandler = null;
   let inputHandler = null;
   let activeTopTab = 'inbound';   // 'inbound' | 'outbound'
@@ -44,6 +47,7 @@ export default function DashboardPage() {
 
     mount() {
       unsubStore = dashboardStore.subscribe(rerender);
+      unsubApp   = appStore.subscribe(rerender);   // lang 변경 시 자동 리렌더
       rerender();
 
       const root = document.getElementById(ROOT_ID);
@@ -90,7 +94,8 @@ export default function DashboardPage() {
 
     destroy() {
       unsubStore?.();
-      unsubStore = null;
+      unsubApp?.();
+      unsubStore = unsubApp = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler) root.removeEventListener('click',  clickHandler);
       if (root && inputHandler) root.removeEventListener('change', inputHandler);
@@ -177,13 +182,13 @@ function render(state, ctx) {
 
   root.innerHTML = `
     <header class="dashboard-header">
-      <h1 class="h3 fw-bold mb-0">Dashboard</h1>
+      <h1 class="h3 fw-bold mb-0">${escapeHtml(t('dashboard.title'))}</h1>
     </header>
 
     <div class="dashboard-controls">
       ${renderPeriodSelector(ctx.activePeriod, ctx.customRange)}
       <span class="dashboard-updated text-muted small">
-        Updated ${formatHM(state.receivedAt)}
+        ${escapeHtml(t('header.updated'))} ${formatHM(state.receivedAt)}
       </span>
     </div>
 
@@ -207,7 +212,7 @@ function renderLoading() {
   return `
     <div class="dashboard-loading">
       <div class="spinner-border text-warning" role="status"></div>
-      <span class="ms-2 text-muted">Loading dashboard…</span>
+      <span class="ms-2 text-muted">${escapeHtml(t('dashboard.loading'))}</span>
     </div>
   `;
 }
@@ -215,28 +220,23 @@ function renderLoading() {
 function renderError(err) {
   return `
     <div class="alert alert-danger m-4" role="alert">
-      <strong>Failed to load dashboard.</strong>
-      <div class="small mt-1">${escapeHtml(err?.message ?? 'Unknown error')}</div>
+      <strong>${escapeHtml(t('dashboard.errorTitle'))}</strong>
+      <div class="small mt-1">${escapeHtml(err?.message ?? t('dashboard.errorUnknown'))}</div>
     </div>
   `;
 }
 
 // ─── Period Selector ─────────────────────────────────────
-const PERIODS = [
-  { key: 'today',  label: 'Today'   },
-  { key: '1w',     label: '1 Week'  },
-  { key: '1m',     label: '1 Month' },
-  { key: 'custom', label: 'Custom'  },
-];
+const PERIOD_KEYS = ['today', '1w', '1m', 'custom'];
 
 function renderPeriodSelector(active, customRange) {
   return `
     <div class="period-area">
-      <div class="period-toggle" role="tablist" aria-label="Period">
-        ${PERIODS.map((p) => `
+      <div class="period-toggle" role="tablist" aria-label="${escapeHtml(t('dashboard.period.aria'))}">
+        ${PERIOD_KEYS.map((key) => `
           <button type="button" role="tab"
-                  data-action="period" data-period="${p.key}"
-                  class="${active === p.key ? 'is-active' : ''}">${p.label}</button>
+                  data-action="period" data-period="${key}"
+                  class="${active === key ? 'is-active' : ''}">${escapeHtml(t('dashboard.period.' + key))}</button>
         `).join('')}
       </div>
       ${active === 'custom' ? `
@@ -244,12 +244,12 @@ function renderPeriodSelector(active, customRange) {
           <input type="date" data-action="custom-date" data-side="start"
                  value="${customRange?.start ?? ''}"
                  max="${customRange?.end ?? ''}"
-                 aria-label="Start date" />
+                 aria-label="${escapeHtml(t('dashboard.period.startAria'))}" />
           <span class="period-custom-sep">~</span>
           <input type="date" data-action="custom-date" data-side="end"
                  value="${customRange?.end ?? ''}"
                  min="${customRange?.start ?? ''}"
-                 aria-label="End date" />
+                 aria-label="${escapeHtml(t('dashboard.period.endAria'))}" />
         </div>
       ` : ''}
     </div>
@@ -258,11 +258,11 @@ function renderPeriodSelector(active, customRange) {
 
 // ─── KPI ─────────────────────────────────────────────────
 function renderInboundKpi({ cases, units, changeRate }) {
-  return movementKpi({ label: 'Inbound', icon: 'download', cases, units, changeRate });
+  return movementKpi({ label: t('dashboard.kpi.inbound'), icon: 'download', cases, units, changeRate });
 }
 
 function renderOutboundKpi({ cases, units, changeRate }) {
-  return movementKpi({ label: 'Outbound', icon: 'upload', cases, units, changeRate });
+  return movementKpi({ label: t('dashboard.kpi.outbound'), icon: 'upload', cases, units, changeRate });
 }
 
 function movementKpi({ label, icon, cases, units, changeRate }) {
@@ -270,16 +270,16 @@ function movementKpi({ label, icon, cases, units, changeRate }) {
     <div class="kpi-card">
       <div class="kpi-label">
         <span class="material-symbols-outlined kpi-icon">${icon}</span>
-        <span>${label}</span>
+        <span>${escapeHtml(label)}</span>
       </div>
       <div class="kpi-big">
         <span class="kpi-big-number">${(cases ?? 0).toLocaleString()}</span>
-        <span class="kpi-big-unit">cases</span>
+        <span class="kpi-big-unit">${escapeHtml(t('dashboard.kpi.cases'))}</span>
         <span class="kpi-big-divider">/</span>
         <span class="kpi-big-number">${(units ?? 0).toLocaleString()}</span>
-        <span class="kpi-big-unit">units</span>
+        <span class="kpi-big-unit">${escapeHtml(t('dashboard.kpi.units'))}</span>
       </div>
-      ${renderTrend(changeRate ?? 0, 'vs previous period')}
+      ${renderTrend(changeRate ?? 0, t('dashboard.kpi.vsPrev'))}
     </div>
   `;
 }
@@ -292,14 +292,14 @@ function renderValidityKpi({ totalRiskCount, baseDays, deltaCount }) {
     <div class="kpi-card">
       <div class="kpi-label">
         <span class="material-symbols-outlined kpi-icon">schedule</span>
-        <span>Validity</span>
+        <span>${escapeHtml(t('dashboard.kpi.validity'))}</span>
       </div>
       <div class="kpi-big">
         <span class="kpi-big-number">${risk.toLocaleString()}</span>
-        <span class="kpi-big-unit">items</span>
+        <span class="kpi-big-unit">${escapeHtml(t('dashboard.kpi.items'))}</span>
       </div>
       <div class="kpi-trend kpi-trend-flat">
-        <span>Within ${days} days</span>
+        <span>${escapeHtml(tf('dashboard.kpi.withinDays', { days }))}</span>
         ${delta !== 0 ? `
           <span class="kpi-trend-sep">·</span>
           <span class="material-symbols-outlined ${delta > 0 ? 'kpi-trend-down' : 'kpi-trend-up'}">${delta > 0 ? 'arrow_upward' : 'arrow_downward'}</span>
@@ -316,14 +316,14 @@ function renderCapacityKpi({ scopeSummary }) {
     <div class="kpi-card kpi-card-with-bar">
       <div class="kpi-label">
         <span class="material-symbols-outlined kpi-icon">inventory_2</span>
-        <span>Capacity</span>
+        <span>${escapeHtml(t('dashboard.kpi.capacity'))}</span>
       </div>
       <div class="kpi-big">
         <span class="kpi-big-number">${pct}%</span>
-        <span class="kpi-big-unit">vs standard</span>
+        <span class="kpi-big-unit">${escapeHtml(t('dashboard.kpi.vsStandard'))}</span>
       </div>
       <div class="kpi-trend kpi-trend-flat">
-        <span>${scopeSummary.belowBaselineCount} SKUs below standard</span>
+        <span>${escapeHtml(tf('dashboard.kpi.belowStandard', { count: scopeSummary.belowBaselineCount }))}</span>
       </div>
       <div class="kpi-capacity-bar">
         <div class="kpi-capacity-bar-fill" style="width: ${Math.min(pct, 100)}%"></div>
@@ -340,7 +340,7 @@ function renderTrend(rate, suffix) {
   return `
     <div class="kpi-trend ${cls}">
       <span class="material-symbols-outlined">${icon}</span>
-      <span>${pct}% ${suffix}</span>
+      <span>${pct}% ${escapeHtml(suffix)}</span>
     </div>
   `;
 }
@@ -353,14 +353,14 @@ function renderTopItemsCard({ inbound, outbound }, activeTab) {
   return `
     <div class="dashboard-card dashboard-top-items">
       <div class="dashboard-card-header">
-        <h2 class="h6 fw-bold mb-0">SKU Movement Top 5</h2>
+        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('dashboard.topItems.title'))}</h2>
         <div class="top-items-toggle" role="tablist">
           <button type="button" role="tab"
                   data-action="top-tab" data-tab="inbound"
-                  class="${activeTab === 'inbound' ? 'is-active' : ''}">Inbound</button>
+                  class="${activeTab === 'inbound' ? 'is-active' : ''}">${escapeHtml(t('dashboard.topItems.inbound'))}</button>
           <button type="button" role="tab"
                   data-action="top-tab" data-tab="outbound"
-                  class="${activeTab === 'outbound' ? 'is-active' : ''}">Outbound</button>
+                  class="${activeTab === 'outbound' ? 'is-active' : ''}">${escapeHtml(t('dashboard.topItems.outbound'))}</button>
         </div>
       </div>
       <ol class="top-items-list">
@@ -377,7 +377,7 @@ function topRow({ skuId, displayName, quantity }, maxQty) {
       <a class="top-items-row" href="#/inventory/sku-detail?id=${encodeURIComponent(skuId)}">
         <div class="top-items-row-main">
           <span class="top-items-name">${escapeHtml(displayName)}</span>
-          <span class="top-items-qty">${quantity.toLocaleString()} units</span>
+          <span class="top-items-qty">${quantity.toLocaleString()} ${escapeHtml(t('dashboard.topItems.units'))}</span>
         </div>
         <div class="top-items-bar">
           <div class="top-items-bar-fill" style="width: ${fillPct}%"></div>
@@ -392,15 +392,15 @@ function renderValidityListCard({ items }) {
   return `
     <div class="dashboard-card dashboard-validity">
       <div class="dashboard-card-header">
-        <h2 class="h6 fw-bold mb-0">Validity Top List</h2>
-        <a href="#/validity" class="small">View more →</a>
+        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('dashboard.validity.title'))}</h2>
+        <a href="#/validity" class="small">${escapeHtml(t('dashboard.validity.viewMore'))}</a>
       </div>
       <table class="validity-table">
         <thead>
           <tr>
-            <th>SKU Name</th>
-            <th>Location</th>
-            <th class="text-end">D-day</th>
+            <th>${escapeHtml(t('dashboard.validity.col.sku'))}</th>
+            <th>${escapeHtml(t('dashboard.validity.col.location'))}</th>
+            <th class="text-end">${escapeHtml(t('dashboard.validity.col.dday'))}</th>
           </tr>
         </thead>
         <tbody>
@@ -427,8 +427,8 @@ function ddayPill(days, status) {
     status === 'critical' ? 'dday-critical' :
     status === 'warning'  ? 'dday-warning'  :
                             'dday-normal';
-  const label = days < 0 ? 'Expired' : `D-${days}`;
-  return `<span class="dday-pill ${cls}">${label}</span>`;
+  const label = days < 0 ? t('dashboard.validity.expired') : `D-${days}`;
+  return `<span class="dday-pill ${cls}">${escapeHtml(label)}</span>`;
 }
 
 // ─── Stock Watchlist (3-col table) ───────────────────────
@@ -436,25 +436,25 @@ function renderWatchlistCard({ alertSummary, scopeSummary, topAttentionList }) {
   return `
     <div class="dashboard-card dashboard-watchlist">
       <div class="dashboard-card-header">
-        <h2 class="h6 fw-bold mb-0">Stock Watchlist</h2>
-        <a href="#/alerts?alertType=stock_shortage" class="small">View All →</a>
+        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('dashboard.watchlist.title'))}</h2>
+        <a href="#/alerts?alertType=stock_shortage" class="small">${escapeHtml(t('dashboard.watchlist.viewAll'))}</a>
       </div>
       <div class="watchlist-summary">
         <span class="watchlist-summary-urgent">
           <span class="material-symbols-outlined">error</span>
-          ${alertSummary.urgentCount} urgent
+          ${escapeHtml(tf('dashboard.watchlist.urgent', { count: alertSummary.urgentCount }))}
         </span>
         <span class="watchlist-summary-below">
           <span class="material-symbols-outlined">remove_circle</span>
-          ${scopeSummary.belowBaselineCount} below standard
+          ${escapeHtml(tf('dashboard.watchlist.belowStandard', { count: scopeSummary.belowBaselineCount }))}
         </span>
       </div>
       <table class="watchlist-table">
         <thead>
           <tr>
-            <th>SKU</th>
-            <th class="text-end">Shortage</th>
-            <th class="text-end">Status</th>
+            <th>${escapeHtml(t('dashboard.watchlist.col.sku'))}</th>
+            <th class="text-end">${escapeHtml(t('dashboard.watchlist.col.shortage'))}</th>
+            <th class="text-end">${escapeHtml(t('dashboard.watchlist.col.status'))}</th>
           </tr>
         </thead>
         <tbody>
@@ -468,12 +468,13 @@ function renderWatchlistCard({ alertSummary, scopeSummary, topAttentionList }) {
 function watchlistRow(row) {
   const shortage = row.standardQty - row.currentQty;
   const statusKey = row.stockStatus.replace(/_/g, '-');
-  const statusText = row.stockStatus.replace(/_/g, ' ');
+  // status label은 i18n inventory.status.* 사용 (한국어 토글 시 자동 번역)
+  const statusText = t('inventory.status.' + row.stockStatus);
   return `
     <tr>
       <td class="fw-semibold">${escapeHtml(row.displayName)}</td>
-      <td class="text-end watchlist-shortage">${shortage.toLocaleString()} short</td>
-      <td class="text-end"><span class="badge bg-status-${statusKey}">${statusText}</span></td>
+      <td class="text-end watchlist-shortage">${shortage.toLocaleString()} ${escapeHtml(t('dashboard.watchlist.short'))}</td>
+      <td class="text-end"><span class="badge bg-status-${statusKey}">${escapeHtml(statusText)}</span></td>
     </tr>
   `;
 }

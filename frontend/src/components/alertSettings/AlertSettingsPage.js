@@ -29,7 +29,7 @@
 
 import { alertSettingsStore } from '../../store/alertSettingsStore.js';
 import { appStore } from '../../store/appStore.js';
-import { t, getLang } from '../../core/i18n/index.js';
+import { t, tf } from '../../core/i18n/index.js';
 
 const ROOT_ID = 'alert-settings-root';
 
@@ -56,14 +56,6 @@ const RULE_META = {
     min: 1, max: 50, step: 1,
   },
 };
-
-// {n} 치환 헬퍼 (mini-formatter)
-function tf(key, params) {
-  return Object.entries(params || {}).reduce(
-    (s, [k, v]) => s.replace(new RegExp(`\\{${k}\\}`, 'g'), v),
-    t(key),
-  );
-}
 
 export default function AlertSettingsPage() {
   let unsubStore    = null;

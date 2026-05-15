@@ -23,6 +23,7 @@
 
 import { Modal as BootstrapModal } from 'bootstrap';
 import { authStore } from '../../store/authStore.js';
+import { t } from '../../core/i18n/index.js';
 
 export const PASSWORD_RESET_MODAL_ID = 'password-reset-modal';
 
@@ -115,12 +116,12 @@ async function handleSubmit(e) {
 
   const email = _state.email.trim();
   if (!email) {
-    _state.error = 'Please enter your email address.';
+    _state.error = t('auth.reset.missingEmail');
     paintContent();
     return;
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    _state.error = 'Please enter a valid email address.';
+    _state.error = t('auth.reset.invalidEmail');
     paintContent();
     return;
   }
@@ -140,7 +141,7 @@ async function handleSubmit(e) {
     _state.submitting = false;
     // backend 400 / 404 등 status에 따른 분기 — 현재는 단일 fallback 문구.
     // Post-MVP: status 별 i18n 분기 (예: 404 → '계정을 찾을 수 없습니다.')
-    _state.error = err?.message ?? 'Failed to submit request. Please try again.';
+    _state.error = err?.message ?? t('auth.reset.submitError');
     paintContent();
   }
 }
@@ -176,23 +177,21 @@ function renderForm(state) {
   return `
     <form data-form="password-reset" novalidate>
       <div class="modal-header">
-        <h5 class="modal-title" id="${PASSWORD_RESET_MODAL_ID}-title">Request password reset</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"
+        <h5 class="modal-title" id="${PASSWORD_RESET_MODAL_ID}-title">${escapeHtml(t('auth.reset.title'))}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${escapeHtml(t('common.close'))}"
                 ${state.submitting ? 'disabled' : ''}></button>
       </div>
       <div class="modal-body">
-        <p class="text-muted small mb-3">
-          Enter your email address. An administrator will review the request and provide a temporary password.
-        </p>
+        <p class="text-muted small mb-3">${escapeHtml(t('auth.reset.description'))}</p>
         <div class="mb-2">
-          <label for="reset-email" class="form-label small">Email Address</label>
+          <label for="reset-email" class="form-label small">${escapeHtml(t('auth.reset.emailLabel'))}</label>
           <div class="password-reset-input-wrap">
             <span class="material-symbols-outlined">mail</span>
             <input type="email"
                    id="reset-email"
                    class="form-control"
                    data-field="reset-email"
-                   placeholder="admin@system.com"
+                   placeholder="${escapeHtml(t('auth.reset.emailPlaceholder'))}"
                    value="${escapeHtml(state.email)}"
                    ${state.submitting ? 'disabled' : ''}
                    required />
@@ -206,12 +205,12 @@ function renderForm(state) {
         <button type="submit" class="btn btn-warning w-100"
                 ${state.submitting ? 'disabled' : ''}>
           ${state.submitting
-            ? `<span class="spinner-border spinner-border-sm me-2" role="status"></span>Submitting…`
-            : `<span class="material-symbols-outlined me-1">send</span>Submit request`}
+            ? `<span class="spinner-border spinner-border-sm me-2" role="status"></span>${escapeHtml(t('auth.reset.submitting'))}`
+            : `<span class="material-symbols-outlined me-1">send</span>${escapeHtml(t('auth.reset.submit'))}`}
         </button>
         <button type="button" class="btn btn-link w-100" data-bs-dismiss="modal"
                 ${state.submitting ? 'disabled' : ''}>
-          Cancel
+          ${escapeHtml(t('auth.reset.cancel'))}
         </button>
       </div>
     </form>
@@ -221,21 +220,19 @@ function renderForm(state) {
 function renderSubmitted() {
   return `
     <div class="modal-header border-0 pb-0">
-      <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="Close"></button>
+      <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="${escapeHtml(t('common.close'))}"></button>
     </div>
     <div class="modal-body text-center pt-0">
       <div class="password-reset-success-icon">
         <span class="material-symbols-outlined">check_circle</span>
       </div>
-      <h5 class="mt-2 mb-2 fw-bold">Password reset request submitted.</h5>
-      <p class="text-muted small mb-0">
-        Please contact your administrator for the temporary password.
-      </p>
+      <h5 class="mt-2 mb-2 fw-bold">${escapeHtml(t('auth.reset.successTitle'))}</h5>
+      <p class="text-muted small mb-0">${escapeHtml(t('auth.reset.successDescription'))}</p>
     </div>
     <div class="modal-footer border-0">
       <button type="button" class="btn btn-warning w-100" data-action="back-to-login">
         <span class="material-symbols-outlined me-1">arrow_back</span>
-        Back to login
+        ${escapeHtml(t('auth.reset.backToLogin'))}
       </button>
     </div>
   `;

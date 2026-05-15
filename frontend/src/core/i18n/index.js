@@ -31,6 +31,19 @@ export function t(key) {
   return dict[key] ?? dictionaries[DEFAULT_LANG][key] ?? key;
 }
 
+/**
+ * 템플릿 치환 헬퍼.
+ *   tf('alertSettings.footer.thresholdOne', { n: 3 })
+ *   → 'threshold 3' (en) / '임계값 3건' (ko)
+ * 치환 대상이 없으면 t()와 동일하게 동작.
+ */
+export function tf(key, params) {
+  return Object.entries(params || {}).reduce(
+    (s, [k, v]) => s.replace(new RegExp(`\\{${k}\\}`, 'g'), v),
+    t(key),
+  );
+}
+
 export function getLang() {
   return currentLang;
 }

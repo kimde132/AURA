@@ -23,6 +23,7 @@
  */
 
 import { Modal as BootstrapModal } from 'bootstrap';
+import { t, tf } from '../../core/i18n/index.js';
 
 export const REFILL_MODAL_ID = 'refill-request-modal';
 
@@ -142,7 +143,7 @@ async function doSubmit() {
     _state = {
       ..._state,
       submitting: false,
-      error: err?.body?.message || err?.message || '제출에 실패했습니다.',
+      error: err?.body?.message || err?.message || t('refill.submitFailed'),
     };
   }
   paintContent();
@@ -165,11 +166,11 @@ function renderContent(state) {
   return `
     <div class="modal-header">
       <h5 class="modal-title" id="${REFILL_MODAL_ID}-title">
-        ${submitted ? 'Request submitted' : 'Request Refill'}
+        ${escapeHtml(submitted ? t('refill.titleSubmitted') : t('refill.title'))}
       </h5>
       <button type="button" class="btn-close"
               data-action="refill-close" data-bs-dismiss="modal"
-              aria-label="Close"
+              aria-label="${escapeHtml(t('common.close'))}"
               ${state.submitting ? 'disabled' : ''}></button>
     </div>
     <div class="modal-body">
@@ -185,23 +186,21 @@ function renderForm(state) {
   const { items, error } = state;
 
   if (!items.length) {
-    return `<div class="text-muted small">No SKU selected.</div>`;
+    return `<div class="text-muted small">${escapeHtml(t('refill.empty'))}</div>`;
   }
 
   return `
-    <p class="text-muted small mb-3">
-      Suggested quantities are <code>max(Standard Qty − Current Qty, 0)</code>. Adjust per row if needed.
-    </p>
+    <p class="text-muted small mb-3">${t('refill.suggestedNote')}</p>
 
     <div class="refill-modal-items">
       <table class="refill-modal-table">
         <thead>
           <tr>
-            <th>SKU</th>
-            <th>Location</th>
-            <th class="text-end">Current</th>
-            <th class="text-end">Standard</th>
-            <th class="text-end refill-qty-col">Request Qty</th>
+            <th>${escapeHtml(t('refill.col.sku'))}</th>
+            <th>${escapeHtml(t('refill.col.location'))}</th>
+            <th class="text-end">${escapeHtml(t('refill.col.current'))}</th>
+            <th class="text-end">${escapeHtml(t('refill.col.standard'))}</th>
+            <th class="text-end refill-qty-col">${escapeHtml(t('refill.col.requestQty'))}</th>
           </tr>
         </thead>
         <tbody>
@@ -211,12 +210,12 @@ function renderForm(state) {
     </div>
 
     <div class="mt-3">
-      <label for="refill-reason" class="form-label small fw-semibold">Reason / note</label>
+      <label for="refill-reason" class="form-label small fw-semibold">${escapeHtml(t('refill.reason'))}</label>
       <textarea id="refill-reason"
                 data-action="refill-reason"
                 class="form-control form-control-sm"
                 rows="2"
-                placeholder="예: 이번 주말 행사 대비 사전 보충"
+                placeholder="${escapeHtml(t('refill.reasonPlaceholder'))}"
                 ${state.submitting ? 'disabled' : ''}></textarea>
     </div>
 
@@ -244,7 +243,7 @@ function refillRow(item) {
                data-action="refill-qty"
                data-sku-id="${escapeHtml(item.skuId)}"
                value="${suggestedQty(item)}"
-               aria-label="Request quantity for ${escapeHtml(item.skuId)}" />
+               aria-label="${escapeHtml(tf('refill.reqQtyAria', { skuId: item.skuId }))}" />
       </td>
     </tr>
   `;
@@ -252,17 +251,17 @@ function refillRow(item) {
 
 function renderFormFooter(state) {
   return `
-    <span class="me-auto text-muted small">${state.items.length} SKU selected</span>
+    <span class="me-auto text-muted small">${escapeHtml(tf('refill.selectedCount', { n: state.items.length }))}</span>
     <button type="button" class="btn btn-outline-secondary"
             data-action="refill-close" data-bs-dismiss="modal"
-            ${state.submitting ? 'disabled' : ''}>Cancel</button>
+            ${state.submitting ? 'disabled' : ''}>${escapeHtml(t('refill.cancel'))}</button>
     <button type="button" class="btn btn-warning"
             data-action="refill-submit"
             ${state.submitting || state.items.length === 0 ? 'disabled' : ''}>
       ${state.submitting ? `
         <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
-        Submitting…
-      ` : 'Submit request'}
+        ${escapeHtml(t('refill.submitting'))}
+      ` : escapeHtml(t('refill.submit'))}
     </button>
   `;
 }
@@ -273,13 +272,13 @@ function renderSuccess(state) {
     <div class="refill-modal-success">
       <span class="material-symbols-outlined refill-modal-success-icon">check_circle</span>
       <div>
-        <h4 class="refill-modal-success-title">요청이 성공적으로 전달되었습니다.</h4>
-        <p class="text-muted small mb-1">운영 관리자 검토 큐에 등록되었습니다.</p>
+        <h4 class="refill-modal-success-title">${escapeHtml(t('refill.success.title'))}</h4>
+        <p class="text-muted small mb-1">${escapeHtml(t('refill.success.body'))}</p>
         ${r.refillRequestId ? `
           <dl class="refill-modal-success-meta">
-            <dt>Request ID</dt><dd><code>${escapeHtml(r.refillRequestId)}</code></dd>
-            <dt>Items</dt>     <dd>${r.itemsCount ?? state.items.length}</dd>
-            <dt>Submitted</dt> <dd>${formatDateTime(r.submittedAt)}</dd>
+            <dt>${escapeHtml(t('refill.success.requestId'))}</dt><dd><code>${escapeHtml(r.refillRequestId)}</code></dd>
+            <dt>${escapeHtml(t('refill.success.items'))}</dt>     <dd>${r.itemsCount ?? state.items.length}</dd>
+            <dt>${escapeHtml(t('refill.success.submitted'))}</dt> <dd>${formatDateTime(r.submittedAt)}</dd>
           </dl>
         ` : ''}
       </div>
@@ -290,7 +289,7 @@ function renderSuccess(state) {
 function renderSuccessFooter() {
   return `
     <button type="button" class="btn btn-warning"
-            data-action="refill-close-success">OK</button>
+            data-action="refill-close-success">${escapeHtml(t('refill.success.ok'))}</button>
   `;
 }
 

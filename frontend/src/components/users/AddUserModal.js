@@ -19,6 +19,7 @@
  */
 
 import { Modal as BootstrapModal } from 'bootstrap';
+import { t } from '../../core/i18n/index.js';
 
 export const ADD_USER_MODAL_ID = 'add-user-modal';
 
@@ -29,13 +30,7 @@ const AVAILABLE_ZONES = [
   { zoneId: 'zone-C', zoneName: 'Zone C' },
 ];
 
-const ROLE_OPTIONS = [
-  { value: '',              label: 'Select a role…', disabled: true },
-  { value: 'field_manager', label: 'Field Manager' },
-  { value: 'ops_manager',   label: 'Ops Manager' },
-  { value: 'super_admin',   label: 'Super Admin' },
-  { value: 'ai_monitor',    label: 'AI Monitor' },
-];
+const ROLE_VALUES = ['field_manager', 'ops_manager', 'super_admin', 'ai_monitor'];
 
 const ROLE_WITH_ZONE_SCOPE = ['field_manager', 'ops_manager'];
 
@@ -201,9 +196,7 @@ function handleChange(e) {
     // role별 안내 문구 — ops_manager만 (warehouse 체크박스 의미 설명용)
     const hintEl = _modalEl?.querySelector(`#${ADD_USER_MODAL_ID}-scope-hint`);
     if (hintEl) {
-      hintEl.textContent = isOps
-        ? 'Warehouse를 체크하면 해당 warehouse의 모든 zone이 일괄 부여됩니다.'
-        : '';
+      hintEl.textContent = isOps ? t('users.add.scope.opsHint') : '';
     }
   }
 }
@@ -220,7 +213,7 @@ async function doSubmit() {
   const role     = roleEl?.value ?? '';
 
   if (!username || !email || !role) {
-    _state = { ..._state, error: 'Username / Email / Role을 모두 입력해주세요.' };
+    _state = { ..._state, error: t('users.add.missingFields') };
     paintContent();
     return;
   }
@@ -253,7 +246,7 @@ async function doSubmit() {
     _state = {
       ..._state,
       submitting: false,
-      error:      err?.body?.message || err?.message || '생성에 실패했습니다.',
+      error:      err?.body?.message || err?.message || t('users.add.createFailed'),
     };
   }
   paintContent();
@@ -279,51 +272,52 @@ function renderForm(state) {
   return `
     <div class="modal-header">
       <div>
-        <h5 class="modal-title" id="${ADD_USER_MODAL_ID}-title">Add User</h5>
-        <p class="text-muted small mb-0 mt-1">Configure new system access and scope permissions.</p>
+        <h5 class="modal-title" id="${ADD_USER_MODAL_ID}-title">${escapeHtml(t('users.add.title'))}</h5>
+        <p class="text-muted small mb-0 mt-1">${escapeHtml(t('users.add.subtitle'))}</p>
       </div>
       <button type="button" class="btn-close"
               data-action="add-user-close" data-bs-dismiss="modal"
-              aria-label="Close"
+              aria-label="${escapeHtml(t('common.close'))}"
               ${state.submitting ? 'disabled' : ''}></button>
     </div>
 
     <div class="modal-body">
       <div class="row g-3 mb-3">
         <div class="col-md-6">
-          <label class="form-label small fw-semibold text-uppercase">Username</label>
+          <label class="form-label small fw-semibold text-uppercase">${escapeHtml(t('users.add.username'))}</label>
           <input type="text" data-field="username" class="form-control"
-                 placeholder="e.g. jsmith" autocapitalize="off" spellcheck="false"
+                 placeholder="${escapeHtml(t('users.add.usernamePlaceholder'))}" autocapitalize="off" spellcheck="false"
                  ${state.submitting ? 'disabled' : ''} />
         </div>
         <div class="col-md-6">
-          <label class="form-label small fw-semibold text-uppercase">Email Address</label>
+          <label class="form-label small fw-semibold text-uppercase">${escapeHtml(t('users.add.email'))}</label>
           <input type="email" data-field="email" class="form-control"
-                 placeholder="e.g. user@dhl.com" autocapitalize="off" spellcheck="false"
+                 placeholder="${escapeHtml(t('users.add.emailPlaceholder'))}" autocapitalize="off" spellcheck="false"
                  ${state.submitting ? 'disabled' : ''} />
         </div>
       </div>
 
       <div class="mb-3">
-        <label class="form-label small fw-semibold text-uppercase">User Role</label>
+        <label class="form-label small fw-semibold text-uppercase">${escapeHtml(t('users.add.role'))}</label>
         <select class="form-select" data-action="add-user-role"
                 ${state.submitting ? 'disabled' : ''}>
-          ${ROLE_OPTIONS.map((o) => `
-            <option value="${o.value}" ${o.disabled ? 'disabled' : ''} ${o.value === '' ? 'selected' : ''}>${o.label}</option>
+          <option value="" disabled selected>${escapeHtml(t('users.add.rolePlaceholder'))}</option>
+          ${ROLE_VALUES.map((value) => `
+            <option value="${value}">${escapeHtml(t('users.roleFilter.' + value))}</option>
           `).join('')}
         </select>
       </div>
 
       <div class="add-user-scope is-disabled" id="${ADD_USER_MODAL_ID}-scope">
-        <div class="form-label small fw-semibold text-uppercase">Scope Assignment</div>
+        <div class="form-label small fw-semibold text-uppercase">${escapeHtml(t('users.add.scope.title'))}</div>
         <p class="text-muted small mb-2" id="${ADD_USER_MODAL_ID}-scope-hint"></p>
         <div class="add-user-scope-grid">
           <div class="add-user-scope-col">
-            <div class="add-user-scope-col-label">Company</div>
+            <div class="add-user-scope-col-label">${escapeHtml(t('users.add.scope.company'))}</div>
             <div class="add-user-scope-col-value">DHL</div>
           </div>
           <div class="add-user-scope-col">
-            <div class="add-user-scope-col-label">Warehouse</div>
+            <div class="add-user-scope-col-label">${escapeHtml(t('users.add.scope.warehouse'))}</div>
             <label class="add-user-scope-warehouse-row" data-warehouse-checkbox style="display:none;">
               <input type="checkbox"
                      data-action="warehouse-toggle"
@@ -334,7 +328,7 @@ function renderForm(state) {
             <div class="add-user-scope-col-value" data-warehouse-label>Warehouse 1</div>
           </div>
           <div class="add-user-scope-col">
-            <div class="add-user-scope-col-label">Zone</div>
+            <div class="add-user-scope-col-label">${escapeHtml(t('users.add.scope.zone'))}</div>
             <div class="add-user-scope-zone-list">
               ${AVAILABLE_ZONES.map((z) => `
                 <label class="add-user-scope-zone-row">
@@ -357,14 +351,14 @@ function renderForm(state) {
     <div class="modal-footer">
       <button type="button" class="btn btn-outline-secondary"
               data-action="add-user-close" data-bs-dismiss="modal"
-              ${state.submitting ? 'disabled' : ''}>Cancel</button>
+              ${state.submitting ? 'disabled' : ''}>${escapeHtml(t('users.add.cancel'))}</button>
       <button type="button" class="btn btn-warning"
               data-action="add-user-submit"
               ${state.submitting ? 'disabled' : ''}>
         ${state.submitting ? `
           <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
-          Creating…
-        ` : 'Create Account'}
+          ${escapeHtml(t('users.add.creating'))}
+        ` : escapeHtml(t('users.add.submit'))}
       </button>
     </div>
   `;
@@ -376,48 +370,46 @@ function renderSubmitted(state) {
     <div class="modal-header border-0 pb-0">
       <button type="button" class="btn-close ms-auto"
               data-action="add-user-close" data-bs-dismiss="modal"
-              aria-label="Close"></button>
+              aria-label="${escapeHtml(t('common.close'))}"></button>
     </div>
 
     <div class="modal-body text-center pt-0">
       <div class="add-user-success-icon">
         <span class="material-symbols-outlined">check</span>
       </div>
-      <h4 class="add-user-success-title">Account created</h4>
-      <p class="text-muted small mb-3">System user has been successfully added to AURA.</p>
+      <h4 class="add-user-success-title">${escapeHtml(t('users.add.successTitle'))}</h4>
+      <p class="text-muted small mb-3">${escapeHtml(t('users.add.successMsg'))}</p>
 
       <div class="add-user-credentials text-start">
-        <div class="add-user-credentials-label">LOGIN CREDENTIALS</div>
+        <div class="add-user-credentials-label">${escapeHtml(t('users.add.credentialsLabel'))}</div>
         <dl class="add-user-credentials-row">
-          <dt>Username</dt>
+          <dt>${escapeHtml(t('users.add.username'))}</dt>
           <dd>${escapeHtml(r.username ?? '—')}</dd>
         </dl>
         <dl class="add-user-credentials-row">
-          <dt>Temp Password</dt>
+          <dt>${escapeHtml(t('users.add.tempPassword'))}</dt>
           <dd>
             <code class="add-user-temp-pwd">${escapeHtml(r.temporaryPassword ?? '—')}</code>
             <button type="button" class="btn btn-sm btn-link p-0 ms-1 align-baseline"
                     data-action="add-user-copy-pwd"
-                    aria-label="Copy temporary password">
+                    aria-label="${escapeHtml(t('users.add.copyPwdAria'))}">
               <span class="material-symbols-outlined" style="font-size:1rem;">content_copy</span>
             </button>
           </dd>
         </dl>
       </div>
 
-      <p class="text-muted small fst-italic mt-3 mb-0">
-        The user will be prompted to change this password on first login.
-      </p>
+      <p class="text-muted small fst-italic mt-3 mb-0">${escapeHtml(t('users.add.firstLoginNote'))}</p>
     </div>
 
     <div class="modal-footer flex-column gap-2">
       <button type="button" class="btn btn-warning w-100"
-              data-action="add-user-view-profile">View User Profile</button>
+              data-action="add-user-view-profile">${escapeHtml(t('users.add.viewProfile'))}</button>
       <div class="d-flex gap-2 w-100">
         <button type="button" class="btn btn-outline-secondary flex-fill"
-                data-action="add-user-create-another">Create Another</button>
+                data-action="add-user-create-another">${escapeHtml(t('users.add.createAnother'))}</button>
         <button type="button" class="btn btn-outline-secondary flex-fill"
-                data-action="add-user-close" data-bs-dismiss="modal">Close</button>
+                data-action="add-user-close" data-bs-dismiss="modal">${escapeHtml(t('users.add.close'))}</button>
       </div>
     </div>
   `;

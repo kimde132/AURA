@@ -26,6 +26,7 @@
 
 import { Modal as BootstrapModal } from 'bootstrap';
 import { alertsStore } from '../../store/alertsStore.js';
+import { t as i18nT, tf as i18nTf } from '../../core/i18n/index.js';
 import {
   ALERT_TYPE_CATEGORY,
   CATEGORY_META,
@@ -142,11 +143,11 @@ function renderContent(a, isTransitioning) {
   if (!a) {
     return `
       <div class="modal-header">
-        <h5 class="modal-title">Alert</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <h5 class="modal-title">${escapeHtml(i18nT('alertDetail.title'))}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${escapeHtml(i18nT('common.close'))}"></button>
       </div>
       <div class="modal-body text-muted">
-        Alert not found.
+        ${escapeHtml(i18nT('alertDetail.notFound'))}
       </div>
     `;
   }
@@ -155,9 +156,13 @@ function renderContent(a, isTransitioning) {
   const cat = CATEGORY_META[categoryId];
   const sev = SEVERITY_META[a.severity] ?? SEVERITY_META.info;
   const st  = STATUS_META[a.status]    ?? STATUS_META.pending;
-  const t   = a.target ?? {};
+  const targ = a.target ?? {};
   const transitions = STATUS_TRANSITIONS[a.status] ?? [];
 
+  // i18n 라벨 사용 (lang 변경 자동 번역)
+  const categoryLabel  = i18nT('alertList.category.' + categoryId);
+  const statusLabel    = i18nT('alert.status.' + a.status);
+  const severityLabel  = i18nT('alert.severity.' + a.severity);
   const alertTypeLabel = ALERT_TYPE_LABEL[a.alertType] ?? a.alertType;
   const alertTypeDesc  = ALERT_TYPE_DESCRIPTION[a.alertType] ?? '';
 
@@ -166,19 +171,19 @@ function renderContent(a, isTransitioning) {
       <div class="d-flex align-items-center gap-2">
         <span class="material-symbols-outlined alert-modal-icon" aria-hidden="true">${cat.icon}</span>
         <div>
-          <div class="alert-modal-eyebrow">${escapeHtml(cat.label)}</div>
+          <div class="alert-modal-eyebrow">${escapeHtml(categoryLabel)}</div>
           <h5 class="modal-title mb-0" id="${ALERT_DETAIL_MODAL_ID}-title">
             ${escapeHtml(a.title ?? '')}
           </h5>
         </div>
       </div>
-      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${escapeHtml(i18nT('common.close'))}"></button>
     </div>
 
     <div class="modal-body alert-modal-body">
       <div class="alert-modal-badges">
-        <span class="badge ${st.badge}">${st.label}</span>
-        <span class="badge ${sev.badge}">${sev.label}</span>
+        <span class="badge ${st.badge}">${escapeHtml(statusLabel)}</span>
+        <span class="badge ${sev.badge}">${escapeHtml(severityLabel)}</span>
       </div>
 
       <p class="alert-modal-message">${escapeHtml(a.message ?? '')}</p>
@@ -191,29 +196,29 @@ function renderContent(a, isTransitioning) {
       <hr>
 
       <dl class="alert-modal-grid">
-        ${renderField('Location', [t.zoneName, t.sectionName].filter(Boolean).join(' / '))}
-        ${renderField('Slot', t.slotId)}
-        ${t.displayName
-          ? renderField('SKU', `${escapeHtml(t.displayName)} <span class="text-muted small">(${escapeHtml(t.skuId ?? '')})</span>`, { html: true })
+        ${renderField(i18nT('alertDetail.field.location'), [targ.zoneName, targ.sectionName].filter(Boolean).join(' / '))}
+        ${renderField(i18nT('alertDetail.field.slot'), targ.slotId)}
+        ${targ.displayName
+          ? renderField(i18nT('alertDetail.field.sku'), `${escapeHtml(targ.displayName)} <span class="text-muted small">(${escapeHtml(targ.skuId ?? '')})</span>`, { html: true })
           : ''}
-        ${t.currentQty != null || t.standardQty != null
-          ? renderField('Stock', `${t.currentQty ?? '—'} / ${t.standardQty ?? '—'}${
-              t.capacityRate != null ? ` <span class="text-muted small">(${Math.round(t.capacityRate * 100)}%)</span>` : ''
+        ${targ.currentQty != null || targ.standardQty != null
+          ? renderField(i18nT('alertDetail.field.stock'), `${targ.currentQty ?? '—'} / ${targ.standardQty ?? '—'}${
+              targ.capacityRate != null ? ` <span class="text-muted small">(${Math.round(targ.capacityRate * 100)}%)</span>` : ''
             }`, { html: true })
           : ''}
-        ${renderField('Batch / Lot', t.batchId)}
-        ${t.daysRemaining != null ? renderField('Days remaining', `${t.daysRemaining}d`) : ''}
-        ${renderField('Expiry', t.expiryDate)}
-        ${renderField('FEFO violated', t.violatedBatchId)}
-        ${renderField('FEFO picked',   t.pickedBatchId)}
-        ${renderField('Created', `${formatDateTime(a.createdAt)} <span class="text-muted small">(${formatRelative(a.createdAt)})</span>`, { html: true })}
+        ${renderField(i18nT('alertDetail.field.batch'), targ.batchId)}
+        ${targ.daysRemaining != null ? renderField(i18nT('alertDetail.field.daysRemaining'), `${targ.daysRemaining}${i18nT('alertDetail.daysSuffix')}`) : ''}
+        ${renderField(i18nT('alertDetail.field.expiry'), targ.expiryDate)}
+        ${renderField(i18nT('alertDetail.field.fefoViolated'), targ.violatedBatchId)}
+        ${renderField(i18nT('alertDetail.field.fefoPicked'),   targ.pickedBatchId)}
+        ${renderField(i18nT('alertDetail.field.created'), `${formatDateTime(a.createdAt)} <span class="text-muted small">(${escapeHtml(formatRelative(a.createdAt))})</span>`, { html: true })}
       </dl>
 
-      ${t.skuId
+      ${targ.skuId
         ? `<div class="alert-modal-links mt-3">
-            <a href="#/inventory/sku-detail?id=${encodeURIComponent(t.skuId)}"
-               data-action="open-sku-detail" data-sku-id="${escapeHtml(t.skuId)}">
-              View SKU Detail →
+            <a href="#/inventory/sku-detail?id=${encodeURIComponent(targ.skuId)}"
+               data-action="open-sku-detail" data-sku-id="${escapeHtml(targ.skuId)}">
+              ${escapeHtml(i18nT('alertDetail.viewSku'))}
             </a>
           </div>`
         : ''}
@@ -221,12 +226,14 @@ function renderContent(a, isTransitioning) {
 
     <div class="modal-footer alert-modal-footer">
       ${transitions.length === 0
-        ? `<span class="text-muted small me-auto">No further status transition.</span>`
-        : `<span class="text-muted small me-auto">Change status:</span>`}
+        ? `<span class="text-muted small me-auto">${escapeHtml(i18nT('alertDetail.noTransitions'))}</span>`
+        : `<span class="text-muted small me-auto">${escapeHtml(i18nT('alertDetail.changeStatus'))}</span>`}
       <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal" ${isTransitioning ? 'disabled' : ''}>
-        Close
+        ${escapeHtml(i18nT('alertDetail.close'))}
       </button>
-      ${transitions.map((next) => `
+      ${transitions.map((next) => {
+        const nextLabel = i18nT('alert.status.' + next);
+        return `
         <button
           type="button"
           class="btn ${next === 'cancelled' ? 'btn-outline-danger' : next === 'completed' ? 'btn-success' : 'btn-warning'}"
@@ -235,9 +242,10 @@ function renderContent(a, isTransitioning) {
           data-status="${next}"
           ${isTransitioning ? 'disabled' : ''}
         >
-          ${isTransitioning ? 'Saving…' : `Mark as ${STATUS_META[next].label}`}
+          ${isTransitioning ? escapeHtml(i18nT('alertDetail.saving')) : escapeHtml(i18nTf('alertDetail.markAs', { status: nextLabel }))}
         </button>
-      `).join('')}
+      `;
+      }).join('')}
     </div>
   `;
 }
@@ -261,12 +269,12 @@ function formatRelative(iso) {
   if (!iso) return '—';
   const diff = Date.now() - new Date(iso).getTime();
   const min = Math.floor(diff / 60000);
-  if (min < 1)  return '방금 전';
-  if (min < 60) return `${min}분 전`;
+  if (min < 1)  return i18nT('alertList.relative.justNow');
+  if (min < 60) return i18nTf('alertList.relative.minutes', { n: min });
   const hr = Math.floor(min / 60);
-  if (hr < 24)  return `${hr}시간 전`;
+  if (hr < 24)  return i18nTf('alertList.relative.hours', { n: hr });
   const day = Math.floor(hr / 24);
-  return `${day}일 전`;
+  return i18nTf('alertList.relative.days', { n: day });
 }
 
 function pad2(n) { return n < 10 ? `0${n}` : `${n}`; }

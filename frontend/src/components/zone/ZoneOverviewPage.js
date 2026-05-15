@@ -21,6 +21,8 @@
 
 import { zoneStore } from '../../store/zoneStore.js';
 import { dashboardStore } from '../../store/dashboardStore.js';
+import { appStore } from '../../store/appStore.js';
+import { t } from '../../core/i18n/index.js';
 
 const ROOT_ID = 'zone-overview-root';
 
@@ -33,15 +35,6 @@ const STATUS_BADGE = {
   overstock:    'bg-secondary',
 };
 
-const STATUS_LABEL = {
-  out_of_stock: 'Out of stock',
-  critical:     'Critical',
-  warning:      'Warning',
-  watch:        'Watch',
-  normal:       'Normal',
-  overstock:    'Overstock',
-};
-
 const STATUS_TINT = {
   out_of_stock: 'zone-card-tint-danger',
   critical:     'zone-card-tint-danger',
@@ -51,9 +44,12 @@ const STATUS_TINT = {
   overstock:    'zone-card-tint-overstock',
 };
 
+// status label은 i18n inventory.status.* 사용 (lang 변경 시 자동 번역).
+
 export default function ZoneOverviewPage() {
-  let unsubZone     = null;
+  let unsubZone      = null;
   let unsubDashboard = null;
+  let unsubApp       = null;
 
   return {
     html: `<section id="${ROOT_ID}" class="zone-overview-page"></section>`,
@@ -61,6 +57,7 @@ export default function ZoneOverviewPage() {
     mount() {
       unsubZone = zoneStore.subscribe(rerender);
       unsubDashboard = dashboardStore.subscribe(rerender);
+      unsubApp = appStore.subscribe(rerender);   // lang 변경 자동 리렌더
       rerender();
 
       // 03-1 데이터: zone overview + dashboard capacity(top_attention_list)
@@ -73,7 +70,8 @@ export default function ZoneOverviewPage() {
     destroy() {
       unsubZone?.();
       unsubDashboard?.();
-      unsubZone = unsubDashboard = null;
+      unsubApp?.();
+      unsubZone = unsubDashboard = unsubApp = null;
       zoneStore.reset();
     },
   };
@@ -90,11 +88,11 @@ function rerender() {
   root.innerHTML = `
     <header class="zone-overview-header">
       <div>
-        <h1 class="h3 fw-bold mb-1">Zone Overview</h1>
-        <p class="text-muted small mb-0">All zones at a glance — drill into a zone for section-level detail.</p>
+        <h1 class="h3 fw-bold mb-1">${escapeHtml(t('zoneOverview.title'))}</h1>
+        <p class="text-muted small mb-0">${escapeHtml(t('zoneOverview.subtitle'))}</p>
       </div>
       <span class="zone-overview-updated text-muted small">
-        ${overview.receivedAt ? `Updated ${formatHM(overview.receivedAt)}` : ''}
+        ${overview.receivedAt ? `${escapeHtml(t('header.updated'))} ${formatHM(overview.receivedAt)}` : ''}
       </span>
     </header>
 
@@ -112,7 +110,7 @@ function renderLoading() {
   return `
     <div class="zone-overview-loading">
       <div class="spinner-border text-warning" role="status"></div>
-      <span class="ms-2 text-muted">Loading zones…</span>
+      <span class="ms-2 text-muted">${escapeHtml(t('zoneOverview.loading'))}</span>
     </div>
   `;
 }
@@ -120,8 +118,8 @@ function renderLoading() {
 function renderError(err) {
   return `
     <div class="alert alert-danger m-4" role="alert">
-      <strong>Failed to load zones.</strong>
-      <div class="small mt-1">${escapeHtml(err?.message ?? 'Unknown error')}</div>
+      <strong>${escapeHtml(t('zoneOverview.errorTitle'))}</strong>
+      <div class="small mt-1">${escapeHtml(err?.message ?? t('common.error'))}</div>
     </div>
   `;
 }
@@ -129,7 +127,7 @@ function renderError(err) {
 // ─── Zone 카드 그리드 ───────────────────────────────────
 function renderZoneGrid(zones) {
   if (zones.length === 0) {
-    return `<div class="zone-overview-empty text-muted text-center py-5">No zones assigned.</div>`;
+    return `<div class="zone-overview-empty text-muted text-center py-5">${escapeHtml(t('zoneOverview.empty'))}</div>`;
   }
   return `
     <div class="zone-overview-grid">
@@ -140,31 +138,31 @@ function renderZoneGrid(zones) {
 
 function renderZoneCard(z) {
   const badge = STATUS_BADGE[z.status] ?? 'bg-secondary';
-  const label = STATUS_LABEL[z.status] ?? z.status;
+  const label = t('inventory.status.' + z.status);
   const tint  = STATUS_TINT[z.status]  ?? '';
   const detailHref = `#/zone/detail?id=${encodeURIComponent(z.zoneId)}`;
   return `
     <a href="${detailHref}" class="zone-card ${tint}">
       <header class="zone-card-header">
         <h2 class="zone-card-title">${escapeHtml(z.zoneName ?? z.zoneId)}</h2>
-        <span class="badge ${badge}">${label}</span>
+        <span class="badge ${badge}">${escapeHtml(label)}</span>
       </header>
       <div class="zone-card-stats">
         <div class="zone-card-stat">
-          <div class="zone-card-stat-label">SECTIONS</div>
+          <div class="zone-card-stat-label">${escapeHtml(t('zoneOverview.card.sections'))}</div>
           <div class="zone-card-stat-value">${z.sectionCount ?? 0}</div>
         </div>
         <div class="zone-card-stat">
-          <div class="zone-card-stat-label">LOW STOCK SEC</div>
+          <div class="zone-card-stat-label">${escapeHtml(t('zoneOverview.card.lowStock'))}</div>
           <div class="zone-card-stat-value">${z.lowStockSectionCount ?? 0}</div>
         </div>
         <div class="zone-card-stat">
-          <div class="zone-card-stat-label">BELOW STD SKU</div>
+          <div class="zone-card-stat-label">${escapeHtml(t('zoneOverview.card.belowStandard'))}</div>
           <div class="zone-card-stat-value">${z.belowStandardSkuCount ?? 0}</div>
         </div>
       </div>
       <footer class="zone-card-footer text-muted small">
-        View Zone <span class="material-symbols-outlined">arrow_forward</span>
+        ${escapeHtml(t('zoneOverview.viewZone'))} <span class="material-symbols-outlined">arrow_forward</span>
       </footer>
     </a>
   `;
@@ -175,13 +173,13 @@ function renderAttentionList(items, isLoading, error) {
   return `
     <section class="zone-overview-attention">
       <header class="zone-overview-attention-header">
-        <h2 class="h6 fw-bold mb-0">Cross-Zone Attention List</h2>
-        <span class="text-muted small">Top items needing review across all zones</span>
+        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('zoneOverview.attention.title'))}</h2>
+        <span class="text-muted small">${escapeHtml(t('zoneOverview.attention.subtitle'))}</span>
       </header>
       ${error
-        ? `<div class="text-muted small">Unable to load attention list.</div>`
+        ? `<div class="text-muted small">${escapeHtml(t('zoneOverview.attention.loadError'))}</div>`
         : isLoading && items.length === 0
-          ? `<div class="text-muted small">Loading…</div>`
+          ? `<div class="text-muted small">${escapeHtml(t('zoneOverview.attention.loading'))}</div>`
           : renderAttentionTable(items)}
     </section>
   `;
@@ -189,18 +187,18 @@ function renderAttentionList(items, isLoading, error) {
 
 function renderAttentionTable(items) {
   if (!items || items.length === 0) {
-    return `<div class="text-muted small">No attention items.</div>`;
+    return `<div class="text-muted small">${escapeHtml(t('zoneOverview.attention.empty'))}</div>`;
   }
   const shown = items.slice(0, 5);
   return `
     <table class="zone-overview-attention-table">
       <thead>
         <tr>
-          <th>SKU</th>
-          <th class="text-end">Qty</th>
-          <th class="text-end">Capacity</th>
-          <th>Location</th>
-          <th>Status</th>
+          <th>${escapeHtml(t('zoneOverview.attention.col.sku'))}</th>
+          <th class="text-end">${escapeHtml(t('zoneOverview.attention.col.qty'))}</th>
+          <th class="text-end">${escapeHtml(t('zoneOverview.attention.col.capacity'))}</th>
+          <th>${escapeHtml(t('zoneOverview.attention.col.location'))}</th>
+          <th>${escapeHtml(t('zoneOverview.attention.col.status'))}</th>
         </tr>
       </thead>
       <tbody>
@@ -212,7 +210,7 @@ function renderAttentionTable(items) {
 
 function renderAttentionRow(row) {
   const badge = STATUS_BADGE[row.stockStatus] ?? 'bg-secondary';
-  const label = STATUS_LABEL[row.stockStatus] ?? row.stockStatus;
+  const label = t('inventory.status.' + row.stockStatus);
   const capacityPct = Math.round((row.capacityRate ?? 0) * 100);
   const skuLink = `#/inventory/sku-detail?id=${encodeURIComponent(row.skuId)}`;
   const sectionLink = row.sectionId ? `#/zone/section?zone=${encodeURIComponent(row.zoneId)}&id=${encodeURIComponent(row.sectionId)}` : null;
@@ -229,7 +227,7 @@ function renderAttentionRow(row) {
           ? `<a href="${sectionLink}" class="zone-overview-link">${escapeHtml(row.zoneName ?? row.zoneId)} / ${escapeHtml(row.sectionName ?? row.sectionId)}</a>`
           : `<span class="text-muted small">${escapeHtml(row.zoneName ?? '—')}</span>`}
       </td>
-      <td><span class="badge ${badge}">${label}</span></td>
+      <td><span class="badge ${badge}">${escapeHtml(label)}</span></td>
     </tr>
   `;
 }
