@@ -1,4 +1,4 @@
-"""POST /motion/event — AI 추론 서버에서 모션 감지 신호 수신."""
+"""POST /event/access — AI 서버(고정 카메라)로부터 인원 감지 이벤트 수신 (ADR-029)."""
 from __future__ import annotations
 
 import asyncio
@@ -15,28 +15,27 @@ from app.core.deps import get_motion_service
 
 log = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/motion", tags=["motion"])
+router = APIRouter(prefix="/event", tags=["event"])
 
-# event_type → 클라우드 /events/access event_type 매핑.
-# "enter"는 전송하지 않으므로 포함하지 않음.
+# PLOTTER_EXIT → 클라우드 ZONE_EXIT 로 relay. PLOTTER_ENTER 는 relay 생략.
 _RELAY_MAP: dict[str, str] = {
-    "exit":             "ZONE_EXIT",
-    "motion_detected":  "ROI_ENTER",
+    "PLOTTER_EXIT": "ZONE_EXIT",
+    "ZONE_EXIT":    "ZONE_EXIT",
 }
 
 
-class MotionEvent(BaseModel):
-    event_type: Literal["enter", "exit", "motion_detected"]
+class AccessEvent(BaseModel):
+    event_type: Literal["PLOTTER_ENTER", "PLOTTER_EXIT", "ZONE_EXIT"]
     camera_id: str
-    roi_id: str | None = None
+    plotter_id: str | None = None
+    current_person_count: int = 0
     timestamp: datetime
 
 
-async def _relay_to_backend(payload: MotionEvent) -> None:
+async def _relay_to_backend(payload: AccessEvent) -> None:
     """클라우드 POST /events/access relay. fire-and-forget — 실패해도 무시."""
     relay_type = _RELAY_MAP.get(payload.event_type)
     if relay_type is None:
-        log.debug("event_type=%s: relay 생략", payload.event_type)
         return
 
     body: dict = {
@@ -44,8 +43,8 @@ async def _relay_to_backend(payload: MotionEvent) -> None:
         "camera_id": payload.camera_id,
         "timestamp": payload.timestamp.isoformat(),
     }
-    if relay_type == "ROI_ENTER":
-        body["roi_id"] = payload.roi_id
+    if payload.plotter_id:
+        body["plotter_id"] = payload.plotter_id
 
     url = f"{settings.BACKEND_URL}/api/v1/events/access"
     try:
@@ -56,9 +55,10 @@ async def _relay_to_backend(payload: MotionEvent) -> None:
         log.warning("relay to %s failed (fire-and-forget, 무시)", url, exc_info=True)
 
 
-@router.post("/event", status_code=status.HTTP_202_ACCEPTED)
-async def post_motion_event(payload: MotionEvent, request: Request) -> dict[str, bool]:
-    # 클라우드 백엔드 relay (fire-and-forget — 실패해도 handle_event는 반드시 실행)
+@router.post("/access", status_code=status.HTTP_202_ACCEPTED)
+async def post_access_event(
+    payload: AccessEvent, request: Request
+) -> dict[str, bool]:
     asyncio.create_task(_relay_to_backend(payload))
 
     service = get_motion_service(request)

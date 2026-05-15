@@ -1,7 +1,9 @@
-"""Device Control API 진입점.
+"""Device Control API 진입점 (ADR-029).
 
-ADR-016 기준 5개 엔드포인트를 노출하며, /motion/event 수신 시
-ADR-014 딜레이 정책에 따라 내부 비즈니스 로직이 자동 진행된다.
+POST /event/access  — AI 서버 인원 감지 이벤트 수신 (PLOTTER_ENTER / PLOTTER_EXIT)
+POST /shot-image    — 기업 분석 서버 촬영 요청 (인원 캐시 기준 즉시 실행 또는 큐 대기)
+POST /move          — 기업 분석 서버 이동 요청 (동일 정책)
+POST /set-position  — 기준점 이동
 """
 from __future__ import annotations
 

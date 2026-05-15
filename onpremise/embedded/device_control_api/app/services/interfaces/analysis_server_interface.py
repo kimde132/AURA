@@ -1,4 +1,4 @@
-"""기업 分析 서버 호출 인터페이스 (이미지 → 감지 결과)."""
+"""기업 분석 서버 호출 인터페이스 (이미지 → 감지 결과)."""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -44,7 +44,7 @@ class AnalysisServerInterface(ABC):
         overview_y_mm: Optional[float] = None,
         overview_z_mm: Optional[float] = None,
     ) -> AnalysisResponse:
-        """특정 item_id 재촬영 분析.
+        """특정 item_id 재촬영 분석.
 
         overview_z_mm: p_z 신뢰도 낮으므로 항상 None 전달.
         """

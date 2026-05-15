@@ -27,12 +27,32 @@ class PlotterService:
         ok = await self.jetson.move_z(direction, distance_mm)
         return {"success": ok, "direction": direction, "distance_mm": distance_mm}
 
-    async def set_position(self, position: str) -> dict[str, Any]:
-        if position.upper() == "HOME":
+    async def set_position_by_type(
+        self,
+        position_type: str,
+        section_no: int | None = None,
+        section_id: int | None = None,
+        x_mm: float | None = None,
+        y_mm: float | None = None,
+        z_mm: float | None = None,
+    ) -> dict[str, Any]:
+        pt = position_type.upper()
+        if pt == "HOME":
             ok = await self.jetson.home()
-        else:
-            ok = await self.jetson.set_position(position)
-        return {"success": ok, "position": position}
+            return {"success": ok, "position_type": "HOME"}
+        if pt == "SECTION":
+            ok = await self.jetson.set_position(f"SECTION:{section_no}")
+            return {
+                "success": ok,
+                "position_type": "SECTION",
+                "section_id": section_id,
+                "section_no": section_no,
+                "x_mm": x_mm,
+                "y_mm": y_mm,
+                "z_mm": z_mm,
+            }
+        # CUSTOM — 추후 정의
+        return {"success": False, "position_type": pt, "message": "미구현"}
 
     async def get_position(self) -> dict[str, Any]:
         return await self.jetson.get_position()
