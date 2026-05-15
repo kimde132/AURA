@@ -55,6 +55,7 @@ DROP TABLE IF EXISTS sections;
 CREATE TABLE sections (
   section_id   INT          NOT NULL AUTO_INCREMENT,
   section_name VARCHAR(100) NOT NULL COMMENT '표시용 이름 (자유롭게 설정)',
+  section_code VARCHAR(20)  NOT NULL COMMENT 'AI 서버 영상 임베딩용 짧은 코드 (ADR-030)',
   section_no   INT          NOT NULL COMMENT '임베디드 goto_sec.num 매핑용',
   zone_id      VARCHAR(36)  NOT NULL,
   plotter_id   VARCHAR(50)  NULL,
@@ -62,9 +63,11 @@ CREATE TABLE sections (
   y_mm         DECIMAL(7,1) NULL COMMENT '장비 Y 좌표(mm, 소수점 1자리)',
   z_mm         DECIMAL(7,1) NULL COMMENT '장비 Z 좌표(mm, 소수점 1자리)',
   camera_id    VARCHAR(50)  NULL,
+  is_active    BOOLEAN      NOT NULL DEFAULT TRUE,
   created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at   DATETIME     NULL ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (section_id),
+  UNIQUE KEY uq_section_code (section_code),
   UNIQUE KEY uq_section_no_plotter (section_no, plotter_id),
   FOREIGN KEY (zone_id) REFERENCES zones(zone_id)
 );
@@ -315,23 +318,24 @@ CREATE TABLE IF NOT EXISTS refill_requests (
 );
 
 -- ============================================================
--- 17. camera_roi_mappings — 고정 카메라 ROI → Zone/Section 매핑
+-- 17. camera_roi_mappings — 고정 카메라-플로터 정형 매핑 (ADR-027/034)
+-- pixel 좌표는 MongoDB calibrations 컬렉션에서 관리 (ADR-034 B안)
 -- ============================================================
 CREATE TABLE IF NOT EXISTS camera_roi_mappings (
   id          BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
   site_id     VARCHAR(36)  NOT NULL,
   camera_id   VARCHAR(100) NOT NULL COMMENT '고정 카메라 식별자',
-  roi_id      VARCHAR(100) NOT NULL COMMENT 'ROI 식별자',
+  plotter_id  VARCHAR(36)  NOT NULL COMMENT '해당 카메라가 감시하는 플로터',
   zone_id     VARCHAR(36)  NOT NULL,
-  section_id  INT          NULL COMMENT 'ROI가 특정 section과 매핑된 경우',
-  roi_coords  JSON         NULL COMMENT 'ROI 좌표 (x1, y1, x2, y2)',
+  section_id  INT          NULL COMMENT '매핑된 Section (선택)',
   description VARCHAR(200) NULL,
   created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
                            ON UPDATE CURRENT_TIMESTAMP,
 
-  UNIQUE KEY uq_camera_roi (camera_id, roi_id),
+  UNIQUE KEY uq_camera_plotter (camera_id, plotter_id),
   FOREIGN KEY (site_id)    REFERENCES sites(site_id),
+  FOREIGN KEY (plotter_id) REFERENCES plotters(plotter_id),
   FOREIGN KEY (zone_id)    REFERENCES zones(zone_id),
   FOREIGN KEY (section_id) REFERENCES sections(section_id)
 );
