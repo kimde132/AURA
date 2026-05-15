@@ -1,5 +1,6 @@
 import csv
 import json
+import time
 from pathlib import Path
 from typing import Any, Optional
 
@@ -40,8 +41,21 @@ class PredictionLogger:
         "yolo_inference_executed",
         "pose_inference_executed",
         "pose_tracking_reused",
+        "draw_pose_available",
+        "draw_reused_pose",
+        "draw_landmark_count",
+        "draw_visible_landmark_count",
         "target_yolo_fps",
         "target_pose_fps",
+        "actual_display_fps",
+        "actual_processing_fps",
+        "yolo_inference_ms",
+        "pose_inference_ms",
+        "pose_draw_ms",
+        "section_scoring_ms",
+        "prediction_logging_ms",
+        "total_frame_process_ms",
+        "api_enqueued",
         "motion_detected",
         "left_wrist_visibility",
         "right_wrist_visibility",
@@ -94,6 +108,7 @@ class PredictionLogger:
         self.debug_enabled = debug_enabled
         self.rows_since_flush = 0
         self.stats = self._empty_stats()
+        self.last_wall_elapsed_sec: float | None = None
         self.file = self.path.open("w", newline="", encoding="utf-8")
         self.writer = csv.DictWriter(self.file, fieldnames=self.FIELDNAMES)
         self.writer.writeheader()
@@ -111,6 +126,7 @@ class PredictionLogger:
         skipped_from_frame: Optional[int] = None,
         skipped_to_frame: Optional[int] = None,
     ) -> None:
+        logging_start = time.perf_counter()
         pose = result.get("pose") or {}
         motion_trigger = result.get("motion_trigger") or {}
         section_update = result.get("section_update") or {}
@@ -158,8 +174,25 @@ class PredictionLogger:
             "yolo_inference_executed": int(bool(result.get("yolo_inference_executed"))),
             "pose_inference_executed": int(bool(result.get("pose_inference_executed"))),
             "pose_tracking_reused": int(bool(result.get("pose_tracking_reused"))),
+            "draw_pose_available": int(bool(result.get("draw_pose_available"))),
+            "draw_reused_pose": int(bool(result.get("draw_reused_pose"))),
+            "draw_landmark_count": result.get("draw_landmark_count") or 0,
+            "draw_visible_landmark_count": result.get("draw_visible_landmark_count") or 0,
             "target_yolo_fps": result.get("target_yolo_fps") or "",
             "target_pose_fps": result.get("target_pose_fps") or "",
+            "actual_display_fps": "",
+            "actual_processing_fps": self._format_float(
+                1000.0 / result["total_frame_process_ms"]
+                if result.get("total_frame_process_ms")
+                else None
+            ),
+            "yolo_inference_ms": self._format_float(result.get("yolo_inference_ms")),
+            "pose_inference_ms": self._format_float(result.get("pose_inference_ms")),
+            "pose_draw_ms": self._format_float(result.get("pose_draw_ms")),
+            "section_scoring_ms": self._format_float(result.get("section_scoring_ms")),
+            "prediction_logging_ms": "",
+            "total_frame_process_ms": self._format_float(result.get("total_frame_process_ms")),
+            "api_enqueued": result.get("api_enqueued") or 0,
             "motion_detected": bool(pose.get("motion_detected") or motion_trigger.get("triggered")),
             "left_wrist_visibility": self._format_float(visibility_values.get("left_wrist")),
             "right_wrist_visibility": self._format_float(visibility_values.get("right_wrist")),
@@ -202,6 +235,12 @@ class PredictionLogger:
             "skipped_from_frame": "" if skipped_from_frame is None else skipped_from_frame,
             "skipped_to_frame": "" if skipped_to_frame is None else skipped_to_frame,
         }
+        if self.last_wall_elapsed_sec is not None:
+            wall_delta = wall_elapsed_sec - self.last_wall_elapsed_sec
+            if wall_delta > 0:
+                row["actual_display_fps"] = self._format_float(1.0 / wall_delta)
+        self.last_wall_elapsed_sec = wall_elapsed_sec
+        row["prediction_logging_ms"] = self._format_float((time.perf_counter() - logging_start) * 1000.0)
         self.writer.writerow(row)
         if self.debug_enabled:
             self._update_stats(

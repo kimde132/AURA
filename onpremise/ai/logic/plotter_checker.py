@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import cv2
+import numpy as np
 
 from config.calibration_loader import load_calibration
 from config.thresholds import PLOTTER_OVERLAP_THRESHOLD
@@ -33,6 +34,16 @@ class PlotterChecker:
             )
 
     def select_active_plotter(self, bbox: BBox) -> tuple[dict | None, float]:
+        center_x = bbox.x + bbox.width / 2
+        center_y = bbox.y + bbox.height / 2
+        polygon_candidates = [
+            (plotter, self.calculate_overlap_ratio(bbox, plotter))
+            for plotter in self.plotters
+            if self._point_inside_plotter(center_x, center_y, plotter)
+        ]
+        if polygon_candidates:
+            return max(polygon_candidates, key=lambda item: item[1])
+
         candidates = [
             (plotter, self.calculate_overlap_ratio(bbox, plotter))
             for plotter in self.plotters
@@ -46,6 +57,26 @@ class PlotterChecker:
             return None, 0.0
 
         return max(candidates, key=lambda item: item[1])
+
+    def count_persons_by_plotter(self, bboxes: list[BBox]) -> dict[str, int]:
+        counts = {plotter["id"]: 0 for plotter in self.plotters}
+        for bbox in bboxes:
+            plotter = self.find_plotter_for_bbox(bbox)
+            if plotter is not None:
+                counts[plotter["id"]] = counts.get(plotter["id"], 0) + 1
+        return counts
+
+    def find_plotter_for_bbox(self, bbox: BBox) -> dict | None:
+        center_x = bbox.x + bbox.width / 2
+        center_y = bbox.y + bbox.height / 2
+        for plotter in self.plotters:
+            if self._point_inside_plotter(center_x, center_y, plotter):
+                return plotter
+
+        plotter, overlap_ratio = self.select_active_plotter(bbox)
+        if overlap_ratio >= PLOTTER_OVERLAP_THRESHOLD:
+            return plotter
+        return None
 
     def calculate_overlap_ratio(self, bbox: BBox, plotter: dict) -> float:
         bbox_x1 = bbox.x
@@ -68,3 +99,11 @@ class PlotterChecker:
             return 0.0
 
         return overlap_area / bbox_area
+
+    @staticmethod
+    def _point_inside_plotter(x: float, y: float, plotter: dict) -> bool:
+        points = plotter.get("points")
+        if not points:
+            return False
+        polygon = np.array(points, dtype=np.float32)
+        return cv2.pointPolygonTest(polygon, (float(x), float(y)), False) >= 0

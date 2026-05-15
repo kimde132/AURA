@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -11,6 +12,9 @@ from utils.logger import log
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 CALIBRATION_PATH = PROJECT_ROOT / "config" / "calibration.json"
 DEFAULT_PLOTTER_ID = "plotter-001"
+DEFAULT_CAMERA_RESOLUTION = {"width": 640, "height": 480}
+PLOTTER_ID_PATTERN = re.compile(r"^plotter-\d{3}$")
+SECTION_ID_PATTERN = re.compile(r"^S-\d+$")
 DEFAULT_PLOTTERS = [
     {
         "id": DEFAULT_PLOTTER_ID,
@@ -29,11 +33,17 @@ def load_calibration() -> dict:
         with CALIBRATION_PATH.open("r", encoding="utf-8") as file:
             data = json.load(file)
     except (OSError, json.JSONDecodeError) as error:
+        log(f"Failed to read calibration.json. Using default calibration. reason={error}")
         log(f"캘리브레이션 파일을 읽지 못했습니다. 기본 plotter/section을 사용합니다. 이유={error}")
         return _default_calibration()
 
     normalized = _normalize_calibration(data)
     if not _is_valid_calibration(normalized):
+        log(
+            "Invalid calibration.json. Expected plotter.id=plotter-000, section.id=S-N, "
+            "section.plotter_id referencing a plotter, unique IDs, and camera_resolution. "
+            "Using default calibration."
+        )
         log("캘리브레이션 파일 형식이 올바르지 않습니다. 기본 plotter/section을 사용합니다.")
         return _default_calibration()
 
@@ -51,14 +61,16 @@ def save_calibration(plotters: list[dict], sections: list[dict]) -> None:
             _serialize_region(section, region_type="section", fallback_id=_default_region_id("section", index + 1))
             for index, section in enumerate(sections)
         ],
+        "camera_resolution": dict(DEFAULT_CAMERA_RESOLUTION),
     }
     normalized = _normalize_calibration(data)
     if not _is_valid_calibration(normalized):
         raise ValueError(
-            "Calibration IDs must be non-empty and unique; sections must have a valid plotter_id."
+            "Calibration IDs must match plotter-000/S-0 formats, be unique, include camera_resolution, "
+            "and sections must have a valid plotter_id."
         )
-    data["plotters"].sort(key=lambda plotter: plotter["id"])
-    data["sections"].sort(key=lambda section: (section["plotter_id"], section["id"]))
+    data["plotters"].sort(key=lambda plotter: _plotter_sort_key(plotter["id"]))
+    data["sections"].sort(key=lambda section: _section_sort_key(section["id"]))
 
     with CALIBRATION_PATH.open("w", encoding="utf-8") as file:
         json.dump(data, file, ensure_ascii=False, indent=2)
@@ -77,6 +89,7 @@ def _default_calibration() -> dict:
             }
             for index, section in enumerate(SECTIONS)
         ],
+        "camera_resolution": dict(DEFAULT_CAMERA_RESOLUTION),
     }
 
 
@@ -105,6 +118,7 @@ def _normalize_calibration(data: Any) -> dict:
             )
             for index, section in enumerate(sections)
         ],
+        "camera_resolution": data.get("camera_resolution"),
     }
 
 
@@ -147,6 +161,8 @@ def _serialize_region(region: dict, *, region_type: str, fallback_id: str) -> di
 def _is_valid_calibration(data: Any) -> bool:
     if not isinstance(data, dict):
         return False
+    if not _is_valid_camera_resolution(data.get("camera_resolution")):
+        return False
 
     plotters = data.get("plotters", [])
     if not isinstance(plotters, list) or not plotters:
@@ -171,7 +187,7 @@ def _is_valid_calibration(data: Any) -> bool:
 def _is_valid_plotter(plotter: Any) -> bool:
     if not _is_valid_region(plotter):
         return False
-    return plotter.get("type") == "plotter"
+    return plotter.get("type") == "plotter" and bool(PLOTTER_ID_PATTERN.fullmatch(plotter["id"]))
 
 
 def _is_valid_section(section: Any) -> bool:
@@ -179,7 +195,11 @@ def _is_valid_section(section: Any) -> bool:
         return False
     if section.get("type") != "section":
         return False
-    return isinstance(section.get("plotter_id"), str) and bool(section["plotter_id"].strip())
+    return (
+        bool(SECTION_ID_PATTERN.fullmatch(section["id"]))
+        and isinstance(section.get("plotter_id"), str)
+        and bool(PLOTTER_ID_PATTERN.fullmatch(section["plotter_id"]))
+    )
 
 
 def _is_valid_region(region: Any) -> bool:
@@ -221,6 +241,14 @@ def _is_valid_points(points: Any) -> bool:
     return True
 
 
+def _is_valid_camera_resolution(value: Any) -> bool:
+    if not isinstance(value, dict):
+        return False
+    width = value.get("width")
+    height = value.get("height")
+    return isinstance(width, int) and width > 0 and isinstance(height, int) and height > 0
+
+
 def _default_region_id(region_type: str, index: int) -> str:
     if region_type == "plotter":
         return f"plotter-{index:03d}"
@@ -238,3 +266,11 @@ def _points_to_bbox(points: list[list[int]]) -> list[int]:
     xs = [point[0] for point in points]
     ys = [point[1] for point in points]
     return [min(xs), min(ys), max(xs), max(ys)]
+
+
+def _plotter_sort_key(plotter_id: str) -> int:
+    return int(plotter_id.removeprefix("plotter-"))
+
+
+def _section_sort_key(section_id: str) -> int:
+    return int(section_id.removeprefix("S-"))

@@ -4,6 +4,7 @@ import uuid
 
 import cv2
 
+from api.device_control import DeviceControlClient, device_control_client
 from config.settings import LOG_SECTION_SCORE, POSE_ACTIVE_FPS, YOLO_ACTIVE_FPS, YOLO_IDLE_FPS
 from config.thresholds import FRAME_SECTION_SCORE_THRESHOLD
 from detectors.person_detector import PersonDetector
@@ -73,6 +74,7 @@ class AIPipeline:
         *,
         video_name: str = "camera",
         source_video_path: str = "camera",
+        device_client: DeviceControlClient | None = None,
     ) -> None:
         self.person_detector = PersonDetector()
         self.pose_estimator = PoseEstimator()
@@ -125,6 +127,8 @@ class AIPipeline:
         self.video_name = video_name or "camera"
         self.source_video_path = source_video_path or self.video_name
         self.event_index_counter = 0
+        self.device_client = device_client or device_control_client
+        self.scan_queue_sent_event_ids: set[str] = set()
 
     @staticmethod
     def _duration_to_fps(duration: float) -> float:
@@ -355,6 +359,7 @@ class AIPipeline:
             logger.warning("[VLM] Fallback used for event=%s", pending["event_id"])
 
         self._save_final_event_result(final_event)
+        self._send_scan_queue_for_event(final_event)
         finalized_event_count.inc()
         logger.info(
             "[VLM] Finalized event=%s sections=%s",
@@ -409,6 +414,27 @@ class AIPipeline:
             logger.exception("Failed to save final_event: %s", result_path)
             raise
         logger.info("final_event saved: %s", result_path)
+
+    def _send_scan_queue_for_event(self, event_info: dict) -> None:
+        final_candidate_sections = event_info.get("final_candidate_sections") or []
+        if not final_candidate_sections:
+            return
+        event_id = event_info.get("event_id")
+        if event_id and event_id in self.scan_queue_sent_event_ids:
+            logger.info("scan-queue already sent for event_id=%s; skipping duplicate.", event_id)
+            return
+
+        logger.info(
+            "Final sections ready; queueing scan-queue event_id=%s sections=%s",
+            event_id,
+            self._format_candidate_ids(final_candidate_sections),
+        )
+        self.device_client.send_scan_queue(
+            section_codes=list(final_candidate_sections),
+            plotter_id=event_info.get("plotter_id"),
+        )
+        if event_id:
+            self.scan_queue_sent_event_ids.add(event_id)
 
     def _record_completed_candidate_metrics(self, candidates: list, score_candidates: list | None = None) -> None:
         stats = getattr(self.candidate_estimator, "last_finish_stats", {}) or {}
@@ -531,6 +557,17 @@ class AIPipeline:
         yolo_inference_executed = False
         pose_inference_executed = False
         pose_tracking_reused = False
+        pose_draw_result = {
+            "draw_pose_available": False,
+            "draw_reused_pose": False,
+            "draw_landmark_count": 0,
+            "draw_visible_landmark_count": 0,
+        }
+        yolo_inference_ms = 0.0
+        pose_inference_ms = 0.0
+        pose_draw_ms = 0.0
+        section_scoring_ms = 0.0
+        api_enqueued = 0
         yolo_interval = self._fps_interval(target_yolo_fps)
 
         if now - self.last_yolo_inference_time >= yolo_interval:
@@ -538,6 +575,7 @@ class AIPipeline:
             with yolo_inference_seconds.time():
                 detections = self.person_detector.detect(frame)
             yolo_duration = time.perf_counter() - yolo_start
+            yolo_inference_ms = yolo_duration * 1000.0
             self.last_yolo_inference_time = now
             self.last_yolo_duration = yolo_duration
             self.last_detections = detections
@@ -547,6 +585,9 @@ class AIPipeline:
             yolo_duration = self.last_yolo_duration
 
         primary_detection = self._select_primary_detection(detections)
+        plotter_person_counts = self.plotter_checker.count_persons_by_plotter(
+            [detection.bbox for detection in detections]
+        )
 
         if primary_detection is not None:
             person_detected_total.inc()
@@ -601,6 +642,7 @@ class AIPipeline:
             pose_inference_total.inc()
             pose_active_inference_total.inc()
             pose_duration = time.perf_counter() - pose_start
+            pose_inference_ms = pose_duration * 1000.0
             self.last_pose_inference_time = now
             self.last_pose_duration = pose_duration
             self.last_pose_result = pose_result
@@ -615,6 +657,12 @@ class AIPipeline:
             self.last_pose_inference_time = 0.0
             self.last_pose_duration = 0.0
             self.last_pose_result = pose_result
+
+        if pose_enabled and pose_result.get("pose_detected"):
+            pose_draw_start = time.perf_counter()
+            pose_draw_result = self.pose_estimator.draw_pose(frame, pose_result)
+            pose_draw_ms = (time.perf_counter() - pose_draw_start) * 1000.0
+            pose_draw_result["draw_reused_pose"] = bool(pose_tracking_reused)
 
         event_info: dict | None = None
         event: str | None = None
@@ -686,6 +734,14 @@ class AIPipeline:
 
         if event == "APPROACH_CONFIRMED":
             self.session_approach_confirmed = True
+            if event_info is not None:
+                plotter_id = event_info.get("plotter_id")
+                if self.device_client.send_access_event(
+                    event_type="PLOTTER_ENTER",
+                    plotter_id=plotter_id,
+                    current_person_count=plotter_person_counts.get(plotter_id, 0),
+                ):
+                    api_enqueued += 1
 
         section_update: dict | None = None
         motion_trigger_result = {
@@ -777,9 +833,17 @@ class AIPipeline:
             event_info["vlm_used_for_final_candidates"] = vlm_used_for_final_candidates
             confirmed_candidate_sections = final_candidate_sections
             logger.info(
-                "Session ended: candidate_sections=%s",
+                "Session ended: candidate_sections=%s VLM finalization pending; scan-queue deferred.",
                 self._format_candidate_ids(confirmed_candidate_sections),
             )
+            if event_info["approach_confirmed"]:
+                plotter_id = event_info.get("plotter_id")
+                if self.device_client.send_access_event(
+                    event_type="PLOTTER_EXIT",
+                    plotter_id=plotter_id,
+                    current_person_count=plotter_person_counts.get(plotter_id, 0),
+                ):
+                    api_enqueued += 1
             self._reset_session_context()
         elif (
             self.candidate_estimator.session_active
@@ -789,6 +853,7 @@ class AIPipeline:
             if not sections and self.last_no_section_plotter_id != self.active_plotter_id:
                 logger.warning("No sections configured for active_plotter_id=%s", self.active_plotter_id)
                 self.last_no_section_plotter_id = self.active_plotter_id
+            section_scoring_start = time.perf_counter()
             motion_trigger_result = self.motion_trigger.update(
                 pose_result=pose_result,
                 sections=sections,
@@ -799,6 +864,7 @@ class AIPipeline:
                 sections=sections,
                 now=now,
             )
+            section_scoring_ms = (time.perf_counter() - section_scoring_start) * 1000.0
             top_section = section_update.get("top_section")
             if top_section is not None:
                 current_top_section_frame_score.set(self._candidate_score(top_section))
@@ -833,6 +899,13 @@ class AIPipeline:
                         "section_id": motion_trigger_result["target_section_id"],
                         "confidence": motion_trigger_result["confidence"],
                     }
+                    plotter_id = event_info.get("plotter_id")
+                    if self.device_client.send_access_event(
+                        event_type="PLOTTER_ENTER",
+                        plotter_id=plotter_id,
+                        current_person_count=plotter_person_counts.get(plotter_id, 0),
+                    ):
+                        api_enqueued += 1
                     logger.info(
                         "접근 확정(APPROACH_CONFIRMED): "
                         f"이유=손 뻗기 모션 section={motion_trigger_result['target_section_id']}"
@@ -866,8 +939,15 @@ class AIPipeline:
             "yolo_inference_executed": yolo_inference_executed,
             "pose_inference_executed": pose_inference_executed,
             "pose_tracking_reused": pose_tracking_reused,
+            **pose_draw_result,
             "target_yolo_fps": target_yolo_fps,
             "target_pose_fps": target_pose_fps,
+            "yolo_inference_ms": yolo_inference_ms,
+            "pose_inference_ms": pose_inference_ms,
+            "pose_draw_ms": pose_draw_ms,
+            "section_scoring_ms": section_scoring_ms,
+            "total_frame_process_ms": total_duration * 1000.0,
+            "api_enqueued": api_enqueued,
             "yolo_fps": self._duration_to_fps(yolo_duration),
             "mediapipe_fps": self._duration_to_fps(pose_duration),
             "total_fps": self._duration_to_fps(total_duration),

@@ -41,6 +41,32 @@ class CalibrationToolTest(unittest.TestCase):
 
         self.assertEqual(tool._next_region_id("section"), "S-2")
 
+    def test_plotter_input_converts_three_digits_to_prefixed_id(self):
+        self.assertEqual(CalibrationTool._normalize_region_input("001", "plotter"), "plotter-001")
+
+    def test_plotter_input_rejects_invalid_values(self):
+        for value in ["1", "01", "plotter-001", "abc", "001a", ""]:
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "Invalid plotter number"):
+                    CalibrationTool._normalize_region_input(value, "plotter")
+
+    def test_section_input_converts_digits_to_prefixed_id(self):
+        self.assertEqual(CalibrationTool._normalize_region_input("1", "section"), "S-1")
+
+    def test_section_input_rejects_invalid_values(self):
+        for value in ["S-1", "section-1", "abc", "1a", ""]:
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(ValueError, "Invalid section number"):
+                    CalibrationTool._normalize_region_input(value, "section")
+
+    def test_next_region_input_returns_suffix_only(self):
+        tool = CalibrationTool.__new__(CalibrationTool)
+        tool.plotters = [{"id": "plotter-001"}]
+        tool.sections = [{"id": "S-1"}]
+
+        self.assertEqual(tool._next_region_input("plotter"), "002")
+        self.assertEqual(tool._next_region_input("section"), "2")
+
 
 if __name__ == "__main__":
     unittest.main()

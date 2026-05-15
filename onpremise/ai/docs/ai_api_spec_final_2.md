@@ -4,6 +4,14 @@
 > 기준: ADR-027/029/030/031/032/033/034 (2026-05-14)
 > v5.1 수용 사항 전체 반영
 
+## 변경 이력
+
+| 버전 | 날짜 | 주요 변경 |
+|------|------|---------|
+| v5 | 2026-05-13 | 초안. event_type: PLOTTER_ENTER\|ZONE_EXIT. /set-position: sections: integer[] |
+| v5.1 | 2026-05-13 | PLOTTER_EXIT 추가, plotter_id null 불가 확정 |
+| final | 2026-05-14 | ZONE_ENTER 제거(ADR-033). /set-position → /scan-queue 분리(ADR-031). calibration push 구조(ADR-034). section_code S-1 형식(ADR-032) |
+
 ---
 
 # 1. 전체 구조
@@ -86,11 +94,19 @@ PLOTTER_EXIT 수신
 장비 동작 중 접근 발생   → 현재 작업 완료 후 home 복귀 및 일시정지
 ```
 
-plotter_id 결정 방식 (MVP):
+plotter_id 결정 방식:
 ```
-calibration.json의 plotter 폴리곤 영역 기준
-사람 Bounding Box 중심점이 해당 영역에 포함될 때 PLOTTER_ENTER 발송
-매칭 없는 경우 이벤트 미발송
+calibration.json의 plotter.points 폴리곤 영역 기준
+기존 ROI 접근 기준 그대로 사용
+  체류시간 2초 이상 or 모션 감지 → PLOTTER_ENTER 발송
+  ROI = plotter 폴리곤 영역 (개념 동일, 명칭만 통일됨, ADR-032)
+  매칭 없는 경우(단순 통행) → 이벤트 미발송
+
+calibration.json 관리:
+  AI 서버 기동 시 settings-sync 호출 시 calibration.json body에 포함
+  SSAFY 백엔드가 수신 후 MongoDB calibrations 컬렉션에 upsert (ADR-034)
+  AI 서버는 calibration.json 하나만 관리하면 됨
+  변경 시 settings-sync 재호출로 자동 반영
 ```
 
 ---
@@ -360,7 +376,4 @@ SETTINGS_SYNC_URL=https://k14s302.p.ssafy.io/api/v1/internal/ai/settings-sync
   현재: PLOTTER_ENTER/EXIT 쌍으로 집계
   향후: dwell_time_sec 계산 후 클라우드 저장
 
-plotter_id 결정 동적화
-  현재: calibration.json 기반 AI 서버 자체 판단 (MVP)
-  향후: settings-sync plotter_pixel_mappings 동적 수신으로 전환
 ```

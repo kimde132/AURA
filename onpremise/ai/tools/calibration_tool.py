@@ -11,7 +11,12 @@ AI_ROOT = Path(__file__).resolve().parents[1]
 if str(AI_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_ROOT))
 
-from config.calibration_loader import load_calibration, save_calibration  # noqa: E402
+from config.calibration_loader import (  # noqa: E402
+    PLOTTER_ID_PATTERN,
+    SECTION_ID_PATTERN,
+    load_calibration,
+    save_calibration,
+)
 from utils.logger import log  # noqa: E402
 
 
@@ -99,8 +104,9 @@ class CalibrationTool:
         if self.mode == "add_plotter":
             region_id = self._prompt_region_id(
                 title="Plotter ID",
-                prompt="Enter plotter ID",
-                default_value=self._next_region_id("plotter"),
+                prompt="Enter plotter number (3 digits, e.g. 001)",
+                default_value=self._next_region_input("plotter"),
+                region_type="plotter",
             )
             if region_id is None:
                 self._clear_current_input()
@@ -116,8 +122,9 @@ class CalibrationTool:
             else:
                 section_id = self._prompt_region_id(
                     title="Section ID",
-                    prompt="Enter section ID",
-                    default_value=self._next_region_id("section"),
+                    prompt="Enter section number (digits only, e.g. 1)",
+                    default_value=self._next_region_input("section"),
+                    region_type="section",
                 )
                 if section_id is None:
                     self._clear_current_input()
@@ -261,13 +268,17 @@ class CalibrationTool:
         ys = [point[1] for point in points]
         return [min(xs), min(ys), max(xs), max(ys)]
 
-    def _prompt_region_id(self, *, title: str, prompt: str, default_value: str) -> str | None:
+    def _prompt_region_id(self, *, title: str, prompt: str, default_value: str, region_type: str) -> str | None:
         while True:
             value = self._ask_string(title=title, prompt=prompt, initialvalue=default_value)
             if value is None:
                 return None
 
-            region_id = value.strip()
+            try:
+                region_id = self._normalize_region_input(value, region_type)
+            except ValueError as error:
+                log(str(error))
+                continue
             if not region_id:
                 log("ID cannot be empty.")
                 continue
@@ -291,6 +302,27 @@ class CalibrationTool:
         used_ids.update(section.get("id") for section in self.sections)
         return region_id in used_ids
 
+    @staticmethod
+    def _normalize_region_input(value: str, region_type: str) -> str:
+        raw_value = value.strip()
+        if region_type == "plotter":
+            if not raw_value or not raw_value.isdigit() or len(raw_value) != 3:
+                raise ValueError("Invalid plotter number. Enter exactly 3 digits, e.g. 001.")
+            plotter_id = f"plotter-{raw_value}"
+            if not PLOTTER_ID_PATTERN.fullmatch(plotter_id):
+                raise ValueError("Invalid plotter number. Expected format after conversion: plotter-001.")
+            return plotter_id
+
+        if region_type == "section":
+            if not raw_value or not raw_value.isdigit():
+                raise ValueError("Invalid section number. Enter digits only, e.g. 1.")
+            section_id = f"S-{int(raw_value)}"
+            if not SECTION_ID_PATTERN.fullmatch(section_id):
+                raise ValueError("Invalid section number. Expected format after conversion: S-1.")
+            return section_id
+
+        raise ValueError(f"Unsupported region type: {region_type}")
+
     def _next_region_id(self, region_type: str) -> str:
         prefix = "plotter" if region_type == "plotter" else "S"
         used_ids = {plotter.get("id") for plotter in self.plotters}
@@ -302,6 +334,12 @@ class CalibrationTool:
             if candidate not in used_ids:
                 return candidate
             index += 1
+
+    def _next_region_input(self, region_type: str) -> str:
+        next_id = self._next_region_id(region_type)
+        if region_type == "plotter":
+            return next_id.removeprefix("plotter-")
+        return next_id.removeprefix("S-")
 
     @staticmethod
     def _button_at(x: int, y: int) -> str | None:
