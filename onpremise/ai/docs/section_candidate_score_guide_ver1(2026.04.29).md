@@ -1,4 +1,4 @@
-# Section Candidate 점수 계산 방식 ver1 (2026.04.29)
+﻿# Section Candidate 점수 계산 방식 ver1 (2026.04.29)
 
 이 문서는 현재 AI 파이프라인에서 선반 칸(section) 후보를 계산하는 방식을 정리한 문서이다.
 
@@ -19,7 +19,7 @@
 ENTER 발생
   -> CandidateEstimator session 시작
 
-ROI active 상태
+plotter active 상태
   -> 매 프레임 pose_result와 sections 입력
   -> section별 frame_score 계산
   -> 일정 시간 이상 연속된 interaction만 누적
@@ -490,7 +490,7 @@ pipeline.py
 ```text
 pipeline.py
   -> candidate_estimator.session_active
-  -> roi_state in {"inside", "approach_confirmed"}
+  -> plotter_state in {"inside", "approach_confirmed"}
   -> candidate_estimator.update_session(pose_result, sections, now)
 ```
 
@@ -531,4 +531,6 @@ pipeline.py
    - reach motion으로 APPROACH_CONFIRMED를 발생시키는 로직
 
 5. `ai/pipeline/pipeline.py`
-   - ENTER, ROI active, EXIT 시점에 각 로직이 호출되는 위치
+   - ENTER, plotter active, EXIT 시점에 각 로직이 호출되는 위치
+
+

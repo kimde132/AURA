@@ -68,6 +68,22 @@ class EvaluatePredictionsTest(unittest.TestCase):
         self.assertEqual(result["events"][0]["extra_candidate_count"], 2)
         self.assertTrue(result["events"][0]["action_hit"])
 
+    def test_multi_true_sections_hit_requires_all_truth_sections_in_candidates(self):
+        cases = [
+            (["S-1", "S-2", "S-3"], ["S-1", "S-2", "S-4"], False),
+            (["S-1", "S-2", "S-3"], ["S-1", "S-2", "S-3", "S-4"], True),
+            (["S-2"], ["S-1", "S-2", "S-3"], True),
+        ]
+
+        for true_sections, final_candidate_sections, expected_hit in cases:
+            with self.subTest(true_sections=true_sections, final_candidate_sections=final_candidate_sections):
+                result = evaluate_final_events(
+                    [{"event_id": "event_1", "final_candidate_sections": final_candidate_sections}],
+                    [{"event_id": "event_1", "true_sections": true_sections}],
+                )
+
+                self.assertEqual(result["events"][0]["hit"], expected_hit)
+
     def test_legacy_interval_ground_truth_uses_exit_rows_for_final_events(self):
         events = [
             {

@@ -3,7 +3,7 @@
 This project keeps two different result surfaces:
 
 - `prediction_log.csv`: frame-level debug log.
-  Use it to inspect ROI state, MediaPipe candidate flow, FPS/latency, and inference execution state.
+  Use it to inspect plotter state, MediaPipe candidate flow, FPS/latency, and inference execution state.
   It can be evaluated with `--mode frame-log`, but it is not the final candidate-section performance source.
 - `*_final_event.json`: event-level final prediction result.
   This is the default evaluation source because it stores `final_candidate_sections` after MediaPipe candidates,
@@ -41,7 +41,7 @@ The canonical ground truth file is `ground_truth_events.csv`. It is video-level,
 Columns:
 
 - `video_name`: basename stored in `final_event.json`, for example `01_baseline.mp4`.
-- `event_index`: optional 1-based ROI EXIT event order within the same `video_name`.
+- `event_index`: optional 1-based plotter EXIT event order within the same `video_name`.
 - `start_time` / `end_time`: optional event time range for fallback matching. Supports seconds or `MM:SS` / `HH:MM:SS`.
 - `true_sections`: correct final section labels. Empty means no real section-changing event.
 - `true_action`: optional action label such as `pickup`, `restock`, or `None`.
@@ -133,5 +133,5 @@ python evaluation/evaluate_predictions.py \
   --output logs/runs/2026-05-08_15-30-20_normal/frame_log_debug_evaluation.json
 ```
 
-Frame-log evaluation is useful for ROI state, MediaPipe candidate progression, fallback debugging,
+Frame-log evaluation is useful for plotter state, MediaPipe candidate progression, fallback debugging,
 and FPS/inference timing checks. It should not be used as the final candidate-section score.

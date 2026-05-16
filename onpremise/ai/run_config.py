@@ -71,6 +71,9 @@ def write_run_config(
         "mediapipe_pose": {
             "model_path": settings.POSE_LANDMARKER_MODEL_PATH,
             "visibility_threshold": thresholds.POSE_VISIBILITY_THRESHOLD,
+            "wrist_scoring_visibility_threshold": thresholds.WRIST_SCORING_VISIBILITY_THRESHOLD,
+            "shoulder_scoring_visibility_threshold": thresholds.SHOULDER_SCORING_VISIBILITY_THRESHOLD,
+            "wrist_memory_max_missing_frames": thresholds.WRIST_MEMORY_MAX_MISSING_FRAMES,
             "num_poses": POSE_NUM_POSES,
             "min_pose_detection_confidence": POSE_MIN_DETECTION_CONFIDENCE,
             "min_pose_presence_confidence": POSE_MIN_PRESENCE_CONFIDENCE,
@@ -78,8 +81,8 @@ def write_run_config(
             "output_segmentation_masks": POSE_OUTPUT_SEGMENTATION_MASKS,
             # TODO: If MediaPipe options become CLI/configurable later, collect them from that single source.
         },
-        "roi_and_session": {
-            "roi_overlap_threshold": thresholds.ROI_OVERLAP_THRESHOLD,
+        "plotter_and_session": {
+            "plotter_overlap_threshold": thresholds.PLOTTER_OVERLAP_THRESHOLD,
             "exit_overlap_threshold": thresholds.EXIT_OVERLAP_THRESHOLD,
             "approach_dwell_seconds": thresholds.APPROACH_DWELL_SECONDS,
             "exit_dwell_seconds": thresholds.EXIT_DWELL_SECONDS,

@@ -4,18 +4,19 @@ from pathlib import Path
 
 import cv2
 
-from api.settings_sync import sync as settings_sync, watch_calibration
+from api.device_control import device_control_client
 from input_source import VideoCaptureSource, VideoCaptureSourceError
 from monitoring.metrics import ai_pipeline_error_total, start_metrics_server
 from monitoring.resource_metrics import start_resource_metrics_collector
 from pipeline.pipeline import AIPipeline
 from prediction_logger import PredictionLogger
 from run_config import create_run_dir, write_run_config
-from utils.logger import log
+from utils.logger import get_logger, setup_logging
 
 
 CAMERA_INDEX = 0
 METRICS_PORT = 9101
+logger = get_logger(__name__)
 
 
 def parse_bool(value: str) -> bool:
@@ -63,19 +64,24 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Optional max processing FPS. Defaults to no explicit limit.",
     )
+    parser.add_argument(
+        "--log-level",
+        choices=("DEBUG", "INFO", "WARNING", "ERROR"),
+        default="INFO",
+        help="Console log level. Defaults to INFO.",
+    )
     return parser.parse_args()
 
 
 def main() -> None:
     args = parse_args()
+    setup_logging(args.log_level)
 
     start_metrics_server(port=METRICS_PORT)
     start_resource_metrics_collector(interval_seconds=2)
+    device_control_client.sync_settings()
 
-    settings_sync()
-    watch_calibration()
-
-    log("AI monitoring pipeline started. Press q to quit.")
+    logger.info("AI monitoring pipeline started. Press q to quit.")
 
     input_source = VideoCaptureSource(
         args.source,
@@ -94,21 +100,31 @@ def main() -> None:
         try:
             input_source.open()
         except VideoCaptureSourceError as exc:
-            log(f"Input source error: {exc}")
+            logger.error("Input source error: %s", exc)
             return
 
         if args.source == "video":
-            log(f"Using video input: {args.video_path}")
-            log(f"Input properties: width={input_source.width}, height={input_source.height}, fps={input_source.fps:.2f}")
-            log(f"Video mode: {args.video_mode}")
+            logger.info("Using video input: %s", args.video_path)
+            logger.info(
+                "Input properties: width=%s, height=%s, fps=%.2f",
+                input_source.width,
+                input_source.height,
+                input_source.fps,
+            )
+            logger.info("Video mode: %s", args.video_mode)
             if args.realtime_playback:
                 if input_source.fps > 0:
-                    log(f"Realtime playback enabled at source FPS: {input_source.fps:.2f}")
+                    logger.info("Realtime playback enabled at source FPS: %.2f", input_source.fps)
                 else:
-                    log("Realtime playback requested, but source FPS could not be read. Continuing without delay.")
+                    logger.warning("Realtime playback requested, but source FPS could not be read. Continuing without delay.")
         else:
-            log(f"Using camera input: index {args.camera_index}")
-            log(f"Input properties: width={input_source.width}, height={input_source.height}, fps={input_source.fps:.2f}")
+            logger.info("Using camera input: index %s", args.camera_index)
+            logger.info(
+                "Input properties: width=%s, height=%s, fps=%.2f",
+                input_source.width,
+                input_source.height,
+                input_source.fps,
+            )
 
         source_video_path, video_name = input_identity(args.source, args.video_path)
         base_dir = str(Path(__file__).resolve().parent)
@@ -120,10 +136,10 @@ def main() -> None:
             fps_limit=args.fps_limit,
             recorder_fps=AIPipeline.DEFAULT_RECORDER_FPS,
         )
-        log(f"Run directory created: {run_dir}")
-        log(f"Run config saved: {config_path}")
+        logger.info("Run directory created: %s", run_dir)
+        logger.info("Run config saved: %s", config_path)
         prediction_logger = PredictionLogger(run_dir)
-        log(f"Prediction log saved: {prediction_logger.path}")
+        logger.info("Prediction log saved: %s", prediction_logger.path)
 
         pipeline = AIPipeline(
             run_dir=str(run_dir),
@@ -133,7 +149,7 @@ def main() -> None:
         frame_idx = 0
         if args.source == "video" and args.video_mode == "realtime-skip":
             if input_source.fps <= 0:
-                log("Input source error: realtime-skip requires a readable video FPS.")
+                logger.warning("Input source error: realtime-skip requires a readable video FPS.")
                 return
             video_start_wall_time = time.time()
 
@@ -146,7 +162,7 @@ def main() -> None:
             if args.source == "video" and args.video_mode == "realtime-skip":
                 expected_frame_idx = int((time.time() - video_start_wall_time) * input_source.fps)
                 if input_source.total_frames > 0 and expected_frame_idx >= input_source.total_frames:
-                    log("Video input ended by realtime clock. Exiting AI monitoring pipeline.")
+                    logger.info("Video input ended by realtime clock. Exiting AI monitoring pipeline.")
                     break
 
                 next_frame_idx = input_source.current_frame_idx() + 1
@@ -160,15 +176,16 @@ def main() -> None:
             ret, frame = input_source.read()
             if not ret:
                 if args.source == "video":
-                    log("Video input ended. Exiting AI monitoring pipeline.")
+                    logger.info("Video input ended. Exiting AI monitoring pipeline.")
                 else:
-                    log("Failed to read a camera frame. Exiting AI monitoring pipeline.")
+                    logger.warning("Failed to read a camera frame. Exiting AI monitoring pipeline.")
                 break
 
             try:
                 result = pipeline.process_frame(frame)
             except Exception:
                 ai_pipeline_error_total.inc()
+                logger.exception("Pipeline process_frame exception.")
                 raise
 
             processing_time_ms = (time.perf_counter() - frame_started_at) * 1000.0
@@ -200,7 +217,7 @@ def main() -> None:
             wait_for_fps_limit(args.fps_limit, frame_started_at)
 
             if cv2.waitKey(1) & 0xFF == ord("q"):
-                log("Quit requested by keyboard input. Exiting AI monitoring pipeline.")
+                logger.info("Quit requested by keyboard input. Exiting AI monitoring pipeline.")
                 break
         if args.source == "video":
             print_video_summary(
@@ -216,6 +233,23 @@ def main() -> None:
         if pipeline is not None:
             if args.source == "video":
                 pipeline.wait_for_pending_vlm_tasks(timeout=300)
+            device_control_client.stop_worker(flush_timeout=5.0)
+            api_stats = device_control_client.stats()
+            logger.info(
+                "Device Control API summary: enabled=%s worker_enabled=%s "
+                "api_enqueue_count=%s api_sent_count=%s api_failed_count=%s api_skipped_count=%s "
+                "api_queue_max_size=%s api_queue_remaining_on_shutdown=%s api_call_count=%s api_call_total_ms=%.3f",
+                device_control_client.enabled,
+                api_stats["api_worker_enabled"],
+                api_stats["api_enqueue_count"],
+                api_stats["api_sent_count"],
+                api_stats["api_failed_count"],
+                api_stats["api_skipped_count"],
+                api_stats["api_queue_max_size"],
+                api_stats["api_queue_remaining_on_shutdown"],
+                device_control_client.api_call_count,
+                api_stats["api_call_total_ms"],
+            )
             pipeline.close()
         if prediction_logger is not None:
             prediction_logger.close()
@@ -262,15 +296,15 @@ def print_video_summary(
     video_duration_sec: float,
 ) -> None:
     average_processing_fps = processed_frames / wall_elapsed_sec if wall_elapsed_sec > 0 else 0.0
-    log("Video test summary")
-    log(f"  video_path: {video_path}")
-    log(f"  video_fps: {video_fps:.3f}")
-    log(f"  total_video_frames: {total_video_frames}")
-    log(f"  processed_frames: {processed_frames}")
-    log(f"  skipped_frames: {skipped_frames}")
-    log(f"  wall_elapsed_sec: {wall_elapsed_sec:.3f}")
-    log(f"  video_duration_sec: {video_duration_sec:.3f}")
-    log(f"  average_processing_fps: {average_processing_fps:.3f}")
+    logger.info("Video test summary")
+    logger.info("  video_path: %s", video_path)
+    logger.info("  video_fps: %.3f", video_fps)
+    logger.info("  total_video_frames: %s", total_video_frames)
+    logger.info("  processed_frames: %s", processed_frames)
+    logger.info("  skipped_frames: %s", skipped_frames)
+    logger.info("  wall_elapsed_sec: %.3f", wall_elapsed_sec)
+    logger.info("  video_duration_sec: %.3f", video_duration_sec)
+    logger.info("  average_processing_fps: %.3f", average_processing_fps)
 
 
 if __name__ == "__main__":

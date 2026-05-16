@@ -14,10 +14,12 @@ from config.thresholds import (
     MIN_CONTINUOUS_REACH_SECONDS,
     MIN_SECTION_HIT_COUNT,
     MIN_TOTAL_REACH_SECONDS,
-    POSE_VISIBILITY_THRESHOLD,
     REACH_SECTION_SCORE_THRESHOLD,
+    SHOULDER_SCORING_VISIBILITY_THRESHOLD,
     WRIST_DISTANCE_SCORE_WEIGHT,
     WRIST_INSIDE_SECTION_SCORE,
+    WRIST_MEMORY_MAX_MISSING_FRAMES,
+    WRIST_SCORING_VISIBILITY_THRESHOLD,
 )
 
 
@@ -25,6 +27,8 @@ ARM_JOINTS = [
     ("left", "left_shoulder", "left_wrist"),
     ("right", "right_shoulder", "right_wrist"),
 ]
+
+WRIST_KEYS = ("left_wrist", "right_wrist")
 
 
 @dataclass
@@ -45,26 +49,36 @@ class SectionScoreTracker:
         self.states: dict[str, SectionScoreState] = {}
         self.last_update_time: float | None = None
         self.last_finish_stats: dict[str, int] = self._empty_finish_stats()
+        self.wrist_memory: dict[str, dict[str, Any]] = {}
+        self.wrist_missing_counts: dict[str, int] = {key: 0 for key in WRIST_KEYS}
 
     def reset(self) -> None:
         self.states = {}
         self.last_update_time = None
         self.last_finish_stats = self._empty_finish_stats()
+        self._reset_wrist_memory()
 
     def update(self, pose_result: dict, sections: list[dict], now: float) -> dict:
         if not pose_result.get("pose_detected"):
+            self._reset_wrist_memory()
             self._reset_streaks()
             self.last_update_time = now
-            return {"top_section": None, "section_scores": [], "reach_motion": None}
+            return {
+                "top_section": None,
+                "section_scores": [],
+                "reach_motion": None,
+                "wrist_memory_reused": self._empty_wrist_memory_reused(),
+            }
 
         delta_time = 0.0 if self.last_update_time is None else max(0.0, now - self.last_update_time)
         self.last_update_time = now
+        scoring_pose_result, wrist_memory_reused = self._pose_result_with_wrist_memory(pose_result)
 
         frame_scores = []
         for section in sections:
             section_id = section["id"]
             state = self.states.setdefault(section_id, SectionScoreState(section_id=section_id))
-            frame_score, reasons = self._calculate_frame_score(pose_result, section)
+            frame_score, reasons = self._calculate_frame_score(scoring_pose_result, section)
 
             if frame_score >= FRAME_SECTION_SCORE_THRESHOLD:
                 if state.current_streak_frames == 0:
@@ -100,6 +114,7 @@ class SectionScoreTracker:
         return {
             "top_section": frame_scores[0] if frame_scores else None,
             "section_scores": frame_scores,
+            "wrist_memory_reused": wrist_memory_reused,
         }
 
     def finish(self) -> list[dict]:
@@ -169,6 +184,43 @@ class SectionScoreTracker:
             state.current_streak_start_time = 0.0
             state.current_streak_duration = 0.0
 
+    def _reset_wrist_memory(self) -> None:
+        self.wrist_memory = {}
+        self.wrist_missing_counts = {key: 0 for key in WRIST_KEYS}
+
+    @staticmethod
+    def _empty_wrist_memory_reused() -> dict[str, bool]:
+        return {key: False for key in WRIST_KEYS}
+
+    def _pose_result_with_wrist_memory(self, pose_result: dict) -> tuple[dict, dict[str, bool]]:
+        scoring_pose_result = dict(pose_result)
+        wrist_memory_reused = self._empty_wrist_memory_reused()
+
+        for wrist_key in WRIST_KEYS:
+            wrist = pose_result.get(wrist_key)
+            if not wrist:
+                self.wrist_memory.pop(wrist_key, None)
+                self.wrist_missing_counts[wrist_key] = 0
+                continue
+
+            wrist_visible = float(wrist.get("visibility", 0.0)) >= WRIST_SCORING_VISIBILITY_THRESHOLD
+            if wrist_visible:
+                self.wrist_memory[wrist_key] = dict(wrist)
+                self.wrist_missing_counts[wrist_key] = 0
+                continue
+
+            self.wrist_missing_counts[wrist_key] += 1
+            if (
+                wrist_key in self.wrist_memory
+                and self.wrist_missing_counts[wrist_key] <= WRIST_MEMORY_MAX_MISSING_FRAMES
+            ):
+                scoring_pose_result[wrist_key] = dict(self.wrist_memory[wrist_key])
+                wrist_memory_reused[wrist_key] = True
+            elif self.wrist_missing_counts[wrist_key] > WRIST_MEMORY_MAX_MISSING_FRAMES:
+                self.wrist_memory.pop(wrist_key, None)
+
+        return scoring_pose_result, wrist_memory_reused
+
     @staticmethod
     def _empty_finish_stats() -> dict[str, int]:
         return {
@@ -202,8 +254,8 @@ class SectionScoreTracker:
         reasons: set[str] = set()
         score = 0.0
 
-        wrist_visible = float(wrist.get("visibility", 0.0)) >= POSE_VISIBILITY_THRESHOLD
-        shoulder_visible = float(shoulder.get("visibility", 0.0)) >= POSE_VISIBILITY_THRESHOLD
+        wrist_visible = float(wrist.get("visibility", 0.0)) >= WRIST_SCORING_VISIBILITY_THRESHOLD
+        shoulder_visible = float(shoulder.get("visibility", 0.0)) >= SHOULDER_SCORING_VISIBILITY_THRESHOLD
 
         if wrist_visible:
             if self._point_inside_bbox(int(wrist["x"]), int(wrist["y"]), section_bbox):

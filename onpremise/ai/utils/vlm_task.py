@@ -13,6 +13,7 @@ from monitoring.metrics import (
     vlm_success_total,
 )
 from tools.vlm import analyze_video, extract_json_from_output, print_parsed_output
+from utils.logger import get_logger
 from utils.vlm_result import (
     DEFAULT_VLM_RESULT,
     merge_candidate_sections,
@@ -23,6 +24,7 @@ from utils.vlm_result import (
 
 vlm_queue = queue.Queue()
 worker_thread = None
+logger = get_logger(__name__)
 
 
 def get_pending_vlm_task_count() -> int:
@@ -31,7 +33,7 @@ def get_pending_vlm_task_count() -> int:
 
 
 def vlm_worker(vlm_model, vlm_processor, result_dir):
-    print("[VLM] Worker thread started. Waiting for tasks...")
+    logger.debug("[VLM] Worker thread started. Waiting for tasks.")
     while True:
         callback = None
         event_id = None
@@ -56,7 +58,7 @@ def vlm_worker(vlm_model, vlm_processor, result_dir):
                 event_metadata,
                 callback,
             ) = _parse_task_data(task_data)
-            print(f"\n[VLM] Processing task from queue: Person #{person_id}...")
+            logger.info("[VLM] Task started: person_id=%s event_id=%s", person_id, event_id)
             merge_payload = _analyze_and_merge(
                 vlm_model=vlm_model,
                 vlm_processor=vlm_processor,
@@ -67,17 +69,17 @@ def vlm_worker(vlm_model, vlm_processor, result_dir):
                 overlap_sections=overlap_sections,
                 event_metadata=event_metadata,
             )
-            print(f"[VLM] Task complete: {os.path.splitext(os.path.basename(video_path))[0]}")
+            logger.debug("[VLM] Task completed: video=%s", os.path.splitext(os.path.basename(video_path))[0])
             try:
                 print_parsed_output(json.dumps(merge_payload["vlm_result"], ensure_ascii=False))
             except Exception as print_error:
-                print(f"[VLM] Failed to print parsed output: {print_error}")
+                logger.debug("[VLM] Failed to render parsed debug output: %s", print_error)
             vlm_success_total.inc()
             if callback is not None:
                 callback(event_id, merge_payload)
         except Exception as e:
             vlm_error_total.inc()
-            print(f"[VLM] Error during worker processing: {e}")
+            logger.exception("[VLM] Error during worker processing.")
             if video_path is not None:
                 video_base_name = os.path.splitext(os.path.basename(video_path))[0]
                 merge_payload = _save_default_result(
@@ -142,7 +144,12 @@ def run_vlm_analysis(
     )
     vlm_queue_size.set(vlm_queue.qsize())
     pending_vlm_tasks.set(get_pending_vlm_task_count())
-    print(f"[VLM] Task added to queue for Person #{person_id}. Current queue size: {vlm_queue.qsize()}")
+    logger.info(
+        "[VLM] Task queued: person_id=%s event_id=%s queue_size=%s",
+        person_id,
+        event_id,
+        vlm_queue.qsize(),
+    )
 
 
 def run_vlm_analysis_sync(
@@ -155,7 +162,7 @@ def run_vlm_analysis_sync(
     all_sections=None,
     overlap_sections=None,
 ):
-    print(f"[VLM] Processing task synchronously: Person #{person_id}...")
+    logger.info("[VLM] Processing task synchronously: person_id=%s", person_id)
     pose_candidates = normalize_section_list(pose_candidates, all_sections)
     all_sections = normalize_section_list(all_sections)
     overlap_sections = normalize_section_list(overlap_sections, all_sections)
@@ -175,7 +182,7 @@ def run_vlm_analysis_sync(
         return merge_payload
     except Exception as e:
         vlm_error_total.inc()
-        print(f"[VLM] Error during synchronous processing: {e}")
+        logger.exception("[VLM] Error during synchronous processing.")
         video_base_name = os.path.splitext(os.path.basename(video_path))[0]
         return _save_default_result(
             result_dir,
@@ -225,14 +232,25 @@ def _analyze_and_merge(
     overlap_sections = normalize_section_list(overlap_sections, all_sections)
 
     analysis_start = time.time()
+    vlm_crop_metadata = {}
     with vlm_request_seconds.time():
-        result_text = analyze_video(vlm_model, vlm_processor, video_path)
+        result_text = analyze_video(
+            vlm_model,
+            vlm_processor,
+            video_path,
+            plotter_id=(event_metadata or {}).get("plotter_id"),
+            crop_metadata=vlm_crop_metadata,
+        )
     analysis_elapsed = time.time() - analysis_start
-    print(f"[VLM] analyze_video elapsed: {analysis_elapsed:.2f}s")
+    logger.debug("[VLM] analyze_video elapsed: %.2fs", analysis_elapsed)
 
     log_file = os.path.join(result_dir, f"{video_base_name}.txt")
-    with open(log_file, "w", encoding="utf-8") as f:
-        f.write(result_text)
+    try:
+        with open(log_file, "w", encoding="utf-8") as f:
+            f.write(result_text)
+    except Exception:
+        logger.exception("[VLM] Failed to save raw VLM response: %s", log_file)
+        raise
 
     fallback_used = False
     fallback_reason = ""
@@ -243,6 +261,7 @@ def _analyze_and_merge(
         raw_vlm_result = dict(DEFAULT_VLM_RESULT)
         fallback_used = True
         fallback_reason = f"VLM JSON parse failed: {e}"
+        logger.warning("[VLM] JSON parse failed. Falling back to pose candidates: %s", e)
 
     vlm_result = normalize_vlm_result(raw_vlm_result, all_sections)
     if fallback_used:
@@ -260,9 +279,13 @@ def _analyze_and_merge(
     )
 
     json_file = os.path.join(result_dir, f"{video_base_name}.json")
-    with open(json_file, "w", encoding="utf-8") as f:
-        json.dump(vlm_result, f, ensure_ascii=False, indent=2)
-        f.write("\n")
+    try:
+        with open(json_file, "w", encoding="utf-8") as f:
+            json.dump(vlm_result, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    except Exception:
+        logger.exception("[VLM] Failed to save normalized VLM result: %s", json_file)
+        raise
 
     return _save_merge_result(
         result_dir=result_dir,
@@ -274,6 +297,7 @@ def _analyze_and_merge(
         event_metadata=event_metadata,
         fallback_used=fallback_used,
         fallback_reason=fallback_reason,
+        vlm_crop_metadata=vlm_crop_metadata,
     )
 
 
@@ -287,6 +311,7 @@ def _save_merge_result(
     event_metadata=None,
     fallback_used=False,
     fallback_reason="",
+    vlm_crop_metadata=None,
 ):
     os.makedirs(result_dir, exist_ok=True)
     overlap_sections = normalize_section_list(overlap_sections)
@@ -308,13 +333,19 @@ def _save_merge_result(
         ),
         "vlm_fallback_used": bool(fallback_used),
     }
+    if vlm_crop_metadata:
+        payload["vlm_crop"] = dict(vlm_crop_metadata)
     if fallback_reason:
         payload["fallback_reason"] = fallback_reason
 
     merge_file = os.path.join(result_dir, f"{video_base_name}_candidate_merge.json")
-    with open(merge_file, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
-        f.write("\n")
+    try:
+        with open(merge_file, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    except Exception:
+        logger.exception("[VLM] Failed to save candidate_merge: %s", merge_file)
+        raise
     return payload
 
 
@@ -334,12 +365,16 @@ def _save_default_result(
     os.makedirs(result_dir, exist_ok=True)
     log_file = os.path.join(result_dir, f"{video_base_name}.txt")
     json_file = os.path.join(result_dir, f"{video_base_name}.json")
-    with open(log_file, "w", encoding="utf-8") as f:
-        f.write(reason)
-        f.write("\n")
-    with open(json_file, "w", encoding="utf-8") as f:
-        json.dump(vlm_result, f, ensure_ascii=False, indent=2)
-        f.write("\n")
+    try:
+        with open(log_file, "w", encoding="utf-8") as f:
+            f.write(reason)
+            f.write("\n")
+        with open(json_file, "w", encoding="utf-8") as f:
+            json.dump(vlm_result, f, ensure_ascii=False, indent=2)
+            f.write("\n")
+    except Exception:
+        logger.exception("[VLM] Failed to save fallback VLM result for %s", video_base_name)
+        raise
 
     return _save_merge_result(
         result_dir=result_dir,
