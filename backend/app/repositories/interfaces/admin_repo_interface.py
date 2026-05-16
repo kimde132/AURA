@@ -31,6 +31,11 @@ class AdminRepositoryInterface(ABC):
     @abstractmethod
     async def update_last_login(self, user_id: str) -> None: ...
 
+    # ===== zones =====
+
+    @abstractmethod
+    async def find_zones_by_site(self, site_id: str) -> list[dict[str, Any]]: ...
+
     # ===== zone_permissions =====
 
     @abstractmethod

@@ -85,8 +85,12 @@ class AuthService(AuthServiceInterface):
         user = await self.repo.get_user_by_id(user_id)
         if not user:
             raise ValueError("사용자를 찾을 수 없습니다.")
-        perms = await self.repo.find_user_zone_permissions(user_id)
-        zone_ids = [p["zone_id"] for p in perms] if perms else None
+        if user["role"] == "super_admin":
+            all_zones = await self.repo.find_zones_by_site(user["site_id"])
+            zone_ids = [z["zone_id"] for z in all_zones] if all_zones else None
+        else:
+            perms = await self.repo.find_user_zone_permissions(user_id)
+            zone_ids = [p["zone_id"] for p in perms] if perms else None
 
         customer_id = user.get("customer_id")
         region_id = user.get("region_id")
