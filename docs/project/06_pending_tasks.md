@@ -142,6 +142,44 @@
    → T_ID: task-{hex[:8]} → str(uuid.uuid4()) full uuid4 형식으로 수정
    → dist 음수 방지: max(0, int(next_action_mm or 0))
    → plotter/event, plotter/status 미구독 확인 (plotter/res 단일 구독)
+
+✅ MQTT 액션 home → homing / set_home 분리 (임베디드 팀 합의, 2026-05-16)
+   → homing: (0,0)으로 XY 물리 이동 / set_home: 현재 위치를 (0,0)으로 소프트 리셋
+   → jetson_client_interface.py: set_home() 추상 메서드 추가
+   → jetson_client_real.py: home() action "home" → "homing", set_home() 구현
+   → jetson_client_mock.py: home() publish action "home" → "homing", set_home() 추가
+   → plotter_service.py: "homed" → "homing_success" 필드명 변경
+
+✅ z_home MQTT 액션 구현 (2026-05-16)
+   → jetson_client_interface.py: z_home() 추상 메서드 추가
+   → jetson_client_real.py: z_home() 구현 (MQTT action="z_home", param={})
+   → jetson_client_mock.py: z_home() 구현
+
+✅ stop → z_home → homing 시퀀스 구현 (mqtt_api.md §9-3 동기화, 2026-05-16)
+   → plotter_service.py stop(): stop → z_home → homing 순서 보완
+   → z_home 실패 시 log.error만 기록, homing은 반드시 실행
+   → mock 시퀀스 검증: ['stop', 'z_home', 'homing'] ✅
+
+✅ snap 직후 z_home 자동 호출 구현 (mqtt_api.md §9-9 동기화, 2026-05-16)
+   → plotter_service.py shot_image(): snap 후 z_home 자동 호출
+   → z_home 실패 시 log.error만 기록, JPEG 반환은 계속 진행
+   → mock 시퀀스 검증: ['snap', 'z_home'] ✅
+
+✅ get_position 응답 flat화 (2026-05-16)
+   → jetson_client_real.py: data 래퍼 제거, p_x/p_y/bool 직접 접근
+   → goto_xy/goto_sec/stop은 이미 직접 접근으로 정상이었음 (변경 없음)
+
+✅ DCA HTTP API 명세서 신규 작성 dca_http_api.md (2026-05-16)
+   → 전체 17개 엔드포인트 정의 (호출 주체·Request·Response 포함)
+   → /stop 응답 homing_success 반영
+   → /set-position MQTT 액션 매핑 표 추가 (HOME→homing, SECTION→goto_sec)
+   → /analyze/overview read_success/item retry 전용 필드 명시
+   → /event/access relay 실패 시 drop 정책 (fire-and-forget) 명시
+
+✅ MQTT 통신 명세서 재편 mqtt_api.md / mqtt_z_spec.md (2026-05-16)
+   → mqtt_api_v5.md + mqtt_z_api.md 두 문서를 역할 기준으로 분리
+   → mqtt_api.md: DCA ↔ Jetson 인터페이스 명세 전담
+   → mqtt_z_spec.md: Z축 운용 원리 상세 전담 (리미트 스위치, 정합 모델, 동시성, 펌웨어)
 ```
 
 ## 진행 중
@@ -182,12 +220,19 @@
      POST /analyze/retry — 동일 구조 → execute_analyze_retry → SSS 응답 JSON 반환
    → router.py: analyze.router include 추가
 
-⬜ embedded 팀 연동 (이동 명령 관련)
-   → Device Control API ↔ Jetson MQTT 실제 연결 테스트
-     - MQTT plotter/cmd 발행 → Jetson 수신 확인
-     - Jetson plotter/res 응답 → Device Control API 수신 확인
-   → goto_sec Real 모드 (임베디드 Phase 3-B 구현 대기)
-   → Real 모드 전환 테스트 (DEVICE_MOCK_MODE=false)
+✅ embedded 팀 연동 — goto_sec Real 모드 완료 (임베디드 Phase 3-B, 2026-05-16)
+   → Device Control API ↔ Jetson MQTT 실제 연결 테스트 완료
+     - MQTT plotter/cmd 발행 → Jetson 수신 확인 완료
+     - Jetson plotter/res 응답 → Device Control API 수신 확인 완료
+   → goto_sec Real 모드 연동 완료 + 현재 미세 조율 진행 중
+   → Real 모드 전환 테스트 (DEVICE_MOCK_MODE=false) 완료
+
+⬜ AI팀 — settings-sync + PLOTTER_ENTER/EXIT 실제 연동 테스트 (외부 블로커)
+   → AI 서버 /event/access 연동 테스트 대기 중
+
+⬜ SSS — /analyze/overview 응답 분석 로직 미연동 확인 (외부 블로커, 2026-05-16)
+   → detected_item_count: 0, items: [] 반환 중 (API 정상 응답이나 실제 분析 결과 미반환)
+   → 멘토님 문의 중
 
 ⬜ zone_access_events access_confirmed / dwell_time_sec 필드 불일치 해소
    → analytics_repo.aggregate_zone_access()가 access_confirmed, dwell_time_sec 집계 중
@@ -346,10 +391,9 @@
    → depth 이미지 전송 불필요. RGB 이미지만 사용.
    → 파일명만 / URL / base64 / S3 중 결정은 RGB 이미지 전달 방식으로 범위 축소 (미결 유지)
 
-⬜ goto_sec Real 모드 연동 (임베디드 Phase 3-B 구현 대기)
-   → 임베디드 측 goto_sec 미구현 상태
-   → Real 모드에서 set_position() 호출 시 타임아웃 발생 예상
-   → 임베디드 Phase 3-B 완료 후 연동 테스트 필요
+✅ goto_sec Real 모드 연동 완료 (임베디드 Phase 3-B, 2026-05-16)
+   → 임베디드 구현 완료 + DCA Real 모드 연동 테스트 완료
+   → 현재 실제 연동 + 미세 조율 진행 중
 
 ✅ SKU 매핑 로직 구현 (Mock 기반)
    → SiteConfigInterface / SiteConfigMock (app/mock/site_config_mock.py)
@@ -564,9 +608,10 @@
    → stop 성공/실패 무관하게 home 항상 실행
    → home 실패 시 MqttTimeoutError 전파 (SSS 500 수신 → 재시도/알림)
    → 시나리오별 응답:
-     stop 성공 + home 성공 → {"success": true, "stopped": true, "homed": true}
-     stop 실패 + home 성공 → {"success": false, "stopped": false, "homed": true}
-     home 실패(어떤 경우든) → MqttTimeoutError 전파
+     stop 성공 + z_home + homing 성공 → {"success": true, "stopped": true, "homing_success": true}
+     stop 실패 + z_home + homing 성공 → {"success": false, "stopped": false, "homing_success": true}
+     homing 실패(어떤 경우든) → MqttTimeoutError 전파
+     z_home 실패 → log.error 기록 후 homing 계속 실행
 
 ✅ 2-a drain 중 PLOTTER_ENTER 재진입 처리
    → 각 아이템 실행 전 person_count 재확인

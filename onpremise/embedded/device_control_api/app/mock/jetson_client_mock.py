@@ -27,8 +27,15 @@ class JetsonClientMock(JetsonClientInterface):
         self._y = 0
 
     async def home(self) -> bool:
-        log.info("[mock] jetson home")
-        await self._mqtt.publish("plotter/cmd", {"action": "home", "param": {}})
+        log.info("[mock] jetson homing")
+        await self._mqtt.publish("plotter/cmd", {"action": "homing", "param": {}})
+        await asyncio.sleep(0.05)
+        self._x, self._y = 0, 0
+        return True
+
+    async def set_home(self) -> bool:
+        log.info("[mock] jetson set_home — position register reset to (0,0)")
+        await self._mqtt.publish("plotter/cmd", {"action": "set_home", "param": {}})
         await asyncio.sleep(0.05)
         self._x, self._y = 0, 0
         return True
@@ -63,6 +70,12 @@ class JetsonClientMock(JetsonClientInterface):
             "action": "move_z",
             "param": {"dir": direction, "dist": distance_mm},
         })
+        await asyncio.sleep(0.05)
+        return True
+
+    async def z_home(self) -> bool:
+        log.info("[mock] jetson z_home — Z축 원점 복귀")
+        await self._mqtt.publish("plotter/cmd", {"action": "z_home", "param": {}})
         await asyncio.sleep(0.05)
         return True
 

@@ -5,8 +5,11 @@ asyncio.Future 는 이벤트 루프 스레드에서만 안전하게 조작할 �
 `loop.call_soon_threadsafe` 를 통해 Future 를 resolve 한다.
 
 액션별 MQTT 매핑 (mqtt_api.md 기준):
-  home         → action="home"        param={}
+  home         → action="homing"      param={}   # (0,0)으로 XY 물리 이동
+  set_home     → action="set_home"    param={}   # 현재 위치를 (0,0)으로 소프트 리셋
   move         → action="goto_xy"     param={dir, dist}
+  move_z       → action="move_z"      param={dir, dist}
+  z_home       → action="z_home"      param={}   # Z축 원점 복귀 (리미트 스위치)
   set_position → action="goto_sec"    param={type, num}
   get_position → action="get_position" param={}
   shot_image   → action="snap"        param={}
@@ -103,7 +106,11 @@ class JetsonClientReal(JetsonClientInterface):
     # ----- JetsonClientInterface 구현 -----
 
     async def home(self) -> bool:
-        res = await self._send_and_wait("home", {})
+        res = await self._send_and_wait("homing", {})
+        return bool(res.get("bool"))
+
+    async def set_home(self) -> bool:
+        res = await self._send_and_wait("set_home", {})
         return bool(res.get("bool"))
 
     async def stop(self) -> bool:
@@ -124,6 +131,10 @@ class JetsonClientReal(JetsonClientInterface):
         })
         return bool(res.get("bool"))
 
+    async def z_home(self) -> bool:
+        res = await self._send_and_wait("z_home", {})
+        return bool(res.get("bool"))
+
     async def set_position(self, position: str) -> bool:
         res = await self._send_and_wait("goto_sec", {
             "type": "SECTION",
@@ -133,11 +144,10 @@ class JetsonClientReal(JetsonClientInterface):
 
     async def get_position(self) -> dict[str, Any]:
         res = await self._send_and_wait("get_position", {})
-        data = res.get("data", {})
         return {
-            "p_x": data.get("p_x", 0.0),
-            "p_y": data.get("p_y", 0.0),
-            "bool": data.get("bool", False),
+            "p_x": res.get("p_x", 0.0),
+            "p_y": res.get("p_y", 0.0),
+            "bool": res.get("bool", False),
         }
 
     async def shot_image(self) -> bytes:

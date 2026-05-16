@@ -18,14 +18,19 @@ class PlotterService:
         self.jetson = jetson
 
     async def stop(self) -> dict[str, Any]:
+        # mqtt_api.md §9-3: stop → z_home → homing 순서 엄수 (z_home이 homing보다 반드시 먼저)
         ok_stop = False
         try:
             ok_stop = await self.jetson.stop()
         except Exception as exc:
-            # stop 실패해도 안전 복귀(home)는 반드시 실행
+            # stop 실패해도 z_home·homing은 반드시 실행
             log.error("stop MQTT 실패: %s", exc)
+        try:
+            await self.jetson.z_home()
+        except Exception as exc:
+            log.error("z_home MQTT 실패: %s", exc)
         ok_home = await self.jetson.home()  # home 예외는 호출부로 전파
-        return {"success": ok_stop and ok_home, "stopped": ok_stop, "homed": ok_home}
+        return {"success": ok_stop and ok_home, "stopped": ok_stop, "homing_success": ok_home}
 
     async def move(self, direction: str, distance_mm: int) -> dict[str, Any]:
         ok = await self.jetson.move(direction, distance_mm)
@@ -66,4 +71,10 @@ class PlotterService:
         return await self.jetson.get_position()
 
     async def shot_image(self) -> bytes:
-        return await self.jetson.shot_image()
+        jpeg = await self.jetson.shot_image()
+        # mqtt_api.md §9-9: snap 직후 z_home 필수 — 누적 오차 리셋
+        try:
+            await self.jetson.z_home()
+        except Exception as exc:
+            log.error("snap 후 z_home 실패: %s", exc)
+        return jpeg

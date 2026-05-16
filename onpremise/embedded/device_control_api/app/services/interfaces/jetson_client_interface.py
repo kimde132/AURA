@@ -13,6 +13,9 @@ class JetsonClientInterface(ABC):
     async def home(self) -> bool: ...
 
     @abstractmethod
+    async def set_home(self) -> bool: ...
+
+    @abstractmethod
     async def stop(self) -> bool: ...
 
     @abstractmethod
@@ -20,6 +23,9 @@ class JetsonClientInterface(ABC):
 
     @abstractmethod
     async def move_z(self, direction: str, distance_mm: float) -> bool: ...
+
+    @abstractmethod
+    async def z_home(self) -> bool: ...
 
     @abstractmethod
     async def set_position(self, position: str) -> bool: ...
