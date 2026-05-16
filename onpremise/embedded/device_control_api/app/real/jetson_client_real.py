@@ -34,8 +34,21 @@ from app.services.interfaces.mqtt_publisher_interface import MqttPublisherInterf
 log = logging.getLogger(__name__)
 
 _CMD_TOPIC = "plotter/cmd"
-_SNAP_MQTT_TIMEOUT: float = 10.0   # MQTT plotter/res 응답 대기 (초)
 _SNAP_HTTP_TIMEOUT: float = 30.0   # POST /internal/snap 이미지 수신 대기 (초)
+
+# mqtt_api.md §11-2 권장값 기반. goto_sec/goto_xy는 이동 거리에 따라 수십 초 소요.
+_ACTION_TIMEOUTS: dict[str, float] = {
+    "goto_sec":    60.0,
+    "goto_xy":     60.0,
+    "homing":      30.0,
+    "snap":        10.0,
+    "z_home":       5.0,
+    "move_z":       5.0,
+    "stop":         3.0,
+    "set_home":     3.0,
+    "get_position": 3.0,
+}
+_DEFAULT_TIMEOUT: float = 10.0
 
 
 class MqttTimeoutError(TimeoutError):
@@ -47,11 +60,11 @@ class JetsonClientReal(JetsonClientInterface):
         self,
         mqtt: MqttPublisherInterface,
         plotter_id: str = "plotter-1",
-        timeout: float = _SNAP_MQTT_TIMEOUT,
+        timeout: float = _DEFAULT_TIMEOUT,
     ) -> None:
         self._mqtt = mqtt
         self._plotter_id = plotter_id
-        self._timeout = timeout
+        self._default_timeout = timeout
         self._pending: dict[str, asyncio.Future] = {}       # T_ID → MQTT 응답 Future
         self._image_pending: dict[str, asyncio.Future] = {}  # image_name → JPEG bytes Future
         self._image_buffer: dict[str, bytes] = {}            # 早着 HTTP 이미지 (Future 등록 전 도착분)
@@ -83,6 +96,7 @@ class JetsonClientReal(JetsonClientInterface):
         if self._loop is None:
             self._loop = asyncio.get_running_loop()
 
+        timeout = _ACTION_TIMEOUTS.get(action, self._default_timeout)
         t_id = self._new_tid()
         fut: asyncio.Future = self._loop.create_future()
         with self._lock:
@@ -95,12 +109,12 @@ class JetsonClientReal(JetsonClientInterface):
                 "action": action,
                 "param": param,
             })
-            return await asyncio.wait_for(asyncio.shield(fut), timeout=self._timeout)
+            return await asyncio.wait_for(asyncio.shield(fut), timeout=timeout)
         except asyncio.TimeoutError:
             with self._lock:
                 self._pending.pop(t_id, None)
             raise MqttTimeoutError(
-                f"action={action} T_ID={t_id} timed out after {self._timeout}s"
+                f"action={action} T_ID={t_id} timed out after {timeout}s"
             )
 
     # ----- JetsonClientInterface 구현 -----
