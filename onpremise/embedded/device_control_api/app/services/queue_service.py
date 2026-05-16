@@ -34,7 +34,7 @@ class QueueService:
             return
         try:
             import redis.asyncio as aioredis
-            self._redis = aioredis.Redis(host=host, port=port, decode_responses=False)
+            self._redis = aioredis.Redis(host=host, port=port, decode_responses=True)
             await self._redis.ping()
             log.info("QueueService: Redis 연결 완료 %s:%d", host, port)
         except Exception as exc:
