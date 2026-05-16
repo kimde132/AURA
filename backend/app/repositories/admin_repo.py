@@ -111,6 +111,15 @@ class AdminRepository(AdminRepositoryInterface):
             {"user_id": user_id},
         )
 
+    # ===== zones =====
+
+    async def find_zones_by_site(self, site_id: str) -> list[dict[str, Any]]:
+        result = await self.session.execute(
+            text("SELECT zone_id FROM zones WHERE site_id = :site_id AND is_active = TRUE"),
+            {"site_id": site_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
     # ===== zone_permissions =====
 
     async def find_zone_permissions_by_user_ids(
