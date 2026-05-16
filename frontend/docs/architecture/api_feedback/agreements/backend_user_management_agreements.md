@@ -3,12 +3,12 @@
 > **작성**: Frontend (BK) / Backend 합의 결과 정리
 > **합의일**: 2026-05-14 (모든 backend 신설 완료)
 > **Swagger**: https://k14s302.p.ssafy.io/api/v1/docs
-> **상태**: 4 신설 / 3 통합 (선행 분리 요청서 흡수) / Frontend 자체 처리 9 / Frontend 측 정책 결정 1 (→ [pending §2.38](../../../pending_design_decisions.md))
+> **상태**: 4 신설 / 3 통합 (선행 분리 요청서 흡수) / Frontend 자체 처리 9 / Frontend 측 정책 결정 1 (→ [pending §2.38](../../../progress/pending_design_decisions.md))
 > **커버 페이지**: 00-2 Password Reset Request / 09 Account Profile / 10 User Management (10-1 List / 10-2 Invite Modal / 10-3 Detail / 10-4 Permission Assignment)
 > **참고 문서**:
-> - [page_layout_outline.md §5, §15](../../../page_layout_outline.md)
-> - [page_data_requirements.md §10](../../../page_data_requirements.md)
-> - [pending_design_decisions.md §2.38](../../../pending_design_decisions.md) — Reset 큐 처리 흐름 (frontend 측 결정 대기)
+> - [page_layout_outline.md §5, §15](../../../specs/page_layout_outline.md)
+> - [page_data_requirements.md §10](../../../specs/page_data_requirements.md)
+> - [pending_design_decisions.md §2.38](../../../progress/pending_design_decisions.md) — Reset 큐 처리 흐름 (frontend 측 결정 대기)
 > - [backend_account_agreements.md](backend_account_agreements.md) — `display_name` 정책 / `/auth/me` 정합
 > - [backend/app/api/v1/admin.py](../../../../../backend/app/api/v1/admin.py), [auth.py](../../../../../backend/app/api/v1/auth.py)
 >
@@ -19,7 +19,7 @@
 
 본 문서는 User Management 도메인의 backend API 합의 결과 단일 정착본. 모든 backend 측 신설·변경이 완료되어 `agreements/` 폴더로 이동 (2026-05-14, api_connection_plan §7.2 정합).
 
-> 🔵 **11 Company Management는 Post-MVP 이연** ([`pending §2.29`](../../../pending_design_decisions.md)). 본 합의서는 다루지 않음.
+> 🔵 **11 Company Management는 Post-MVP 이연** ([`pending §2.29`](../../../progress/pending_design_decisions.md)). 본 합의서는 다루지 않음.
 
 ---
 
@@ -34,8 +34,8 @@
 | `/admin/users/{user_id}/permissions` | POST | 10-4 Zone 권한 부여 | ✅ |
 | `/admin/users/{user_id}/permissions/{zone_id}` | DELETE | 10-4 Zone 권한 회수 | ✅ |
 | `/auth/password` | PATCH | 09 Self password change (`current_password` 필요) | ✅ |
-| **`/admin/users/{user_id}/reset-password`** | POST | 10-3 운영자 reset / temp 재발급 | ⏳ **신설 요청** |
-| **`/auth/password-reset-requests`** | POST | 00-2 비로그인 사용자 reset 요청 (큐 등록) | ⏳ **확인 / 신설** |
+| **`/admin/users/{user_id}/reset-password`** | POST | 10-3 운영자 reset / temp 재발급 | ✅ 구현 완료 `backend/app/api/v1/admin.py:55` |
+| **`/auth/password-reset-requests`** | POST | 00-2 비로그인 사용자 reset 요청 (큐 등록) | ✅ 구현 완료 `backend/app/api/v1/auth.py:79` |
 
 ### 1.1 `/admin/users` 응답 row schema ([admin_repo.py:22~33](../../../../backend/app/repositories/admin_repo.py#L22))
 
@@ -352,7 +352,7 @@ Create Account / Edit Zone Access UI는 Company > Warehouse > Zone 계층 선택
 
 #### Frontend 작업 결정 사항 — `pending §2.38`로 분리
 
-10 User Management 구현 진입 시 다음 두 결정 필요. 자세한 옵션 비교는 [pending §2.38](../../../pending_design_decisions.md):
+10 User Management 구현 진입 시 다음 두 결정 필요. 자세한 옵션 비교는 [pending §2.38](../../../progress/pending_design_decisions.md):
 
 - **2.38.1** 큐 노출 위치: 별도 큐 화면 / User Detail 통합 / 둘 다
 - **2.38.2** 자동 chain 마킹 vs 운영자 수동 마킹
@@ -367,7 +367,7 @@ Create Account / Edit Zone Access UI는 Company > Warehouse > Zone 계층 선택
 | 🔴 즉시 | §3.1 reset-password | ✅ 완료 |
 | 🔴 즉시 | §3.2 password-reset-requests | ✅ 완료 (Post-MVP 이연 결정 폐기, MVP 진입) |
 | 🟡 1차 | §3.3 display_name | ✅ 완료 (account 합의 정합) |
-| 🟡 1차 | §3.4 흐름 A | ✅ backend 적용 완료 — frontend 정책은 [pending §2.38](../../../pending_design_decisions.md)로 분리 |
+| 🟡 1차 | §3.4 흐름 A | ✅ backend 적용 완료 — frontend 정책은 [pending §2.38](../../../progress/pending_design_decisions.md)로 분리 |
 
 모든 backend 측 작업 완료. 남은 작업은 **frontend 측 워크플로우 정책 결정 (pending §2.38) + UI 구현**.
 
@@ -464,4 +464,4 @@ Response: `{ "request_id", "status": "completed", "completed_at": "2026-05-14T10
 | **2026-05-12** | **통합 문서 작성** — 3 파일을 본 문서로 흡수. 기존 3 파일은 deprecation 헤더 추가 예정. backend 회신 받기 전에 backend 담당자에게 본 문서 단일 검토 요청 | Frontend (BK) |
 | 2026-05-12 | §3.4 흐름 A UI 흡수 (Post-MVP) 추가 — 기존 `_memo_pending_backend_reply.md` 임시 메모 흡수. 진행 트리거 / 시점 관리 표 명시 | Frontend (BK) |
 | 2026-05-14 | Backend 회신 + 구현 감사 — §3.1·§3.2·§3.3 적용 / §3.4는 backend가 명시 마킹 + 별도 큐 endpoint로 신설 (자동 마킹 안 아닌 더 깔끔한 패턴). §5 Backend 적용 상태 + §5.2 정책 차이 비교 + §5.3 Frontend 워크플로우 정정 + §6 핵심 응답 schema 추가 | Frontend (BK) |
-| 2026-05-14 | 모든 backend 측 작업 완료 — `agreements/backend_user_management_agreements.md`로 이동 (api_connection_plan §7.2 정합). Frontend 측 워크플로우 결정은 [pending §2.38](../../../pending_design_decisions.md)로 분리 | Frontend (BK) |
+| 2026-05-14 | 모든 backend 측 작업 완료 — `agreements/backend_user_management_agreements.md`로 이동 (api_connection_plan §7.2 정합). Frontend 측 워크플로우 결정은 [pending §2.38](../../../progress/pending_design_decisions.md)로 분리 | Frontend (BK) |

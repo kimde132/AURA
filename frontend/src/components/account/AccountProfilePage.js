@@ -30,6 +30,8 @@
  */
 
 import { authStore } from '../../store/authStore.js';
+import { appStore } from '../../store/appStore.js';
+import { t, tf } from '../../core/i18n/index.js';
 import {
   nameOfCustomer,
   nameOfRegion,
@@ -44,15 +46,11 @@ import {
 
 const ROOT_ID = 'account-profile-root';
 
-const ROLE_LABEL = {
-  field_manager: 'Field Inventory Manager',
-  ops_manager:   'Industrial Ops Manager',
-  super_admin:   'Super Admin',
-  ai_monitor:    'AI Monitor',
-};
+// 라벨은 i18n account.role.* 사용 — lang 변경 자동 번역.
 
 export default function AccountProfilePage() {
   let unsubAuth   = null;
+  let unsubApp    = null;
   let clickHandler = null;
 
   function rerender() {
@@ -65,6 +63,7 @@ export default function AccountProfilePage() {
     mount() {
       mountPasswordChangeModal();
       unsubAuth = authStore.subscribe(rerender);
+      unsubApp  = appStore.subscribe(rerender);   // lang 변경 자동 리렌더
       rerender();
 
       const root = document.getElementById(ROOT_ID);
@@ -80,7 +79,8 @@ export default function AccountProfilePage() {
 
     destroy() {
       unsubAuth?.();
-      unsubAuth = null;
+      unsubApp?.();
+      unsubAuth = unsubApp = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler) root.removeEventListener('click', clickHandler);
       clickHandler = null;
@@ -96,22 +96,22 @@ function render(state) {
 
   const user  = state.user ?? {};
   const scope = state.accessScope ?? {};
-  const roleLabel = ROLE_LABEL[user.role] ?? user.role ?? '—';
+  const roleLabel = user.role ? t('account.role.' + user.role) : '—';
   const initial   = (user.name ?? '?').charAt(0).toUpperCase();
 
   root.innerHTML = `
     <nav class="account-profile-breadcrumb" aria-label="breadcrumb">
-      <span class="text-muted">Account</span>
+      <span class="text-muted">${escapeHtml(t('account.breadcrumb.account'))}</span>
       <span class="material-symbols-outlined">chevron_right</span>
-      <span class="fw-semibold">Profile</span>
+      <span class="fw-semibold">${escapeHtml(t('account.breadcrumb.profile'))}</span>
     </nav>
 
-    <h1 class="account-profile-title">Account Profile</h1>
+    <h1 class="account-profile-title">${escapeHtml(t('account.title'))}</h1>
 
     <header class="account-profile-header">
       <div class="account-profile-avatar">${escapeHtml(initial)}</div>
       <div class="account-profile-header-text">
-        <div class="account-profile-name">${escapeHtml(user.name ?? 'Guest')}</div>
+        <div class="account-profile-name">${escapeHtml(user.name ?? t('account.guest'))}</div>
         <div class="account-profile-email text-muted">${escapeHtml(user.email ?? '—')}</div>
       </div>
       <span class="account-profile-role-pill">
@@ -121,36 +121,36 @@ function render(state) {
     </header>
 
     <section class="account-profile-section">
-      <h2 class="account-profile-section-title">Account Information</h2>
+      <h2 class="account-profile-section-title">${escapeHtml(t('account.info.title'))}</h2>
       <div class="account-profile-info-grid">
-        ${renderInfoField('Name',  user.name)}
-        ${renderInfoField('Email', user.email)}
-        ${renderInfoField('Role',  roleLabel)}
+        ${renderInfoField(t('account.info.name'),  user.name)}
+        ${renderInfoField(t('account.info.email'), user.email)}
+        ${renderInfoField(t('account.info.role'),  roleLabel)}
       </div>
     </section>
 
     <section class="account-profile-section">
-      <h2 class="account-profile-section-title">Access Scope</h2>
+      <h2 class="account-profile-section-title">${escapeHtml(t('account.scope.title'))}</h2>
       <div class="account-profile-scope-card">
         <span class="material-symbols-outlined account-profile-scope-icon">location_on</span>
         <div class="account-profile-scope-path">${escapeHtml(formatScopePath(scope))}</div>
       </div>
       <p class="account-profile-scope-note text-muted small">
         <span class="material-symbols-outlined">info</span>
-        Access scope is managed by an administrator.
+        ${escapeHtml(t('account.scope.note'))}
       </p>
     </section>
 
     <section class="account-profile-section">
-      <h2 class="account-profile-section-title">Security</h2>
+      <h2 class="account-profile-section-title">${escapeHtml(t('account.security.title'))}</h2>
       <div class="account-profile-password-row">
         <div>
-          <div class="account-profile-password-label">PASSWORD</div>
+          <div class="account-profile-password-label">${escapeHtml(t('account.security.passwordLabel'))}</div>
           <div class="account-profile-password-mask">••••••••</div>
         </div>
         <button type="button" class="btn btn-danger" data-action="change-password">
           <span class="material-symbols-outlined me-1">key</span>
-          Change Password
+          ${escapeHtml(t('account.security.change'))}
         </button>
       </div>
     </section>
@@ -187,7 +187,7 @@ function formatScopePath(scope) {
   if (zone)      parts.push(zone);
 
   if (parts.length === 0) {
-    return scope.siteId ? `Site ${scope.siteId}` : 'No scope assigned';
+    return scope.siteId ? tf('account.scope.sitePrefix', { siteId: scope.siteId }) : t('account.scope.none');
   }
   return parts.join(' / ');
 }

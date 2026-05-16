@@ -1,100 +1,143 @@
 /**
- * alertSettingsStore — 06 Alert Settings (MVP 임시본)
+ * alertSettingsStore — 06 Alert Settings
  * ─────────────────────────────────────────────────────────────
- * `GET /alerts/settings` 단일 endpoint + PATCH 두 종으로 동작.
- * SKU 임계값 / Rule 토글 각각 단건 저장이므로 list 갱신 후 in-place 반영.
+ * 두 슬라이스:
+ *   - thresholds: SKU별 Standard Qty 표
+ *   - rules:      alert_type별 Rule (4종)
  *
- * State:
- *   isLoading / error / data
- *   data = {
- *     scopeSummary, stockThresholds[], alertRules{}, updatedBy, updatedAt
- *   }
- *   savingSkuId   — 현재 저장 중인 SKU id (UI에서 row spinner 표기)
- *   savingRuleId  — 현재 저장 중인 rule id
+ * 글로벌 Save / Reset:
+ *  - Save: 변경된 항목 추적 (changedThresholds Map, changedRules Map) 후
+ *    `saveAll()` 호출 시 backend PATCH 순차 호출.
+ *  - Reset: 마지막 fetch 응답으로 state 복원 + changed Map 비움.
  *
  * Actions:
- *   fetchSettings()           — 초기 / refetch
- *   saveStockThreshold(id, p) — 단건 PATCH + in-place 갱신
- *   saveAlertRule(id, p)      — 단건 PATCH + in-place 갱신
- *   reset()
+ *   fetchAll(params?)                     — 진입 시 두 슬라이스 동시 fetch
+ *   setThresholdDraft(skuId, value)        — 편집 입력 추적
+ *   setRuleDraft(alertType, patch)         — 토글 / threshold 편집 추적
+ *   saveAll()                              — 변경된 항목만 backend로 PATCH
+ *   resetAll()                             — 마지막 fetch 응답으로 state 되돌림
  */
 
 import { createStore } from '../core/createStore.js';
 import {
-  fetchAlertSettings,
+  fetchStockThresholds,
   updateStockThreshold,
+  fetchAlertRules,
   updateAlertRule,
 } from '../api/alertSettingsApi.js';
 
 const initialState = {
   isLoading:    false,
   error:        null,
-  data:         null,
-  savingSkuId:  null,
-  savingRuleId: null,
   receivedAt:   null,
+  thresholds:   [],          // [{ skuId, displayName, currentQty, standardQty, triggerRule }]
+  rules:        [],          // [{ alertType, thresholdValue, thresholdUnit, isActive, actionChannels }]
+  // draft 추적: 변경된 항목만 PATCH 호출에 사용
+  draftThresholds: new Map(), // skuId -> standardQty
+  draftRules:      new Map(), // alertType -> { isActive?, thresholdValue? }
+  isSaving:     false,
+  saveError:    null,
 };
 
 const inner = createStore({ ...initialState });
 
-async function fetchSettings() {
+async function fetchAll(params) {
   inner.setState({ isLoading: true, error: null });
   try {
-    const res = await fetchAlertSettings();
+    const [thr, rls] = await Promise.all([
+      fetchStockThresholds(params),
+      fetchAlertRules(),
+    ]);
     inner.setState({
-      isLoading:  false,
-      error:      null,
-      data:       res.data,
-      receivedAt: res.receivedAt,
+      isLoading:       false,
+      error:           null,
+      receivedAt:      Date.now(),
+      thresholds:      thr.data?.items ?? [],
+      rules:           rls.data?.items ?? [],
+      draftThresholds: new Map(),
+      draftRules:      new Map(),
     });
   } catch (err) {
     inner.setState({ isLoading: false, error: err });
   }
 }
 
-async function saveStockThreshold(skuId, payload) {
-  inner.setState({ savingSkuId: skuId, error: null });
+function setThresholdDraft(skuId, standardQty) {
+  // 같은 값으로 되돌리면 Map entry를 지워 dirty 0으로 복귀
+  const state = inner.getState();
+  const original = state.thresholds.find((t) => t.skuId === skuId);
+  const nextVal = Number(standardQty);
+  const next = new Map(state.draftThresholds);
+  if (original != null && nextVal === Number(original.standardQty)) {
+    next.delete(skuId);
+  } else {
+    next.set(skuId, nextVal);
+  }
+  inner.setState({ draftThresholds: next });
+}
+
+function setRuleDraft(alertType, patch) {
+  // patch는 부분 patch — 병합 후 원본과 같은 필드는 떼어내고,
+  // 모든 필드가 원본과 같아지면 Map entry 자체를 지움.
+  const state = inner.getState();
+  const original = state.rules.find((r) => r.alertType === alertType);
+  const next = new Map(state.draftRules);
+  const merged = { ...(next.get(alertType) ?? {}), ...patch };
+  if (original != null) {
+    if (merged.isActive != null && merged.isActive === original.isActive) {
+      delete merged.isActive;
+    }
+    if (merged.thresholdValue != null && Number(merged.thresholdValue) === Number(original.thresholdValue)) {
+      delete merged.thresholdValue;
+    }
+  }
+  if (Object.keys(merged).length === 0) {
+    next.delete(alertType);
+  } else {
+    next.set(alertType, merged);
+  }
+  inner.setState({ draftRules: next });
+}
+
+async function saveAll() {
+  const state = inner.getState();
+  inner.setState({ isSaving: true, saveError: null });
   try {
-    const res = await updateStockThreshold(skuId, payload);
-    const state = inner.getState();
-    const list = state.data?.stockThresholds ?? [];
-    const next = list.map((t) => (t.skuId === skuId ? { ...t, ...res.data } : t));
-    inner.setState({
-      savingSkuId: null,
-      data: { ...state.data, stockThresholds: next, updatedAt: new Date().toISOString() },
-    });
+    // Stock Thresholds
+    for (const [skuId, standardQty] of state.draftThresholds) {
+      await updateStockThreshold(skuId, standardQty);
+    }
+    // Alert Rules
+    for (const [alertType, patch] of state.draftRules) {
+      await updateAlertRule(alertType, patch);
+    }
+    // 성공 → 최신 응답으로 state refetch
+    await fetchAll();
+    inner.setState({ isSaving: false, saveError: null });
   } catch (err) {
-    inner.setState({ savingSkuId: null, error: err });
+    inner.setState({ isSaving: false, saveError: err });
   }
 }
 
-async function saveAlertRule(ruleId, payload) {
-  inner.setState({ savingRuleId: ruleId, error: null });
-  try {
-    const res = await updateAlertRule(ruleId, payload);
-    const state = inner.getState();
-    const rules = { ...(state.data?.alertRules ?? {}) };
-    // res.data: { ruleId, ...ruleFields } — ruleId는 store state로 보관 안 함
-    const { ruleId: _ignore, ...ruleFields } = res.data ?? {};
-    rules[ruleId] = { ...rules[ruleId], ...ruleFields };
-    inner.setState({
-      savingRuleId: null,
-      data: { ...state.data, alertRules: rules, updatedAt: new Date().toISOString() },
-    });
-  } catch (err) {
-    inner.setState({ savingRuleId: null, error: err });
-  }
+function resetAll() {
+  // 마지막 fetch 응답을 그대로 두고, draft 만 비움 → UI 입력값은 fetch 응답값으로 재페인트
+  inner.setState({
+    draftThresholds: new Map(),
+    draftRules:      new Map(),
+  });
 }
 
 function reset() {
-  inner.setState({ ...initialState });
+  inner.setState({ ...initialState, draftThresholds: new Map(), draftRules: new Map() });
 }
 
 export const alertSettingsStore = {
   subscribe: inner.subscribe,
   getState:  inner.getState,
-  fetchSettings,
-  saveStockThreshold,
-  saveAlertRule,
+  fetchAll,
+  setThresholdDraft,
+  setRuleDraft,
+  saveAll,
+  resetAll,
   reset,
 };

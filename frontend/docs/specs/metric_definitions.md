@@ -287,7 +287,7 @@ Stock Watchlist
 - `/dashboard/capacity` 단일 호출이 (a) Capacity 카드 + (b) Stock Watchlist 카드 데이터 모두 반환
 - 자세한 응답 schema는 [page_data_requirements.md §4](page_data_requirements.md) 참고
 
-**Alert List(05)의 효과적 분류 / Watchlist 형태 통합은 Post-MVP** ([pending §2.22](pending_design_decisions.md)):
+**Alert List(05)의 효과적 분류 / Watchlist 형태 통합은 Post-MVP** ([pending §2.22](../progress/pending_design_decisions.md)):
 
 - MVP Alert List: list + filter 형식 (`alertType` 4종 필터로 테마별 확인)
 - Post-MVP: Alert List에 Watchlist 카테고리 / 그룹핑 추가
@@ -424,7 +424,7 @@ Dashboard의 [Stock Watchlist 카드 (§6)](#dashboard-stock-watchlist-카드-mv
 
 ### 시간 단위 (Post-MVP)
 
-MVP는 day 단위 정밀도 (`days_remaining: 5`). 식품 / 의약 batch에서 시간 단위가 필요한 시점에 `time_remaining` 또는 `hours_remaining` 필드 추가 검토 ([pending §2.23](pending_design_decisions.md)).
+MVP는 day 단위 정밀도 (`days_remaining: 5`). 식품 / 의약 batch에서 시간 단위가 필요한 시점에 `time_remaining` 또는 `hours_remaining` 필드 추가 검토 ([pending §2.23](../progress/pending_design_decisions.md)).
 
 ## 11. Stock Low (F-002) — Frontend 자체 derive 정책
 
@@ -482,3 +482,23 @@ Display policy:
 - The Capacity Rate bar is a secondary visual aid for percentage length only.
 - Use quiet neutral/gray or very low-saturation bars in SKU List so the bar does not compete with the Status pill.
 - Keep the percentage value visible as text. The bar must not be the only representation of the metric.
+
+## 13. Section Detail Current Qty and Standard Gap
+
+Section Detail summarizes inventory at the selected section scope. It should not introduce a separate `Main SKU` concept.
+
+```text
+sectionCurrentQty = sum(sectionSku.currentQty)
+sectionStandardQty = sum(sectionSku.standardQty)
+sectionStandardGap = max(sectionStandardQty - sectionCurrentQty, 0)
+```
+
+Display policy:
+
+- `Current Qty` shows `sectionCurrentQty`.
+- `Standard Gap` shows `sectionStandardGap` as `{n} below standard` when the gap is greater than 0.
+- If `sectionStandardGap` is 0, use a neutral/positive status such as `meets standard`.
+- `Standard Gap` is a section-level stock sufficiency signal, not a validity/FEFO signal.
+- Section Detail should use `standard`, not `baseline`, `target`, or `minimum level`.
+- SKU count is metadata in the section header or Section SKUs card; it is not a primary metric card.
+- `Recent Section Events` remains a recent preview. Full event history belongs behind `View all events`.

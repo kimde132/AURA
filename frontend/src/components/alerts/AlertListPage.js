@@ -31,6 +31,8 @@
  */
 
 import { alertsStore } from '../../store/alertsStore.js';
+import { appStore } from '../../store/appStore.js';
+import { t, tf } from '../../core/i18n/index.js';
 import {
   ALERT_TYPE_CATEGORY,
   CATEGORY_META,
@@ -47,49 +49,32 @@ import {
 const ROOT_ID    = 'alert-list-root';
 const PAGE_LIMIT = 10;
 
-const TYPE_FILTER_OPTIONS = [
-  { value: 'all',             label: 'All types'         },
-  { value: 'stock_shortage',  label: 'Stock Shortage'    },
-  { value: 'validity_risk',   label: 'Validity Risk'     },
-  { value: 'device_issue',    label: 'Device Issue'      },
-  { value: 'abnormal_access', label: 'Abnormal Access'   },
-];
+// Filter 옵션 — 라벨은 i18n 키로 동적 로드
+//   - Status chip 4종: all / pending / in_process / completed (cancelled는 chip 미노출, all에서만 보임)
+//   - Type / Severity: toolbar dropdown 유지. Status는 chip이 담당하므로 dropdown 제거
+const STATUS_CHIP_VALUES     = ['all', 'pending', 'in_process', 'completed'];
+const TYPE_FILTER_VALUES     = ['all', 'stock_shortage', 'validity_risk', 'device_issue', 'abnormal_access'];
+const SEVERITY_FILTER_VALUES = ['all', 'critical', 'warning', 'info'];
+// Sort: status 제거 (chip이 책임), severity / created_at만 유지
+const SORT_OPTION_VALUES     = ['severity', 'created_at'];
 
-const STATUS_FILTER_OPTIONS = [
-  { value: 'active',     label: 'Active (Pending + In Process)' },
-  { value: 'pending',    label: 'Pending'    },
-  { value: 'in_process', label: 'In Process' },
-  { value: 'completed',  label: 'Completed'  },
-  { value: 'cancelled',  label: 'Cancelled'  },
-  { value: 'all',        label: 'All'        },
-];
-
-const SEVERITY_FILTER_OPTIONS = [
-  { value: 'all',      label: 'All severity' },
-  { value: 'critical', label: 'Critical'     },
-  { value: 'warning',  label: 'Warning'      },
-  { value: 'info',     label: 'Info'         },
-];
-
-const SORT_OPTIONS = [
-  { value: 'created_at', label: 'Created at' },
-  { value: 'severity',   label: 'Severity'   },
-  { value: 'status',     label: 'Status'     },
-];
+// severity 우선순위 (페이지당 client-side 재정렬용)
+const SEVERITY_RANK = { critical: 3, warning: 2, info: 1 };
 
 export default function AlertListPage() {
   let search    = '';
   let type      = 'all';
-  let status    = 'active';
+  let status    = 'all';      // default: 전체 보기 (BK 결정)
   let severity  = 'all';
-  let sortBy    = 'created_at';
+  let sortBy    = 'severity'; // default: severity 우선 (페이지당 critical 위로)
   let order     = 'desc';
   let page      = 1;
   let debounceTimer = null;
 
-  let unsubStore = null;
-  let clickHandler = null;
-  let inputHandler = null;
+  let unsubStore    = null;
+  let unsubApp      = null;
+  let clickHandler  = null;
+  let inputHandler  = null;
   let changeHandler = null;
 
   function buildQuery() {
@@ -104,11 +89,9 @@ export default function AlertListPage() {
     }
     if (severity !== 'all') q.severity = severity;
     // status: backend는 단일 Literal만 받음 (콤마 묶음 미지원).
-    //   'active'는 alertsApi가 pending + in_process 두 번 호출 후 합성 (api 어댑터에서 처리).
-    //   'all'은 status 생략 — backend 전체 반환.
-    //   그 외(pending/in_process/completed/cancelled)는 단일값 전달.
-    if (status === 'active')       q.status = 'active';
-    else if (status !== 'all')     q.status = status;
+    //   'all'은 status 생략 — backend 전체 반환 (cancelled 포함).
+    //   그 외(pending/in_process/completed)는 단일값 전달.
+    if (status !== 'all') q.status = status;
     return q;
   }
 
@@ -126,6 +109,7 @@ export default function AlertListPage() {
     mount() {
       mountAlertDetailModal();
       unsubStore = alertsStore.subscribe(rerender);
+      unsubApp   = appStore.subscribe(rerender);   // lang 변경 시 자동 리렌더
       rerender();
 
       const root = document.getElementById(ROOT_ID);
@@ -156,15 +140,15 @@ export default function AlertListPage() {
           return;
         }
 
-        // summary chip → status 빠른 필터
+        // status chip → 단일 선택 토글 (all / pending / in_process / completed)
         const chipBtn = e.target.closest('[data-action="chip"]');
         if (chipBtn) {
           const next = chipBtn.dataset.chip;
-          if (next === 'pending')    { status = 'pending';    severity = 'all'; }
-          if (next === 'in_process') { status = 'in_process'; severity = 'all'; }
-          if (next === 'critical')   { status = 'active';     severity = 'critical'; }
-          page = 1;
-          refetch();
+          if (STATUS_CHIP_VALUES.includes(next)) {
+            status = next;
+            page = 1;
+            refetch();
+          }
           return;
         }
       };
@@ -185,8 +169,6 @@ export default function AlertListPage() {
       changeHandler = (e) => {
         const typeSel = e.target.closest('[data-action="type"]');
         if (typeSel) { type = typeSel.value; page = 1; refetch(); return; }
-        const statusSel = e.target.closest('[data-action="status"]');
-        if (statusSel) { status = statusSel.value; page = 1; refetch(); return; }
         const sevSel = e.target.closest('[data-action="severity"]');
         if (sevSel) { severity = sevSel.value; page = 1; refetch(); return; }
         const sortSel = e.target.closest('[data-action="sort"]');
@@ -201,7 +183,8 @@ export default function AlertListPage() {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = null;
       unsubStore?.();
-      unsubStore = null;
+      unsubApp?.();
+      unsubStore = unsubApp = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler)  root.removeEventListener('click',  clickHandler);
       if (root && inputHandler)  root.removeEventListener('input',  inputHandler);
@@ -221,20 +204,23 @@ function render(state, ctx) {
   const { list } = state;
   const { isLoading, error, receivedAt } = list;
 
-  // 'active' 필터는 alertsApi.fetchAlertsActive가 backend 두 번 호출 후 합성한 응답을
-  //   이미 보내준다. frontend 추가 필터 불필요.
-  const filteredList = list;
+  // 페이지당 client-side 정렬 (BK 결정 — 그 페이지 안에서만 정렬, backend sort_by 미지원).
+  //   sortBy=severity: SEVERITY_RANK desc → created_at desc
+  //   sortBy=created_at: created_at order만 적용 (backend가 이미 desc로 반환)
+  //   페이지 가로지르는 정렬 정합성은 보장 X — "자주 본다" 전제로 page 1 안에 모임.
+  const sortedItems = sortItemsForView(list.items ?? [], ctx);
+  const filteredList = { ...list, items: sortedItems };
 
   root.innerHTML = `
     <header class="alert-list-header">
       <div>
-        <h1 class="h3 fw-bold mb-1">Alert List</h1>
+        <h1 class="h3 fw-bold mb-1">${escapeHtml(t('alertList.title'))}</h1>
         <p class="text-muted small mb-0">
-          Review stock, validity, device, and abnormal access issues that need your attention.
+          ${escapeHtml(t('alertList.subtitle'))}
         </p>
       </div>
       <span class="alert-list-updated text-muted small">
-        ${receivedAt ? `Updated ${formatHM(receivedAt)}` : ''}
+        ${receivedAt ? `${escapeHtml(t('header.updated'))} ${formatHM(receivedAt)}` : ''}
       </span>
     </header>
 
@@ -256,46 +242,79 @@ function renderLoading() {
   return `
     <div class="alert-list-loading">
       <div class="spinner-border text-warning" role="status"></div>
-      <span class="ms-2 text-muted">Loading alerts…</span>
+      <span class="ms-2 text-muted">${escapeHtml(t('alertList.loading'))}</span>
     </div>
   `;
+}
+
+// 페이지당 정렬 helper
+//   sortBy='severity': severity desc → created_at desc 보조
+//   sortBy='created_at': order에 따라 asc/desc
+//   페이지 가로지르는 정합성은 backend created_at desc 기준이라 보장 X.
+function sortItemsForView(items, ctx) {
+  if (!Array.isArray(items) || items.length === 0) return items;
+  const arr = [...items];
+  const dir = ctx.order === 'asc' ? 1 : -1;
+  if (ctx.sortBy === 'severity') {
+    arr.sort((a, b) => {
+      // desc(default)면 critical 위, asc면 info 위 — `(rankA - rankB) * dir` 형태
+      const sevDiff = ((SEVERITY_RANK[a.severity] ?? 0) - (SEVERITY_RANK[b.severity] ?? 0)) * dir;
+      if (sevDiff !== 0) return sevDiff;
+      // 같은 severity → created_at은 항상 최신순(desc) 보조 정렬
+      return new Date(b.createdAt ?? 0) - new Date(a.createdAt ?? 0);
+    });
+  } else if (ctx.sortBy === 'created_at') {
+    arr.sort((a, b) => {
+      return (new Date(a.createdAt ?? 0) - new Date(b.createdAt ?? 0)) * dir;
+    });
+  }
+  return arr;
 }
 
 function renderError(err) {
   return `
     <div class="alert alert-danger m-4" role="alert">
-      <strong>Failed to load alerts.</strong>
-      <div class="small mt-1">${escapeHtml(err?.message ?? 'Unknown error')}</div>
+      <strong>${escapeHtml(t('alertList.errorTitle'))}</strong>
+      <div class="small mt-1">${escapeHtml(err?.message ?? t('common.error'))}</div>
     </div>
   `;
 }
 
-// ─── Summary chips ──────────────────────────────────────
+// ─── Status chips (4종: All / Pending / In-Process / Completed) ──────
+// 단일 선택 토글. Cancelled는 All에서만 보임 (chip 미노출).
+// Critical chip 제거 — Toast popup + 종형 벨 + AlertCenter 드롭다운 3중 보완.
 function renderChips(list, ctx) {
-  const isPendingActive   = ctx.status === 'pending';
-  const isInProcessActive = ctx.status === 'in_process';
-  const isCriticalActive  = ctx.severity === 'critical';
+  // chip별 카운트: backend 응답에 있는 것만 노출 (pending / in_process는 항상,
+  //   completed / all은 backend가 별도 카운트 안 주므로 0 또는 미노출)
+  const totalCount = list.totalCount;
+  const countFor = (chipValue) => {
+    if (chipValue === 'all')        return totalCount;
+    if (chipValue === 'pending')    return list.pendingCount;
+    if (chipValue === 'in_process') return list.inProcessCount;
+    if (chipValue === 'completed')  return list.completedCount;   // backend 미제공 — undefined
+    return undefined;
+  };
+  // chip별 스타일 (성격에 맞춰)
+  const styleFor = (chipValue) => {
+    if (chipValue === 'pending')    return 'alert-chip-warning';
+    if (chipValue === 'in_process') return 'alert-chip-info';
+    if (chipValue === 'completed')  return 'alert-chip-success';
+    return 'alert-chip-neutral';
+  };
 
   return `
     <div class="alert-list-chips">
-      <button type="button"
-              class="alert-chip alert-chip-warning ${isPendingActive ? 'is-active' : ''}"
-              data-action="chip" data-chip="pending">
-        <span class="alert-chip-label">Pending</span>
-        <span class="alert-chip-count">${list.pendingCount}</span>
-      </button>
-      <button type="button"
-              class="alert-chip alert-chip-info ${isInProcessActive ? 'is-active' : ''}"
-              data-action="chip" data-chip="in_process">
-        <span class="alert-chip-label">In Process</span>
-        <span class="alert-chip-count">${list.inProcessCount}</span>
-      </button>
-      <button type="button"
-              class="alert-chip alert-chip-danger ${isCriticalActive ? 'is-active' : ''}"
-              data-action="chip" data-chip="critical">
-        <span class="alert-chip-label">Critical</span>
-        <span class="alert-chip-count">${list.criticalCount}</span>
-      </button>
+      ${STATUS_CHIP_VALUES.map((value) => {
+        const count = countFor(value);
+        return `
+          <button type="button"
+                  class="alert-chip ${styleFor(value)} ${ctx.status === value ? 'is-active' : ''}"
+                  data-action="chip" data-chip="${value}">
+            <span class="alert-chip-label">${escapeHtml(t('alertList.chip.' + value))}</span>
+            ${count != null ? `<span class="alert-chip-count">${count}</span>` : ''}
+          </button>
+        `;
+      }).join('')}
     </div>
   `;
 }
@@ -303,7 +322,7 @@ function renderChips(list, ctx) {
 // ─── Toolbar ────────────────────────────────────────────
 function renderToolbar(ctx) {
   const orderIcon  = ctx.order === 'asc' ? 'arrow_upward' : 'arrow_downward';
-  const orderLabel = ctx.order === 'asc' ? 'Ascending' : 'Descending';
+  const orderLabel = ctx.order === 'asc' ? t('common.ascending') : t('common.descending');
   return `
     <div class="alert-list-toolbar">
       <div class="alert-list-search">
@@ -312,43 +331,37 @@ function renderToolbar(ctx) {
           type="search"
           data-action="search"
           class="form-control"
-          placeholder="Search alert title or message"
+          placeholder="${escapeHtml(t('alertList.toolbar.searchPlaceholder'))}"
           value="${escapeHtml(ctx.search)}"
-          aria-label="Search"
+          aria-label="${escapeHtml(t('alertList.toolbar.searchAria'))}"
         />
       </div>
 
-      <select data-action="type" class="form-select" aria-label="Type filter">
-        ${TYPE_FILTER_OPTIONS.map((o) => `
-          <option value="${o.value}" ${o.value === ctx.type ? 'selected' : ''}>${o.label}</option>
+      <select data-action="type" class="form-select" aria-label="${escapeHtml(t('alertList.toolbar.typeAria'))}">
+        ${TYPE_FILTER_VALUES.map((value) => `
+          <option value="${value}" ${value === ctx.type ? 'selected' : ''}>${escapeHtml(t('alertList.typeFilter.' + value))}</option>
         `).join('')}
       </select>
 
-      <select data-action="status" class="form-select" aria-label="Status filter">
-        ${STATUS_FILTER_OPTIONS.map((o) => `
-          <option value="${o.value}" ${o.value === ctx.status ? 'selected' : ''}>${o.label}</option>
+      <select data-action="severity" class="form-select" aria-label="${escapeHtml(t('alertList.toolbar.severityAria'))}">
+        ${SEVERITY_FILTER_VALUES.map((value) => `
+          <option value="${value}" ${value === ctx.severity ? 'selected' : ''}>${escapeHtml(t('alertList.severityFilter.' + value))}</option>
         `).join('')}
       </select>
 
-      <select data-action="severity" class="form-select" aria-label="Severity filter">
-        ${SEVERITY_FILTER_OPTIONS.map((o) => `
-          <option value="${o.value}" ${o.value === ctx.severity ? 'selected' : ''}>${o.label}</option>
-        `).join('')}
-      </select>
-
-      <div class="alert-list-sort-group" role="group" aria-label="Sort">
-        <label class="alert-list-sort-label" for="alert-list-sort-by">Sort by</label>
-        <select id="alert-list-sort-by" data-action="sort" class="form-select" aria-label="Sort by">
-          ${SORT_OPTIONS.map((o) => `
-            <option value="${o.value}" ${o.value === ctx.sortBy ? 'selected' : ''}>${o.label}</option>
+      <div class="alert-list-sort-group" role="group" aria-label="${escapeHtml(t('alertList.toolbar.sortAria'))}">
+        <label class="alert-list-sort-label" for="alert-list-sort-by">${escapeHtml(t('common.sortBy'))}</label>
+        <select id="alert-list-sort-by" data-action="sort" class="form-select" aria-label="${escapeHtml(t('common.sortBy'))}">
+          ${SORT_OPTION_VALUES.map((value) => `
+            <option value="${value}" ${value === ctx.sortBy ? 'selected' : ''}>${escapeHtml(t('alertList.sortFilter.' + value))}</option>
           `).join('')}
         </select>
         <button
           type="button"
           class="alert-list-sort-order"
           data-action="toggle-order"
-          aria-label="Toggle sort order — currently ${orderLabel}"
-          title="${orderLabel}"
+          aria-label="${escapeHtml(tf('common.toggleSortOrder', { order: orderLabel }))}"
+          title="${escapeHtml(orderLabel)}"
         >
           <span class="material-symbols-outlined">${orderIcon}</span>
         </button>
@@ -364,7 +377,7 @@ function renderTable(list) {
   if (items.length === 0) {
     return `
       <div class="alert-list-empty text-muted text-center py-5">
-        No alerts match the current filter.
+        ${escapeHtml(t('alertList.empty'))}
       </div>
     `;
   }
@@ -373,11 +386,11 @@ function renderTable(list) {
     <table class="alert-list-table">
       <thead>
         <tr>
-          <th class="alert-list-col-type">Type</th>
-          <th>Description</th>
-          <th class="alert-list-col-status">Status</th>
-          <th class="alert-list-col-severity">Severity</th>
-          <th class="alert-list-col-created">Created</th>
+          <th class="alert-list-col-type">${escapeHtml(t('alertList.col.type'))}</th>
+          <th>${escapeHtml(t('alertList.col.description'))}</th>
+          <th class="alert-list-col-status">${escapeHtml(t('alertList.col.status'))}</th>
+          <th class="alert-list-col-severity">${escapeHtml(t('alertList.col.severity'))}</th>
+          <th class="alert-list-col-created">${escapeHtml(t('alertList.col.created'))}</th>
         </tr>
       </thead>
       <tbody>
@@ -393,6 +406,10 @@ function renderRow(a) {
   const st  = STATUS_META[a.status]    ?? STATUS_META.pending;
   const sev = SEVERITY_META[a.severity] ?? SEVERITY_META.info;
   const isCancelled = a.status === 'cancelled';
+  // 라벨은 i18n 키 사용 (한국어 토글 시 자동 번역). badge class는 그대로 유지.
+  const categoryLabel = t('alertList.category.' + categoryId);
+  const statusLabel   = t('alert.status.' + (STATUS_META[a.status] ? a.status : 'pending'));
+  const severityLabel = t('alert.severity.' + (SEVERITY_META[a.severity] ? a.severity : 'info'));
 
   return `
     <tr class="alert-list-row ${isCancelled ? 'is-cancelled' : ''}"
@@ -401,16 +418,16 @@ function renderRow(a) {
       <td class="alert-list-col-type">
         <span class="alert-list-type-cell">
           <span class="material-symbols-outlined alert-list-type-icon alert-list-type-icon-${categoryId}">${cat.icon}</span>
-          <span>${escapeHtml(cat.label)}</span>
+          <span>${escapeHtml(categoryLabel)}</span>
         </span>
       </td>
       <td class="alert-list-desc">
         <div class="alert-list-desc-title fw-semibold">${escapeHtml(a.title ?? '')}</div>
         <div class="alert-list-desc-msg text-muted small">${escapeHtml(a.message ?? '')}</div>
       </td>
-      <td><span class="badge ${st.badge}">${st.label}</span></td>
-      <td><span class="badge ${sev.badge}">${sev.label}</span></td>
-      <td class="text-muted small">${formatRelative(a.createdAt)}</td>
+      <td><span class="badge ${st.badge}">${escapeHtml(statusLabel)}</span></td>
+      <td><span class="badge ${sev.badge}">${escapeHtml(severityLabel)}</span></td>
+      <td class="text-muted small">${escapeHtml(formatRelative(a.createdAt))}</td>
     </tr>
   `;
 }
@@ -428,9 +445,9 @@ function renderPagination(list) {
   return `
     <div class="alert-list-pagination">
       <div class="alert-list-pagination-info text-muted small">
-        Showing ${start} to ${end} of ${total} results
+        ${escapeHtml(tf('alertList.pagination.showing', { start, end, total }))}
       </div>
-      <nav aria-label="Alert list pagination">
+      <nav aria-label="${escapeHtml(t('alertList.pagination.aria'))}">
         <ul class="pagination pagination-sm mb-0">
           <li class="page-item ${page === 1 ? 'disabled' : ''}">
             <button type="button" class="page-link" data-action="page" data-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>‹</button>
@@ -474,12 +491,12 @@ function formatRelative(iso) {
   if (!iso) return '—';
   const diff = Date.now() - new Date(iso).getTime();
   const min = Math.floor(diff / 60000);
-  if (min < 1)  return '방금 전';
-  if (min < 60) return `${min}분 전`;
+  if (min < 1)  return t('alertList.relative.justNow');
+  if (min < 60) return tf('alertList.relative.minutes', { n: min });
   const hr = Math.floor(min / 60);
-  if (hr < 24)  return `${hr}시간 전`;
+  if (hr < 24)  return tf('alertList.relative.hours', { n: hr });
   const day = Math.floor(hr / 24);
-  return `${day}일 전`;
+  return tf('alertList.relative.days', { n: day });
 }
 
 function pad2(n) { return n < 10 ? `0${n}` : `${n}`; }

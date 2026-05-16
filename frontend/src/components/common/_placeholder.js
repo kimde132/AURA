@@ -13,12 +13,14 @@
  *   });
  */
 
-const layoutNote = `
-  <p class="text-muted small mb-2">
-    Placeholder 화면입니다. router/RBAC 가드/i18n/store 인프라가 정상 동작하는지 확인하기 위한 임시 컴포넌트로,
-    실제 UI는 해당 Phase에서 구현됩니다.
-  </p>
-`;
+import { appStore } from '../../store/appStore.js';
+import { t } from '../../core/i18n/index.js';
+
+function layoutNote() {
+  return `
+    <p class="text-muted small mb-2">${t('placeholder.note')}</p>
+  `;
+}
 
 function debugBlock({ params, user, accessScope, pageCode }) {
   const safeUser = user
@@ -27,7 +29,7 @@ function debugBlock({ params, user, accessScope, pageCode }) {
   return `
     <div class="card mt-3 border-0 shadow-sm">
       <div class="card-body">
-        <h2 class="h6 text-muted mb-2">Debug info</h2>
+        <h2 class="h6 text-muted mb-2">${t('placeholder.debugTitle')}</h2>
         <pre class="mb-0 small text-body-secondary" style="white-space:pre-wrap;">page    : ${pageCode}
 role    : ${safeUser?.role ?? '(unauthenticated)'}
 user    : ${JSON.stringify(safeUser, null, 2)}
@@ -40,20 +42,31 @@ params  : ${JSON.stringify(params, null, 2)}</pre>
 
 export function createPlaceholder({ title, pageCode, phaseTarget = 'Phase 3' }) {
   return function PlaceholderPage({ params, user, accessScope } = {}) {
+    const rootId = `placeholder-root-${pageCode}`;
+    let unsubApp = null;
+    const buildHtml = () => `
+      <section id="${rootId}" class="container py-4">
+        <header class="mb-3">
+          <span class="badge bg-secondary mb-2">${pageCode}</span>
+          <h1 class="h3 fw-bold mb-1">${title}</h1>
+          <small class="text-muted">${t('placeholder.implTarget')} ${phaseTarget}</small>
+        </header>
+        ${layoutNote()}
+        ${debugBlock({ params, user, accessScope, pageCode })}
+      </section>
+    `;
     return {
-      html: `
-        <section class="container py-4">
-          <header class="mb-3">
-            <span class="badge bg-secondary mb-2">${pageCode}</span>
-            <h1 class="h3 fw-bold mb-1">${title}</h1>
-            <small class="text-muted">Implementation target: ${phaseTarget}</small>
-          </header>
-          ${layoutNote}
-          ${debugBlock({ params, user, accessScope, pageCode })}
-        </section>
-      `,
-      mount() {},
-      destroy() {},
+      html: buildHtml(),
+      mount() {
+        unsubApp = appStore.subscribe(() => {
+          const root = document.getElementById(rootId);
+          if (root && root.parentElement) root.outerHTML = buildHtml();
+        });
+      },
+      destroy() {
+        unsubApp?.();
+        unsubApp = null;
+      },
     };
   };
 }

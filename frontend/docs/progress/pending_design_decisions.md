@@ -477,6 +477,247 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 - `frontend/src/constants/routes.js` — `scopeLevels: ['customer']` 메타
 - `frontend/src/components/common/Layout/TopBar.js` — `getAllowedScopeLevels()` + hashchange listener
 
+### 2.39 02-2 SKU Detail Stock Trend chart — backend 구현 확인 완료, 진입 가능 (2026-05-15)
+
+**배경**: Phase 5 (Chart.js 도입) 진입 시점에 SKU Detail의 `renderTrendPlaceholder`를 정식 Chart.js line chart로 교체 예정. 데이터는 [backend_inventory_agreements.md §3.5](architecture/api_feedback/agreements/backend_inventory_agreements.md) `GET /inventory/stock/{sku_id}/trend` endpoint에 의존.
+
+**2026-05-15 Agreement Audit 결과**:
+- ✅ backend가 endpoint를 정확히 구현해놓음: `backend/app/api/v1/inventory.py:56` (`GET /stock/{sku_id}/trend?period=7d|30d`)
+- agreements 표에서 ⏳로 남아있던 건 단순 update 누락 — `inventory.py:56`에 `period` query까지 합의 schema 그대로 구현됨
+- frontend 5.4 진입 시 **mock-only 아니라 실 API와 즉시 정합 가능**
+
+**진입 조건 충족** — Phase 5.4 작업 가능 상태. mock 합성 + 실 API 양쪽 동작.
+
+**5.4 작업 분량**: 30~40분. Phase 5 Session A의 ChartCanvas 패턴 (5.2 Dashboard Top Movement) 재사용.
+
+**참고**: 응답 schema (`items: [{date, qty, inbound_qty, outbound_qty}]`)는 [backend_inventory_agreements.md §3.5](architecture/api_feedback/agreements/backend_inventory_agreements.md#L297) 참조. backend `models/inventory.py`에 별도 trend response model은 안 보이지만 service 단에서 dict 응답 가능.
+
+### 2.40 07 Operational Stats KPI Trend — 기간 필터 대응 재검토 (2026-05-15)
+
+**배경**: Phase 5.5에서 KPI Trend placeholder를 Chart.js line chart로 교체 완료. 다만 페이지 상단의 Period selector (Today / 7d / 30d / Month) 와 차트 X축이 항상 7일 고정으로 그려져 부정합.
+
+**현재 동작**:
+- Period 변경 시 backend `analyticsStore.fetchSummary` 다시 호출 → `kpi.days[]` 응답에 맞춰 차트 갱신은 됨
+- 단, period=30d 선택 시에도 차트는 backend가 반환한 7일치만 그림 (또는 30일치를 7개 점으로 압축 — backend 응답 schema 확인 필요)
+
+**검토 필요 항목**:
+1. backend `/analytics/summary` 응답이 period 별로 다른 길이의 `kpi.days[]`를 반환하는가? (7d → 7개 / 30d → 30개 / month → ~30개)
+2. Chart.js X축이 30개 점 표시 시 라벨 가독성 (auto-skip 정책)
+3. Today (1일) 선택 시 trend chart 자체가 의미 있는가? (1점 line chart는 시각 가치 0)
+4. 기간별 데이터 granularity 차이 (1d/7d = hourly? daily? / 30d/month = daily)
+
+**결정 트리거**: Phase 5 Session B 또는 Operational Stats 후속 개선 turn 진입 시.
+
+### 2.41 02-4 New Inbound Modal — 실 API 연결 검증 시 참고 (2026-05-16)
+
+**배경**: New Inbound Modal은 mock + 실 API 양방향 연결이 완료된 상태로 commit됨. 다만 commit 메시지에는 1줄 제목만 두었고, mock/실 API 동시 지원 패턴과 400 분기 처리는 비자명한 결정이므로 실 API 검증 turn 진입 시 참고 필요.
+
+**검증 시 확인 항목**:
+
+1. **mode 토글 검증**:
+   - `VITE_USE_MOCK=true` (기본): `mockRegisterInbound` 가 `SKU_MASTER`의 `(sku_id, section_id)` 매칭으로 성공/실패 분기. 성공 시 `current_qty += qty` mutate, SKU List refetch 시 즉시 반영.
+   - `VITE_USE_MOCK=false`: `http.post('/inventory/inbound', payload)` 직접 호출. `payload = { sku_id, section_id, expiry_date, qty }`로 backend `InboundCreateRequest` schema와 1:1.
+
+2. **400 분기 메시지 처리** (가장 비자명):
+   - Backend (`inventory_service.py:548-550`) 가 `(site_id, section_id, sku_id)` batch 문서 없을 때 한국어 메시지로 400 반환: `"섹션 정보가 등록되어 있지 않습니다. 먼저 섹션·SKU 매핑이 필요합니다."`
+   - Modal은 이 메시지 시그니처(`includes('섹션 정보가 등록되어 있지 않습니다')`)를 감지해 i18n `newInbound.error.noBatchDoc` 로 치환.
+   - 실 API 검증 시 backend가 메시지 텍스트를 임의로 변경하면 분기 깨짐 → 메시지 변경 감지되면 위 시그니처를 함께 업데이트하거나 backend가 별도 error code 필드를 추가하는 방향으로 협의 필요.
+
+3. **section_id 타입**:
+   - Backend는 `int` 기대. Mock SKU_MASTER는 현재 `'sec-A1'` 형태 string.
+   - `parseSectionId(v)` 헬퍼가 `Number(v)` 시도 후 실패 시 raw 그대로 전달.
+   - 실 API DB seed 시 section_id가 numeric으로 들어오면 자동 변환 통과. 그러나 mock 데이터 호환 위해 string도 허용 — 실 API 검증 시 backend 응답의 `section_id` 타입을 확인하고 mock 데이터도 numeric으로 정렬할지 결정 필요 (Post-MVP backlog 후보).
+
+4. **DB seed 의존성**: 현재 DB가 비어 있으면 (`(site_id, section_id, sku_id)` 매핑 자체가 부재) 모든 입고 시도가 400. 실 API 검증 전 backend seed 또는 Swagger 수동 시드 (`POST /admin/skus` → `PATCH /admin/capacity-settings`로 section-sku 매핑 생성)가 선행되어야 함.
+
+**관련 파일**:
+- API 분기: [frontend/src/api/inventoryApi.js](../src/api/inventoryApi.js) `registerInbound`, `USE_MOCK`
+- Mock 거절: [frontend/src/mocks/inventoryMock.js](../src/mocks/inventoryMock.js) `mockRegisterInbound`
+- 메시지 시그니처 분기: [frontend/src/components/inventory/NewInboundModal.js](../src/components/inventory/NewInboundModal.js) `doSubmit`
+- Layout 정합: [docs/page_layout_outline.md §02-4](../specs/page_layout_outline.md)
+
+**결정 트리거**: DB seed 완료 후 `VITE_USE_MOCK=false` 검증 turn 진입 시.
+
+### 2.42 03-3 Section Detail Recent Events snapshot 미리보기 — backend 협의 진행 중 (2026-05-16)
+
+**배경**: Section Detail의 Recent Events Action 컬럼 eye 버튼이 dead button 상태. 클릭 시 촬영 snapshot을 미리보기로 띄우는 게 본래 의도지만, backend에 image/snapshot 관련 schema가 zero-base (inventory_event document에 image 필드 0건, 분석 서버 응답에도 image_url 미정의).
+
+**진행 상태**: 본격 협의 제안서 작성 완료. backend 회신 대기.
+
+**참조**:
+- 제안서 본문: [requests/backend_inventory_event_snapshot_request.md](architecture/api_feedback/requests/backend_inventory_event_snapshot_request.md)
+- 핵심 hook: inventory_event document에 이미 `scan_id` 필드 존재 → 별도 `GET /scan-sessions/{scan_id}/snapshots` endpoint 권장
+- 분석 서버 측 image URL 호스팅 + 보존 정책 은 frontend가 확신도 낮은 추정 (backend/분석 서버/임베디드 담당팀 회신 필요)
+
+**Frontend 합의 전 진행 가능 작업** (제안서 §6):
+- Recent Events row의 `scan_id` / `detected_by` 필드 노출
+- eye 버튼을 `scan_id == null` 일 때 disabled로 분기
+
+**다음 액션 체크리스트** (BK):
+
+- [ ] 제안서 §3 추천안 중 동의 안 되는 부분에 빨간펜 (특히 §3.2 분석 서버 호스팅 / §3.4 보존 정책 — frontend 확신도 낮음 표시 항목)
+- [ ] 회신 통로 결정 — Slack 채널 공유 / Jira 티켓 생성 / backend 담당자 직접 공유 중 선택
+- [ ] backend (+ 필요 시 분석 서버/임베디드 담당팀) 에 전달
+- [ ] 회신 도착 시 제안서 §5 합의 결과 채우기
+
+**결정 트리거**: backend 회신 도착 시. 회신 후 제안서 §5 합의 결과 채우고 frontend snapshot modal 구현 진입.
+
+### 2.43 section 표시 라벨 정책 — ADR-030 후속 (2026-05-16 등록)
+
+**배경**: backend가 ADR-030에서 4개 식별자 신설 (`section_id` INT / `section_no` INT / `section_name` "Section A1" / `section_code` "S-1"). 현재 frontend는 `sectionName`만 사용 중.
+
+**충돌 우려 (BK 의견)**: AI / 임베디드 / SSS 팀이 자기들 통신에서 "S-1"로 부르다가 "웹에서는 왜 Section A1로 보이지?" 라고 다른 표기로 보일 가능성.
+
+**검토 필요 항목**:
+- 본 화면 (03-3 헤더, breadcrumb 등): section_name vs section_code
+- 외부 communication context (alert 메시지, 로그): backend 응답 그대로 vs 통일
+- 짧은 코드(S-1)와 긴 이름(Section A1) 둘 다 표시할 위치 있는지
+
+**결정 트리거**: AI 또는 임베디드 팀에서 "표기 불일치 확인" 요청이 들어올 때. 또는 다국어 표기와 함께 통일 정책 검토 시.
+
+### 2.44 SSAFY §8 Section 드래그 설정 UI — Post-MVP 이연 (2026-05-16 등록)
+
+**배경**: SSAFY 연동 §8.1에 명시된 section 등록 권장 흐름 (카메라 이미지 위에서 영역 드래그 → x/y/z 좌표 + image_roi 저장).
+
+**현재 상태**:
+- backend Section CRUD API + DDL 구현 완료
+- 다만 `sections.image_roi_x1/y1/x2/y2` 컬럼은 **Deprecated** (`06_pending_tasks ❌`) — 이미지 좌표 기반 영역 드래그는 backend가 폐기. 좌표는 `x_mm/y_mm/z_mm/camera_id` 4개만 저장
+
+**검토 필요**:
+- backend가 image_roi 컬럼 폐기한 정확한 이유 확인
+- 드래그 UI 대신 어떤 형태로 section 등록 가능한지 (직접 좌표 입력? 또는 관리자 admin seed?)
+- MVP에서는 admin이 직접 SQL/Swagger로 채우는 가정. UI는 Post-MVP
+
+**결정 트리거**: Section 등록을 운영자가 직접 해야 하는 운영 요구 발생 시.
+
+### 2.45 SSAFY §6 Scan 수동 트리거 (2026-05-16 등록)
+
+**배경**: SSAFY 연동 §6 / §21.2에 사용자가 scan할 section을 직접 선택 → 시작하는 흐름 명시.
+
+**현재 상태**:
+- ADR-029: **스캔 루프 주체 = 기업 분석 서버**. 자동 흐름이고 사용자가 트리거 안 함
+- 인원 캐시 0 시점에 큐가 자동 실행
+- 즉 ADR-029의 자동 흐름과 SSAFY §21.2의 수동 흐름이 충돌
+
+**검토 필요**:
+- 운영자가 "지금 이 section 재스캔" 수동 트리거가 필요한 케이스가 진짜 있는가?
+- 있다면 03-3 Section Detail 상단에 `Rescan Now` 버튼 추가 후보
+- backend `/scan-queue` 엔드포인트가 사용자 의도 입력을 받는지 확인 필요
+
+**결정 트리거**: 운영 흐름 분석 / 사용자 인터뷰 후 결정.
+
+### 2.46 SSAFY §2-3 UNKNOWN 수량 표시 (2026-05-16 등록)
+
+**배경**: SSAFY 연동 §2-3 재고 계산 검산식:
+```
+section_total_quantity = identified_quantity + unknown_quantity
+SKU-A + SKU-B + SKU-C + UNKNOWN = section_total_quantity
+```
+SSAFY §22.2 대시보드 예시에서도 UNKNOWN을 별도 row로 표시.
+
+**현재 상태**:
+- backend는 `inventory_snapshots.unknown_quantity` 집계 완료 (internal_service.py `unknown` 카운트)
+- frontend 03-3 Section Detail SKU 표에 UNKNOWN row 자리 없음
+- 02-1 SKU List는 SKU 마스터 기반이라 UNKNOWN 자리 없음 (구조적)
+
+**검토 후보**:
+- (A) 03-3 SKU 표 마지막에 `UNKNOWN` row 추가 (sku_id 없음, qty만)
+- (B) 별도 banner: "이 section에 SKU 미식별 N개 → 카메라 재촬영 권장"
+- (C) 01 Dashboard Stock Watchlist에 site-wide `total_unknown_qty` 카드 추가
+
+**결정 트리거**: 03-3 Section Detail 작업 진입 시. **이번 2일 작업 영역**.
+
+### 2.47 SSAFY §17 Retry / 실패 항목 운영자 표시 (2026-05-16 등록)
+
+**배경**: SSAFY §17 FRONT/BACK 재촬영, §23 우선순위 5번. `read_success=false` 또는 retry_count 누적 항목을 운영자가 확인.
+
+**현재 상태**:
+- backend `scan_logs` 컬렉션에 confidence < 80% 또는 sku_identified=false 항목 적재
+- 08 AI Monitoring Console (Grafana)에서 일부 확인 가능 (`pending §3.20` Grafana 위임)
+- 운영자(non-AI-monitoring) 권한 사용자가 retry 큐를 봐야 하는지 미정
+
+**검토 필요**:
+- 운영자 권한에서 retry 큐 / 실패 항목을 봐야 하는 운영 요구가 있는가?
+- 있다면 03-3 Section Detail에 "Failed Reads" 패널 추가 또는 별도 페이지
+- Grafana 위임으로 충분하다면 MVP 제외
+
+**결정 트리거**: 운영자 인터뷰 또는 Grafana 위임 검증 후 결정.
+
+### 2.48 `GET /inventory/events?section_id=` 실 API 동작 불일치 — Frontend section_id type 정합 (2026-05-16 등록)
+
+**배경**: BK 가 실 API 모드 검증 중 `/inventory/events?section_id=...` 호출이 동작 안 함을 발견. 처음 [backend_zone_request.md §3.4](../architecture/api_feedback/agreements/backend_zone_request.md) 에 요청해 ✅ 적용 완료로 표기됐고, BK 가 다시 details로 강조해서 재요청했지만 여전히 ✅ 완료 표기. backend 코드 검증해보니 실제로는 **backend 4-layer 모두 정상 반영**되어 있었고, **frontend 측 type mismatch** 가 진짜 원인이었음.
+
+**Backend 코드 검증 결과 (정상)**:
+- API: [inventory.py:140](../../../backend/app/api/v1/inventory.py#L140) — `section_id: int | None = None` 받음
+- Service: [inventory_service.py:229](../../../backend/app/services/inventory_service.py#L229) — section_id 전달
+- Repository: [inventory_repo.py:107, 131](../../../backend/app/repositories/inventory_repo.py) — find / count 둘 다 받음
+- Filter builder: [inventory_repo.py:542-543](../../../backend/app/repositories/inventory_repo.py#L542) — `if section_id: f["section_id"] = section_id` 진짜 filter 적용
+
+**Frontend 측 진짜 원인**:
+
+ADR-028로 backend section_id를 INT로 통일했지만 frontend mock 데이터는 모두 `'sec-A1'`, `'sec-A2'` 같은 string 형태 그대로. 실 API 모드에서 string을 backend로 보내면:
+- FastAPI 자동 변환 실패 → 422 Unprocessable Entity
+- 또는 filter 무시 → 전체 zone events 반환 (의도와 다름)
+
+**현재 frontend → backend 로 section_id 보내는 호출 위치 (grep 결과)**:
+
+| # | 위치 | 헬퍼 적용 | 상태 |
+|---|---|---|---|
+| 1 | [zoneApi.js:68](../../src/api/zoneApi.js#L68) `http.get('/inventory/events', { section_id: sectionId, limit: 5 })` | ❌ 미적용 | **확정 type mismatch — 즉시 차단 원인** |
+| 2 | [NewInboundModal.js:304](../../src/components/inventory/NewInboundModal.js#L304) `section_id: parseSectionId(_state.sectionId)` | ✓ 부분 적용 | mock 모드 string fallback / 실 API 모드 여전히 NaN→raw 가능 |
+
+**잠재적 케이스 (현재 호출 없지만 enable 시 동일 문제)**:
+- validityApi: `/expiry/batches?section_id=`
+- alertsApi: `/alerts?section_id=`
+- inventoryApi: `/inventory/stock?section_id=`, `/inventory/batches?section_id=`
+
+**Mock 데이터 자체 문제**:
+- [inventoryMock.js](../../src/mocks/inventoryMock.js) — section_id = `'sec-A1'` 등 (12 SKU)
+- [alertsMock.js](../../src/mocks/alertsMock.js) — section_id = `'sec-A1'` 등 (10 alerts)
+- [dashboardMock.js](../../src/mocks/dashboardMock.js) — 동일
+
+**검증 방법**:
+
+```
+A. Swagger 직접 테스트
+   GET /inventory/events?section_id=1
+   → 응답 비어 있는지 / 정상인지 확인 (backend 자체 동작 검증)
+
+B. 네트워크 탭에서 frontend 실제 query 확인
+   - ?section_id=sec-A1  → string으로 보내고 있음 (type mismatch)
+   - ?section_id=1       → 정상
+   - section_id 자체 없음 → 다른 원인
+```
+
+**해결 방안 3개**:
+
+| 옵션 | 작업량 | 효과 | 상태 |
+|---|---|---|---|
+| **A. zoneApi.js:68 에 toIntOrRaw 헬퍼 적용** | 1줄 | 즉시 차단 해소 — Section Detail Recent Events | **✅ 적용 완료 (2026-05-16)** |
+| **B. Mock 데이터 일괄 INT 변환** | 30~60분 | 실 API 모드 검증 일관성 + 잠재 케이스 모두 해소 | ⏳ 다음 turn 예정 |
+| **C. Backend type 완화 (`int | str`)** | backend 작업 | 가장 깔끔하지만 backend 의존. ADR-028 결정 뒤집기 | ❌ 권장 안 함 |
+
+**A 적용 결과** ([zoneApi.js:34-40](../../src/api/zoneApi.js)):
+- 모듈 상단에 `toIntOrRaw(v)` 헬퍼 추가 — Number 변환 시도 후 NaN이면 raw fallback
+- `fetchZoneSectionDetail` 의 `/inventory/events?section_id=` 호출에 헬퍼 적용
+- mock 모드: `'sec-A1'` → NaN → raw string fallback (mock 동작 그대로)
+- 실 API 모드 + Mock 데이터 INT 변환 후 (B 완료): `1` → `Number(1)` → INT 정상 전달
+
+**B 작업 계획** (다음 turn):
+- `inventoryMock.js` SKU_MASTER section_id: `'sec-A1'` → `1`, `'sec-A2'` → `2` 등
+- `alertsMock.js` ALERT_MASTER section_id 동일
+- `dashboardMock.js` 동일
+- 매핑 규칙: A 그룹 (A1=1, A2=2, A3=3) / B 그룹 (B1=4, B2=5, B3=6) / C 그룹 (C1=7) 같은 1-based INT
+- section_name 은 그대로 유지 ("Section A1") — 사용자 표시 라벨
+- 변경 후 build + dev 검증
+
+**Jenkins / 배포 영향**:
+- Jenkinsfile `--build-arg VITE_USE_MOCK=false` 로 master 빌드 → 배포 site `k14s302.p.ssafy.io` 는 항상 실 API 모드
+- 즉 master 머지 후 배포된 site에서 §2.48 type mismatch + 다른 backend 차단 이슈 그대로 노출
+- 로컬 `npm run dev` 는 mock 모드로 동작 — BK 가 작업 중 보는 화면과 배포 site 동작 다름 (이 점 인지 필요)
+
+**결정 트리거**: A 적용으로 단기 차단 해소. B 는 실 API 모드 검증 진입 시 (`VITE_USE_MOCK=false` 로 로컬 테스트 또는 배포 site 검증).
+
 ---
 
 ## 3. 확정된 결정 사항 (이력)
@@ -958,3 +1199,29 @@ Clarification:
 - [x] Capacity Rate bars should be quiet and low-saturation. Prefer neutral/gray bars or very muted fills so they do not compete with Status pill colors.
 - [x] `Request Refill` is disabled until at least one refill-eligible SKU row is selected.
 - [x] `02-3_refill_request_modal.png` is one shared modal state. It handles both SKU List multi-select and SKU Detail single-SKU entry by changing the row count, not by introducing a separate modal design.
+
+# Wireframe acceptance note - 03 Zone / Section
+
+- [x] `03-1_zone_overview.png` is accepted as the Zone Overview baseline for `All Zones` scope.
+- [x] Zone Overview uses four zone status cards plus `Cross-Zone Attention List`.
+- [x] Zone Overview wording should use `standard`, not `baseline`.
+- [x] Zone Overview does not include Batch/Lot, expiry, OCR, FEFO, or section slot/coordinate visualization.
+- [x] `03-3_section_detail.png` is accepted as the Section Detail baseline.
+- [x] Section Detail uses a compact integrated section summary header instead of a separate 4-card KPI grid.
+- [x] Section Detail header shows section identity, section status, scope metadata, `Current Qty`, `Standard Gap`, and Request Refill.
+- [x] `Current Qty` in Section Detail is the sum of current quantities for SKUs in the section.
+- [x] `Standard Gap` is the section-level shortage against summed standard quantity.
+- [x] Section Detail keeps `Section SKUs`, `Recent Section Events`, `Section Information`, and `Related Alerts`.
+- [x] `Recent Section Events` shows only recent rows on the page. `View all events` opens a filtered history drawer/modal or equivalent event-history surface.
+- [x] `Related Alerts > View all alerts` routes to 05 Alert List with the section filter applied.
+- [x] Section Detail does not use `Main SKU`; the SKU list itself is the source for which SKUs are in the section.
+- [ ] Zone Detail 반응형 동작: 데스크톱에서는 선택된 Section 요약을 우측 고정 패널로 유지한다. 다만 좁은 화면/모바일에서 이 패널을 우측 drawer, bottom sheet, modal 중 무엇으로 접을지, 또는 Section grid 아래 inline 영역으로 내릴지는 미결정이다. 03-2 구현 구조와 반응형 polish에 영향을 주므로 구현 전에 결정 필요.
+- [ ] Section Detail 실데이터 연결: 03-3 화면 자체는 진입 가능하지만 `Recent Section Events`와 `Related Alerts`는 관련 API/store 연결 전까지 placeholder/빈 상태로 남을 수 있다. 정적 최근 이벤트는 `GET /inventory/events?section_id=...` 연결로 먼저 표시 가능하고, Phase 6 socket fan-out은 이후 실시간 갱신을 담당한다. 구현 시 "페이지 미구현"이 아니라 "관련 이벤트/알림 피드 대기" 상태로 구분해서 처리한다.
+- [ ] Track2 check: confirm backend supports section-filtered alerts and section-filtered inventory events without frontend over-fetching.
+
+# Wireframe modal planning note
+
+- [x] Main page wireframes are prioritized first; secondary modal screens can be refined after the large layouts are accepted.
+- [ ] Next modal candidates: 04 validity detail modal, 05 alert detail modal, 07 purchase-order integration unavailable modal, 10 user detail/edit permission flows.
+- [ ] Prefer modal only for focused short tasks or view-only detail. Use a drawer/right panel when the content needs scanning, comparison, or longer history.
+- [ ] New Inbound emergency modal: 기존에는 F-014 신규 입고를 Post-MVP 버튼 위치만 유지로 두었지만, 비상 상황 대비 입력 모달은 MVP 범위에 포함한다. 독립 페이지는 만들지 않고 02-1 SKU List 상단 `New Inbound` 버튼에서 focused modal을 연다. 현재 백엔드 `POST /inventory/inbound`는 `{ sku_id, section_id, expiry_date, qty }`만 받으므로 모달도 SKU, Zone/Section, Expiry Date, Inbound Qty 중심의 짧은 입력으로 제한한다. supplier/memo/barcode/batch code/approval은 백엔드 schema 확장 전까지 넣지 않는다.

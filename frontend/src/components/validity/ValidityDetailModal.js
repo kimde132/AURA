@@ -14,14 +14,16 @@
 
 import { Modal as BootstrapModal } from 'bootstrap';
 import { validityStore } from '../../store/validityStore.js';
+import { t } from '../../core/i18n/index.js';
 
 export const VALIDITY_DETAIL_MODAL_ID = 'validity-detail-modal';
 
-const STATUS_META = {
-  expired:  { label: 'Expired',  badge: 'bg-danger',           desc: '유통기한이 지난 batch. 즉시 폐기 / 분리 결정 필요.' },
-  critical: { label: 'Critical', badge: 'bg-danger',           desc: '유통기한 7일 이내 — 즉시 출고 / 폐기 결정 필요.' },
-  warning:  { label: 'Warning',  badge: 'bg-warning text-dark',desc: '유통기한 30일 이내 — 우선 출고 (FEFO) 대상.' },
-  normal:   { label: 'Normal',   badge: 'bg-success',          desc: '유통기한 30일 초과. 즉각적인 조치 불필요.' },
+// status 라벨/설명은 i18n으로 lookup (lang 변경 자동 번역). badge class만 정적.
+const STATUS_BADGE = {
+  expired:  'bg-danger',
+  critical: 'bg-danger',
+  warning:  'bg-warning text-dark',
+  normal:   'bg-success',
 };
 
 let _container = null;
@@ -116,17 +118,19 @@ function renderContent(b) {
   if (!b) {
     return `
       <div class="modal-header">
-        <h5 class="modal-title">Validity Batch</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <h5 class="modal-title">${escapeHtml(t('validityDetail.titleFallback'))}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${escapeHtml(t('common.close'))}"></button>
       </div>
-      <div class="modal-body text-muted">Batch not found.</div>
+      <div class="modal-body text-muted">${escapeHtml(t('validityDetail.notFound'))}</div>
     `;
   }
 
-  const st = STATUS_META[b.status] ?? STATUS_META.normal;
+  const badge = STATUS_BADGE[b.status] ?? STATUS_BADGE.normal;
+  const statusLabel = t('validity.status.' + b.status);
+  const statusDesc  = t('validityDetail.statusDesc.' + b.status);
   const dDay = b.daysRemaining > 0
     ? `D-${b.daysRemaining}`
-    : b.daysRemaining === 0 ? 'D-day' : `D+${Math.abs(b.daysRemaining)} (expired)`;
+    : b.daysRemaining === 0 ? t('validityDetail.dDay.today') : `D+${Math.abs(b.daysRemaining)} ${t('validityDetail.dDay.expiredSuffix')}`;
 
   return `
     <div class="modal-header validity-modal-header">
@@ -134,42 +138,39 @@ function renderContent(b) {
         <div class="validity-modal-eyebrow">${escapeHtml(b.skuId ?? '')}</div>
         <h5 class="modal-title mb-0" id="${VALIDITY_DETAIL_MODAL_ID}-title">${escapeHtml(b.displayName ?? '')}</h5>
       </div>
-      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${escapeHtml(t('common.close'))}"></button>
     </div>
 
     <div class="modal-body validity-modal-body">
       <div class="validity-modal-badges">
-        <span class="badge ${st.badge}">${st.label}</span>
-        ${b.fefoViolation ? `<span class="badge bg-danger">FEFO Violation</span>` : ''}
-        <span class="text-muted small ms-2">${escapeHtml(st.desc)}</span>
+        <span class="badge ${badge}">${escapeHtml(statusLabel)}</span>
+        ${b.fefoViolation ? `<span class="badge bg-danger">${escapeHtml(t('validityDetail.fefoBadge'))}</span>` : ''}
+        <span class="text-muted small ms-2">${escapeHtml(statusDesc)}</span>
       </div>
 
       <dl class="validity-modal-grid">
-        <dt>Batch / Lot</dt> <dd>${escapeHtml(b.batchId ?? '—')}</dd>
-        <dt>Expiry Date</dt> <dd>${escapeHtml(b.expiryDate ?? '—')} <span class="text-muted small">(${escapeHtml(dDay)})</span></dd>
-        <dt>Quantity</dt>    <dd>${b.qty ?? '—'} units</dd>
-        <dt>Location</dt>    <dd>${escapeHtml(b.zoneName ?? '—')} / ${escapeHtml(b.sectionName ?? '—')}</dd>
-        <dt>Read Method</dt> <dd>${escapeHtml(b.readMethod ?? '—')}</dd>
-        <dt>Scan ID</dt>     <dd><code>${escapeHtml(b.scanId ?? '—')}</code></dd>
+        <dt>${escapeHtml(t('validityDetail.field.batch'))}</dt>      <dd>${escapeHtml(b.batchId ?? '—')}</dd>
+        <dt>${escapeHtml(t('validityDetail.field.expiry'))}</dt>     <dd>${escapeHtml(b.expiryDate ?? '—')} <span class="text-muted small">(${escapeHtml(dDay)})</span></dd>
+        <dt>${escapeHtml(t('validityDetail.field.quantity'))}</dt>   <dd>${b.qty ?? '—'} ${escapeHtml(t('validityDetail.units'))}</dd>
+        <dt>${escapeHtml(t('validityDetail.field.location'))}</dt>   <dd>${escapeHtml(b.zoneName ?? '—')} / ${escapeHtml(b.sectionName ?? '—')}</dd>
+        <dt>${escapeHtml(t('validityDetail.field.readMethod'))}</dt> <dd>${escapeHtml(b.readMethod ?? '—')}</dd>
+        <dt>${escapeHtml(t('validityDetail.field.scanId'))}</dt>     <dd><code>${escapeHtml(b.scanId ?? '—')}</code></dd>
       </dl>
 
       ${b.fefoViolation
-        ? `<div class="alert alert-danger small mt-3 mb-0">
-            <strong>FEFO Violation:</strong> 만료 임박 lot 대신 신규 lot이 우선 출고된 흔적이 있습니다.
-            03 Section Detail에서 해당 위치의 최근 이벤트를 확인하세요.
-          </div>`
+        ? `<div class="alert alert-danger small mt-3 mb-0">${t('validityDetail.fefoViolationAlert')}</div>`
         : ''}
 
       <div class="validity-modal-links mt-3">
         ${b.skuId
           ? `<a href="#/inventory/sku-detail?id=${encodeURIComponent(b.skuId)}"
-                data-action="open-sku-detail" data-sku-id="${escapeHtml(b.skuId)}">View SKU Detail →</a>`
+                data-action="open-sku-detail" data-sku-id="${escapeHtml(b.skuId)}">${escapeHtml(t('validityDetail.viewSku'))}</a>`
           : ''}
       </div>
     </div>
 
     <div class="modal-footer">
-      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+      <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">${escapeHtml(t('validityDetail.close'))}</button>
     </div>
   `;
 }

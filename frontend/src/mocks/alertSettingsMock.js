@@ -1,119 +1,122 @@
 /**
- * Alert Settings mock — 06 Alert Settings (MVP 임시본)
+ * Alert Settings mock — 06 Alert Settings
  * ─────────────────────────────────────────────────────────────
- * ⚠️ 본 page는 docs/api_connection_plan §7 기준 "layout 재설계 필요" 상태입니다.
- *    여기 schema는 layout outline §11에서 확정된 두 영역 (Stock Thresholds /
- *    Alert Rules)을 따르며, backend `/alerts/settings/*` 엔드포인트는 Phase 5
- *    진입 시점에 alerts §3.5로 정식 합의될 예정입니다.
- *
- * Schema (frontend 잠정):
- *  - stock_thresholds: SKU별 standard_qty 편집 — 즉 inventory schema의 일부.
- *    실제 backend는 `PUT /inventory/stock/{sku_id}` 또는 별도 `/alerts/settings/stock`로
- *    교체될 가능성이 있음. UI 검증 목적 mock이므로 단일 endpoint로 합성.
- *  - alert_rules: 4종 (validity_risk / device_issue / abnormal_access / fefo_violation).
- *    backend 현재는 alert_type / threshold_value / threshold_unit / is_active 일반 모델.
+ * Backend 정합 schema (2026-05-14 정정):
+ *   - GET  /admin/capacity-settings           → SKU별 standard_qty (Stock Threshold)
+ *   - PATCH /admin/capacity-settings          → standard_qty 편집
+ *   - GET  /alerts/settings                   → alert_type별 { threshold_value, threshold_unit, is_active }
+ *   - PATCH /alerts/settings/{alert_type}     → 토글 / threshold_value 편집
  *
  * 정책:
- *  - title/문구는 영문 hardcoded (Dashboard / SKU List와 동일).
- *  - mock 단계: 변경은 모듈 local state에 in-place 반영 (페이지 reload 시 초기값 복원).
+ *  - 내부 코드/backend는 baseline / standard_qty 혼용 OK. **UI는 "Standard"** 단일 표기.
+ *  - Trigger Rule (SKU-level alert_when)는 backend 미합의 — Post-MVP. UI에 read-only
+ *    "Below standard" 라벨로 표시 (변경 불가).
+ *  - Action channels (Push/Banner/Email/SMS) — Post-MVP. UI에 disabled chip으로만 표시.
+ *  - Rule 4종 정합 (ADR-019): stock_shortage / validity_risk / device_issue / abnormal_access.
+ *  - 글로벌 Save/Reset — frontend가 변경 추적 후 backend PATCH를 차례로 호출.
  */
 
 const envelope = (data) => ({ success: true, data, message: null });
 
-// ─── 초기 mock state (in-memory) ─────────────────────────
-let stockThresholds = [
-  {
-    sku_id: 'sku-004', display_name: 'Amoxicillin 250mg', category: '항생제',
-    current_qty: 0,  standard_qty: 30, safety_stock: 6,
-    alert_when: 'critical_or_below',
-  },
-  {
-    sku_id: 'sku-002', display_name: 'Tylenol 500mg', category: '해열진통제',
-    current_qty: 2,  standard_qty: 20, safety_stock: 5,
-    alert_when: 'critical_or_below',
-  },
-  {
-    sku_id: 'sku-012', display_name: 'Simvastatin 40mg', category: '고지혈증',
-    current_qty: 4,  standard_qty: 25, safety_stock: 6,
-    alert_when: 'critical_or_below',
-  },
-  {
-    sku_id: 'sku-007', display_name: 'Omeprazole 20mg', category: '위장약',
-    current_qty: 15, standard_qty: 50, safety_stock: 10,
-    alert_when: 'warning_or_below',
-  },
-  {
-    sku_id: 'sku-001', display_name: 'Aspirin 500mg', category: '해열진통제',
-    current_qty: 38, standard_qty: 40, safety_stock: 8,
-    alert_when: 'warning_or_below',
-  },
-  {
-    sku_id: 'sku-011', display_name: 'Lisinopril 10mg', category: '고혈압',
-    current_qty: 8,  standard_qty: 20, safety_stock: 4,
-    alert_when: 'critical_or_below',
-  },
+// ─── /admin/capacity-settings (SKU별 standard_qty) ─────
+// in-memory state — mock 동안 PATCH 반영
+let capacitySettings = [
+  { site_id: 'site-001', sku_id: 'ELC-9021', section_id: null, standard_qty: 150 },
+  { site_id: 'site-001', sku_id: 'ELC-8834', section_id: null, standard_qty: 20  },
+  { site_id: 'site-001', sku_id: 'PWR-4410', section_id: null, standard_qty: 500 },
+  { site_id: 'site-001', sku_id: 'MCH-1102', section_id: null, standard_qty: 50  },
 ];
 
-let alertRules = {
-  validity_risk: {
-    is_active: true,
-    warning_days:  30,
-    critical_days: 7,
-  },
-  device_issue: {
-    is_active: false,
-    heartbeat_timeout_sec: 60,
-    stream_timeout_sec:    120,
-    collection_delay_min:  10,
-  },
-  abnormal_access: {
-    is_active: false,
-    detection_rule:  'access_outside_hours',
-    action_required: 'log',
-  },
-  fefo_violation: {
-    is_active: true,
-  },
-};
+// SKU 마스터 (display_name / current_qty) — mock 단계용
+const SKU_MASTER = [
+  { sku_id: 'ELC-9021', display_name: 'Sensory Array Module V2',   current_qty: 142 },
+  { sku_id: 'ELC-8834', display_name: 'Optic Fiber Spool 100m',    current_qty: 12  },
+  { sku_id: 'PWR-4410', display_name: 'Lithium Cell Pack High-Cap', current_qty: 850 },
+  { sku_id: 'MCH-1102', display_name: 'Titanium Bearing Assembly', current_qty: 45  },
+];
 
-let updatedBy = { user_id: 'user-001', username: 'admin', display_name: 'Admin' };
-let updatedAt = '2026-05-12T09:00:00Z';
-
-// ─── GET /alerts/settings ────────────────────────────────
-export function mockAlertSettings() {
-  return envelope({
-    scope_summary: {
-      site_id:      'site-1',
-      site_name:    'Default Site',
-      sku_count:    stockThresholds.length,
-      rules_active: Object.values(alertRules).filter((r) => r.is_active).length,
-    },
-    stock_thresholds: stockThresholds.map((t) => ({ ...t })),
-    alert_rules:      JSON.parse(JSON.stringify(alertRules)),
-    updated_by:       { ...updatedBy },
-    updated_at:       updatedAt,
+// ─── GET /admin/capacity-settings + sku 메타 합성 ──────
+// 화면용 row = capacity_settings + SKU master + Trigger Rule (read-only)
+// 실 API에서는 frontend가 /admin/capacity-settings + /inventory/stock 합성.
+export function mockCapacitySettingsWithSku(params = {}) {
+  const search = (params.search ?? '').toLowerCase();
+  const rows = capacitySettings.map((cap) => {
+    const sku = SKU_MASTER.find((s) => s.sku_id === cap.sku_id) ?? { display_name: cap.sku_id, current_qty: 0 };
+    return {
+      sku_id:       cap.sku_id,
+      display_name: sku.display_name,
+      current_qty:  sku.current_qty,
+      standard_qty: cap.standard_qty,
+      trigger_rule: 'below_standard',          // read-only, Post-MVP
+    };
   });
+  const filtered = search
+    ? rows.filter((r) => r.sku_id.toLowerCase().includes(search) || r.display_name.toLowerCase().includes(search))
+    : rows;
+  return envelope({ items: filtered });
 }
 
-// ─── PATCH /alerts/settings/thresholds/{sku_id} ─────────
-//   payload: { standard_qty?, safety_stock?, alert_when? }
-export function mockUpdateStockThreshold(skuId, payload = {}) {
-  const idx = stockThresholds.findIndex((t) => t.sku_id === skuId);
+// ─── PATCH /admin/capacity-settings (단건) ─────────────
+export function mockUpdateCapacitySetting(skuId, payload = {}) {
+  const idx = capacitySettings.findIndex((c) => c.sku_id === skuId);
   if (idx < 0) {
     return { success: false, data: null, message: `SKU not found: ${skuId}` };
   }
-  stockThresholds[idx] = { ...stockThresholds[idx], ...payload };
-  updatedAt = new Date().toISOString();
-  return envelope({ ...stockThresholds[idx] });
+  if (payload.standard_qty != null) {
+    capacitySettings[idx] = { ...capacitySettings[idx], standard_qty: Number(payload.standard_qty) };
+  }
+  return envelope({ ...capacitySettings[idx] });
 }
 
-// ─── PATCH /alerts/settings/rules/{rule_id} ─────────────
-//   payload: { is_active?, ...rule-specific params }
-export function mockUpdateAlertRule(ruleId, payload = {}) {
-  if (!alertRules[ruleId]) {
-    return { success: false, data: null, message: `Rule not found: ${ruleId}` };
+// ─── /alerts/settings (alert_type 단위) ────────────────
+let alertRules = [
+  {
+    alert_type:       'stock_shortage',
+    threshold_value:  20,
+    threshold_unit:   'percent',
+    is_active:        true,
+    // 아래 두 필드는 Post-MVP — UI placeholder. mock state는 보관만.
+    action_channels:  ['push_notification', 'dashboard_banner'],
+  },
+  {
+    alert_type:       'validity_risk',
+    threshold_value:  30,
+    threshold_unit:   'days',
+    is_active:        false,
+    action_channels:  ['daily_report_email'],
+  },
+  {
+    alert_type:       'device_issue',
+    threshold_value:  5,
+    threshold_unit:   'minutes',
+    is_active:        true,
+    action_channels:  ['sms_alert_ops_lead'],
+  },
+  {
+    alert_type:       'abnormal_access',
+    threshold_value:  1,
+    threshold_unit:   'event',
+    is_active:        false,
+    action_channels:  ['log_only', 'notify_security'],
+  },
+];
+
+// ─── GET /alerts/settings ──────────────────────────────
+export function mockAlertSettingsList() {
+  return envelope({
+    items: alertRules.map((r) => ({ ...r, action_channels: [...r.action_channels] })),
+  });
+}
+
+// ─── PATCH /alerts/settings/{alert_type} ──────────────
+export function mockUpdateAlertSetting(alertType, payload = {}) {
+  const idx = alertRules.findIndex((r) => r.alert_type === alertType);
+  if (idx < 0) {
+    return { success: false, data: null, message: `Alert type not found: ${alertType}` };
   }
-  alertRules[ruleId] = { ...alertRules[ruleId], ...payload };
-  updatedAt = new Date().toISOString();
-  return envelope({ rule_id: ruleId, ...alertRules[ruleId] });
+  const next = { ...alertRules[idx] };
+  if (payload.is_active        != null) next.is_active = Boolean(payload.is_active);
+  if (payload.threshold_value  != null) next.threshold_value = Number(payload.threshold_value);
+  alertRules[idx] = next;
+  return envelope({ ...next });
 }

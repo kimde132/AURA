@@ -25,6 +25,9 @@
  */
 
 import { validityStore } from '../../store/validityStore.js';
+import { appStore } from '../../store/appStore.js';
+import { subscribeInventoryRefetch } from '../../core/socket.js';
+import { t, tf } from '../../core/i18n/index.js';
 import {
   mountValidityDetailModal,
   unmountValidityDetailModal,
@@ -34,27 +37,9 @@ import {
 const ROOT_ID    = 'validity-list-root';
 const PAGE_LIMIT = 10;
 
-const STATUS_FILTER_OPTIONS = [
-  { value: 'all',            label: 'All status'     },
-  { value: 'expired',        label: 'Expired'        },
-  { value: 'critical',       label: 'Critical'       },
-  { value: 'warning',        label: 'Warning'        },
-  { value: 'normal',         label: 'Normal'         },
-  { value: 'fefo_violation', label: 'FEFO Violation' },   // fefo_violation 축은 별도 — query에서 분기
-];
-
-const SORT_OPTIONS = [
-  { value: 'expiry_date', label: 'Expiry asc' },
-  { value: 'qty',         label: 'Qty'        },
-  { value: 'sku_id',      label: 'SKU ID'     },
-];
-
-const STATUS_LABEL = {
-  expired:  'Expired',
-  critical: 'Critical',
-  warning:  'Warning',
-  normal:   'Normal',
-};
+// Filter / Sort 옵션 — 라벨은 i18n 키로 동적 로드.
+const STATUS_FILTER_VALUES = ['all', 'expired', 'critical', 'warning', 'normal', 'fefo_violation'];
+const SORT_OPTION_VALUES   = ['expiry_date', 'qty', 'sku_id'];
 
 const STATUS_BADGE = {
   expired:  'bg-danger',
@@ -62,6 +47,7 @@ const STATUS_BADGE = {
   warning:  'bg-warning text-dark',
   normal:   'bg-success',
 };
+// status label은 i18n validity.status.* 사용 (lang 변경 시 자동 번역).
 
 export default function ValidityListPage() {
   let search   = '';
@@ -71,9 +57,11 @@ export default function ValidityListPage() {
   let page     = 1;
   let debounceTimer = null;
 
-  let unsubStore = null;
-  let clickHandler = null;
-  let inputHandler = null;
+  let unsubStore    = null;
+  let unsubApp      = null;
+  let unsubSocket   = null;
+  let clickHandler  = null;
+  let inputHandler  = null;
   let changeHandler = null;
 
   function buildQuery() {
@@ -101,6 +89,7 @@ export default function ValidityListPage() {
     mount() {
       mountValidityDetailModal();
       unsubStore = validityStore.subscribe(rerender);
+      unsubApp   = appStore.subscribe(rerender);   // lang 변경 자동 리렌더
       rerender();
 
       const root = document.getElementById(ROOT_ID);
@@ -162,6 +151,9 @@ export default function ValidityListPage() {
       };
       root?.addEventListener('change', changeHandler);
 
+      // Phase 6: inventory_update 수신 시 현재 query로 refetch (debounce)
+      unsubSocket = subscribeInventoryRefetch(() => refetch());
+
       refetch();
     },
 
@@ -169,7 +161,9 @@ export default function ValidityListPage() {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = null;
       unsubStore?.();
-      unsubStore = null;
+      unsubApp?.();
+      unsubSocket?.();
+      unsubStore = unsubApp = unsubSocket = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler)  root.removeEventListener('click',  clickHandler);
       if (root && inputHandler)  root.removeEventListener('input',  inputHandler);
@@ -192,11 +186,11 @@ function render(state, ctx) {
   root.innerHTML = `
     <header class="validity-list-header">
       <div>
-        <h1 class="h3 fw-bold mb-1">Validity Tracking</h1>
-        <p class="text-muted small mb-0">Monitor and manage expiring pharmaceutical inventory.</p>
+        <h1 class="h3 fw-bold mb-1">${escapeHtml(t('validity.title'))}</h1>
+        <p class="text-muted small mb-0">${escapeHtml(t('validity.subtitle'))}</p>
       </div>
       <span class="validity-list-updated text-muted small">
-        ${receivedAt ? `Updated ${formatHM(receivedAt)}` : ''}
+        ${receivedAt ? `${escapeHtml(t('header.updated'))} ${formatHM(receivedAt)}` : ''}
       </span>
     </header>
 
@@ -218,7 +212,7 @@ function renderLoading() {
   return `
     <div class="validity-list-loading">
       <div class="spinner-border text-warning" role="status"></div>
-      <span class="ms-2 text-muted">Loading batches…</span>
+      <span class="ms-2 text-muted">${escapeHtml(t('validity.loading'))}</span>
     </div>
   `;
 }
@@ -226,63 +220,63 @@ function renderLoading() {
 function renderError(err) {
   return `
     <div class="alert alert-danger m-4" role="alert">
-      <strong>Failed to load batches.</strong>
-      <div class="small mt-1">${escapeHtml(err?.message ?? 'Unknown error')}</div>
+      <strong>${escapeHtml(t('validity.errorTitle'))}</strong>
+      <div class="small mt-1">${escapeHtml(err?.message ?? t('common.error'))}</div>
     </div>
   `;
 }
 
 function renderChips(list, ctx) {
-  const chip = (key, label, count, tone, icon) => `
+  const chip = (key, count, tone, icon) => `
     <button type="button"
             class="validity-chip validity-chip-${tone} ${ctx.status === key ? 'is-active' : ''}"
             data-action="chip" data-chip="${key}">
       <span class="material-symbols-outlined validity-chip-icon">${icon}</span>
       <div>
-        <div class="validity-chip-label">${label}</div>
+        <div class="validity-chip-label">${escapeHtml(t('validity.chip.' + key))}</div>
         <div class="validity-chip-count">${count}</div>
       </div>
     </button>
   `;
   return `
     <div class="validity-list-chips">
-      ${chip('expired',         'Expired',        list.expiredCount,       'danger',  'block')}
-      ${chip('critical',        'Critical',       list.criticalCount,      'danger',  'error')}
-      ${chip('warning',         'Warning',        list.warningCount,       'warning', 'warning')}
-      ${chip('fefo_violation',  'FEFO Violation', list.fefoViolationCount, 'danger',  'priority_high')}
+      ${chip('expired',         list.expiredCount,       'danger',  'block')}
+      ${chip('critical',        list.criticalCount,      'danger',  'error')}
+      ${chip('warning',         list.warningCount,       'warning', 'warning')}
+      ${chip('fefo_violation',  list.fefoViolationCount, 'danger',  'priority_high')}
     </div>
   `;
 }
 
 function renderToolbar(ctx) {
   const orderIcon  = ctx.order === 'asc' ? 'arrow_upward' : 'arrow_downward';
-  const orderLabel = ctx.order === 'asc' ? 'Ascending' : 'Descending';
+  const orderLabel = ctx.order === 'asc' ? t('common.ascending') : t('common.descending');
   return `
     <div class="validity-list-toolbar">
       <div class="validity-list-search">
         <span class="material-symbols-outlined">search</span>
         <input type="search" data-action="search" class="form-control"
-               placeholder="Search SKU, product, or batch…"
-               value="${escapeHtml(ctx.search)}" aria-label="Search" />
+               placeholder="${escapeHtml(t('validity.toolbar.searchPlaceholder'))}"
+               value="${escapeHtml(ctx.search)}" aria-label="${escapeHtml(t('validity.toolbar.searchAria'))}" />
       </div>
 
-      <select data-action="status" class="form-select" aria-label="Status filter">
-        ${STATUS_FILTER_OPTIONS.map((o) => `
-          <option value="${o.value}" ${o.value === ctx.status ? 'selected' : ''}>${o.label}</option>
+      <select data-action="status" class="form-select" aria-label="${escapeHtml(t('validity.toolbar.statusAria'))}">
+        ${STATUS_FILTER_VALUES.map((value) => `
+          <option value="${value}" ${value === ctx.status ? 'selected' : ''}>${escapeHtml(t('validity.statusFilter.' + value))}</option>
         `).join('')}
       </select>
 
       <div class="validity-list-sort-group">
-        <label class="validity-list-sort-label" for="validity-sort-by">Sort by</label>
+        <label class="validity-list-sort-label" for="validity-sort-by">${escapeHtml(t('common.sortBy'))}</label>
         <select id="validity-sort-by" data-action="sort" class="form-select">
-          ${SORT_OPTIONS.map((o) => `
-            <option value="${o.value}" ${o.value === ctx.sortBy ? 'selected' : ''}>${o.label}</option>
+          ${SORT_OPTION_VALUES.map((value) => `
+            <option value="${value}" ${value === ctx.sortBy ? 'selected' : ''}>${escapeHtml(t('validity.sort.' + value))}</option>
           `).join('')}
         </select>
         <button type="button" class="validity-list-sort-order"
                 data-action="toggle-order"
-                aria-label="Toggle sort order — currently ${orderLabel}"
-                title="${orderLabel}">
+                aria-label="${escapeHtml(tf('common.toggleSortOrder', { order: orderLabel }))}"
+                title="${escapeHtml(orderLabel)}">
           <span class="material-symbols-outlined">${orderIcon}</span>
         </button>
       </div>
@@ -293,18 +287,18 @@ function renderToolbar(ctx) {
 function renderTable(list) {
   const items = list.items ?? [];
   if (items.length === 0) {
-    return `<div class="validity-list-empty text-muted text-center py-5">No batches match the current filter.</div>`;
+    return `<div class="validity-list-empty text-muted text-center py-5">${escapeHtml(t('validity.empty'))}</div>`;
   }
   return `
     <table class="validity-list-table">
       <thead>
         <tr>
-          <th class="validity-col-expiry">Expiry · D-day</th>
-          <th>Product</th>
-          <th class="validity-col-batch">Batch No.</th>
-          <th class="validity-col-qty text-end">Qty</th>
-          <th>Location</th>
-          <th class="validity-col-status">Status</th>
+          <th class="validity-col-expiry">${escapeHtml(t('validity.col.expiry'))}</th>
+          <th>${escapeHtml(t('validity.col.product'))}</th>
+          <th class="validity-col-batch">${escapeHtml(t('validity.col.batch'))}</th>
+          <th class="validity-col-qty text-end">${escapeHtml(t('validity.col.qty'))}</th>
+          <th>${escapeHtml(t('validity.col.location'))}</th>
+          <th class="validity-col-status">${escapeHtml(t('validity.col.status'))}</th>
         </tr>
       </thead>
       <tbody>
@@ -316,10 +310,10 @@ function renderTable(list) {
 
 function renderRow(b) {
   const badge = STATUS_BADGE[b.status] ?? 'bg-secondary';
-  const label = STATUS_LABEL[b.status] ?? b.status;
+  const label = t('validity.status.' + b.status);
   const dDay = b.daysRemaining > 0
     ? `D-${b.daysRemaining}`
-    : b.daysRemaining === 0 ? 'D-day' : `D+${Math.abs(b.daysRemaining)}`;
+    : b.daysRemaining === 0 ? t('validity.dDay.today') : `D+${Math.abs(b.daysRemaining)}`;
   const dDayCls = b.daysRemaining <= 7 ? 'validity-d-day-critical' : '';
 
   return `
@@ -335,10 +329,10 @@ function renderRow(b) {
         <div class="text-muted small">${escapeHtml(b.skuId ?? '')}</div>
       </td>
       <td><code>${escapeHtml(b.batchId ?? '')}</code></td>
-      <td class="text-end">${(b.qty ?? 0).toLocaleString()} units</td>
+      <td class="text-end">${(b.qty ?? 0).toLocaleString()} ${escapeHtml(t('validity.row.units'))}</td>
       <td class="text-muted small">${escapeHtml(b.zoneName ?? '—')} / ${escapeHtml(b.sectionName ?? '—')}</td>
       <td>
-        <span class="badge ${badge}">${label}</span>
+        <span class="badge ${badge}">${escapeHtml(label)}</span>
         ${b.fefoViolation ? `<span class="badge bg-danger ms-1">FEFO</span>` : ''}
       </td>
     </tr>
@@ -356,8 +350,8 @@ function renderPagination(list) {
 
   return `
     <div class="validity-list-pagination">
-      <div class="text-muted small">Showing ${start} to ${end} of ${total} results</div>
-      <nav aria-label="Validity list pagination">
+      <div class="text-muted small">${escapeHtml(tf('validity.pagination.showing', { start, end, total }))}</div>
+      <nav aria-label="${escapeHtml(t('validity.pagination.aria'))}">
         <ul class="pagination pagination-sm mb-0">
           <li class="page-item ${page === 1 ? 'disabled' : ''}">
             <button type="button" class="page-link" data-action="page" data-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>‹</button>

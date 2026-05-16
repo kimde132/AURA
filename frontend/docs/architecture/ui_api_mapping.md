@@ -22,7 +22,7 @@
 - **변환**: `core/http.js`에서 `toCamel(data)` 통과 → 컴포넌트는 camelCase로 받음
 - **수신 시각**: `receivedAt: Date.now()` 자체 기록 (M1 패턴, [api_connection_plan §3.8](api_connection_plan.md))
 - **비율**: 0~1 (1.0 = 100%, 음수 가능)
-- **stockStatus 6단계**: `out_of_stock` / `critical` / `warning` / `watch` / `normal` / `overstock` ([metric_definitions §5](../metric_definitions.md))
+- **stockStatus 6단계**: `out_of_stock` / `critical` / `warning` / `watch` / `normal` / `overstock` ([metric_definitions §5](../specs/metric_definitions.md))
 - **validity status 4단계**: `expired` / `critical` / `warning` / `normal` ([backend_dashboard_agreements §1](backend_dashboard_agreements.md))
 - **금액/수량 포맷**: 컴포넌트 layer에서 `toLocaleString()` 적용 (예: `1856` → `1,856`)
 
@@ -31,7 +31,7 @@
 ## 01 Dashboard
 
 - 출처 합의: [backend_dashboard_agreements.md](backend_dashboard_agreements.md)
-- 레이아웃: [page_layout_outline.md §6](../page_layout_outline.md)
+- 레이아웃: [page_layout_outline.md §6](../specs/page_layout_outline.md)
 - Mock: [src/mocks/dashboardMock.js](../../src/mocks/dashboardMock.js)
 - API 어댑터: [src/api/dashboardApi.js](../../src/api/dashboardApi.js)
 - Store: [src/store/dashboardStore.js](../../src/store/dashboardStore.js)
@@ -182,7 +182,7 @@ Backend 수신 endpoint별 query param ([backend/app/api/v1/dashboard.py](../../
 ## 00-1 Login (Phase 7 — 실 API 연동)
 
 - 출처 합의: [backend_account_agreements.md §3.1](api_feedback/agreements/backend_account_agreements.md) (B안 `/auth/me` 신설 확정)
-- 레이아웃: [page_layout_outline.md §5](../page_layout_outline.md) + wireframes `00-1_login_default.png` / `00-1_login_error.png`
+- 레이아웃: [page_layout_outline.md §5](../specs/page_layout_outline.md) + wireframes `00-1_login_default.png` / `00-1_login_error.png`
 - 컴포넌트: [src/components/auth/LoginPage.js](../../src/components/auth/LoginPage.js)
 - Store: [src/store/authStore.js](../../src/store/authStore.js)
 
@@ -239,7 +239,7 @@ Mock 모드 (VITE_USE_MOCK):
 ## 02-1 SKU List (Phase 4.1)
 
 - 출처 합의: [backend_inventory_agreements.md §3.1·§3.2](api_feedback/agreements/backend_inventory_agreements.md) — ADR-018 확정
-- 레이아웃: [page_layout_outline.md §02-1](../page_layout_outline.md)
+- 레이아웃: [page_layout_outline.md §02-1](../specs/page_layout_outline.md)
 - Mock: [src/mocks/inventoryMock.js](../../src/mocks/inventoryMock.js)
 - API 어댑터: [src/api/inventoryApi.js](../../src/api/inventoryApi.js)
 - Store: [src/store/skuListStore.js](../../src/store/skuListStore.js)
@@ -299,7 +299,7 @@ query 구성 (toolbar / pagination):
 ## 02-2 SKU Detail (Phase 4.2)
 
 - 출처 합의: [backend_inventory_agreements.md §3.3](api_feedback/agreements/backend_inventory_agreements.md) ADR-018 + [backend_alerts_agreements.md §3.1·§3.2.A~C](api_feedback/agreements/backend_alerts_agreements.md) ADR-019
-- 레이아웃: [page_layout_outline.md §02-2](../page_layout_outline.md)
+- 레이아웃: [page_layout_outline.md §02-2](../specs/page_layout_outline.md)
 - Store: [src/store/skuDetailStore.js](../../src/store/skuDetailStore.js) — `Promise.all` 2 endpoint 합성
 - 컴포넌트: [src/components/inventory/SkuDetailPage.js](../../src/components/inventory/SkuDetailPage.js)
 
@@ -371,7 +371,7 @@ mount(skuId) → skuDetailStore.fetchDetail(skuId)
 ## 02-3 Refill Request Modal (Phase 4.3)
 
 - 출처 합의: [backend_inventory_agreements.md §3.4](api_feedback/agreements/backend_inventory_agreements.md) — 🟢 후순위 (mock 사용)
-- 레이아웃: [page_layout_outline.md §02-3](../page_layout_outline.md)
+- 레이아웃: [page_layout_outline.md §02-3](../specs/page_layout_outline.md)
 - 컴포넌트: [src/components/inventory/RefillRequestModal.js](../../src/components/inventory/RefillRequestModal.js) (self-contained 공통 모듈)
 
 ### 데이터 흐름
@@ -420,8 +420,8 @@ POST /refill-requests
 
 ## 10 User Management (Phase 2 진행 중)
 
-- 출처 합의: [backend_user_management_agreements.md](api_feedback/agreements/backend_user_management_agreements.md) (통합 합의서) — backend 4 신설 완료 (reset-password / password-reset-requests / display_name / 큐 endpoint). Frontend 측 워크플로우 결정 [pending §2.38](../pending_design_decisions.md)
-- 레이아웃: [page_layout_outline.md §15](../page_layout_outline.md) + wireframes `10-1_user_list_*.png` / `10-2_add_user_modal_*.png`
+- 출처 합의: [backend_user_management_agreements.md](api_feedback/agreements/backend_user_management_agreements.md) (통합 합의서) — backend 4 신설 완료 (reset-password / password-reset-requests / display_name / 큐 endpoint). Frontend 측 워크플로우 결정 [pending §2.38](../progress/pending_design_decisions.md)
+- 레이아웃: [page_layout_outline.md §15](../specs/page_layout_outline.md) + wireframes `10-1_user_list_*.png` / `10-2_add_user_modal_*.png`
 - Mock: [src/mocks/usersMock.js](../../src/mocks/usersMock.js) (11명 user + zone_permissions + reset request 1건)
 - API 어댑터: [src/api/usersApi.js](../../src/api/usersApi.js)
 - Store: [src/store/usersStore.js](../../src/store/usersStore.js)
@@ -524,6 +524,6 @@ row click → usersStore.selectUser(userId)
 - §06 Alert Settings
 - §07 Operational Stats
 - §09 Account Profile
-- §11 Company Management — Post-MVP 이연 ([pending §2.29](../pending_design_decisions.md))
+- §11 Company Management — Post-MVP 이연 ([pending §2.29](../progress/pending_design_decisions.md))
 
 08 AI Monitoring (Grafana 위임)은 본 문서 대상 아님.

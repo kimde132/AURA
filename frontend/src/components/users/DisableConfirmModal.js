@@ -11,6 +11,7 @@
  */
 
 import { Modal as BootstrapModal } from 'bootstrap';
+import { t, tf } from '../../core/i18n/index.js';
 
 export const DISABLE_CONFIRM_MODAL_ID = 'disable-confirm-modal';
 
@@ -103,7 +104,7 @@ async function doConfirm() {
     _state = {
       ..._state,
       submitting: false,
-      error:      err?.body?.message || err?.message || '처리에 실패했습니다.',
+      error:      err?.body?.message || err?.message || t('users.disable.failed'),
     };
     paintContent();
   }
@@ -124,19 +125,20 @@ function renderShell() {
 function renderContent(state) {
   const user = state.user ?? {};
   const isDisable = state.action === 'disable';
-  const title    = isDisable ? 'Disable User' : 'Enable User';
+  const title    = isDisable ? t('users.disable.titleDisable') : t('users.disable.titleEnable');
   const iconName = isDisable ? 'block'        : 'check_circle';
   const iconCls  = isDisable ? 'is-danger'    : 'is-success';
   const btnCls   = isDisable ? 'btn-danger'   : 'btn-warning';
-  const btnLabel = isDisable ? 'Disable'      : 'Enable';
-  const msg      = isDisable
-    ? '사용자는 더 이상 로그인할 수 없습니다. 권한 데이터는 보존됩니다.'
-    : '사용자가 다시 로그인할 수 있습니다.';
+  const btnLabel = isDisable ? t('users.disable.btnDisable') : t('users.disable.btnEnable');
+  const confirmText = isDisable
+    ? tf('users.disable.confirmDisable', { username: escapeHtml(user.username ?? '') })
+    : tf('users.disable.confirmEnable',  { username: escapeHtml(user.username ?? '') });
+  const msg = isDisable ? t('users.disable.msgDisable') : t('users.disable.msgEnable');
 
   return `
     <div class="modal-header border-0 pb-0">
       <button type="button" class="btn-close ms-auto"
-              data-bs-dismiss="modal" aria-label="Close"
+              data-bs-dismiss="modal" aria-label="${escapeHtml(t('common.close'))}"
               ${state.submitting ? 'disabled' : ''}></button>
     </div>
 
@@ -145,12 +147,10 @@ function renderContent(state) {
         <span class="material-symbols-outlined">${iconName}</span>
       </div>
       <h4 class="disable-confirm-title" id="${DISABLE_CONFIRM_MODAL_ID}-title">
-        ${title}
+        ${escapeHtml(title)}
       </h4>
-      <p class="text-muted small mb-2">
-        <strong>${escapeHtml(user.username ?? '')}</strong> 계정을 ${isDisable ? '비활성화' : '활성화'}하시겠습니까?
-      </p>
-      <p class="text-muted small mb-0">${msg}</p>
+      <p class="text-muted small mb-2">${confirmText}</p>
+      <p class="text-muted small mb-0">${escapeHtml(msg)}</p>
 
       ${state.error ? `
         <div class="alert alert-danger py-2 mt-3 mb-0 small text-start" role="alert">
@@ -162,14 +162,14 @@ function renderContent(state) {
     <div class="modal-footer">
       <button type="button" class="btn btn-outline-secondary flex-fill"
               data-bs-dismiss="modal"
-              ${state.submitting ? 'disabled' : ''}>Cancel</button>
+              ${state.submitting ? 'disabled' : ''}>${escapeHtml(t('users.disable.cancel'))}</button>
       <button type="button" class="btn ${btnCls} flex-fill"
               data-action="disable-confirm-submit"
               ${state.submitting ? 'disabled' : ''}>
         ${state.submitting ? `
           <span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>
-          Processing…
-        ` : btnLabel}
+          ${escapeHtml(t('users.disable.processing'))}
+        ` : escapeHtml(btnLabel)}
       </button>
     </div>
   `;

@@ -22,7 +22,10 @@
  */
 
 import { skuListStore } from '../../store/skuListStore.js';
-import { createRefillRequest } from '../../api/inventoryApi.js';
+import { appStore } from '../../store/appStore.js';
+import { subscribeInventoryRefetch } from '../../core/socket.js';
+import { t, tf } from '../../core/i18n/index.js';
+import { createRefillRequest, registerInbound } from '../../api/inventoryApi.js';
 import {
   stockStatusBadgeClass,
   stockStatusRank,
@@ -32,39 +35,22 @@ import {
   unmountRefillModal,
   openRefillModal,
 } from './RefillRequestModal.js';
+import {
+  mountNewInboundModal,
+  unmountNewInboundModal,
+  openNewInboundModal,
+} from './NewInboundModal.js';
 
 const ROOT_ID    = 'sku-list-root';
 const PAGE_LIMIT = 10;
 
 // 6-tier status (metric_definitions §5) — toolbar dropdown 옵션.
 //   'all'은 필터 미적용. 나머지는 stock_status enum 1:1.
-const STATUS_OPTIONS = [
-  { value: 'all',           label: 'All status'      },
-  { value: 'out_of_stock',  label: 'Out of stock'    },
-  { value: 'critical',      label: 'Critical'        },
-  { value: 'warning',       label: 'Warning'         },
-  { value: 'watch',         label: 'Watch'           },
-  { value: 'normal',        label: 'Normal'          },
-  { value: 'overstock',     label: 'Above standard'  },
-];
+//   라벨은 i18n skuList.statusFilter.* 키 사용.
+const STATUS_OPTION_VALUES = ['all', 'out_of_stock', 'critical', 'warning', 'watch', 'normal', 'overstock'];
 
 // Sort 옵션 — layout outline §02-1 (MVP 3종). 방향은 별도 토글 버튼.
-const SORT_OPTIONS = [
-  { value: 'capacity_rate', label: 'Capacity rate' },
-  { value: 'sku_id',        label: 'SKU ID'        },
-  { value: 'current_qty',   label: 'Current qty'   },
-];
-
-// stockStatus enum → 사용자 노출 라벨. statusDisplay에 i18n key 헬퍼가 있지만
-// 본 컴포넌트는 Dashboard와 동일하게 영문 hardcoded 정책을 따른다.
-const STATUS_LABEL = {
-  out_of_stock: 'Out of stock',
-  critical:     'Critical',
-  warning:      'Warning',
-  watch:        'Watch',
-  normal:       'Normal',
-  overstock:    'Overstock',
-};
+const SORT_OPTION_VALUES = ['capacity_rate', 'sku_id', 'current_qty'];
 
 export default function SkuListPage() {
   // ── 로컬 UI 상태 ────────────────────────────────────────
@@ -76,9 +62,11 @@ export default function SkuListPage() {
   let selectedIds  = new Set();
   let debounceTimer = null;
 
-  let unsubStore   = null;
-  let clickHandler = null;
-  let inputHandler = null;
+  let unsubStore    = null;
+  let unsubApp      = null;
+  let unsubSocket   = null;
+  let clickHandler  = null;
+  let inputHandler  = null;
   let changeHandler = null;
 
   function buildQuery() {
@@ -103,6 +91,9 @@ export default function SkuListPage() {
 
     mount() {
       unsubStore = skuListStore.subscribe(rerender);
+      unsubApp   = appStore.subscribe(rerender);  // lang 변경 시 자동 리렌더
+      // Phase 6: inventory_update 수신 시 현재 query로 refetch (debounce)
+      unsubSocket = subscribeInventoryRefetch(() => refetch());
       rerender();
 
       // Refill modal — body에 1회 mount. submit 시 createRefillRequest 호출 후 결과를 modal에 전달
@@ -112,6 +103,16 @@ export default function SkuListPage() {
           // 제출 성공 시 선택 초기화 (다음 작업 흐름)
           selectedIds = new Set();
           rerender();
+          return result;
+        },
+      });
+
+      // New Inbound modal — body에 1회 mount. 성공 시 SKU List refetch
+      mountNewInboundModal({
+        onSubmit: async (payload) => {
+          const result = await registerInbound(payload);
+          selectedIds = new Set();
+          refetch();
           return result;
         },
       });
@@ -185,10 +186,28 @@ export default function SkuListPage() {
           return;
         }
 
-        // 신규 입고 — Post-MVP (layout outline §02-1, pending §2.18)
+        // 신규 입고 — 02-4 New Inbound Modal 진입 (단일 SKU 입력)
+        //   1행 선택 시 SKU/Zone/Section prefill, 그 외에는 빈 form.
+        //   skuOptions는 현재 페이지의 stock row를 그대로 사용 (Zone/Section 옵션 derive 포함).
         const inboundBtn = e.target.closest('[data-action="new-inbound"]');
         if (inboundBtn) {
-          console.warn('[SkuList] New inbound entry is Post-MVP.');
+          const items = skuListStore.getState().data?.items ?? [];
+          const skuOptions = items.map((r) => ({
+            skuId:       r.skuId,
+            displayName: r.displayName,
+            zoneId:      r.zoneId,
+            zoneName:    r.zoneName,
+            sectionId:   r.sectionId,
+            sectionName: r.sectionName,
+            currentQty:  r.currentQty,
+            standardQty: r.standardQty,
+            uom:         r.uom,
+          }));
+          const prefillId = selectedIds.size === 1 ? [...selectedIds][0] : null;
+          openNewInboundModal({
+            skuOptions,
+            prefill: prefillId ? { skuId: prefillId } : null,
+          });
           return;
         }
       };
@@ -237,13 +256,16 @@ export default function SkuListPage() {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = null;
       unsubStore?.();
-      unsubStore = null;
+      unsubApp?.();
+      unsubSocket?.();
+      unsubStore = unsubApp = unsubSocket = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler)  root.removeEventListener('click',  clickHandler);
       if (root && inputHandler)  root.removeEventListener('input',  inputHandler);
       if (root && changeHandler) root.removeEventListener('change', changeHandler);
       clickHandler = inputHandler = changeHandler = null;
       unmountRefillModal();
+      unmountNewInboundModal();
       skuListStore.reset();
     },
   };
@@ -258,9 +280,9 @@ function render(state, ctx) {
 
   root.innerHTML = `
     <header class="sku-list-header">
-      <h1 class="h3 fw-bold mb-0">SKU List</h1>
+      <h1 class="h3 fw-bold mb-0">${escapeHtml(t('skuList.title'))}</h1>
       <span class="sku-list-updated text-muted small">
-        ${receivedAt ? `Updated ${formatHM(receivedAt)}` : ''}
+        ${receivedAt ? `${escapeHtml(t('header.updated'))} ${formatHM(receivedAt)}` : ''}
       </span>
     </header>
 
@@ -280,7 +302,7 @@ function renderLoading() {
   return `
     <div class="sku-list-loading">
       <div class="spinner-border text-warning" role="status"></div>
-      <span class="ms-2 text-muted">Loading SKUs…</span>
+      <span class="ms-2 text-muted">${escapeHtml(t('skuList.loading'))}</span>
     </div>
   `;
 }
@@ -288,8 +310,8 @@ function renderLoading() {
 function renderError(err) {
   return `
     <div class="alert alert-danger m-4" role="alert">
-      <strong>Failed to load SKU list.</strong>
-      <div class="small mt-1">${escapeHtml(err?.message ?? 'Unknown error')}</div>
+      <strong>${escapeHtml(t('skuList.errorTitle'))}</strong>
+      <div class="small mt-1">${escapeHtml(err?.message ?? t('common.error'))}</div>
     </div>
   `;
 }
@@ -298,7 +320,7 @@ function renderError(err) {
 function renderToolbar(ctx) {
   const hasSelection = ctx.selectedIds.size > 0;
   const orderIcon = ctx.order === 'asc' ? 'arrow_upward' : 'arrow_downward';
-  const orderLabel = ctx.order === 'asc' ? 'Ascending' : 'Descending';
+  const orderLabel = ctx.order === 'asc' ? t('common.ascending') : t('common.descending');
   return `
     <div class="sku-list-toolbar">
       <div class="sku-list-toolbar-filters">
@@ -308,31 +330,31 @@ function renderToolbar(ctx) {
             type="search"
             data-action="search"
             class="form-control"
-            placeholder="Search SKU ID or name"
+            placeholder="${escapeHtml(t('skuList.toolbar.searchPlaceholder'))}"
             value="${escapeHtml(ctx.search)}"
-            aria-label="Search"
+            aria-label="${escapeHtml(t('skuList.toolbar.searchAria'))}"
           />
         </div>
 
-        <select data-action="status" class="form-select sku-list-status" aria-label="Status filter">
-          ${STATUS_OPTIONS.map((o) => `
-            <option value="${o.value}" ${o.value === ctx.status ? 'selected' : ''}>${o.label}</option>
+        <select data-action="status" class="form-select sku-list-status" aria-label="${escapeHtml(t('skuList.toolbar.statusAria'))}">
+          ${STATUS_OPTION_VALUES.map((value) => `
+            <option value="${value}" ${value === ctx.status ? 'selected' : ''}>${escapeHtml(t('skuList.statusFilter.' + value))}</option>
           `).join('')}
         </select>
 
-        <div class="sku-list-sort-group" role="group" aria-label="Sort">
-          <label class="sku-list-sort-label" for="sku-list-sort-by">Sort by</label>
-          <select id="sku-list-sort-by" data-action="sort" class="form-select sku-list-sort" aria-label="Sort by">
-            ${SORT_OPTIONS.map((o) => `
-              <option value="${o.value}" ${o.value === ctx.sortBy ? 'selected' : ''}>${o.label}</option>
+        <div class="sku-list-sort-group" role="group" aria-label="${escapeHtml(t('skuList.toolbar.sortAria'))}">
+          <label class="sku-list-sort-label" for="sku-list-sort-by">${escapeHtml(t('common.sortBy'))}</label>
+          <select id="sku-list-sort-by" data-action="sort" class="form-select sku-list-sort" aria-label="${escapeHtml(t('common.sortBy'))}">
+            ${SORT_OPTION_VALUES.map((value) => `
+              <option value="${value}" ${value === ctx.sortBy ? 'selected' : ''}>${escapeHtml(t('skuList.sort.' + value))}</option>
             `).join('')}
           </select>
           <button
             type="button"
             class="sku-list-sort-order"
             data-action="toggle-order"
-            aria-label="Toggle sort order — currently ${orderLabel}"
-            title="${orderLabel}"
+            aria-label="${escapeHtml(tf('common.toggleSortOrder', { order: orderLabel }))}"
+            title="${escapeHtml(orderLabel)}"
           >
             <span class="material-symbols-outlined">${orderIcon}</span>
           </button>
@@ -342,10 +364,10 @@ function renderToolbar(ctx) {
       <div class="sku-list-toolbar-actions">
         <button type="button" class="btn btn-outline-secondary" data-action="new-inbound">
           <span class="material-symbols-outlined">add</span>
-          New Inbound
+          ${escapeHtml(t('skuList.toolbar.newInbound'))}
         </button>
         <button type="button" class="btn btn-warning" data-action="refill" ${hasSelection ? '' : 'disabled'}>
-          Request Refill${hasSelection ? ` (${ctx.selectedIds.size})` : ''}
+          ${escapeHtml(t('skuList.toolbar.refill'))}${hasSelection ? ` (${ctx.selectedIds.size})` : ''}
         </button>
       </div>
     </div>
@@ -359,7 +381,7 @@ function renderTable(data, ctx) {
   if (items.length === 0) {
     return `
       <div class="sku-list-empty text-muted text-center py-5">
-        No SKUs match the current filter.
+        ${escapeHtml(t('skuList.empty'))}
       </div>
     `;
   }
@@ -377,15 +399,15 @@ function renderTable(data, ctx) {
               data-action="select-all"
               ${allSelected ? 'checked' : ''}
               ${eligible.length === 0 ? 'disabled' : ''}
-              aria-label="Select all"
+              aria-label="${escapeHtml(t('skuList.toolbar.selectAll'))}"
             />
           </th>
-          <th>SKU ID</th>
-          <th>Product Name</th>
-          <th class="text-end">Qty</th>
-          <th class="text-end">Capacity</th>
-          <th>Location</th>
-          <th>Status</th>
+          <th>${escapeHtml(t('skuList.col.skuId'))}</th>
+          <th>${escapeHtml(t('skuList.col.productName'))}</th>
+          <th class="text-end">${escapeHtml(t('skuList.col.qty'))}</th>
+          <th class="text-end">${escapeHtml(t('skuList.col.capacity'))}</th>
+          <th>${escapeHtml(t('skuList.col.location'))}</th>
+          <th>${escapeHtml(t('skuList.col.status'))}</th>
         </tr>
       </thead>
       <tbody>
@@ -401,7 +423,8 @@ function renderRow(row, selectedIds) {
   const detailHref  = `#/inventory/sku-detail?id=${encodeURIComponent(row.skuId)}`;
   const capacityPct = Math.round((row.capacityRate ?? 0) * 100);
   const badgeClass  = stockStatusBadgeClass(row.stockStatus);
-  const statusLabel = STATUS_LABEL[row.stockStatus] ?? row.stockStatus;
+  // status label은 i18n inventory.status.* 사용 (한국어 토글 시 자동 번역)
+  const statusLabel = t('inventory.status.' + row.stockStatus);
   // 정렬과 무관하게 위험도가 높은 행은 살짝 강조해두면 가독성 ↑ (rank 0~1)
   const rowDangerCls = stockStatusRank(row.stockStatus) <= 1 ? ' sku-list-row-danger' : '';
 
@@ -414,7 +437,7 @@ function renderRow(row, selectedIds) {
           data-id="${escapeHtml(row.skuId)}"
           ${isChecked ? 'checked' : ''}
           ${isOverstock ? 'disabled' : ''}
-          aria-label="Select ${escapeHtml(row.skuId)}"
+          aria-label="${escapeHtml(row.skuId)}"
         />
       </td>
       <td><a href="${detailHref}" class="sku-list-link">${escapeHtml(row.skuId)}</a></td>
@@ -422,7 +445,7 @@ function renderRow(row, selectedIds) {
       <td class="text-end">${(row.currentQty ?? 0).toLocaleString()}</td>
       <td class="text-end">${capacityPct}%</td>
       <td class="text-muted small">${escapeHtml(row.zoneName)} / ${escapeHtml(row.sectionName)}</td>
-      <td><span class="badge ${badgeClass}">${statusLabel}</span></td>
+      <td><span class="badge ${badgeClass}">${escapeHtml(statusLabel)}</span></td>
     </tr>
   `;
 }
@@ -439,9 +462,9 @@ function renderPagination(data) {
   return `
     <div class="sku-list-pagination">
       <div class="sku-list-pagination-info text-muted small">
-        Showing ${start} to ${end} of ${total} results
+        ${escapeHtml(tf('skuList.pagination.showing', { start, end, total }))}
       </div>
-      <nav aria-label="SKU list pagination">
+      <nav aria-label="${escapeHtml(t('skuList.pagination.aria'))}">
         <ul class="pagination pagination-sm mb-0">
           <li class="page-item ${page === 1 ? 'disabled' : ''}">
             <button type="button" class="page-link" data-action="page" data-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>‹</button>

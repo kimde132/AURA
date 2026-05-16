@@ -17,8 +17,38 @@
  */
 
 import { createStore } from '../core/createStore.js';
-import { fetchInventoryStockDetail } from '../api/inventoryApi.js';
+import {
+  fetchInventoryStockDetail,
+  fetchInventoryStockTrend,
+  fetchInventoryBatches,
+  fetchInventoryEvents,
+} from '../api/inventoryApi.js';
 import { fetchAlerts } from '../api/alertsApi.js';
+
+const initialTrend = {
+  isLoading:  false,
+  error:      null,
+  items:      [],    // [{ date, qty, inboundQty, outboundQty }]
+  period:     '7d',  // '7d' | '30d'
+  skuId:      null,
+  receivedAt: null,
+};
+
+const initialBatches = {
+  isLoading:  false,
+  error:      null,
+  items:      [],    // [{ batchId, expiryDate, daysRemaining, qty, ... }] (days_remaining asc)
+  skuId:      null,
+  receivedAt: null,
+};
+
+const initialEvents = {
+  isLoading:  false,
+  error:      null,
+  items:      [],    // [{ eventId, eventType, adjustment, finalBalance, status, occurredAt }]
+  skuId:      null,
+  receivedAt: null,
+};
 
 const initialState = {
   isLoading:  false,
@@ -26,6 +56,11 @@ const initialState = {
   data:       null,
   skuId:      null,
   receivedAt: null,
+  // Phase 5.4 — Stock Trend chart (on-demand)
+  trend:      { ...initialTrend },
+  // Phase 4 placeholder fill (2026-05-15) — Validity Summary + Recent Stock Events
+  batches:    { ...initialBatches },
+  events:     { ...initialEvents },
 };
 
 const inner = createStore(initialState);
@@ -65,13 +100,91 @@ async function fetchDetail(skuId) {
   });
 }
 
+// Phase 4 placeholder fill (2026-05-15) — Validity Summary용 batches
+async function fetchBatches(skuId) {
+  if (!skuId) return;
+  inner.setState({
+    batches: { ...inner.getState().batches, isLoading: true, error: null, skuId },
+  });
+  try {
+    const res = await fetchInventoryBatches(skuId);
+    inner.setState({
+      batches: {
+        isLoading:  false,
+        error:      null,
+        items:      res.data?.items ?? [],
+        skuId,
+        receivedAt: Date.now(),
+      },
+    });
+  } catch (err) {
+    inner.setState({ batches: { ...inner.getState().batches, isLoading: false, error: err } });
+  }
+}
+
+// Phase 4 placeholder fill (2026-05-15) — Recent Stock Events용 events
+async function fetchEvents(skuId, limit = 10) {
+  if (!skuId) return;
+  inner.setState({
+    events: { ...inner.getState().events, isLoading: true, error: null, skuId },
+  });
+  try {
+    const res = await fetchInventoryEvents(skuId, limit);
+    inner.setState({
+      events: {
+        isLoading:  false,
+        error:      null,
+        items:      res.data?.items ?? [],
+        skuId,
+        receivedAt: Date.now(),
+      },
+    });
+  } catch (err) {
+    inner.setState({ events: { ...inner.getState().events, isLoading: false, error: err } });
+  }
+}
+
+// Phase 5.4 — Stock Trend chart 데이터. period 토글 시마다 재호출.
+async function fetchTrend(skuId, period = '7d') {
+  if (!skuId) return;
+  const cur = inner.getState().trend;
+  inner.setState({
+    trend: { ...cur, isLoading: true, error: null, skuId, period },
+  });
+  try {
+    const res = await fetchInventoryStockTrend(skuId, period);
+    inner.setState({
+      trend: {
+        isLoading:  false,
+        error:      null,
+        items:      res.data?.items ?? [],
+        period:     res.data?.period ?? period,
+        skuId,
+        receivedAt: Date.now(),
+      },
+    });
+  } catch (err) {
+    inner.setState({
+      trend: { ...inner.getState().trend, isLoading: false, error: err },
+    });
+  }
+}
+
 function reset() {
-  inner.setState({ ...initialState });
+  inner.setState({
+    ...initialState,
+    trend:   { ...initialTrend },
+    batches: { ...initialBatches },
+    events:  { ...initialEvents },
+  });
 }
 
 export const skuDetailStore = {
   subscribe: inner.subscribe,
   getState:  inner.getState,
   fetchDetail,
+  fetchTrend,
+  fetchBatches,
+  fetchEvents,
   reset,
 };

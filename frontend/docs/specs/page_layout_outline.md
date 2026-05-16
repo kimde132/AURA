@@ -470,6 +470,117 @@ MVP에서는 요청 생성 / 큐잉만 처리하며 실제 발주 API 호출은 
 | 신규 입고 버튼 (MVP) | Post-MVP 입고 등록 흐름 진입점 placeholder | `scope` |
 | Validity Summary row click | 04 Validity Tracking (해당 SKU 필터) | `skuId`, `lotId/batchId` |
 
+### 02-4 New Inbound Modal
+
+> 2026-05-15 Track 2 decision candidate: `New Inbound`은 별도 페이지를 만들지 않고 02-1 SKU List 상단 액션에서 여는 focused modal로 둔다. 기존에는 버튼 위치만 MVP에 두고 입력 UI를 Post-MVP로 미뤘지만, 비상 상황에서 수동 입고가 필요할 수 있으므로 MVP 후보로 재검토한다.
+
+#### 목적
+
+현장 운영자가 자동 스캔/연동이 지연되거나 초기 검증 데이터가 필요한 상황에서 특정 SKU를 특정 Section에 수동 입고 등록한다. 이 모달은 일반적인 구매/입고 관리 전체 플로우가 아니라, 현재 재고 수량과 Batch expiry를 빠르게 보정하기 위한 제한된 운영 도구다.
+
+#### 진입점
+
+- 02-1 SKU List 상단 우측 `New Inbound` 버튼.
+- SKU row를 선택하지 않아도 열 수 있다.
+- SKU row가 1개 선택된 상태에서 열면 해당 SKU와 Location을 prefill한다.
+- 여러 SKU가 선택된 상태에서는 prefill하지 않고, 단일 SKU 입고 입력으로 시작한다. 다중 SKU 일괄 입고는 Post-MVP 후보로 둔다.
+- SKU Detail과 Section Detail에는 기본 진입 버튼을 두지 않는다. 입고 등록의 시작점은 SKU List로 유지한다.
+
+#### Modal Layout
+
+```text
+New Inbound Modal
+├─ Header
+│  ├─ title: New Inbound
+│  └─ subtitle: Register received quantity for one SKU in one section.
+├─ Context row
+│  ├─ Scope: DHL / Singapore / Warehouse 1
+│  └─ Current mode: Manual inbound
+├─ Form
+│  ├─ SKU selector
+│  │  ├─ search/select by SKU ID or Product Name
+│  │  └─ selected SKU preview: SKU ID, Product Name, current status
+│  ├─ Location selector
+│  │  ├─ Zone select
+│  │  └─ Section select
+│  ├─ Expiry Date input
+│  ├─ Inbound Qty input
+│  └─ Read-only preview
+│     ├─ Current Qty
+│     ├─ Standard Qty
+│     └─ Expected Qty After Inbound
+├─ Inline warning area
+│  └─ Existing backend limitation / validation message
+└─ Footer
+   ├─ Cancel
+   └─ Register Inbound
+```
+
+#### 입력 필드
+
+| Field | Required | Source | Rule |
+|---|---:|---|---|
+| SKU | Yes | `GET /inventory/stock` rows or current selected row | `sku_id`를 submit한다. 표시명은 Product Name + SKU ID. |
+| Zone | Yes | TopBar scope / stock row location / zone list | 특정 Zone 선택. All Zones 상태에서는 사용자가 선택한다. |
+| Section | Yes | selected Zone의 section list | `section_id`를 submit한다. |
+| Expiry Date | Yes | user input | today 이전 날짜는 차단한다. |
+| Inbound Qty | Yes | user input | positive integer only. 0, negative, decimal은 차단한다. |
+
+현재 백엔드 `POST /inventory/inbound` request body는 `{ sku_id, section_id, expiry_date, qty }`만 받는다. 따라서 supplier, memo, barcode, batch code, approval status, reason은 MVP 모달에 넣지 않는다. 해당 필드는 API schema가 확장될 때 Post-MVP로 추가한다.
+
+#### Submit Flow
+
+```text
+User clicks Register Inbound
+├─ frontend validation
+│  ├─ SKU selected
+│  ├─ Section selected
+│  ├─ Expiry Date valid
+│  └─ Qty positive integer
+├─ POST /inventory/inbound
+│  └─ body: { sku_id, section_id, expiry_date, qty }
+├─ success
+│  ├─ close modal
+│  ├─ show confirmation dialog, not toast-only
+│  ├─ refresh SKU List
+│  └─ invalidate/refetch related SKU Detail / Section Detail if mounted later
+└─ failure
+   ├─ 400 validation message shown inside modal
+   └─ keep user inputs for correction
+```
+
+#### 백엔드 제약 반영
+
+현재 백엔드 구현은 `(site_id, section_id, sku_id)`에 해당하는 기존 Mongo `batches` 문서가 있어야 입고 등록이 진행된다. 기존 문서가 없으면 400으로 실패할 수 있다. 따라서 MVP 모달은 다음 메시지를 처리해야 한다.
+
+- 기존 SKU/Section 재고 문서가 있는 경우: expiry date가 같으면 batch qty merge, 다르면 새 batch 추가.
+- 기존 SKU/Section 재고 문서가 없는 경우: "현재 API는 기존 SKU-Section 재고 문서가 있는 항목만 입고 등록할 수 있습니다. 최초 입고 생성을 위해 백엔드 초기 batch 생성 지원이 필요합니다." 수준의 명확한 안내.
+
+#### 상태와 권한
+
+- `Register Inbound` 버튼은 form validation 통과 전 disabled.
+- submit 중에는 버튼 loading 상태와 중복 제출 방지.
+- 성공 후에는 toast가 아니라 확인형 dialog/overlay를 사용한다.
+- 실패 시에는 modal을 닫지 않고 inline error를 보여준다.
+- 권한은 현재 인증 user의 `site_id`에 묶이며, submit body에는 site/user를 직접 넣지 않는다. 백엔드가 token에서 `site_id`, `registered_by`를 유도한다.
+
+#### 구현 계획
+
+1. `inventoryApi.registerInbound(payload)` 추가.
+2. mock mode용 `mockRegisterInbound(payload)` 추가. mock에서는 selected SKU/section row의 qty를 증가시키고, batch/event mock 데이터에도 최소 반영한다.
+3. `NewInboundModal.js` 생성.
+4. `SkuListPage.js`의 `data-action="new-inbound"` 클릭을 modal open으로 변경.
+5. 단일 selected row가 있으면 SKU/Zone/Section/currentQty/standardQty prefill.
+6. 성공 시 SKU List refetch 및 confirmation dialog 표시.
+7. live API mode에서는 400 실패 메시지를 backend limitation으로 구분 표시.
+
+#### 화면 전이 보정
+
+- `New Inbound` button: 02-1 SKU List → 02-4 New Inbound Modal.
+- Submit success: modal close → confirmation dialog → 02-1 SKU List refresh.
+- Submit failure: modal remains open with inline error.
+- There is no standalone `02-4 Inbound Registration` page in MVP.
+
 ## 8. 03 Inventory - Zone / Section
 
 > Zone Overview is shown only when the global TopBar scope is set to `All Zones`. Its purpose is to compare zone-level stock risk and review recent zone/section activity from a field-area perspective. It is not an all-SKU list.

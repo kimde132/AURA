@@ -33,6 +33,8 @@
  */
 
 import { usersStore } from '../../store/usersStore.js';
+import { appStore } from '../../store/appStore.js';
+import { t, tf } from '../../core/i18n/index.js';
 import {
   createUser as createUserApi,
   resetUserPassword,
@@ -68,29 +70,14 @@ import {
 
 const ROOT_ID = 'user-list-root';
 
-const ROLE_LABEL = {
-  field_manager: 'Field Manager',
-  ops_manager:   'Ops Manager',
-  super_admin:   'Super Admin',
-  ai_monitor:    'AI Monitor',
-};
+const ROLE_FILTER_VALUES   = ['all', 'field_manager', 'ops_manager', 'super_admin', 'ai_monitor'];
+const STATUS_FILTER_VALUES = ['all', 'active', 'disabled'];
 
-const ROLE_FILTER_OPTIONS = [
-  { value: 'all',           label: 'All Roles' },
-  { value: 'field_manager', label: 'Field Manager' },
-  { value: 'ops_manager',   label: 'Ops Manager' },
-  { value: 'super_admin',   label: 'Super Admin' },
-  { value: 'ai_monitor',    label: 'AI Monitor' },
-];
-
-const STATUS_FILTER_OPTIONS = [
-  { value: 'all',      label: 'All Statuses' },
-  { value: 'active',   label: 'Active' },
-  { value: 'disabled', label: 'Disabled' },
-];
+// 라벨은 i18n users.roleFilter.* / users.statusFilter.* 사용 — lang 변경 자동 번역.
 
 export default function UserListPage() {
   let unsubStore    = null;
+  let unsubApp      = null;
   let clickHandler  = null;
   let inputHandler  = null;
   let changeHandler = null;
@@ -105,6 +92,7 @@ export default function UserListPage() {
 
     mount() {
       unsubStore = usersStore.subscribe(rerender);
+      unsubApp   = appStore.subscribe(rerender);   // lang 변경 자동 리렌더
       rerender();
 
       // Add User Modal — body에 1회 mount
@@ -183,7 +171,7 @@ export default function UserListPage() {
             });
             await usersStore.refreshSelected();
           } catch (err) {
-            window.alert(`비밀번호 재설정 실패: ${err?.message ?? 'Unknown error'}`);
+            window.alert(tf('users.resetFailed', { message: err?.message ?? t('common.error') }));
           }
           return;
         }
@@ -210,7 +198,8 @@ export default function UserListPage() {
           if (!user) return;
           // super_admin / ai_monitor는 zone permission 모델 자체가 없음 — backend §4.5
           if (user.role === 'super_admin' || user.role === 'ai_monitor') {
-            window.alert(`${user.role === 'super_admin' ? 'Super Admin' : 'AI Monitor'} 계정은 zone 권한 모델을 사용하지 않습니다.`);
+            const roleLabel = user.role === 'super_admin' ? 'Super Admin' : 'AI Monitor';
+            window.alert(tf('users.zoneAccess.notAvailable', { role: roleLabel }));
             return;
           }
           const currentZoneIds = (state.selected.permissions?.zonePermissions ?? [])
@@ -268,7 +257,8 @@ export default function UserListPage() {
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = null;
       unsubStore?.();
-      unsubStore = null;
+      unsubApp?.();
+      unsubStore = unsubApp = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler)  root.removeEventListener('click',  clickHandler);
       if (root && inputHandler)  root.removeEventListener('input',  inputHandler);
@@ -299,12 +289,12 @@ function render(state) {
   root.innerHTML = `
     <header class="user-mgmt-header">
       <div>
-        <h1 class="h3 fw-bold mb-1">User Management</h1>
-        <p class="text-muted small mb-0">Manage system users and zone access permissions.</p>
+        <h1 class="h3 fw-bold mb-1">${escapeHtml(t('users.title'))}</h1>
+        <p class="text-muted small mb-0">${escapeHtml(t('users.subtitle'))}</p>
       </div>
       <button type="button" class="btn btn-warning user-mgmt-add-btn" data-action="add-user">
         <span class="material-symbols-outlined">person_add</span>
-        Add User
+        ${escapeHtml(t('users.addBtn'))}
       </button>
     </header>
 
@@ -314,11 +304,11 @@ function render(state) {
         ${renderToolbar(filters)}
         <div class="user-mgmt-list">
           ${list.error ? `
-            <div class="alert alert-danger m-3">${escapeHtml(list.error?.message ?? 'Failed to load users.')}</div>
+            <div class="alert alert-danger m-3">${escapeHtml(list.error?.message ?? t('users.errorTitle'))}</div>
           ` : list.isLoading && list.items.length === 0 ? `
             <div class="user-mgmt-loading">
               <div class="spinner-border text-warning" role="status"></div>
-              <span class="ms-2 text-muted">Loading users…</span>
+              <span class="ms-2 text-muted">${escapeHtml(t('users.loading'))}</span>
             </div>
           ` : renderUserTable(list.items, selected.userId)}
         </div>
@@ -326,9 +316,9 @@ function render(state) {
 
       <aside class="user-mgmt-detail">
         <div class="user-mgmt-detail-header">
-          <span class="user-mgmt-detail-header-title">USER DETAILS</span>
+          <span class="user-mgmt-detail-header-title">${escapeHtml(t('users.detail.heading'))}</span>
           ${selected.userId ? `
-            <button type="button" class="btn-close" data-action="detail-close" aria-label="Close details"></button>
+            <button type="button" class="btn-close" data-action="detail-close" aria-label="${escapeHtml(t('users.detail.close'))}"></button>
           ` : ''}
         </div>
         ${renderDetailPanel(selected, list.items)}
@@ -345,10 +335,10 @@ function renderKpiRow(items) {
   const field    = items.filter((u) => u.role === 'field_manager').length;
   return `
     <div class="user-mgmt-kpi-row">
-      ${kpiCard('Active Users',   active)}
-      ${kpiCard('Disabled',       disabled)}
-      ${kpiCard('Ops Managers',   ops)}
-      ${kpiCard('Field Managers', field)}
+      ${kpiCard(t('users.kpi.active'),        active)}
+      ${kpiCard(t('users.kpi.disabled'),      disabled)}
+      ${kpiCard(t('users.kpi.opsManagers'),   ops)}
+      ${kpiCard(t('users.kpi.fieldManagers'), field)}
     </div>
   `;
 }
@@ -369,17 +359,17 @@ function renderToolbar(filters) {
       <div class="user-mgmt-search">
         <span class="material-symbols-outlined">search</span>
         <input type="search" data-action="filter-search" class="form-control"
-               placeholder="Search users…" value="${escapeHtml(filters.search)}"
-               aria-label="Search users" />
+               placeholder="${escapeHtml(t('users.toolbar.searchPlaceholder'))}" value="${escapeHtml(filters.search)}"
+               aria-label="${escapeHtml(t('users.toolbar.searchAria'))}" />
       </div>
-      <select data-action="filter-role" class="form-select user-mgmt-filter" aria-label="Role filter">
-        ${ROLE_FILTER_OPTIONS.map((o) => `
-          <option value="${o.value}" ${o.value === filters.role ? 'selected' : ''}>${o.label}</option>
+      <select data-action="filter-role" class="form-select user-mgmt-filter" aria-label="${escapeHtml(t('users.toolbar.roleAria'))}">
+        ${ROLE_FILTER_VALUES.map((value) => `
+          <option value="${value}" ${value === filters.role ? 'selected' : ''}>${escapeHtml(t('users.roleFilter.' + value))}</option>
         `).join('')}
       </select>
-      <select data-action="filter-status" class="form-select user-mgmt-filter" aria-label="Status filter">
-        ${STATUS_FILTER_OPTIONS.map((o) => `
-          <option value="${o.value}" ${o.value === filters.status ? 'selected' : ''}>${o.label}</option>
+      <select data-action="filter-status" class="form-select user-mgmt-filter" aria-label="${escapeHtml(t('users.toolbar.statusAria'))}">
+        ${STATUS_FILTER_VALUES.map((value) => `
+          <option value="${value}" ${value === filters.status ? 'selected' : ''}>${escapeHtml(t('users.statusFilter.' + value))}</option>
         `).join('')}
       </select>
     </div>
@@ -389,15 +379,15 @@ function renderToolbar(filters) {
 // ─── User table ─────────────────────────────────────────
 function renderUserTable(items, selectedUserId) {
   if (items.length === 0) {
-    return `<div class="user-mgmt-empty text-muted text-center py-5">No users match the current filter.</div>`;
+    return `<div class="user-mgmt-empty text-muted text-center py-5">${escapeHtml(t('users.empty'))}</div>`;
   }
   return `
     <table class="user-mgmt-table">
       <thead>
         <tr>
-          <th>User</th>
-          <th>Role</th>
-          <th>Status</th>
+          <th>${escapeHtml(t('users.col.user'))}</th>
+          <th>${escapeHtml(t('users.col.role'))}</th>
+          <th>${escapeHtml(t('users.col.status'))}</th>
         </tr>
       </thead>
       <tbody>
@@ -410,7 +400,8 @@ function renderUserTable(items, selectedUserId) {
 function userRow(u, isSelected) {
   const initials = (u.username ?? '?').slice(0, 2).toUpperCase();
   const statusCls = u.isActive ? 'is-active' : 'is-disabled';
-  const statusLabel = u.isActive ? 'Active' : 'Disabled';
+  const statusLabel = u.isActive ? t('users.row.active') : t('users.row.disabled');
+  const roleLabel   = t('users.roleFilter.' + u.role) || u.role;
   return `
     <tr class="user-mgmt-row ${isSelected ? 'is-selected' : ''}"
         data-action="select-user" data-user-id="${escapeHtml(u.userId)}">
@@ -423,8 +414,8 @@ function userRow(u, isSelected) {
           </div>
         </div>
       </td>
-      <td>${ROLE_LABEL[u.role] ?? u.role}</td>
-      <td><span class="user-mgmt-status ${statusCls}">● ${statusLabel}</span></td>
+      <td>${escapeHtml(roleLabel)}</td>
+      <td><span class="user-mgmt-status ${statusCls}">● ${escapeHtml(statusLabel)}</span></td>
     </tr>
   `;
 }
@@ -440,18 +431,20 @@ function renderDetailPanel(selected, listItems) {
     return `
       <div class="user-mgmt-detail-empty">
         <span class="material-symbols-outlined">person_search</span>
-        <p class="text-muted small mb-0 mt-2">Select a user to view details.</p>
+        <p class="text-muted small mb-0 mt-2">${escapeHtml(t('users.detail.empty'))}</p>
       </div>
     `;
   }
 
   const user = listItems.find((u) => u.userId === selected.userId);
   if (!user) {
-    return `<div class="user-mgmt-detail-empty text-muted">User not found in list.</div>`;
+    return `<div class="user-mgmt-detail-empty text-muted">${escapeHtml(t('users.detail.notFound'))}</div>`;
   }
 
   const hasReset = (selected.resetRequests?.items ?? [])
     .some((r) => r.status === 'pending');
+  const roleLabel = t('users.roleFilter.' + user.role) || user.role;
+  const statusLabel = user.isActive ? t('users.row.active') : t('users.row.disabled');
 
   return `
     ${hasReset ? renderResetStrip() : ''}
@@ -459,35 +452,35 @@ function renderDetailPanel(selected, listItems) {
     <div class="user-mgmt-detail-head">
       <div class="user-mgmt-avatar-lg">${escapeHtml((user.username ?? '?').slice(0, 2).toUpperCase())}</div>
       <h3 class="user-mgmt-detail-name">${escapeHtml(user.username)}</h3>
-      <div class="user-mgmt-detail-role">${ROLE_LABEL[user.role] ?? user.role}</div>
-      <span class="user-mgmt-status ${user.isActive ? 'is-active' : 'is-disabled'}">● ${user.isActive ? 'Active' : 'Disabled'}</span>
+      <div class="user-mgmt-detail-role">${escapeHtml(roleLabel)}</div>
+      <span class="user-mgmt-status ${user.isActive ? 'is-active' : 'is-disabled'}">● ${escapeHtml(statusLabel)}</span>
     </div>
 
     <section class="user-mgmt-detail-section">
-      <h4 class="user-mgmt-detail-section-title">Account Details</h4>
+      <h4 class="user-mgmt-detail-section-title">${escapeHtml(t('users.detail.account.title'))}</h4>
       <dl class="user-mgmt-detail-grid">
-        <dt>Username</dt>   <dd>${escapeHtml(user.username)}</dd>
-        <dt>Email</dt>      <dd>${escapeHtml(user.email)}</dd>
-        <dt>Last Login</dt> <dd>${formatDateTime(user.lastLoginAt)}</dd>
-        <dt>Created At</dt> <dd>${formatDate(user.createdAt)}</dd>
+        <dt>${escapeHtml(t('users.detail.account.username'))}</dt>   <dd>${escapeHtml(user.username)}</dd>
+        <dt>${escapeHtml(t('users.detail.account.email'))}</dt>      <dd>${escapeHtml(user.email)}</dd>
+        <dt>${escapeHtml(t('users.detail.account.lastLogin'))}</dt>  <dd>${formatDateTime(user.lastLoginAt)}</dd>
+        <dt>${escapeHtml(t('users.detail.account.createdAt'))}</dt>  <dd>${formatDate(user.createdAt)}</dd>
       </dl>
     </section>
 
     <section class="user-mgmt-detail-section">
-      <h4 class="user-mgmt-detail-section-title">Scope Access</h4>
+      <h4 class="user-mgmt-detail-section-title">${escapeHtml(t('users.detail.scope.title'))}</h4>
       ${renderScope(selected)}
     </section>
 
     <div class="user-mgmt-detail-actions">
       <button type="button" class="btn btn-dark w-100" data-action="edit-user">
-        <span class="material-symbols-outlined">edit</span> Edit User
+        <span class="material-symbols-outlined">edit</span> ${escapeHtml(t('users.detail.actions.edit'))}
       </button>
       <button type="button" class="btn btn-outline-secondary w-100" data-action="edit-zone-access">
-        <span class="material-symbols-outlined">vpn_key</span> Edit Zone Access
+        <span class="material-symbols-outlined">vpn_key</span> ${escapeHtml(t('users.detail.actions.editZone'))}
       </button>
       <button type="button" class="btn btn-outline-danger w-100" data-action="toggle-active">
         <span class="material-symbols-outlined">${user.isActive ? 'block' : 'check_circle'}</span>
-        ${user.isActive ? 'Disable User' : 'Enable User'}
+        ${escapeHtml(user.isActive ? t('users.detail.actions.disable') : t('users.detail.actions.enable'))}
       </button>
     </div>
   `;
@@ -497,30 +490,30 @@ function renderResetStrip() {
   return `
     <div class="user-mgmt-reset-strip">
       <span class="material-symbols-outlined">lock_reset</span>
-      <span class="flex-grow-1">Password reset requested</span>
-      <button type="button" class="btn btn-sm btn-warning" data-action="reset-password">Reset</button>
+      <span class="flex-grow-1">${escapeHtml(t('users.detail.resetRequested'))}</span>
+      <button type="button" class="btn btn-sm btn-warning" data-action="reset-password">${escapeHtml(t('users.detail.resetBtn'))}</button>
     </div>
   `;
 }
 
 function renderScope(selected) {
   if (selected.isLoading) {
-    return `<div class="text-muted small">Loading access…</div>`;
+    return `<div class="text-muted small">${escapeHtml(t('users.detail.scope.loading'))}</div>`;
   }
   if (selected.error) {
-    return `<div class="text-danger small">Failed to load permissions.</div>`;
+    return `<div class="text-danger small">${escapeHtml(t('users.detail.scope.error'))}</div>`;
   }
   const perm = selected.permissions;
   const zones = perm?.zonePermissions ?? [];
   return `
     <dl class="user-mgmt-detail-grid">
-      <dt>Primary Site</dt>
-      <dd>Singapore Central A-1</dd>
+      <dt>${escapeHtml(t('users.detail.scope.primarySite'))}</dt>
+      <dd>${escapeHtml(t('users.detail.scope.primarySiteValue'))}</dd>
     </dl>
     <div class="user-mgmt-zone-list mt-2">
-      <div class="user-mgmt-zone-label">Zone Permissions</div>
+      <div class="user-mgmt-zone-label">${escapeHtml(t('users.detail.scope.zonePermissions'))}</div>
       ${zones.length === 0 ? `
-        <div class="text-muted small">권한 없음 — 모든 zone (super_admin / ai_monitor) 또는 부여 전</div>
+        <div class="text-muted small">${escapeHtml(t('users.detail.scope.noPermissions'))}</div>
       ` : `
         <div class="user-mgmt-zone-chips">
           ${zones.map((z) => `<span class="user-mgmt-zone-chip">${escapeHtml(z.zoneName)}</span>`).join('')}

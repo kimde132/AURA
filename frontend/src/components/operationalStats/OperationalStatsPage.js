@@ -31,23 +31,28 @@
  */
 
 import { operationalStatsStore } from '../../store/operationalStatsStore.js';
+import { appStore } from '../../store/appStore.js';
+import { t, tf } from '../../core/i18n/index.js';
+import { createChartCanvas } from '../common/ChartCanvas.js';
 
 const ROOT_ID = 'operational-stats-root';
+const KPI_TREND_CHART_ID   = 'op-stats-kpi-trend-chart';
+const CONSUMPTION_CHART_ID = 'op-stats-consumption-chart';
 
-const PERIOD_OPTIONS = [
-  { value: 'today', label: 'Today'   },
-  { value: '7d',    label: '7 Days'  },
-  { value: '30d',   label: '30 Days' },
-  { value: 'month', label: 'Month'   },
-];
+const PERIOD_VALUES = ['today', '7d', '30d', 'month'];
 
 export default function OperationalStatsPage() {
   let period = 'today';
   let zoneFilter = 'all';
 
-  let unsubStore   = null;
-  let clickHandler = null;
+  let unsubStore    = null;
+  let unsubApp      = null;
+  let clickHandler  = null;
   let changeHandler = null;
+
+  // Chart instance들 — rerender 시 destroy → 새 canvas mount 사이클 (Dashboard 5.2 패턴 동일)
+  let kpiTrendChart    = null;
+  let consumptionChart = null;
 
   function buildParams() {
     const q = { period };
@@ -60,7 +65,45 @@ export default function OperationalStatsPage() {
   }
 
   function rerender() {
+    // canvas DOM 갱신 전에 기존 chart instance 정리 (Dashboard 5.2 패턴)
+    kpiTrendChart?.destroy();
+    consumptionChart?.destroy();
+    kpiTrendChart = consumptionChart = null;
+
     render(operationalStatsStore.getState(), { period, zoneFilter });
+
+    mountKpiTrendChart();
+    mountConsumptionChart();
+  }
+
+  function mountKpiTrendChart() {
+    const state = operationalStatsStore.getState();
+    const days = state.data?.kpi?.days;
+    if (!days || days.length === 0) return;
+    if (!document.getElementById(KPI_TREND_CHART_ID)) return;
+
+    kpiTrendChart = createChartCanvas({
+      id: KPI_TREND_CHART_ID,
+      type: 'line',
+      data:    () => buildKpiTrendData(days),
+      options: () => buildKpiTrendOptions(),
+    });
+    kpiTrendChart.mount();
+  }
+
+  function mountConsumptionChart() {
+    const state = operationalStatsStore.getState();
+    const items = state.data?.consumption?.items;
+    if (!items || items.length === 0) return;
+    if (!document.getElementById(CONSUMPTION_CHART_ID)) return;
+
+    consumptionChart = createChartCanvas({
+      id: CONSUMPTION_CHART_ID,
+      type: 'bar',
+      data:    () => buildConsumptionData(items),
+      options: () => buildConsumptionOptions(),
+    });
+    consumptionChart.mount();
   }
 
   return {
@@ -68,6 +111,7 @@ export default function OperationalStatsPage() {
 
     mount() {
       unsubStore = operationalStatsStore.subscribe(rerender);
+      unsubApp   = appStore.subscribe(rerender);   // lang 변경 자동 리렌더
       rerender();
 
       const root = document.getElementById(ROOT_ID);
@@ -84,12 +128,12 @@ export default function OperationalStatsPage() {
         }
         const poBtn = e.target.closest('[data-action="create-po"]');
         if (poBtn) {
-          window.alert('Purchase Order API integration is not ready yet (MVP placeholder).');
+          window.alert(t('opStats.alerts.poNotReady'));
           return;
         }
         const refillBtn = e.target.closest('[data-action="refill-requests"]');
         if (refillBtn) {
-          window.alert('Refill Requests inbox is not implemented yet (Post-MVP).');
+          window.alert(t('opStats.alerts.refillNotReady'));
           return;
         }
       };
@@ -109,8 +153,12 @@ export default function OperationalStatsPage() {
     },
 
     destroy() {
+      kpiTrendChart?.destroy();
+      consumptionChart?.destroy();
+      kpiTrendChart = consumptionChart = null;
       unsubStore?.();
-      unsubStore = null;
+      unsubApp?.();
+      unsubStore = unsubApp = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler)  root.removeEventListener('click',  clickHandler);
       if (root && changeHandler) root.removeEventListener('change', changeHandler);
@@ -129,7 +177,7 @@ function render(state, ctx) {
 
   root.innerHTML = `
     <header class="op-stats-header">
-      <h1 class="h3 fw-bold mb-0">Operational Stats</h1>
+      <h1 class="h3 fw-bold mb-0">${escapeHtml(t('opStats.title'))}</h1>
       <div class="op-stats-controls">
         ${renderPeriodSelector(ctx.period)}
         ${renderZoneFilter(ctx.zoneFilter, data?.zoneAccess?.items ?? [])}
@@ -147,22 +195,20 @@ function render(state, ctx) {
 function renderPeriodSelector(period) {
   return `
     <div class="op-stats-period">
-      ${PERIOD_OPTIONS.map((o) => `
-        <button type="button" class="op-stats-period-btn ${o.value === period ? 'is-active' : ''}"
-                data-action="period" data-period="${o.value}">${o.label}</button>
+      ${PERIOD_VALUES.map((value) => `
+        <button type="button" class="op-stats-period-btn ${value === period ? 'is-active' : ''}"
+                data-action="period" data-period="${value}">${escapeHtml(t('opStats.period.' + value))}</button>
       `).join('')}
     </div>
   `;
 }
 
 function renderZoneFilter(value, zones) {
-  const opts = [
-    { zoneId: 'all', zoneName: 'All Zones' },
-    ...zones.map((z) => ({ zoneId: z.zoneId, zoneName: z.zoneName })),
-  ];
+  const allLabel = t('opStats.zoneFilter.all');
   return `
-    <select data-action="zone-filter" class="form-select op-stats-zone-filter" aria-label="Zone filter">
-      ${opts.map((z) => `
+    <select data-action="zone-filter" class="form-select op-stats-zone-filter" aria-label="${escapeHtml(t('opStats.zoneAria'))}">
+      <option value="all" ${value === 'all' ? 'selected' : ''}>${escapeHtml(allLabel)}</option>
+      ${zones.map((z) => `
         <option value="${escapeHtml(z.zoneId)}" ${z.zoneId === value ? 'selected' : ''}>${escapeHtml(z.zoneName)}</option>
       `).join('')}
     </select>
@@ -173,7 +219,7 @@ function renderLoading() {
   return `
     <div class="op-stats-loading">
       <div class="spinner-border text-warning" role="status"></div>
-      <span class="ms-2 text-muted">Loading operational stats…</span>
+      <span class="ms-2 text-muted">${escapeHtml(t('opStats.loading'))}</span>
     </div>
   `;
 }
@@ -181,8 +227,8 @@ function renderLoading() {
 function renderError(err) {
   return `
     <div class="alert alert-danger m-4" role="alert">
-      <strong>Failed to load operational stats.</strong>
-      <div class="small mt-1">${escapeHtml(err?.message ?? 'Unknown error')}</div>
+      <strong>${escapeHtml(t('opStats.errorTitle'))}</strong>
+      <div class="small mt-1">${escapeHtml(err?.message ?? t('common.error'))}</div>
     </div>
   `;
 }
@@ -194,8 +240,8 @@ function renderBody(data, receivedAt) {
         ${renderOperationalSignals(data.stats, data.outboundFrequency)}
       </div>
       <div class="op-stats-side-col">
-        ${renderSideCard('inventory_2',   'Refill Requests',        'View field refill requests', 'refill-requests', null)}
-        ${renderSideCard('shopping_cart', 'Create Purchase Order',  'API Offline',                'create-po',       'API Offline')}
+        ${renderSideCard('inventory_2',   t('opStats.side.refill.title'), t('opStats.side.refill.subtitle'), 'refill-requests', null)}
+        ${renderSideCard('shopping_cart', t('opStats.side.po.title'),     t('opStats.side.po.subtitle'),     'create-po',       t('opStats.side.po.badge'))}
         ${renderInventoryAccuracyCard(data.stats)}
       </div>
     </div>
@@ -209,7 +255,7 @@ function renderBody(data, receivedAt) {
 
     ${renderRecentEvents(data.events)}
 
-    ${receivedAt ? `<div class="op-stats-footer text-muted small">Updated ${formatHM(receivedAt)}</div>` : ''}
+    ${receivedAt ? `<div class="op-stats-footer text-muted small">${escapeHtml(t('header.updated'))} ${formatHM(receivedAt)}</div>` : ''}
   `;
 }
 
@@ -228,28 +274,28 @@ function renderOperationalSignals(stats, outboundFreq) {
       <header class="op-stats-signals-header">
         <h2 class="h6 fw-bold mb-0">
           <span class="material-symbols-outlined">graphic_eq</span>
-          Operational Signals
+          ${escapeHtml(t('opStats.signals.title'))}
         </h2>
-        <span class="op-stats-live-badge">LIVE FEED</span>
+        <span class="op-stats-live-badge">${escapeHtml(t('opStats.signals.liveBadge'))}</span>
       </header>
 
       <div class="op-stats-signals-body">
         <div class="op-stats-signals-left">
-          <div class="op-stats-signals-section-label">TOP PICKED SKUS</div>
+          <div class="op-stats-signals-section-label">${escapeHtml(t('opStats.signals.topPicked'))}</div>
           ${top.length === 0
-            ? `<div class="text-muted small">No data.</div>`
+            ? `<div class="text-muted small">${escapeHtml(t('opStats.noData'))}</div>`
             : top.map((row) => `
                 <div class="op-stats-top-row-item">
                   <span class="op-stats-top-row-name">${escapeHtml(row.displayName ?? row.skuId)}</span>
-                  <span class="op-stats-top-row-picks">${(row.picks ?? 0).toLocaleString()} picks</span>
+                  <span class="op-stats-top-row-picks">${(row.picks ?? 0).toLocaleString()} ${escapeHtml(t('opStats.signals.picksSuffix'))}</span>
                 </div>
               `).join('')}
         </div>
 
         <div class="op-stats-signals-right">
-          <div class="op-stats-signals-section-label">FEFO WATCH</div>
+          <div class="op-stats-signals-section-label">${escapeHtml(t('opStats.signals.fefoWatch'))}</div>
           <div class="op-stats-fefo-rate-row">
-            <span class="op-stats-fefo-rate-label">Compliance Rate</span>
+            <span class="op-stats-fefo-rate-label">${escapeHtml(t('opStats.signals.compliance'))}</span>
             <span class="op-stats-fefo-rate-value">${compliancePct}</span>
           </div>
           <div class="op-stats-fefo-rate-bar">
@@ -257,11 +303,11 @@ function renderOperationalSignals(stats, outboundFreq) {
           </div>
           <div class="op-stats-fefo-detail-row">
             <div class="op-stats-fefo-chip op-stats-fefo-chip-violations">
-              <span class="op-stats-fefo-chip-label">VIOLATIONS</span>
+              <span class="op-stats-fefo-chip-label">${escapeHtml(t('opStats.signals.violations'))}</span>
               <span class="op-stats-fefo-chip-value">${fefo.violations ?? 0}</span>
             </div>
             <div class="op-stats-fefo-chip">
-              <span class="op-stats-fefo-chip-label">LATEST ISSUE</span>
+              <span class="op-stats-fefo-chip-label">${escapeHtml(t('opStats.signals.latestIssue'))}</span>
               <span class="op-stats-fefo-chip-value">
                 ${escapeHtml(issue.skuId ?? '—')}
                 ${issue.zoneName ? `<span class="op-stats-fefo-chip-zone">${escapeHtml(issue.zoneName)}</span>` : ''}
@@ -297,79 +343,193 @@ function renderInventoryAccuracyCard(stats) {
     <div class="op-stats-side-card op-stats-side-card-static">
       <span class="material-symbols-outlined op-stats-side-icon">inventory_2</span>
       <div class="op-stats-side-text">
-        <div class="op-stats-side-title">Inventory Accuracy</div>
-        <div class="op-stats-side-subtitle">Real-time KPI</div>
+        <div class="op-stats-side-title">${escapeHtml(t('opStats.side.accuracy.title'))}</div>
+        <div class="op-stats-side-subtitle">${escapeHtml(t('opStats.side.accuracy.subtitle'))}</div>
       </div>
       <span class="op-stats-side-value">${accuracy}</span>
     </div>
   `;
 }
 
-// ─── KPI Trend (Chart.js Phase 5 placeholder) ──────────
+// ─── KPI Trend (Phase 5.2 패턴 — Chart.js line) ────────
+//   raw 표 → Chart.js line chart 교체.
+//   2 series: inventoryAccuracy / fefoCompliance (모두 0~1 → %)
+//   데이터는 기존 응답 (`kpi.days[]`) 그대로 사용 — backend 변동 없음.
 function renderKpiTrendCard(kpi) {
   const days = kpi?.days ?? [];
   return `
     <article class="op-stats-card op-stats-kpi-trend">
       <header class="op-stats-kpi-trend-header">
-        <h2 class="h6 fw-bold mb-0">KPI Trend <span class="text-muted small fw-normal">(Last 7 Days)</span></h2>
+        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('opStats.kpi.title'))} <span class="text-muted small fw-normal">${escapeHtml(t('opStats.kpi.subtitle'))}</span></h2>
         <div class="op-stats-kpi-trend-legend">
-          <span class="op-stats-legend-dot op-stats-legend-accuracy"></span> INVENTORY ACCURACY
-          <span class="op-stats-legend-dot op-stats-legend-fefo ms-3"></span> FEFO COMPLIANCE
+          <span class="op-stats-legend-dot op-stats-legend-accuracy"></span> ${escapeHtml(t('opStats.kpi.legend.accuracy'))}
+          <span class="op-stats-legend-dot op-stats-legend-fefo ms-3"></span> ${escapeHtml(t('opStats.kpi.legend.fefo'))}
         </div>
       </header>
-      <div class="op-stats-kpi-trend-placeholder">
-        <div class="op-stats-kpi-trend-note">
-          <span class="material-symbols-outlined">show_chart</span>
-          Chart.js 도입은 Phase 5 — 현재는 일별 raw 값 표시
-        </div>
-        <table class="op-stats-kpi-trend-table">
-          <thead>
-            <tr>
-              <th>Day</th>
-              ${days.map((d) => `<th>${escapeHtml(d.label)}</th>`).join('')}
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th>Accuracy</th>
-              ${days.map((d) => `<td>${d.inventoryAccuracy != null ? (d.inventoryAccuracy * 100).toFixed(1) + '%' : '—'}</td>`).join('')}
-            </tr>
-            <tr>
-              <th>FEFO</th>
-              ${days.map((d) => `<td>${d.fefoCompliance != null ? (d.fefoCompliance * 100).toFixed(1) + '%' : '—'}</td>`).join('')}
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      ${days.length === 0
+        ? `<div class="text-muted text-center py-5">${escapeHtml(t('opStats.noData'))}</div>`
+        : `<div class="op-stats-kpi-trend-chart-wrap" style="height: 260px;"><canvas id="${KPI_TREND_CHART_ID}"></canvas></div>`}
     </article>
   `;
 }
 
-// ─── SKU Consumption ────────────────────────────────────
+// 2 series: accuracy (DHL red) + fefo compliance (blue). 둘 다 0~1 → 100 곱해서 %로 plot.
+function buildKpiTrendData(days) {
+  return {
+    labels: days.map((d) => d.label),
+    datasets: [
+      {
+        label: t('opStats.kpi.legend.accuracy'),
+        data: days.map((d) => d.inventoryAccuracy != null ? d.inventoryAccuracy * 100 : null),
+        borderColor: getOpStatsAccuracyColor(),
+        backgroundColor: getOpStatsAccuracyColor(),
+        borderWidth: 2,
+        tension: 0.3,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        spanGaps: true,
+      },
+      {
+        label: t('opStats.kpi.legend.fefo'),
+        data: days.map((d) => d.fefoCompliance != null ? d.fefoCompliance * 100 : null),
+        borderColor: getOpStatsFefoColor(),
+        backgroundColor: getOpStatsFefoColor(),
+        borderWidth: 2,
+        tension: 0.3,
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        spanGaps: true,
+      },
+    ],
+  };
+}
+
+function buildKpiTrendOptions() {
+  return {
+    maintainAspectRatio: false,
+    responsive: true,
+    interaction: { mode: 'index', intersect: false },
+    plugins: {
+      legend: { display: false },   // 카드 헤더에 이미 legend 있음
+      tooltip: {
+        callbacks: {
+          label: (ctx) => `${ctx.dataset.label}: ${ctx.parsed.y?.toFixed(1) ?? '—'}%`,
+        },
+      },
+    },
+    scales: {
+      x: {
+        grid:   { display: false },
+        border: { display: false },
+        ticks:  { font: { size: 11 } },
+      },
+      y: {
+        min: 0,
+        max: 100,
+        ticks: {
+          stepSize: 25,
+          callback: (val) => val + '%',
+          font: { size: 11 },
+        },
+        grid: { color: '#f1f3f5' },
+        border: { display: false },
+      },
+    },
+  };
+}
+
+function getOpStatsAccuracyColor() {
+  const root = document.documentElement;
+  return getComputedStyle(root).getPropertyValue('--aura-dhl-red').trim() || '#d40511';
+}
+
+function getOpStatsFefoColor() {
+  return '#0d6efd';   // Bootstrap blue (.op-stats-legend-fefo와 동일)
+}
+
+// ─── SKU Consumption (Phase 5.6 — Chart.js horizontal bar) ─
+//   기존 CSS 그라데이션 막대 → Chart.js bar (5.2 Dashboard Top Movement 패턴 동일)
+//   - rank는 Y축 라벨 prefix로 ("1. Aspirin 81mg")
+//   - 막대 색: DHL red (기존 CSS와 일관)
+//   - 데이터 라벨: 5.2에서 등록한 datalabelRight 플러그인 재사용
+//   - 클릭 → SKU Detail navigate (Dashboard Top Movement와 일관)
 function renderSkuConsumption(consumption) {
   const items = consumption?.items ?? [];
-  const max = items.reduce((m, x) => Math.max(m, x.consumedUnits ?? 0), 0) || 1;
-
   return `
     <article class="op-stats-card op-stats-consumption">
-      <header><h2 class="h6 fw-bold mb-3">SKU Consumption</h2></header>
+      <header><h2 class="h6 fw-bold mb-3">${escapeHtml(t('opStats.consumption.title'))}</h2></header>
       ${items.length === 0
-        ? `<div class="text-muted small">No data.</div>`
-        : items.map((row) => `
-            <div class="op-stats-consumption-row">
-              <div class="op-stats-consumption-rank">${row.rank ?? ''}</div>
-              <div class="op-stats-consumption-body">
-                <div class="op-stats-consumption-name">${escapeHtml(row.displayName ?? row.skuId)}</div>
-                <div class="op-stats-consumption-bar">
-                  <div class="op-stats-consumption-bar-fill"
-                       style="width: ${Math.round((row.consumedUnits ?? 0) / max * 100)}%"></div>
-                </div>
-              </div>
-              <div class="op-stats-consumption-units">${(row.consumedUnits ?? 0).toLocaleString()} <span class="text-muted small">units</span></div>
-            </div>
-          `).join('')}
+        ? `<div class="text-muted small">${escapeHtml(t('opStats.noData'))}</div>`
+        : `<div class="op-stats-consumption-chart-wrap" style="height: 220px;"><canvas id="${CONSUMPTION_CHART_ID}"></canvas></div>`}
     </article>
   `;
+}
+
+function buildConsumptionData(items) {
+  return {
+    labels: items.map((r) => `${r.rank ?? '·'}. ${r.displayName ?? r.skuId}`),
+    datasets: [{
+      label: t('opStats.consumption.title'),
+      data: items.map((r) => r.consumedUnits ?? 0),
+      backgroundColor: getConsumptionColor(),
+      hoverBackgroundColor: getConsumptionColorHover(),
+      borderRadius: 4,
+      borderSkipped: false,
+      barPercentage: 0.82,
+      _skuIds: items.map((r) => r.skuId),
+    }],
+  };
+}
+
+function buildConsumptionOptions() {
+  return {
+    indexAxis: 'y',
+    maintainAspectRatio: false,
+    responsive: true,
+    layout: { padding: { right: 64 } },   // datalabel 자리 확보
+    plugins: {
+      legend:  { display: false },
+      tooltip: {
+        callbacks: {
+          label: (ctx) => `${ctx.parsed.x.toLocaleString()} ${t('opStats.consumption.units')}`,
+        },
+      },
+      // 5.2에서 ChartJS.register로 전역 등록한 인라인 플러그인 재사용
+      datalabelRight: { enabled: true, unitsKey: 'opStats.consumption.units' },
+    },
+    scales: {
+      x: {
+        beginAtZero: true,
+        ticks:  { display: false },
+        grid:   { display: false },
+        border: { display: false },
+      },
+      y: {
+        ticks:  { autoSkip: false, font: { size: 12 } },
+        grid:   { display: false },
+        border: { display: false },
+      },
+    },
+    onClick: (_evt, elements, chart) => {
+      if (!elements.length) return;
+      const idx = elements[0].index;
+      const skuId = chart.data.datasets?.[0]?._skuIds?.[idx];
+      if (skuId) window.location.hash = '#/inventory/sku-detail?id=' + encodeURIComponent(skuId);
+    },
+    onHover: (evt, elements) => {
+      const target = evt.native?.target;
+      if (target) target.style.cursor = elements.length ? 'pointer' : 'default';
+    },
+  };
+}
+
+function getConsumptionColor() {
+  const root = document.documentElement;
+  return getComputedStyle(root).getPropertyValue('--aura-dhl-red').trim() || '#d40511';
+}
+
+function getConsumptionColorHover() {
+  return '#a40410';
 }
 
 // ─── Zone Activity (CONFIRMED → Confirm Rate derive) ───
@@ -379,19 +539,19 @@ function renderZoneActivity(zoneAccess) {
   return `
     <article class="op-stats-card op-stats-zone-activity">
       <header class="op-stats-zone-activity-header">
-        <h2 class="h6 fw-bold mb-0">Zone Activity</h2>
-        <a href="#/zone" class="op-stats-zone-activity-link">Full Heatmap →</a>
+        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('opStats.zone.title'))}</h2>
+        <a href="#/zone" class="op-stats-zone-activity-link">${escapeHtml(t('opStats.zone.heatmap'))}</a>
       </header>
       ${items.length === 0
-        ? `<div class="text-muted small">No data.</div>`
+        ? `<div class="text-muted small">${escapeHtml(t('opStats.noData'))}</div>`
         : `
           <table class="op-stats-zone-table">
             <thead>
               <tr>
-                <th>Zone</th>
-                <th class="text-end">Access Count</th>
-                <th class="text-end">Confirm Rate</th>
-                <th class="text-end">Avg Dwell</th>
+                <th>${escapeHtml(t('opStats.zone.col.zone'))}</th>
+                <th class="text-end">${escapeHtml(t('opStats.zone.col.access'))}</th>
+                <th class="text-end">${escapeHtml(t('opStats.zone.col.confirmRate'))}</th>
+                <th class="text-end">${escapeHtml(t('opStats.zone.col.avgDwell'))}</th>
               </tr>
             </thead>
             <tbody>
@@ -422,16 +582,16 @@ function renderRecentEvents(events) {
   const items = events?.items ?? [];
   return `
     <article class="op-stats-card op-stats-events">
-      <header><h2 class="h6 fw-bold mb-3">Recent Operational Events</h2></header>
+      <header><h2 class="h6 fw-bold mb-3">${escapeHtml(t('opStats.events.title'))}</h2></header>
       ${items.length === 0
-        ? `<div class="text-muted small">No events.</div>`
+        ? `<div class="text-muted small">${escapeHtml(t('opStats.events.empty'))}</div>`
         : `
           <ul class="op-stats-events-list">
             ${items.map((ev) => `
               <li class="op-stats-events-item">
                 <span class="op-stats-events-type op-stats-events-type-${escapeHtml(ev.eventType ?? 'default')}">${escapeHtml(eventTypeLabel(ev.eventType))}</span>
                 <span class="op-stats-events-msg">${escapeHtml(ev.message ?? '')}</span>
-                <span class="op-stats-events-time text-muted small">${formatRelative(ev.occurredAt)}</span>
+                <span class="op-stats-events-time text-muted small">${escapeHtml(formatRelative(ev.occurredAt))}</span>
               </li>
             `).join('')}
           </ul>
@@ -440,14 +600,11 @@ function renderRecentEvents(events) {
   `;
 }
 
-function eventTypeLabel(t) {
-  return ({
-    fefo_violation: 'FEFO Violation',
-    low_stock:      'Low Stock',
-    replenishment:  'Replenishment',
-    picking:        'Picking',
-    scan_failure:   'Scan Failure',
-  })[t] ?? (t ?? 'Event');
+function eventTypeLabel(evType) {
+  if (!evType) return t('opStats.events.type.default');
+  // 지정된 카테고리만 i18n, 그 외는 원본 string fallback
+  const known = ['fefo_violation', 'low_stock', 'replenishment', 'picking', 'scan_failure'];
+  return known.includes(evType) ? t('opStats.events.type.' + evType) : evType;
 }
 
 // ─── helpers ────────────────────────────────────────────
@@ -469,11 +626,11 @@ function formatRelative(iso) {
   if (!iso) return '—';
   const diff = Date.now() - new Date(iso).getTime();
   const min = Math.floor(diff / 60000);
-  if (min < 1)  return '방금 전';
-  if (min < 60) return `${min}분 전`;
+  if (min < 1)  return t('alertList.relative.justNow');
+  if (min < 60) return tf('alertList.relative.minutes', { n: min });
   const hr = Math.floor(min / 60);
-  if (hr < 24)  return `${hr}시간 전`;
-  return `${Math.floor(hr / 24)}일 전`;
+  if (hr < 24)  return tf('alertList.relative.hours', { n: hr });
+  return tf('alertList.relative.days', { n: Math.floor(hr / 24) });
 }
 
 function pad2(n) { return n < 10 ? `0${n}` : `${n}`; }
