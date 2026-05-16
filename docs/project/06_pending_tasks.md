@@ -107,21 +107,21 @@
    → 3계층 구조: interface → repo → service → api 순으로 확장
 ✅ POST /events/access 신설 + Device Control API relay 추가 (camera_id 기반 매핑)
    → DDL: camera_roi_mappings 테이블 추가 (17번, FK: site/zone/section)
-   → 02_data.sql: camera-001 / plotter-001 → zone-A 기본 매핑 시드
-   → ZoneAccessEventRequest: event_type, camera_id, plotter_id, timestamp
+   → 02_data.sql: fixed-camera-01 / roi-01 → zone-A 기본 매핑 시드
+   → ZoneAccessEventRequest: event_type, camera_id, roi_id, timestamp
      (zone_id 제거 — camera_roi_mappings에서 서버 측 조회)
-   → EventsRepository.find_camera_roi_mapping: camera_id+plotter_id → zone_id/section_id/site_id
+   → EventsRepository.find_camera_roi_mapping: camera_id+roi_id → zone_id/section_id/site_id
    → EventsService: 매핑 None → ValueError("camera_roi_mapping not found")
    → API 400 반환 시 {"success": false, "message": "camera_roi_mapping not found"}
-   → Socket.io emit "zone_access": event_type/zone_id/section_id/plotter_id/timestamp
+   → Socket.io emit "zone_access": zone_id/section_id/roi_id/timestamp
    → device_control_api config DEVICE_ID → CAMERA_ID
    → relay payload: camera_id 전송, zone_id 제거
-     exit → ZONE_EXIT, motion → PLOTTER_ENTER (plotter_id 기준), enter → 생략
+     exit → ZONE_EXIT, motion → ROI_ENTER (roi_id=section_id), enter → 생략
 ✅ 온프레미스 아키텍처 확정 및 통신 구조 설계 (ADR-026)
    → AI 서버 단일 창구 원칙: Device Control API만 통신
    → Device Control API 게이트웨이 역할 확정
      (ZONE_EXIT/ROI_ENTER relay → 클라우드 POST /events/access)
-   → camera_id + plotter_id → zone_id 매핑 구조 확정 (ADR-026)
+   → camera_id + roi_id → zone_id 매핑 구조 확정 (ADR-026)
    → camera_roi_mappings 테이블 신설 (01_ddl.sql)
    → POST /events/access 클라우드 백엔드 신설
    → /motion/event relay 로직 추가 (Device Control API)
@@ -142,6 +142,44 @@
    → T_ID: task-{hex[:8]} → str(uuid.uuid4()) full uuid4 형식으로 수정
    → dist 음수 방지: max(0, int(next_action_mm or 0))
    → plotter/event, plotter/status 미구독 확인 (plotter/res 단일 구독)
+
+✅ MQTT 액션 home → homing / set_home 분리 (임베디드 팀 합의, 2026-05-16)
+   → homing: (0,0)으로 XY 물리 이동 / set_home: 현재 위치를 (0,0)으로 소프트 리셋
+   → jetson_client_interface.py: set_home() 추상 메서드 추가
+   → jetson_client_real.py: home() action "home" → "homing", set_home() 구현
+   → jetson_client_mock.py: home() publish action "home" → "homing", set_home() 추가
+   → plotter_service.py: "homed" → "homing_success" 필드명 변경
+
+✅ z_home MQTT 액션 구현 (2026-05-16)
+   → jetson_client_interface.py: z_home() 추상 메서드 추가
+   → jetson_client_real.py: z_home() 구현 (MQTT action="z_home", param={})
+   → jetson_client_mock.py: z_home() 구현
+
+✅ stop → z_home → homing 시퀀스 구현 (mqtt_api.md §9-3 동기화, 2026-05-16)
+   → plotter_service.py stop(): stop → z_home → homing 순서 보완
+   → z_home 실패 시 log.error만 기록, homing은 반드시 실행
+   → mock 시퀀스 검증: ['stop', 'z_home', 'homing'] ✅
+
+✅ snap 직후 z_home 자동 호출 구현 (mqtt_api.md §9-9 동기화, 2026-05-16)
+   → plotter_service.py shot_image(): snap 후 z_home 자동 호출
+   → z_home 실패 시 log.error만 기록, JPEG 반환은 계속 진행
+   → mock 시퀀스 검증: ['snap', 'z_home'] ✅
+
+✅ get_position 응답 flat화 (2026-05-16)
+   → jetson_client_real.py: data 래퍼 제거, p_x/p_y/bool 직접 접근
+   → goto_xy/goto_sec/stop은 이미 직접 접근으로 정상이었음 (변경 없음)
+
+✅ DCA HTTP API 명세서 신규 작성 dca_http_api.md (2026-05-16)
+   → 전체 17개 엔드포인트 정의 (호출 주체·Request·Response 포함)
+   → /stop 응답 homing_success 반영
+   → /set-position MQTT 액션 매핑 표 추가 (HOME→homing, SECTION→goto_sec)
+   → /analyze/overview read_success/item retry 전용 필드 명시
+   → /event/access relay 실패 시 drop 정책 (fire-and-forget) 명시
+
+✅ MQTT 통신 명세서 재편 mqtt_api.md / mqtt_z_spec.md (2026-05-16)
+   → mqtt_api_v5.md + mqtt_z_api.md 두 문서를 역할 기준으로 분리
+   → mqtt_api.md: DCA ↔ Jetson 인터페이스 명세 전담
+   → mqtt_z_spec.md: Z축 운용 원리 상세 전담 (리미트 스위치, 정합 모델, 동시성, 펌웨어)
 ```
 
 ## 진행 중
@@ -182,12 +220,19 @@
      POST /analyze/retry — 동일 구조 → execute_analyze_retry → SSS 응답 JSON 반환
    → router.py: analyze.router include 추가
 
-⬜ embedded 팀 연동 (이동 명령 관련)
-   → Device Control API ↔ Jetson MQTT 실제 연결 테스트
-     - MQTT plotter/cmd 발행 → Jetson 수신 확인
-     - Jetson plotter/res 응답 → Device Control API 수신 확인
-   → goto_sec Real 모드 (임베디드 Phase 3-B 구현 대기)
-   → Real 모드 전환 테스트 (DEVICE_MOCK_MODE=false)
+✅ embedded 팀 연동 — goto_sec Real 모드 완료 (임베디드 Phase 3-B, 2026-05-16)
+   → Device Control API ↔ Jetson MQTT 실제 연결 테스트 완료
+     - MQTT plotter/cmd 발행 → Jetson 수신 확인 완료
+     - Jetson plotter/res 응답 → Device Control API 수신 확인 완료
+   → goto_sec Real 모드 연동 완료 + 현재 미세 조율 진행 중
+   → Real 모드 전환 테스트 (DEVICE_MOCK_MODE=false) 완료
+
+⬜ AI팀 — settings-sync + PLOTTER_ENTER/EXIT 실제 연동 테스트 (외부 블로커)
+   → AI 서버 /event/access 연동 테스트 대기 중
+
+⬜ SSS — /analyze/overview 응답 분석 로직 미연동 확인 (외부 블로커, 2026-05-16)
+   → detected_item_count: 0, items: [] 반환 중 (API 정상 응답이나 실제 분析 결과 미반환)
+   → 멘토님 문의 중
 
 ⬜ zone_access_events access_confirmed / dwell_time_sec 필드 불일치 해소
    → analytics_repo.aggregate_zone_access()가 access_confirmed, dwell_time_sec 집계 중
@@ -197,15 +242,21 @@
      B. ZONE_EXIT 이벤트 수신 시 대응 ROI_ENTER 도큐먼트 찾아 dwell_time_sec 계산 후 업데이트
      C. 해당 집계 기능 MVP 범위 제외 처리
 
-⬜ camera_roi_mappings 서버 DB 수동 반영
-   → CREATE TABLE 실행 필요 (ADR-034 B안 기준, pixel 컬럼 없음)
-   → 시드 데이터 INSERT 필요 (camera-001 / plotter-001 → zone-A)
+✅ camera_roi_mappings 서버 DB 반영 완료 (2026-05-15)
+   → MySQL 볼륨 재초기화로 현행 DDL 적용
+   → camera_id VARCHAR(50), plotter_id NOT NULL, zone_id NULL, roi_id/roi_coords 제거
+   → UNIQUE KEY (camera_id, plotter_id) 확인
+   → 시드 데이터: camera-001 / plotter-001 → zone-A (ADR-032 명명 규칙 준수)
+   → POST /events/access 200 응답 확인 (MongoDB 저장 + Socket.io emit 정상)
+   ⚠️ MySQL 볼륨 재초기화 시 MongoDB Replica Set 깨짐 → rs.initiate() 수동 필요
 
-⬜ AI 서버 /event/access 호출 구현 (AI팀 작업)
-   → ai_team_feedback_v5_1.md 전달 완료
-   → PLOTTER_ENTER / PLOTTER_EXIT 이벤트 전송 구현
-   → calibration.json → settings-sync body 전송 구현
-   → /set-position → /scan-queue 경로 변경
+✅ AI 서버 settings-sync + /event/access 연동 구현 (2026-05-15)
+   → api/settings_sync.py: sync(), resolve_plotter_id(ray casting), now_utc_iso()
+   → api/event_client.py: post_event_access()
+   → main.py: 기동 시 settings_sync() 1회 + watch_calibration() 데몬 스레드
+   → pipeline.py: ENTER/EXIT 시 plotter_id 판별 + 이벤트 전송
+   → .env 추가: SETTINGS_SYNC_URL, DEVICE_CONTROL_URL, CAMERA_ID, SITE_ID,
+     CALIBRATION_PATH, DEFAULT_PLOTTER_ID
 
 ⬜ Mosquitto + Device Control API 온프레미스 노트북 이전 (운영 환경)
    → 현재 EC2 임시 배포 상태
@@ -255,9 +306,9 @@
 
 ✅ common_ground.md + 04_api_endpoints.md 최신화 (2026-05-14)
    → common_ground.md §4: section_code S-1, camera-001, plotter-001, section_name 행 추가
-     plotter_id/section_id/section_code 주의사항 갱신 (ADR-032/034)
+     plotter_id/roi_id/section_id/section_code 주의사항 갱신 (ADR-032/034)
    → common_ground.md §5: /set-position → /scan-queue
-   → common_ground.md §6: AI 서버 /scan-queue, 기업 분석 서버 /analyze/overview 추가
+   → common_ground.md §6: AI 서버 /scan-queue, 기업 분析 서버 /analyze/overview 추가
    → common_ground.md §7: ai_api_spec /scan-queue 반영
    → 04_api_endpoints.md: PLOTTER_ENTER|PLOTTER_EXIT 확정, DCA 섹션 호출 주체별 재정렬
      settings-sync MongoDB calibrations 저장 명시
@@ -271,7 +322,7 @@
    → 04_api_endpoints.md: 전체 엔드포인트 목록 현행화
      PLOTTER_ENTER|PLOTTER_EXIT 명시, ZONE_EXIT DCA 내부 전용 명시
      DCA 섹션: AI 서버 전용 / 기업 analysis server 전용 그룹 재정렬
-   → ai_api_spec_final.md: 한자 제거 (분석→analysis server)
+   → ai_api_spec_final.md: 한자 제거 (분析→analysis server)
    → 08_enterprise_integration_spec.md:
      section_id string→int 전환
      /set-position 기업 analysis server 전용 명시
@@ -318,11 +369,11 @@
 ⬜ SECTION_FINISH 집계 기준 (save_status 분기 완료 후)
    → save_status 구현 완료 시 confirmed_items 기준으로 집계 변경 필요
 
-✅ 분석 서버 호출 주체 확정 (ADR-029)
-   → 스캔 루프 주체: 기업 분석 서버
+✅ 분析 서버 호출 주체 확정 (ADR-029)
+   → 스캔 루프 주체: 기업 분析 서버
    → AI 서버: 고정 카메라로 사람 유무 판단 → current_person_count 지속 공급 (스캔 루프 불개입)
    → SSAFY: analyze_overview()로 이미지 올려주면 기업 서버가 응답만 반환
-   → retry 트리거: 기업 분석 서버 자체 주도
+   → retry 트리거: 기업 분析 서버 자체 주도
    → Device Control API: 기업 요청 큐 보관, 인원 캐시 0 되면 순차 실행
    → MotionService 리팩토링 필요 (Claude Code 작업 대상, 아래 별도 항목)
 
@@ -340,10 +391,9 @@
    → depth 이미지 전송 불필요. RGB 이미지만 사용.
    → 파일명만 / URL / base64 / S3 중 결정은 RGB 이미지 전달 방식으로 범위 축소 (미결 유지)
 
-⬜ goto_sec Real 모드 연동 (임베디드 Phase 3-B 구현 대기)
-   → 임베디드 측 goto_sec 미구현 상태
-   → Real 모드에서 set_position() 호출 시 타임아웃 발생 예상
-   → 임베디드 Phase 3-B 완료 후 연동 테스트 필요
+✅ goto_sec Real 모드 연동 완료 (임베디드 Phase 3-B, 2026-05-16)
+   → 임베디드 구현 완료 + DCA Real 모드 연동 테스트 완료
+   → 현재 실제 연동 + 미세 조율 진행 중
 
 ✅ SKU 매핑 로직 구현 (Mock 기반)
    → SiteConfigInterface / SiteConfigMock (app/mock/site_config_mock.py)
@@ -365,7 +415,7 @@
 ✅ common_ground.md 플로터 용어 통일 (2026-05-14)
    → §1 한 줄 요약: "선반 접근" → "플로터 접근"
    → §3 장비 구조: 플로터 결합 Unit 정의로 교체
-   → §4 식별자 체계: section_id int + section_code 추가, plotter_id 주의사항 갱신
+   → §4 식별자 체계: section_id int + section_code 추가, plotter_id/roi_id 주의사항 갱신
    → §8 용어 통일: 선반(Shelf) 행 삭제, 플로터 행 통합 + UI 표시 전용 경고 추가
    → §5 통신 흐름: "선반 접근 확정" → "플로터 영역 진입 감지"
 
@@ -441,6 +491,13 @@
    → motion_service.py execute_analyze_overview/retry 파라미터 전달로 변경
    → HW팀 실측값 공유 전까지 None으로 전달
 
+✅ 기업 문서 반영 — retry 이동 로직 + Z축 정책 문서 수정 (2026-05-15)
+   → mqtt_api_v5.md: next_action↔goto_xy 방향 매핑, MOVE_FRONT/BACK Z축 정책,
+     retry 흐름 교체 (bbox 동적 이동량, 2초 안정화), MOVE_RIGHT/UP_SECTION MVP 미사용
+   → 08_enterprise_integration_spec.md: next_action 표 구체화, target_item_id 통일
+   → 07_decisions.md: ADR-036 추가 (retry 이동 로직 + Z축 정책 확정)
+   → 03_db_schema.md: target_slot_id 없음 확인 (수정 불필요)
+
 ✅ ADR-033~035 코드베이스 기반 추가 + B안 전체 구현 완료 (2026-05-14)
    → ADR-033: event_type 확정 (PLOTTER_EXIT 추가, ZONE_ENTER 제거)
      PLOTTER_EXIT → ZONE_EXIT 변환 relay 명문화
@@ -453,6 +510,15 @@
    → ADR-035: refill-requests items 구조 확정 완료
    → W3/W4: analyze.py calibration_id + overview_z_mm 추가 완료
      motion_service.py 서비스 레이어 pass-through 완료
+
+✅ HW팀 실측값 수신 및 ADR-036 반영 (2026-05-15)
+   → px/mm: X=4.062, Y=4.026
+   → 이동 범위: X 0~425mm, Y 0~610mm
+   → 카메라 해상도: 1280x720, 시야: 가로≈315mm, 세로≈179mm
+   → 안정화: 2.0초, 복귀 정밀도 평균 0.58mm
+   → Z축: overview=30mm, close-up=0mm, 최대 80mm
+   → adr_036_retry_motion_z_policy.md 신규 생성
+   → 07_decisions.md ADR-036 수치 업데이트
 
 ⬜ calibration_id HW팀 실측값 수신 (HW팀 의존)
    → DCA /analyze/overview, /analyze/retry: Optional[str] = None 구현 완료
@@ -482,13 +548,15 @@
    → AI 팀과 연동 테스트 필요
 
 ⬜ 용어 통일 (코드 + 문서)
-   → 분석 → 분석 코드 내 잔여 확인
+   → 분析 → 분석 코드 내 잔여 확인
    → event_type 값 통일 (enter/exit/motion_detected → PLOTTER_ENTER/ZONE_EXIT)
    → Section Scan Server 용어 통일
 
-⬜ snap HTTP 선착 race condition 보완
-   → Jetson이 HTTP 업로드 완료 후 MQTT 응답 순서 보장하는지 임베 팀 확인
-   → 보장 안 되면 역방향 버퍼 로직 추가 필요
+✅ snap HTTP 선착 race condition 해소 (2026-05-15)
+   → _image_buffer 딕셔너리 추가: HTTP가 MQTT보다 먼저 도착 시 임시 보관
+   → shot_image(): MQTT 응답 후 버퍼 히트 시 즉시 반환, 미스 시 Future 대기
+   → internal.py: unknown image_name 드롭 → _image_buffer 저장으로 변경
+   → ADR-022 순서 보장 여부 무관하게 양방향 타이밍 모두 정상 동작
 
 ⬜ 04_api_endpoints.md 업데이트
    → /motion/event 엔드포인트 event_type 수정 반영
@@ -528,6 +596,41 @@
 
 ⬜ 02_data.sql DB 변경사항 MySQL 직접 반영 완료
    (alert_settings 재고 6단계, warning_days/critical_days)
+```
+
+## DCA 로직 분석 결과 (2026-05-15)
+```
+✅ 3번 shot-image race condition 해소
+   → _image_buffer 버퍼 히트 방식으로 수정 완료
+
+✅ 1번 stop → home 안전 보장
+   → try/finally로 home 실행 보장
+   → stop 성공/실패 무관하게 home 항상 실행
+   → home 실패 시 MqttTimeoutError 전파 (SSS 500 수신 → 재시도/알림)
+   → 시나리오별 응답:
+     stop 성공 + z_home + homing 성공 → {"success": true, "stopped": true, "homing_success": true}
+     stop 실패 + z_home + homing 성공 → {"success": false, "stopped": false, "homing_success": true}
+     homing 실패(어떤 경우든) → MqttTimeoutError 전파
+     z_home 실패 → log.error 기록 후 homing 계속 실행
+
+✅ 2-a drain 중 PLOTTER_ENTER 재진입 처리
+   → 각 아이템 실행 전 person_count 재확인
+   → count > 0 이면 꺼낸 아이템 queue.put으로 복원 후 break
+   → 다음 PLOTTER_EXIT 수신 시 자동 재개 (순서 한 칸 밀림 허용)
+   → Future 영구 대기 방지, SSS HTTP 호출 최종 응답 보장
+
+✅ 2-d TOCTOU 경쟁 조건 해소
+   → put 완료 후 person_count 재확인
+   → 재확인 시 0이면 drain_queue() 즉시 호출 → fut resolved → 즉시 반환
+   → await drain_queue() 직접 호출 (fire-and-forget 아님, 오류 전파 보장)
+
+✅ 기업 문서 반영 — 이동 로직 + Z축 정책 (2026-05-15)
+   → MOVE_FRONT/BACK: _handle_z_action으로 Z축 처리 (clamp Z≥0)
+     MOVE_FRONT: dist = min(next_action_mm, z), 방향 -z
+     MOVE_BACK: dist = next_action_mm, 방향 +z
+   → 이동 후 안정화 2초 대기 (asyncio.sleep(2.0))
+   → MOVE_RIGHT_SECTION/UP_SECTION: MVP 미사용 주석으로 변경
+   → target_slot_id: 코드 전체 이미 target_item_id로 통일 확인
 ```
 
 ## 기술 부채
