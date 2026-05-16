@@ -44,6 +44,15 @@ function fromMock(envelope) {
   });
 }
 
+// section_id 정합 helper (pending §2.48):
+//   backend section_id는 ADR-028로 INT 통일. mock 'sec-A1' 같은 string은 NaN → raw fallback.
+//   실 API 모드에서 mock 데이터가 INT로 일괄 변환되면(B 옵션) 이 헬퍼는 자연스럽게 INT만 전달.
+function toIntOrRaw(v) {
+  if (v == null || v === '') return v;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : v;
+}
+
 // ─── /scope/zones ────────────────────────────────────────
 export function fetchZoneOverview() {
   if (USE_MOCK) return fromMock(mockScopeZones());
@@ -65,7 +74,8 @@ export async function fetchZoneSectionDetail(zoneId, sectionId) {
   const [sectionsRes, detailRes, eventsRes] = await Promise.all([
     http.get(`/inventory/zones/${encodeURIComponent(zoneId)}/sections`),
     http.get(`/inventory/zones/${encodeURIComponent(zoneId)}/sections/${encodeURIComponent(sectionId)}`),
-    http.get('/inventory/events', { section_id: sectionId, limit: 5 }).catch(() => ({ data: { items: [] } })),
+    // section_id는 backend ADR-028로 INT 통일. mock 'sec-A1' string은 NaN → raw fallback (pending §2.48)
+    http.get('/inventory/events', { section_id: toIntOrRaw(sectionId), limit: 5 }).catch(() => ({ data: { items: [] } })),
   ]);
   const aggregate = (sectionsRes?.data?.items ?? []).find((s) => s.sectionId === sectionId);
   const detail = detailRes?.data ?? {};

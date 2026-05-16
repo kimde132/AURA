@@ -2,7 +2,7 @@
 
 > **문서 목적**: 프론트엔드 시각화에 어떤 라이브러리를 쓸지, 멘토님이 회의에서 제안한 두 패턴(단순 통계 / 계층형 드릴다운+Blinking)을 어떻게 우리 아키텍처에 녹일지 한 곳에 정리한다.
 >
-> **연관 문서**: [architecture_plan.md](architecture_plan.md), [bk_agent_working.md](../bk_agent_working.md), [role_based_ia.md](../role_based_ia.md)
+> **연관 문서**: [architecture_plan.md](architecture_plan.md), [bk_agent_working.md](../bk_agent_working.md), [role_based_ia.md](../specs/role_based_ia.md)
 >
 > **작성일**: 2026-05-03
 
@@ -148,7 +148,7 @@ MVP 끝나고 Post-MVP(2026-05-21 마감) 단계에서 다음을 재검토:
 
 ### 6.2 우리 IA와의 자연스러운 매핑
 
-[role_based_ia.md §2](role_based_ia.md)의 데이터 계층:
+[role_based_ia.md §2](../specs/role_based_ia.md)의 데이터 계층:
 
 ```
 고객사

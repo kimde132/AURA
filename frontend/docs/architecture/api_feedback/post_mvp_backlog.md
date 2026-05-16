@@ -1,93 +1,19 @@
-# Post-MVP Backlog — 의도적 이연 / 부분 적용 항목
+# Post-MVP Backlog — Frontend 내부 회색지대 추적용
 
-## 0. 실 API 차단 이슈 / 백엔드 전달 사항
-
-### 0.1 `GET /scope/zones` 500: `sections.site_id` 스키마/쿼리 불일치
-
-**상태**: Post-MVP 개선 항목이 아니라 MVP 실 API 검증 차단 이슈.
-
-**확인 일시**: 2026-05-15, Swagger `https://k14s302.p.ssafy.io/api/v1/docs`.
-
-**재현 순서**
-
-1. `POST /auth/login`으로 admin 로그인.
-2. Swagger `Authorize`에 `Bearer <access_token>` 입력.
-3. `GET /scope/zones` 실행.
-
-**실제 에러**
-
-```text
-sqlalchemy.exc.OperationalError: (pymysql.err.OperationalError)
-(1054, "Unknown column 'site_id' in 'where clause'")
-
-[SQL:
-    SELECT zone_id, COUNT(*) AS cnt
-    FROM sections
-    WHERE site_id = %s AND is_active = TRUE
-    GROUP BY zone_id
-]
-[parameters: ('site-001',)]
-```
-
-**원인**
-
-현재 백엔드 쿼리는 `sections.site_id` 컬럼이 있다고 가정하지만, 로컬 DDL 기준 `sections` 테이블에는 `site_id`가 없고 `zone_id`만 있습니다. `site_id`는 `zones` 테이블에 있으므로 `sections -> zones` 조인을 통해 필터링해야 합니다.
-
-- DDL 기준: `infra/mysql/init/01_ddl.sql`
-- `sections`: `section_id`, `section_name`, `section_code`, `section_no`, `zone_id`, `plotter_id`, 좌표 컬럼, `camera_id`, `is_active`, timestamp
-- `zones`: `zone_id`, `site_id`, `zone_name` 등
-
-**영향 범위**
-
-- `GET /scope/zones`가 즉시 500으로 실패합니다.
-- scope/zone 또는 inventory stock에 의존하는 프론트 화면의 실 API 검증이 막힙니다.
-- `sections`를 `s.site_id = :site_id`로 조회하는 inventory section 관련 쿼리에서도 같은 문제가 발생할 수 있습니다.
-
-**확인된 영향 코드 경로**
-
-- `backend/app/repositories/scope_repo.py`
-  - `find_section_counts_by_zone()`가 현재 `sections.site_id`를 기준으로 필터링합니다.
-- `backend/app/repositories/inventory_repo.py`
-  - `find_sections()`가 `s.site_id`를 기준으로 필터링합니다.
-  - `find_sections_by_zone()`가 `s.site_id`를 기준으로 필터링합니다.
-
-**수정 제안**
-
-`sections`에 중복 `site_id` 컬럼을 추가하기보다, 현재 스키마에 맞춰 `zones` 조인으로 수정하는 것을 권장합니다. 현 DDL에서는 section의 site가 `sections.zone_id -> zones.site_id`로 유도됩니다.
-
-```sql
-SELECT s.zone_id, COUNT(*) AS cnt
-FROM sections s
-JOIN zones z ON z.zone_id = s.zone_id
-WHERE z.site_id = :site_id
-  AND s.is_active = TRUE
-GROUP BY s.zone_id;
-```
-
-inventory section 조회도 동일한 패턴을 사용하는 것이 안전합니다.
-
-```sql
-SELECT s.section_id, s.section_name,
-       s.zone_id, z.zone_name
-FROM sections s
-JOIN zones z ON z.zone_id = s.zone_id
-WHERE z.site_id = :site_id
-  AND s.is_active = TRUE
-ORDER BY s.section_name;
-```
-
-`find_sections_by_zone()`에서는 `z.site_id = :site_id`와 `s.zone_id = :zone_id` 조건을 함께 유지하면 됩니다.
-
-**프론트엔드 영향**
-
-브라우저에서는 `http://localhost:3000` 기준 CORS 문제처럼 보일 수 있지만, 1차 원인은 백엔드 500입니다. `/scope/zones`가 정상 응답하면 이후 Swagger seed 검증은 capacity settings와 inventory stock 순서로 이어가면 됩니다.
-
-> **작성**: 2026-05-15 (Phase 5 audit 결과 기반)
+> **작성**: 2026-05-15 (Phase 5 audit 결과 기반), 2026-05-16 §0 발췌 이동
 > **목적**: agreement 표에서 ⏳가 아니라 **deliberately 미룬 항목** / **부분 적용** 항목을 한 곳에 모아 추적. 거절도 아니고 합의 끝도 아닌 회색지대. MVP 동안 신경 안 써도 OK, Post-MVP 진입 시 재검토 트리거 명시.
 >
 > **단일 진실**: 본 문서는 agreements / requests / pending_design_decisions 의 항목을 cross-link만 합니다. 본문 변경은 원본 문서에서 진행.
 >
 > **갱신 정책**: 새 agreement 합의 시 Post-MVP 항목이 생기면 본 문서에 줄 추가. Post-MVP 항목이 MVP로 승격되면 줄 제거 + 적절한 agreement 표 update.
+>
+> **본 문서 성격**: **Frontend 내부 추적 전용**. backend에 직접 전달되지 않음. 이번 마일스톤 전 backend 협의 항목은 [requests/backend_milestone_request.md](requests/backend_milestone_request.md) 참조.
+
+## 0. 발췌·이동 이력
+
+| 발췌 일자 | 발췌 항목 | 이동 위치 | 비고 |
+|---|---|---|---|
+| 2026-05-16 | (구) §0.1 `GET /scope/zones` 500 fix | [requests/backend_milestone_request.md §2](requests/backend_milestone_request.md) | MVP 실 API 검증 차단 이슈 — 마일스톤 전 backend 전달용으로 분리 |
 
 ---
 

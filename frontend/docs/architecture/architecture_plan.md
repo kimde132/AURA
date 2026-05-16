@@ -130,7 +130,7 @@ mocks/inventoryMock.js           mocks/inventoryMock.js
 
 ## 3. 페이지 ↔ 컴포넌트 ↔ 데이터 도메인 매핑
 
-> 도메인 분할 기준은 **v2 페이지 카탈로그 00–11** ([README §v2 페이지 번호 체계](../README.md), [role_based_ia.md](../role_based_ia.md))를 따른다. V1의 11장 와이어프레임 매핑은 본 문서에서 더 이상 기준점이 아니며 git history 참조.
+> 도메인 분할 기준은 **v2 페이지 카탈로그 00–11** ([README §v2 페이지 번호 체계](../README.md), [role_based_ia.md](../specs/role_based_ia.md))를 따른다. V1의 11장 와이어프레임 매핑은 본 문서에서 더 이상 기준점이 아니며 git history 참조.
 >
 > - **컴포넌트 폴더**는 페이지 단위로 1:1에 가깝게 분할 (단, 같은 도메인의 list/detail/section drill-down은 한 폴더에 묶음)
 > - **Store/API/Mock**은 데이터 도메인 단위로 분할 (페이지 간 데이터 공유 시 중복 방지)
@@ -162,7 +162,7 @@ mocks/inventoryMock.js           mocks/inventoryMock.js
 | 11-2 | Company Scope Management | `companies/` | `CompanyScopePage.js` | super_admin |
 | 11-3 | Operator Assignment | `companies/` | `OperatorAssignmentPage.js` | super_admin |
 
-> **08 AI Monitoring Console**은 2026-05-06 결정으로 [Grafana 대시보드 위임](../pending_design_decisions.md). `AiMonitoringEntry.js`는 외부 링크 / `<iframe>` / redirect 중 진입 형태만 책임지는 ~30줄 껍데기. 5 패널 컴포넌트 (ModelMetrics, HardwareTelemetry, ScanProgress, SystemLogs, FailureReview)는 **frontend에서 생성하지 않는다**.
+> **08 AI Monitoring Console**은 2026-05-06 결정으로 [Grafana 대시보드 위임](../progress/pending_design_decisions.md). `AiMonitoringEntry.js`는 외부 링크 / `<iframe>` / redirect 중 진입 형태만 책임지는 ~30줄 껍데기. 5 패널 컴포넌트 (ModelMetrics, HardwareTelemetry, ScanProgress, SystemLogs, FailureReview)는 **frontend에서 생성하지 않는다**.
 
 ### 3.2 데이터 도메인 ↔ Store/API/Mock
 
@@ -187,8 +187,8 @@ mocks/inventoryMock.js           mocks/inventoryMock.js
 | **scopeStatus** (derived) | Sidebar Blinking 뱃지 | – (alerts/zone/inventory store에서 derive, [chart_strategy §6](chart_strategy.md)) | – | field_manager, ops_manager (운영자만 의미) |
 
 > ⚠️ **이전 계획 대비 변경점 (2026-05-06)**:
-> - `account` 단일 도메인을 `account / users / companies` **3개로 분리** ([role_based_ia.md §4](../role_based_ia.md) IA 분리 반영, [api_connection_plan.md §1.7](api_connection_plan.md) 정합)
-> - `aiMonitoring`을 5 패널 통합에서 **Grafana 진입점 1개**로 축소 ([pending_design_decisions §3.20](../pending_design_decisions.md))
+> - `account` 단일 도메인을 `account / users / companies` **3개로 분리** ([role_based_ia.md §4](../specs/role_based_ia.md) IA 분리 반영, [api_connection_plan.md §1.7](api_connection_plan.md) 정합)
+> - `aiMonitoring`을 5 패널 통합에서 **Grafana 진입점 1개**로 축소 ([pending_design_decisions §3.20](../progress/pending_design_decisions.md))
 > - 모든 도메인에 **노출 role 컬럼 추가** — 라우트 가드(`requiresRoles`)와 1:1 매핑
 
 ---
@@ -1116,15 +1116,15 @@ export default function SkuListPage({ params, user }) {
 
 | Phase | 범위 | 산출물 | 예상 소요 |
 |---|---|---|---|
-| **0. 의존성 정리** | package.json **8 제거 + 4 추가** + `index.css` 신규: <br>**제거**: `tailwindcss`, `@tailwindcss/vite`, `tailwind-merge`, `@google/genai` (미사용), `puppeteer`, `dotenv`, `express`, `@types/express` (V1 도구 의존) <br>**추가**: `bootstrap@5.3`, `@popperjs/core@2.11`, `chart.js@4`, `socket.io-client@4` <br>**참고**: `capture.cjs` / `test_theme.cjs` 파일은 보존 (실행 안 하므로 영향 없음. [pending §2.25](../pending_design_decisions.md))<br>**index.css**: Tailwind import 제거 → Bootstrap import + DHL 팔레트 + 6단계 stockStatus 색상 변수 + 임시 nav 스타일 | 깨끗한 package.json + Bootstrap 활성 + DHL 팔레트 적용 | 15분 |
+| **0. 의존성 정리** | package.json **8 제거 + 4 추가** + `index.css` 신규: <br>**제거**: `tailwindcss`, `@tailwindcss/vite`, `tailwind-merge`, `@google/genai` (미사용), `puppeteer`, `dotenv`, `express`, `@types/express` (V1 도구 의존) <br>**추가**: `bootstrap@5.3`, `@popperjs/core@2.11`, `chart.js@4`, `socket.io-client@4` <br>**참고**: `capture.cjs` / `test_theme.cjs` 파일은 보존 (실행 안 하므로 영향 없음. [pending §2.25](../progress/pending_design_decisions.md))<br>**index.css**: Tailwind import 제거 → Bootstrap import + DHL 팔레트 + 6단계 stockStatus 색상 변수 + 임시 nav 스타일 | 깨끗한 package.json + Bootstrap 활성 + DHL 팔레트 적용 | 15분 |
 | **1. 인프라 셸** | (1) `core/createStore.js`, `core/http.js`, `core/socket.js` (stub), `core/i18n.js` (V1 이식, 영어만), `core/normalize.js` (2) **`core/router.js` (v2 신설, RBAC 가드 + 동적 import)** (3) `constants/routes.js` (16+ 페이지 매핑), `constants/roles.js` (4 role 코드) (4) `store/authStore.js` (URL 쿼리 ?role= 토글 헬퍼 포함) (5) `main.js` (부팅 흐름) | dev 서버 기동 → 16+ 라우트가 모두 placeholder 페이지로 응답 + 4 role 가드 동작 (`?role=field_manager` 등으로 토글) | 2~3시간 |
-| **2. 공통 레이아웃** | `components/common/Layout.js`, `Sidebar.js` (role별 메뉴 트리, [role_based_ia §3](../role_based_ia.md)), `TopBar.js`, `ScopeSelector.js`, `appStore.js` (theme/lang) | 사이드바·탑바·테마 토글·role별 메뉴 노출 동작 | 2~3시간 |
+| **2. 공통 레이아웃** | `components/common/Layout.js`, `Sidebar.js` (role별 메뉴 트리, [role_based_ia §3](../specs/role_based_ia.md)), `TopBar.js`, `ScopeSelector.js`, `appStore.js` (theme/lang) | 사이드바·탑바·테마 토글·role별 메뉴 노출 동작 | 2~3시간 |
 | **3. Dashboard 1도메인 end-to-end 완주** ⭐ (변경: 2026-05-08) | Dashboard 도메인을 **mock → api(실 API 연결) → store → 컴포넌트**까지 단일 도메인 파이프라인 완주. Backend Swagger 배포 완료([backend_dashboard_agreements.md](backend_dashboard_agreements.md))라 실 API 연결도 같이 진행. **6 endpoint 합성** (`fetchSummary` Promise.all) + Capacity 카드 + Stock Watchlist 카드 + Top 5 + Validity Top. 첫 화면 본문은 3개 카드이며 `Recent Alerts` 별도 카드는 제외 | Dashboard가 실 API로 동작 (mock 토글 가능) — 4계층 아키텍처 + M1(`Date.now`) + N1(snake/camel) + D1(stockStatus derive) 실증 | 1.5~2일 |
-| **4. 도메인 확장 (mock 단계까지)** | 다른 도메인 (auth / inventory / zone / validity / alerts / alertSettings / operationalStats / account / users / companies)을 같은 패턴으로 추가. **단 mock 단계까지만** — 실 API 연결은 Phase 7 일괄. 08 AI Monitoring은 `AiMonitoringEntry.js` 1개만 (Grafana redirect/iframe). API 명세 미합의 부분은 mock 작성 중 발견 시 backend feedback 작성 | 22 페이지 모두 mock 동작 + 라우트 가드 / 마운트 / 데이터 바인딩 검증. **🚨 Phase 4 종료 시점 체크리스트**: ① `src-v1/` 폐기 ([pending §2.25](../pending_design_decisions.md)) ② `capture.cjs` / `test_theme.cjs` 폐기 검토 ③ V1/screens_v1 PNG 정리 검토 | 도메인당 2~4시간 |
+| **4. 도메인 확장 (mock 단계까지)** | 다른 도메인 (auth / inventory / zone / validity / alerts / alertSettings / operationalStats / account / users / companies)을 같은 패턴으로 추가. **단 mock 단계까지만** — 실 API 연결은 Phase 7 일괄. 08 AI Monitoring은 `AiMonitoringEntry.js` 1개만 (Grafana redirect/iframe). API 명세 미합의 부분은 mock 작성 중 발견 시 backend feedback 작성 | 22 페이지 모두 mock 동작 + 라우트 가드 / 마운트 / 데이터 바인딩 검증. **🚨 Phase 4 종료 시점 체크리스트**: ① `src-v1/` 폐기 ([pending §2.25](../progress/pending_design_decisions.md)) ② `capture.cjs` / `test_theme.cjs` 폐기 검토 ③ V1/screens_v1 PNG 정리 검토 | 도메인당 2~4시간 |
 | **5. 차트 도입 + Blinking 뱃지** | (a) Phase 3 Dashboard 한정 차트 먼저 — Top 5 막대 / FEFO 도넛. KPI 카드 sparkline은 backend 거부로 미사용 (b) 다른 도메인 차트 (Operational Stats Trend / Validity Tracking)는 도메인 본격 진입 시 (c) `components/common/ChartCanvas.js` (Chart.js lifecycle 래퍼) + `store/scopeStatusStore.js` (derived) + Sidebar Blinking 뱃지 통합 | 시각화 + 신호등 검증 | 4~5시간 |
 | **6. 실시간 연동 준비** | (a) Phase 3 Dashboard 한정 socket 활성 먼저 — `inventory_update` 구독 → Capacity 카드 / Top 5 자동 갱신, stock shortage 이벤트는 Stock Watchlist / Alert List 갱신으로 fan-out (b) 다른 도메인 push 활성은 Phase 7과 묶음. `core/socket.js` `initSocket(siteId)` 호출 활성, `notificationStore`가 `alert` 단일 구독 후 fan-out | Dashboard 실시간 push 검증 (Date.now 갱신 흐름 그대로 유지) | 2~3시간 |
 | **7. 실 API 전환 (Dashboard 외 도메인)** | Dashboard는 Phase 3에서 이미 실 API 연결. **다른 도메인 일괄 전환**: `api/*.js`의 [REAL]/[MOCK] 블록 토글 + `authStore` mock 제거 + `core/normalize.js` 활성 + 도메인별 socket 구독 | 모든 도메인 실서버 연동 완료 | 도메인당 5~10분 |
-| **Post-MVP** | (a) `requiresScope` 가드 핸들러 활성화 ([§5.5 router.js](../architecture/architecture_plan.md) 주석 처리된 블록) — 라우터 엔진 안 건드리고 검사 로직만 추가. (b) 한국어 i18n 사전 채움. (c) overstock alert 흐름 / F-002 stock_low 정식 도입 / 시간 단위 validity 등 ([pending](../pending_design_decisions.md)) | 페이지 진입 전 scope 검증 + 다국어 + 도메인 정책 확장 | 변동 |
+| **Post-MVP** | (a) `requiresScope` 가드 핸들러 활성화 ([§5.5 router.js](../architecture/architecture_plan.md) 주석 처리된 블록) — 라우터 엔진 안 건드리고 검사 로직만 추가. (b) 한국어 i18n 사전 채움. (c) overstock alert 흐름 / F-002 stock_low 정식 도입 / 시간 단위 validity 등 ([pending](../progress/pending_design_decisions.md)) | 페이지 진입 전 scope 검증 + 다국어 + 도메인 정책 확장 | 변동 |
 
 ---
 

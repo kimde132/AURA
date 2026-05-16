@@ -5,8 +5,8 @@
 > **Swagger**: https://k14s302.p.ssafy.io/api/v1/docs
 > **커버 페이지**: 05 Alert List + 06 Alert Settings + 02-2 SKU Detail의 "관련 알림" 영역 + TopBar NotificationBell (Phase 5+ 도입)
 > **참고 문서**:
-> - [page_data_requirements.md §7~9](../../../page_data_requirements.md) (Alert List / Alert Settings 데이터)
-> - [page_layout_outline.md §10~11](../../../page_layout_outline.md) (UI 블록)
+> - [page_data_requirements.md §7~9](../../../specs/page_data_requirements.md) (Alert List / Alert Settings 데이터)
+> - [page_layout_outline.md §10~11](../../../specs/page_layout_outline.md) (UI 블록)
 > - [backend_dashboard_agreements.md](backend_dashboard_agreements.md) (선례 패턴)
 > - [99_api_design_decisions.md](../../../../../docs/99_api_design_decisions.md) (backend ADR)
 > - [docs/adr/adr_012_alert_scheduler_policy.md](../../../../../docs/adr/adr_012_alert_scheduler_policy.md) (알림 스케줄러)
@@ -144,7 +144,7 @@ backend 현재 `unread / read / dismissed` (3단계)는 "본 적 있나 / 없나
 | `device_issue` | `device_id`, `device_name`, `device_type` (`camera` / `plotter`), `zone_id`, `zone_name`, `issue_code` (`stream_timeout` / `heartbeat_lost` 등) |
 | `abnormal_access` 🔵 | `zone_id`, `zone_name`, `section_id`, `section_name`, `snapshot_url`, `event_id`, `detected_at` |
 
-> 🔵 **`abnormal_access` 알림은 Post-MVP** ([기능명세서 F-022](../../../../../docs/03_기능_명세.md) 명시). 본 alert 응답 schema 결정은 미리 해두되, 활성화는 Post-MVP에서. `detected_action` (picking / placing / abnormal) / `confidence` 같은 행동 분석 정보는 alert layer가 아니라 **03 Zone/Section Detail의 행동 이벤트 row** ([page_data_requirements §8](../../../page_data_requirements.md))에 들어감. 03 Zone 작업 진입 시점에 별도 정리.
+> 🔵 **`abnormal_access` 알림은 Post-MVP** ([기능명세서 F-022](../../../../../docs/03_기능_명세.md) 명시). 본 alert 응답 schema 결정은 미리 해두되, 활성화는 Post-MVP에서. `detected_action` (picking / placing / abnormal) / `confidence` 같은 행동 분석 정보는 alert layer가 아니라 **03 Zone/Section Detail의 행동 이벤트 row** ([page_data_requirements §8](../../../specs/page_data_requirements.md))에 들어감. 03 Zone 작업 진입 시점에 별도 정리.
 
 `Any` dict 유지하되 alert_type별 어떤 필드가 들어가는지 backend 코드/문서로 사전 정의. frontend는 alert_type 보고 type-safe하게 target 매핑.
 
@@ -312,7 +312,7 @@ Layout outline §10 상단에 **Summary chips** 표시 — 운영자가 알림 �
 
 ### 3.5 `/alerts/settings` 응답 schema — 06 Alert Settings 페이지 (Phase 5)
 
-[page_layout_outline §11 (Alert Settings)](../../../page_layout_outline.md) 기준 두 영역:
+[page_layout_outline §11 (Alert Settings)](../../../specs/page_layout_outline.md) 기준 두 영역:
 
 **Stock Thresholds** (SKU별 기준치):
 ```json

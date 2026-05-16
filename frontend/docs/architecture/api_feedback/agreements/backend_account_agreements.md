@@ -5,8 +5,8 @@
 > **Swagger**: https://k14s302.p.ssafy.io/api/v1/docs
 > **커버 페이지**: 00-1 Login + 00-2 Password Reset Modal + 09 Account Profile (+ 사이드바 Logout 액션)
 > **참고 문서**:
-> - [page_layout_outline.md §5, §14](../../../page_layout_outline.md) (00 Auth, 09 Account Profile UI)
-> - [page_data_requirements.md §10](../../../page_data_requirements.md) (계정 정보)
+> - [page_layout_outline.md §5, §14](../../../specs/page_layout_outline.md) (00 Auth, 09 Account Profile UI)
+> - [page_data_requirements.md §10](../../../specs/page_data_requirements.md) (계정 정보)
 > - [99_api_design_decisions.md §3](../../../../../docs/99_api_design_decisions.md) (Accept-Language i18n)
 
 본 문서는 00 Auth + 09 Account Profile 페이지 작업 진입을 위한 backend API 보강 요청서. 합의된 내용은 §5에 결과 갱신 → 단일 진실 소스.

@@ -1,9 +1,9 @@
-# Phase 4 진입 후속 — Backend 검토 공유 문서
+# Backend API 감사 결과 — Frontend 측 발견 사항
 
 > **작성**: Frontend (BK)
 > **공유일**: 2026-05-14
 > **Swagger**: https://k14s302.p.ssafy.io/api/v1/docs
-> **배경**: Phase 4 mock-first UI 채움이 거의 완료된 시점에서 실 API 모드(`VITE_USE_MOCK=false`)로 로컬 검증해보다 발견된 갭들을 정리한 문서입니다. frontend 측에서 자체 우회 / 처리 가능한 부분은 이미 패치 완료 ([변경 이력](#5-frontend-측-패치-이력) 참조). 본 문서는 frontend 시점에서 본 사항을 공유하는 목적이고, **backend 측 사정 / 일정 / 다른 해법이 더 적절할 수 있다**는 점 미리 말씀드립니다. 코드 스니펫이나 schema 예시는 frontend 시점 가설일 뿐이라 다른 방향이 더 좋으시면 환영합니다.
+> **배경**: Mock UI 작업이 거의 완료된 시점에서 실 API 모드(`VITE_USE_MOCK=false`)로 로컬 검증해보다 발견된 갭들을 정리한 문서입니다. frontend 측에서 자체 우회 / 처리 가능한 부분은 이미 패치 완료 ([변경 이력](#5-frontend-측-패치-이력) 참조). 본 문서는 frontend 시점에서 본 사항을 공유하는 목적이고, **backend 측 사정 / 일정 / 다른 해법이 더 적절할 수 있다**는 점 미리 말씀드립니다. 코드 스니펫이나 schema 예시는 frontend 시점 가설일 뿐이라 다른 방향이 더 좋으시면 환영합니다.
 
 ---
 
@@ -108,7 +108,7 @@ app.add_middleware(
 
 #### 증상
 
-TopBar의 scope breadcrumb은 `Customer > Region > Warehouse > Zone` 4단계로 그리도록 설계 ([layout outline §1](../../../page_layout_outline.md)). 그러나 backend `/auth/me` 응답의 access_scope는 `site_id` + `zone_ids`만 반환 ([auth_service.py:93-96](../../../../../backend/app/services/auth_service.py#L93)).
+TopBar의 scope breadcrumb은 `Customer > Region > Warehouse > Zone` 4단계로 그리도록 설계 ([layout outline §1](../../../specs/page_layout_outline.md)). 그러나 backend `/auth/me` 응답의 access_scope는 `site_id` + `zone_ids`만 반환 ([auth_service.py:93-96](../../../../../backend/app/services/auth_service.py#L93)).
 
 → Customer/Region/Warehouse는 frontend가 알 수 없어 mock id fallback 표시 (`DHL > Singapore > Warehouse 1` 같이 보임). 사용자는 mock 데이터를 실 데이터로 오인 / 혼란.
 
@@ -170,8 +170,8 @@ DESC users;   -- display_name 컬럼 존재 여부
 #### Frontend 측 영향
 
 - **00-2 PasswordResetModal**: `authStore.requestPasswordReset()` 위임 완료 ([PasswordResetModal.js](../../../../src/components/auth/PasswordResetModal.js)). mock 모드에서는 정상 동작 / 실 API 모드에서 backend 픽스 전까지 사용자에게 일시적으로 "Failed to submit request" 메시지 노출 (graceful).
-- 10 User Management 측 큐 list 화면은 [pending §2.38](../../../pending_design_decisions.md) 결정 후 신설 예정. 그 시점엔 GET이 정상 동작한다고 가정.
-- 다음 라운드(통합 큐 화면 신설 시 — [pending §2.38](../../../pending_design_decisions.md))에 본 두 endpoint 정상 동작 가정.
+- 10 User Management 측 큐 list 화면은 [pending §2.38](../../../progress/pending_design_decisions.md) 결정 후 신설 예정. 그 시점엔 GET이 정상 동작한다고 가정.
+- 다음 라운드(통합 큐 화면 신설 시 — [pending §2.38](../../../progress/pending_design_decisions.md))에 본 두 endpoint 정상 동작 가정.
 
 ### 2.6 `/analytics/*` 응답 schema 갭 + 시드 데이터 부재 — 🟡 1차
 

@@ -1,10 +1,12 @@
 # Backend ↔ Frontend Coordination Note — Device / Scan API
 
-> 🚧 **Frontend 내부 초안 — 백엔드 미공유**
-> 2026-05-14 기준 해당 없음 (아직 backend에 전달 안 함. 회신 대기 카운트에서 제외).
+> 🚧 **마일스톤 이후 재정립 예정** (2026-05-16 결정)
+> 본 문서의 협의 항목은 이번 마일스톤 종료 후 별도 사이클에 재정립하여 backend에 전달 예정.
+> MVP 범위 내 frontend 차단 항목 없음 — Section 등록 드래그 UI는 [pending §2.44 Post-MVP 이연](../../progress/pending_design_decisions.md) 결정.
+> 이번 마일스톤 전 backend 협의는 [requests/backend_milestone_request.md](requests/backend_milestone_request.md) 만 사용.
 >
 > 작성: 2026-05-13, FE 담당 김보경
-> 대상: 백엔드 담당자
+> 대상: 백엔드 담당자 (Day 3 이후 전달)
 > 목적: 프론트가 장비 제어 API(`/move`, `/set-position`, `/get-position`, `/shot-image`)와 분석/Scan 결과 API를 호출할 경로·인증·계약을 합의하기 위한 사전 노트
 > 관련 문서:
 > - `frontend/docs/SSAFY 연동용 최종 정리 문서.md` (§7 장비 제어 FastAPI, §8~§11 Section / 분석 응답, §22 Calibration)
