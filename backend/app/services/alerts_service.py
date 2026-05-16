@@ -47,7 +47,7 @@ class AlertsService(AlertsServiceInterface):
             "pending_count": pending,
             "in_process_count": in_process,
             "critical_count": critical,
-            "items": items,
+            "items": [{k: v for k, v in item.items() if k != "_id"} for item in items],
             "total_count": total,
         }
 

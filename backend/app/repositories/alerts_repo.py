@@ -31,7 +31,7 @@ class AlertsRepository(AlertsRepositoryInterface):
         f = self._build_filter(
             site_id, status, alert_type, severity, sku_id, section_id, zone_id,
         )
-        cursor = self.db.alerts.find(f).sort("created_at", -1).skip(skip).limit(limit)
+        cursor = self.db.alerts.find(f, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit)
         return await cursor.to_list(length=limit)
 
     async def count_alerts(
