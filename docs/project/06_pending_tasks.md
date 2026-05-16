@@ -207,6 +207,18 @@
    → x_mm/y_mm/z_mm=None이어도 success = MQTT bool 단독 기준
    → HW팀 실측 전 null 좌표는 정상 케이스 (이동 자체는 section_no 기준으로 정상 수행)
    → plotter_service.py 주석으로 의도 명시
+
+✅ DCA 내부 동작 설명서 신규 작성 (2026-05-16)
+   → device_control_api/docs/queue_and_access_control.md 신규
+   → 대상: DCA 신규 기여자 + AI팀 연동 담당자
+   → 전체 큐 메커니즘·이벤트 흐름·엣지 케이스·Mock/Real 차이·AI팀 연동 체크리스트 포함
+   → SSS HTTP 타임아웃 시 Future orphan 문제 FAQ에 명시 (기술 부채 기록)
+
+✅ dca_http_api.md 업데이트 (2026-05-16)
+   → §4-2: 단일 10s → 액션별 타임아웃 표 (goto_sec 60s 등)
+   → §6-5 /set-position: 큐 게이팅 동작 명시
+   → §7-2: /set-position 큐 포함, /stop·/move-z 미경유 근거 명시
+   → §8 변경 이력 추가
 ```
 
 ## 진행 중
@@ -681,4 +693,10 @@
 ⬜ SSS 응답 JSON 구조 최종 확인 필요
    → 현재 swagger "string" 타입으로만 표시
    → AnalysisResponse 모델 정합 후 save_status 분기 연계
+
+⬜ 큐 대기 중 SSS HTTP 연결 끊김 시 Future orphan 처리 미구현 (2026-05-16 식별)
+   → SSS 타임아웃으로 연결 끊기면 Future resolve되지 않은 채 큐에 잔존
+   → 이후 drain 시 action_fn은 실행되나 SSS에 응답 전달 불가
+   → 현재는 SSS 측 충분한 타임아웃 설정으로 회피 중
+   → Post-MVP: drain 전 fut.cancelled() 확인 또는 asyncio.wait_for() 래핑 검토
 ```
