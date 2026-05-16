@@ -17,7 +17,49 @@ import './index.css';
 import { router } from './core/router.js';
 import { appStore } from './store/appStore.js';
 import { authStore } from './store/authStore.js';
+import { alertsStore } from './store/alertsStore.js';
+import { initSocket, disconnectSocket } from './core/socket.js';
+import { mountToastContainer } from './components/common/Toast.js';
 import { renderAppShell } from './components/common/Layout/AppShell.js';
+
+/**
+ * authStore의 accessScope.siteId 변화 감지 → socket lifecycle 관리.
+ * - 로그인(siteId null → 있음)            → initSocket + alertsStore.startSocket + fetchSummary
+ * - 로그아웃(siteId 있음 → null)          → alertsStore.stopSocket + reset + disconnectSocket
+ * - siteId 변경(드문 케이스, role switch 등) → reconnect + summary refresh
+ *
+ * 주의: alertsStore.startSocket()은 멱등 — 여러 번 호출해도 한 번만 subscribe.
+ *      core/socket.js의 bus가 핸들러를 보관하므로 initSocket보다 먼저 호출해도 안전.
+ */
+function wireSocketToAuth() {
+  let prevSiteId = authStore.getState().accessScope?.siteId ?? null;
+
+  // 부팅 시점에 이미 로그인 상태였으면 즉시 wire up
+  if (prevSiteId) {
+    alertsStore.startSocket();           // socket bus에 alert 핸들러 등록
+    initSocket(prevSiteId);              // 실제 socket 연결 (mock 모드면 no-op)
+    alertsStore.fetchSummary();          // TopBar 종형 벨 뱃지 초기 카운트 채움
+  }
+
+  authStore.subscribe(() => {
+    const nextSiteId = authStore.getState().accessScope?.siteId ?? null;
+    if (nextSiteId === prevSiteId) return;
+
+    if (prevSiteId) {
+      // 로그아웃 또는 siteId 변경 — 기존 정리
+      disconnectSocket();
+      alertsStore.stopSocket();
+      alertsStore.reset();
+    }
+    if (nextSiteId) {
+      // 로그인 또는 다른 siteId로 전환
+      alertsStore.startSocket();
+      initSocket(nextSiteId);
+      alertsStore.fetchSummary();
+    }
+    prevSiteId = nextSiteId;
+  });
+}
 
 async function boot() {
   // 1. appStore — 테마 / 언어 복원 (i18n 사전이 라우터 첫 렌더 전에 준비)
@@ -28,10 +70,24 @@ async function boot() {
   authStore.hydrateFromUrl();
   await authStore.hydrateFromStorage();
 
-  // 3. AppShell 마운트 — Sidebar / TopBar / view-root wrapping
+  // 3. socket lifecycle 연결 — 이미 로그인 상태면 즉시 initSocket, 이후 login/logout 자동 추적
+  wireSocketToAuth();
+
+  // 4. AppShell 마운트 — Sidebar / TopBar / view-root wrapping
   renderAppShell();
 
-  // 4. 라우터 시작 → handleRoute() 즉시 1회 실행 → applyLayout 자동 트리거
+  // 4.5. Toast 컨테이너 마운트 (Phase 6 transient notification 컨테이너)
+  mountToastContainer();
+
+  // 4.6. Mock 모드 dev helper — window.__socketMock으로 console 접근
+  //   실 모드(VITE_USE_MOCK=false)에서는 socketMock 모듈을 import 안 함 (번들 절약)
+  if (import.meta.env.VITE_USE_MOCK !== 'false') {
+    import('./mocks/socketMock.js').catch((err) => {
+      console.warn('[main] socketMock load failed:', err);
+    });
+  }
+
+  // 5. 라우터 시작 → handleRoute() 즉시 1회 실행 → applyLayout 자동 트리거
   router.init();
 }
 

@@ -1,21 +1,51 @@
-"""기업 분석 서버 호출 인터페이스 (이미지 → 슬롯 분석 결과)."""
+"""기업 분석 서버 호출 인터페이스 (이미지 → 감지 결과)."""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import Optional
+
+from app.models.analysis import AnalysisResponse
 
 
 class AnalysisServerInterface(ABC):
     @abstractmethod
-    async def analyze(self, image: bytes, section_id: str) -> dict[str, Any]:
-        """JPEG 이미지를 분석 서버에 보내고 결과 페이로드 반환.
+    async def analyze_overview(
+        self,
+        scan_id: str,
+        section_id: int,
+        frame_id: int,
+        image_data: bytes,
+        x_mm: Optional[float] = None,
+        y_mm: Optional[float] = None,
+        z_mm: Optional[float] = None,
+        camera_id: Optional[str] = None,
+        calibration_id: Optional[str] = None,
+    ) -> AnalysisResponse:
+        """Overview 촬영 이미지 분석.
 
-        반환 형식 (분석 서버 측 합의 후 확정):
-          {
-            "slot_results": [...],      # SlotResult 배열
-            "slot_depth":   [...],      # SlotDepth 배열
-            "next_action":  str | None, # 추가 이동 방향 (None 이면 종료)
-            "next_action_mm": int | None,
-          }
+        next_action: SECTION_FINISH | RETRY | NEXT_AREA | MOVE_*
+        """
+        ...
+
+    @abstractmethod
+    async def analyze_retry(
+        self,
+        scan_id: str,
+        section_id: int,
+        target_item_id: int,
+        retry_count: int,
+        image_data: bytes,
+        x_mm: Optional[float] = None,
+        y_mm: Optional[float] = None,
+        z_mm: Optional[float] = None,
+        camera_id: Optional[str] = None,
+        calibration_id: Optional[str] = None,
+        overview_x_mm: Optional[float] = None,
+        overview_y_mm: Optional[float] = None,
+        overview_z_mm: Optional[float] = None,
+    ) -> AnalysisResponse:
+        """특정 item_id 재촬영 분석.
+
+        overview_z_mm: p_z 신뢰도 낮으므로 항상 None 전달.
         """
         ...

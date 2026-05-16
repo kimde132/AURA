@@ -1,131 +1,103 @@
 # Frontend Docs
 
-이 폴더는 AURA 재고 확인 및 자동화 시스템의 IA, 페이지 구성, 화면 레이아웃, 운영 지표, 데이터 요구사항, 요구사항 반영 상태를 정리하는 문서 모음입니다.
+AURA 프론트엔드의 화면 설계, 데이터 요구사항, API 연결 계획, 와이어프레임을 보관합니다. 본 문서는 docs 폴더의 인덱스 역할입니다.
 
-## 문서 역할
+> **2026-05-16 정리**: docs 폴더를 4개 카테고리로 분리. `progress/` 진행 추적, `specs/` 설계 명세, `architecture/` 기존 그대로, `wireframes/` 기존 그대로. `bk_agent_working.md` 등 개인 노트는 루트에 단독 (gitignored).
 
-| 문서 | 역할 | 주로 확인할 내용 |
-|---|---|---|
-| [role_based_ia.md](./role_based_ia.md) | 권한 / 메뉴 / 접근 범위 (canonical IA) | 사용자 권한별 메뉴 트리, 데이터 Scope, 역할별 화면 차이 |
-| [page_feature_outline.md](./page_feature_outline.md) | 페이지 역할 / 주요 기능 / drill-down 흐름 | 각 페이지가 왜 필요한지, 어떤 기능을 담당하는지, 페이지 간 이동 흐름 |
-| [page_layout_outline.md](./page_layout_outline.md) | 페이지별 레이아웃 + UI 블록 + 화면 이동 파라미터 (Stitch / Figma + 백엔드 공유 기준) | 사이드바 / 페이지별 UI 블록 / 화면 이동(drill-down) 시 전달 파라미터 |
-| [metric_definitions.md](./metric_definitions.md) | 지표 / 상태 판정 / 운영 기준 (canonical metric) | Capacity, Standard Qty, Safety Stock, 상태 색상, 알림 기준, 재고 데이터 ↔ 모니터링 데이터 분리 기준 |
-| [page_data_requirements.md](./page_data_requirements.md) | 페이지별 데이터 필드 + API 후보 + JSON 예시 (프론트 UI/UX 시선의 내부 카탈로그) | 각 페이지에 필요한 데이터 그룹, 필드, API 엔드포인트 후보, JSON 응답 예시 |
-| [page_data_requirements_checklist.md](./page_data_requirements_checklist.md) | 요구사항명세서(F-ID / NF-ID) 반영 위치 추적 (`docs/01_요구사항_명세.md`, `docs/03_기능_명세.md` 기준) | 기능 명세 기반으로 각 F-ID를 어느 v2 페이지/문서에 어떻게 그려낼지 점검 |
-| [pending_design_decisions.md](./pending_design_decisions.md) | 결정 대기 / TODO 추적 | 아직 확정되지 않은 항목, 동기화 필요 항목, 신규로 떠오른 갭 |
+## 현재 구조
 
-### 코드 아키텍처 (Track 2 — `architecture/` 폴더로 분리)
+```text
+frontend/docs/
+├─ README.md                          ← 본 인덱스
+│
+├─ progress/                          ← 1) 진행 추적 (단일 진실, 항상 갱신)
+│  ├─ page_data_requirements_checklist.md  ← F-ID/NF-ID 단일 진실
+│  ├─ pending_design_decisions.md          ← 결정 대기 / 확정 이력
+│  ├─ work_plan_mvp_remaining.md           ← 2일 sprint (2026-05-16~18)
+│  ├─ implementation_status.md             ← 설계 대비 구현 상태
+│  └─ version_history.md                   ← V0/V1/V2 버전 요약
+│
+├─ specs/                             ← 2) 설계 명세 (reference)
+│  ├─ role_based_ia.md                     ← 4-role IA, 접근 범위
+│  ├─ metric_definitions.md                ← Capacity / stockStatus 등 운영 지표
+│  ├─ page_feature_outline.md              ← 페이지별 기능, 사용자 흐름
+│  ├─ page_layout_outline.md               ← 페이지별 UI 블록
+│  └─ page_data_requirements.md            ← 페이지별 데이터, API 후보, JSON
+│
+├─ architecture/                      ← 3) 아키텍처 / API 협의
+│  ├─ architecture_plan.md
+│  ├─ api_connection_plan.md
+│  ├─ chart_strategy.md
+│  ├─ socket_io_guide.md
+│  ├─ ui_api_mapping.md
+│  └─ api_feedback/
+│     ├─ agreements/                       ← backend 회신 정착 (확정 schema)
+│     ├─ requests/                         ← backend 회신 대기 / 신규 요청
+│     └─ post_mvp_backlog.md               ← Post-MVP 회색지대 항목
+│
+├─ wireframes/                        ← 4) v2 wireframe PNG / 스크린샷
+│
+├─ bk_agent_working.md                ← BK 개인 작업 노트 (gitignored)
+├─ access_credentials.local.md        ← (gitignored)
+└─ SSAFY 연동용 최종 정리 문서.md       ← 기업 측 연동 양식 확정본
+```
 
-IA / 페이지 기능 확정 단계와 코드 아키텍처 설계 단계는 산출물 성격이 달라 폴더로 분리합니다.
+## 머리속 모델 — 3개만 기억하면 됨
+
+```
+① 어디까지 했나?   → progress/page_data_requirements_checklist.md
+② 이건 결정해야 함 → progress/pending_design_decisions.md
+③ 지금 뭐 해야 함  → progress/work_plan_mvp_remaining.md  (2일 sprint)
+```
+
+나머지(specs / architecture / wireframes)는 reference. 필요할 때 찾아가는 형태.
+
+## 1) progress/ — 진행 추적 (단일 진실)
 
 | 문서 | 역할 |
 |---|---|
-| [architecture/architecture_plan.md](./architecture/architecture_plan.md) | 4계층 분리 + Mock-First 아키텍처 / 폴더 구조 / 도메인 보일러플레이트 / 로드맵 |
-| [architecture/chart_strategy.md](./architecture/chart_strategy.md) | 차트 라이브러리 비교, MVP/Post-MVP 전략, 멘토 발표 멘트 |
+| [progress/page_data_requirements_checklist.md](./progress/page_data_requirements_checklist.md) | F-ID/NF-ID 요구사항 반영 여부 체크 (단일 진실) |
+| [progress/pending_design_decisions.md](./progress/pending_design_decisions.md) | 설계 결정 대기 / 확정 이력 (§2.x 대기, §3.x 확정) |
+| [progress/work_plan_mvp_remaining.md](./progress/work_plan_mvp_remaining.md) | 2일 sprint backlog (발표 전 작업 큐). 2026-05-18 종료 후 흡수 후 archive |
+| [progress/implementation_status.md](./progress/implementation_status.md) | 설계 대비 frontend 구현 상태 추적 |
+| [progress/version_history.md](./progress/version_history.md) | V0 / V1 / V2 버전 요약 |
 
-### 보존본
+## 2) specs/ — 설계 명세 (reference, 결정 시 참조)
 
-| 폴더 | 내용 |
+| 문서 | 역할 |
 |---|---|
-| [V0/](./V0/) | 초기 요구사항 / 기술 명세 보관 |
-| [V1/](./V1/) | 11장 wireframe 이미지 + 기존 산출물 보관. 5개 v1 문서(`*_v1.md`) 포함 |
+| [specs/role_based_ia.md](./specs/role_based_ia.md) | 4-role IA, 메뉴, 접근 범위 기준 |
+| [specs/metric_definitions.md](./specs/metric_definitions.md) | Capacity / Standard Qty / stockStatus / validityStatus 등 운영 지표·상태 단일 기준 |
+| [specs/page_feature_outline.md](./specs/page_feature_outline.md) | 페이지별 기능, 사용자 흐름, drill-down 정의 |
+| [specs/page_layout_outline.md](./specs/page_layout_outline.md) | 페이지별 레이아웃, UI 블록, 화면 구성 기준 |
+| [specs/page_data_requirements.md](./specs/page_data_requirements.md) | 페이지별 필요 데이터, API 후보, JSON 형태 |
 
-## 버전 보관 기준
+## 3) architecture/ — 아키텍처 / API 협의
 
-```text
-frontend/docs/V0
-└─ 초기 요구사항/기술 명세 보관
+| 문서 | 역할 |
+|---|---|
+| [architecture/architecture_plan.md](./architecture/architecture_plan.md) | 4-layer 아키텍처 (mock → api → store → components) 설계 |
+| [architecture/api_connection_plan.md](./architecture/api_connection_plan.md) | 페이지별 API 매핑 + 가공 패턴 카탈로그 |
+| [architecture/ui_api_mapping.md](./architecture/ui_api_mapping.md) | UI 표시 ↔ API 응답 필드 매핑 (페이지별) |
+| [architecture/chart_strategy.md](./architecture/chart_strategy.md) | 차트 라이브러리 / 구현 전략 |
+| [architecture/socket_io_guide.md](./architecture/socket_io_guide.md) | Socket.IO 사용 기준 (2026-05-16 갱신 — alert_type 7종 정합) |
+| [architecture/api_feedback/agreements/](./architecture/api_feedback/agreements/) | backend 회신 정착 (확정 schema) |
+| [architecture/api_feedback/requests/](./architecture/api_feedback/requests/) | backend 회신 대기 / 신규 요청 |
+| [architecture/api_feedback/post_mvp_backlog.md](./architecture/api_feedback/post_mvp_backlog.md) | Post-MVP 회색지대 항목 추적 |
 
-frontend/docs/V1
-├─ 기존 11장 wireframe 이미지와 공유 산출물 보관
-├─ data_specification_v1_wireframe.md
-├─ wireframe_data_specification_v1.md
-├─ page_feature_outline_v1.md
-├─ page_layout_outline_v1.md
-└─ page_data_requirements_v1.md
+## 4) wireframes/
 
-frontend/docs/*.md
-└─ 현재 v2 기준 문서
-```
+| 위치 | 내용 |
+|---|---|
+| [wireframes/](./wireframes/) | v2 와이어프레임 PNG + 작업 후 코드 스크린샷 |
 
-루트의 문서는 v2 기준으로 유지합니다. 기존 11장 이미지 기준 문서가 필요하면 `V1/`의 보관본을 확인합니다.
+이전 V0/V1 와이어프레임 자산은 git history에 보존 — 복원 방법은 [progress/version_history.md](./progress/version_history.md) 참조.
 
-## v2 페이지 번호 체계 (canonical)
+## 운영 우선순위
 
-이 섹션을 v2 페이지 번호 체계의 단일 기준으로 사용합니다. 다른 문서에는 페이지 번호 체계를 반복 정의하지 않고, 필요한 경우 "README.md의 v2 페이지 번호 체계 기준"이라고 참조한 뒤 해당 문서의 책임 범위에 맞는 상세 내용만 작성합니다.
-
-v2 번호 체계는 모든 권한의 화면을 합친 전체 페이지 카탈로그입니다. 실제 사용자가 열람할 수 있는 페이지는 `role_based_ia.md`의 역할과 Scope 기준에 따라 달라집니다.
-
-```text
-00_auth
-├─ 00-1_login
-├─ 00-2_password_reset
-└─ 00-3_first_login_setup (Post-MVP 후보 / MVP 제외)
-
-01_dashboard
-├─ 01-1_dashboard_field_manager
-└─ 01-2_dashboard_ops_manager
-
-02_inventory_sku
-├─ 02-1_sku_list
-├─ 02-2_sku_detail
-└─ 02-3_refill_request_modal
-
-03_zone
-├─ 03-1_zone_overview_all_zones
-├─ 03-2_zone_detail_selected_zone
-└─ 03-3_section_detail
-
-04_validity_tracking
-05_alert_list
-06_alert_settings
-07_operational_stats
-08_ai_monitoring_console
-09_account_profile
-
-10_user_management
-├─ 10-1_user_list
-├─ 10-2_invite_user
-├─ 10-3_user_detail
-└─ 10-4_permission_assignment
-
-11_company_management
-├─ 11-1_company_list
-├─ 11-2_company_scope_management
-└─ 11-3_operator_assignment
-```
-
-현장 재고 관리자, 재고 운영 관리자, Super Admin, AI/시스템 모니터링 담당자는 같은 전체 카탈로그 안에서도 서로 다른 메뉴와 페이지를 봅니다. 번호는 Figma/wireframe 정리용 기준이고, 실제 노출 범위는 IA 문서를 우선합니다. **09 Account Profile은 4 role 모두에 노출**되는 공통 진입점입니다.
-
-## 문서 읽는 순서
-
-1. `role_based_ia.md` — 권한별 메뉴와 접근 범위
-2. `page_feature_outline.md` — 각 페이지의 역할과 이동 흐름
-3. `page_layout_outline.md` — 화면 UI 블록 + 화면 이동 파라미터 (Stitch / Figma 작업 기준)
-4. `metric_definitions.md` — Capacity / Standard Qty / Safety Stock / 상태 판정 / 알림 기준 (단일 소스)
-5. `page_data_requirements.md` — 페이지별 데이터 필드 + API 후보 + JSON 예시
-6. `page_data_requirements_checklist.md` — 요구사항(F-ID / NF-ID) 반영 추적
-7. `pending_design_decisions.md` — 결정 대기 / TODO 확인
-
-## 작성 원칙
-
-- **IA 문서**: 권한과 메뉴 구조를 적고, 페이지 내부 레이아웃을 상세히 적지 않습니다.
-- **Feature 문서**: 페이지 역할과 기능 경계를 적고, API 필드 목록을 길게 적지 않습니다.
-- **Layout 문서**: 화면 영역, UI 블록, 화면 이동 파라미터를 적고, 요구사항 F-ID 추적은 하지 않습니다. **Stitch / Figma 작업 기준 + 백엔드 공유용 화면 명세**의 단일 문서입니다.
-- **Metric 문서**: 여러 화면에서 반복 사용되는 지표 공식, 상태 판정 기준, 화면 표시 용어를 모읍니다.
-- **Data 문서**: 페이지별 데이터 그룹 + 필드 + API 후보 + JSON 예시. 프론트 UI/UX 시선의 내부 카탈로그입니다. 백엔드 전달용 정식 명세는 본 문서가 안정화된 뒤 별도 분리하거나 백엔드 요청 시점에 추출합니다.
-- **Checklist 문서**: 요구사항(`docs/01_요구사항_명세.md`, `docs/03_기능_명세.md`)의 F-ID / NF-ID가 v2 페이지·문서에 어떻게 흡수됐는지 추적합니다. 기능 명세 기반으로 각 항목을 어떻게 그려낼지 고민하는 문서입니다.
-- **Pending 문서**: 결정 대기 / 동기화 필요 / 신규 갭. checklist와 의도가 다르므로 분리 유지합니다.
-
-## 문서 통합 / 정리 이력
-
-- **2026-05-06**: `wireframe_data_specification.md` → `page_layout_outline.md`로 통합 (page_layout이 우선 문서). `data_specification.md` → `page_data_requirements.md`로 통합 (JSON 예시 + API 후보 + 백엔드 확인 항목 흡수). `implementation_status.md` 삭제 — 실제 코드 구현 진입 시 단계적으로 새로 만들어 작성 (`architecture/architecture_plan.md` §16 Phase 표 + 신규 진척도 문서 권장). `architecture_plan.md` / `chart_strategy.md`를 `architecture/` 폴더로 분리 (Track 2와 IA·페이지 기능 트랙 산출물 분리).
-
-## 코드 구현 현황 추적 (개발 진입 시)
-
-`implementation_status.md`는 와이어프레임 / 화면 예시가 안정화되지 않은 현재 시점에는 두지 않습니다. 실제 프론트엔드 구현이 시작되면 다음 순서로 단계적으로 문서를 만들어 추적합니다:
-
-1. `architecture/architecture_plan.md` §16 Phase 표를 진척도 단일 기준으로 활용
-2. 도메인별 파일 구현 시작 시점에 진척도 추적용 문서를 별도 신규 작성 (예: `implementation_progress.md`)
-3. 각 v2 페이지(00–11)에 대해 [설계 반영 / UI 구현 / Mock 데이터 / API 연동] 컬럼으로 추적
-4. Mock → 실 API 전환 시점부터 엔드포인트 / 응답 / 에러 상태 추가
+1. **지금 작업**: `progress/work_plan_mvp_remaining.md` (2일 sprint)
+2. **설계 판단**: `specs/role_based_ia.md`, `specs/page_*`, `specs/metric_definitions.md`, `progress/pending_design_decisions.md`
+3. **API 연동 판단**: `architecture/api_connection_plan.md`, `architecture/ui_api_mapping.md`, `architecture/api_feedback/`
+4. **운영 결정 단일 진실**: `specs/metric_definitions.md` (임계값 / enum / 화면 표시 라벨)
+</content>
+</invoke>

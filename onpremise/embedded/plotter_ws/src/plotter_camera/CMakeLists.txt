@@ -7,7 +7,10 @@ install(DIRECTORY launch config
   DESTINATION share/${PROJECT_NAME}
 )
 
-install(PROGRAMS scripts/snap.py
+install(PROGRAMS
+  scripts/snap.py
+  scripts/snap_node.py
+  scripts/move_and_snap.py
   DESTINATION lib/${PROJECT_NAME}
 )
 

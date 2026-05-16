@@ -22,7 +22,7 @@
 - **변환**: `core/http.js`에서 `toCamel(data)` 통과 → 컴포넌트는 camelCase로 받음
 - **수신 시각**: `receivedAt: Date.now()` 자체 기록 (M1 패턴, [api_connection_plan §3.8](api_connection_plan.md))
 - **비율**: 0~1 (1.0 = 100%, 음수 가능)
-- **stockStatus 6단계**: `out_of_stock` / `critical` / `warning` / `watch` / `normal` / `overstock` ([metric_definitions §5](../metric_definitions.md))
+- **stockStatus 6단계**: `out_of_stock` / `critical` / `warning` / `watch` / `normal` / `overstock` ([metric_definitions §5](../specs/metric_definitions.md))
 - **validity status 4단계**: `expired` / `critical` / `warning` / `normal` ([backend_dashboard_agreements §1](backend_dashboard_agreements.md))
 - **금액/수량 포맷**: 컴포넌트 layer에서 `toLocaleString()` 적용 (예: `1856` → `1,856`)
 
@@ -31,7 +31,7 @@
 ## 01 Dashboard
 
 - 출처 합의: [backend_dashboard_agreements.md](backend_dashboard_agreements.md)
-- 레이아웃: [page_layout_outline.md §6](../page_layout_outline.md)
+- 레이아웃: [page_layout_outline.md §6](../specs/page_layout_outline.md)
 - Mock: [src/mocks/dashboardMock.js](../../src/mocks/dashboardMock.js)
 - API 어댑터: [src/api/dashboardApi.js](../../src/api/dashboardApi.js)
 - Store: [src/store/dashboardStore.js](../../src/store/dashboardStore.js)
@@ -179,18 +179,351 @@ Backend 수신 endpoint별 query param ([backend/app/api/v1/dashboard.py](../../
 
 ---
 
+## 00-1 Login (Phase 7 — 실 API 연동)
+
+- 출처 합의: [backend_account_agreements.md §3.1](api_feedback/agreements/backend_account_agreements.md) (B안 `/auth/me` 신설 확정)
+- 레이아웃: [page_layout_outline.md §5](../specs/page_layout_outline.md) + wireframes `00-1_login_default.png` / `00-1_login_error.png`
+- 컴포넌트: [src/components/auth/LoginPage.js](../../src/components/auth/LoginPage.js)
+- Store: [src/store/authStore.js](../../src/store/authStore.js)
+
+### 데이터 흐름
+
+```text
+LoginPage submit (username, password)
+  → authStore.login(username, password)
+    1) POST /auth/login    → { accessToken, tokenType, expiresIn, isFirstLogin }
+       → localStorage.setItem('aura.auth.token', accessToken)
+    2) GET /auth/me        → { user: {userId, name, email, role}, accessScope: {siteId, zoneIds} }
+       → state.user / state.accessScope 갱신
+  → router.navigate('/dashboard')
+
+새로고침 / 새 탭:
+  → authStore.hydrateFromStorage()
+    → localStorage 토큰 발견 시 GET /auth/me 호출 → state 복원
+    → 401이면 토큰 제거 + /login redirect
+
+Mock 모드 (VITE_USE_MOCK):
+  → MOCK_ACCOUNTS 매칭 (`field`/`ops`/`admin`/`ai` × 매핑 패스워드) → state 직접 주입
+  → 네트워크 호출 없음
+```
+
+### API 매핑 가능 여부
+
+| 영역 | endpoint | 상태 |
+|---|---|---|
+| Login form submit | `POST /auth/login` | ✅ backend 구현됨 (ADR-004) |
+| User/scope 조회 | `GET /auth/me` | ✅ ADR 없이 직접 구현 확정 (account §3.1 B안) |
+| Mock 진입 | (네트워크 X) | ✅ `authStore.MOCK_ACCOUNTS` |
+
+### UI 표시 ↔ 응답 필드
+
+| UI 표시 | 출처 | 비고 |
+|---|---|---|
+| Username 입력 | (사용자 입력) | DB `users.username` 매칭 (email 아님 — pending §2.31) |
+| Password 입력 | (사용자 입력) | bcrypt 검증 backend |
+| 에러 "Email or password is incorrect." | HTTP 401 응답 | wireframe 정합 영문 텍스트 |
+| Sidebar user profile entry — 이름 | `authStore.user.name` (← `/auth/me` user.name) | display_name 우선, 없으면 username (backend `get_me` 처리) |
+| Sidebar — role 표시 | `authStore.user.role` | `super_admin` → "Super Administrator" 등 |
+| TopBar scope breadcrumb (zone) | `authStore.accessScope.zoneIds` | mock에선 `MOCK_SCOPE_BY_ROLE[role].zoneIds` |
+
+### Frontend 자체 처리
+
+| 항목 | 산출 방법 |
+|---|---|
+| `customerIds`, `regionIds`, `warehouseIds` (TopBar) | mock scope에는 있음 / 실 API `/auth/me` 응답에는 `siteId + zoneIds`만 → mock 시연용. TopBar `pushLevel`이 undefined 안전 처리 |
+| 자동 토큰 첨부 | `core/http.js`의 `buildHeaders()`가 모든 요청에 `Authorization: Bearer ${token}` |
+| `is_first_login=true` | MVP는 무시 (layout outline §5.184) |
+
+---
+
+## 02-1 SKU List (Phase 4.1)
+
+- 출처 합의: [backend_inventory_agreements.md §3.1·§3.2](api_feedback/agreements/backend_inventory_agreements.md) — ADR-018 확정
+- 레이아웃: [page_layout_outline.md §02-1](../specs/page_layout_outline.md)
+- Mock: [src/mocks/inventoryMock.js](../../src/mocks/inventoryMock.js)
+- API 어댑터: [src/api/inventoryApi.js](../../src/api/inventoryApi.js)
+- Store: [src/store/skuListStore.js](../../src/store/skuListStore.js)
+- 컴포넌트: [src/components/inventory/SkuListPage.js](../../src/components/inventory/SkuListPage.js)
+
+### 데이터 흐름
+
+```text
+mount → skuListStore.fetchList(query)
+  → fetchInventoryStock(params) — GET /inventory/stock
+  → state.data = { items, totalCount, page, limit }
+
+query 구성 (toolbar / pagination):
+  { page, limit: 10, sort_by, order, search?, status? }
+```
+
+### API 매핑 가능 여부
+
+| 영역 | endpoint | 상태 |
+|---|---|---|
+| List 조회 | `GET /inventory/stock` | ✅ ADR-018 (§3.1 search/status/sort + §3.2 명명·필드 확정) |
+| 단건 상세 | `GET /inventory/stock/{sku_id}` | ✅ ADR-018 §3.3 |
+| Refill submit | `POST /refill-requests` | 🟢 §3.4 후순위 — mock만 사용 |
+
+### UI 표시 ↔ 응답 필드 (row)
+
+| UI 표시 | 응답 필드 | 비고 |
+|---|---|---|
+| SKU ID (link) | `items[i].skuId` | 클릭 → `#/inventory/sku-detail?id=...` |
+| Product Name (link) | `items[i].displayName` | 동일 |
+| Current Qty | `items[i].currentQty` | `toLocaleString()` |
+| Capacity % | `Math.round(items[i].capacityRate * 100)` | backend가 `capacity_rate` float 제공 |
+| Location | `items[i].zoneName + ' / ' + items[i].sectionName` | ADR-018 denormalize ✅ |
+| Status badge | `items[i].stockStatus` (6단계 enum) | backend enum 직접 — `.bg-status-{key}` 매핑 |
+| Checkbox disabled | `items[i].stockStatus === 'overstock'` | layout outline §02-1 정책 |
+
+### Toolbar 매핑
+
+| UI | 동작 | query 영향 |
+|---|---|---|
+| Search input (200ms debounce) | `params.search = value` | `?search=...` |
+| Status dropdown | All 외 선택 시 `?status=critical` | csv 지원 (mock) |
+| Sort by select | `params.sort_by = capacity_rate / sku_id / current_qty` | — |
+| ↑/↓ 토글 | `params.order = asc / desc` | — |
+| Pagination ›/‹ | `params.page` | limit 10 고정 |
+
+### Frontend 자체 처리
+
+| 항목 | 산출 |
+|---|---|
+| `stockStatusRank` (위험도 정렬) | `utils/statusDisplay.js` |
+| selectedIds (multi-select) | 페이지 변경 / 필터 변경 시 reset |
+| Request Refill 버튼 활성화 | `selectedIds.size > 0` |
+
+---
+
+## 02-2 SKU Detail (Phase 4.2)
+
+- 출처 합의: [backend_inventory_agreements.md §3.3](api_feedback/agreements/backend_inventory_agreements.md) ADR-018 + [backend_alerts_agreements.md §3.1·§3.2.A~C](api_feedback/agreements/backend_alerts_agreements.md) ADR-019
+- 레이아웃: [page_layout_outline.md §02-2](../specs/page_layout_outline.md)
+- Store: [src/store/skuDetailStore.js](../../src/store/skuDetailStore.js) — `Promise.all` 2 endpoint 합성
+- 컴포넌트: [src/components/inventory/SkuDetailPage.js](../../src/components/inventory/SkuDetailPage.js)
+
+### 데이터 흐름
+
+```text
+mount(skuId) → skuDetailStore.fetchDetail(skuId)
+  → Promise.all([
+      fetchInventoryStockDetail(skuId),   // GET /inventory/stock/{sku_id}
+      fetchAlerts({ sku_id: skuId, limit: 20 }),  // GET /alerts?sku_id=...
+    ])
+  → state.data = { detail, alerts }
+```
+
+### API 매핑 가능 여부
+
+| 영역 | endpoint | 상태 |
+|---|---|---|
+| 단건 상세 | `GET /inventory/stock/{sku_id}` | ✅ ADR-018 §3.3 |
+| 관련 알림 | `GET /alerts?sku_id=...` | ✅ ADR-019 §3.1 (sku_id query) + §3.2.A~C (status·severity·target denormalize) |
+| Stock Trend chart | `GET /inventory/stock/{sku_id}/trend` (예정) | 🟢 §3.5 후순위 — placeholder만 |
+| Validity Summary (Lot/Batch) | `GET /expiry/batches?sku_id=...` 추정 | placeholder만 |
+| Recent Stock Events | `GET /inventory/events?sku_id=...` 추정 | placeholder만 |
+| Request Refill | `POST /refill-requests` | 🟢 §3.4 후순위 — mock 사용 (02-3 modal 공유) |
+
+### UI 표시 ↔ 응답 필드
+
+**Hero header**:
+
+| UI | 응답 필드 |
+|---|---|
+| SKU ID | `detail.skuId` |
+| Product Name (h1) | `detail.displayName` |
+| Status badge | `detail.stockStatus` 6단계 |
+| Capacity % | `Math.round(detail.capacityRate * 100)` |
+| Current / Standard Qty | `detail.currentQty` / `detail.standardQty` + `detail.uom` |
+| Location chip | `detail.locationLabel` (backend 산출, ADR-018 §4) |
+
+**SKU Information**:
+
+| UI | 응답 필드 |
+|---|---|
+| Category | `detail.category` |
+| Supplier | `detail.supplier` (현재 backend null — ADR-018 거부된 방향) |
+| UoM | `detail.uom` |
+| Safety Stock | `detail.safetyStock` |
+| Last Updated | `detail.lastUpdatedAt` |
+
+**Related Alerts** (ADR-019 schema):
+
+| UI | 응답 필드 |
+|---|---|
+| Severity badge | `alerts.items[i].severity` (info/warning/critical) |
+| Title (자유 텍스트) | `alerts.items[i].title` ❌ §3.2.D reject → backend 그대로 표시 |
+| Message (자유 텍스트) | `alerts.items[i].message` |
+| Status badge | `alerts.items[i].status` (pending/in_process/completed/cancelled) |
+| created_at | `alerts.items[i].createdAt` (datetime format) |
+| View all 링크 | `#/alerts?sku_id=...` (sku_id query) |
+
+### Frontend 자체 처리
+
+| 항목 | 산출 |
+|---|---|
+| `locationLabel` fallback | `detail.locationLabel || (zoneName + ' / ' + sectionName)` (mock 호환) |
+| Request Refill disabled | `detail.stockStatus === 'overstock'` |
+
+---
+
+## 02-3 Refill Request Modal (Phase 4.3)
+
+- 출처 합의: [backend_inventory_agreements.md §3.4](api_feedback/agreements/backend_inventory_agreements.md) — 🟢 후순위 (mock 사용)
+- 레이아웃: [page_layout_outline.md §02-3](../specs/page_layout_outline.md)
+- 컴포넌트: [src/components/inventory/RefillRequestModal.js](../../src/components/inventory/RefillRequestModal.js) (self-contained 공통 모듈)
+
+### 데이터 흐름
+
+```text
+SKU List 또는 SKU Detail의 "Request Refill" 클릭
+  → openRefillModal(items[]) — 선택된 SKU 정보 전달
+  → modal 안 input value DOM 직접 읽기 (state sync 단순화)
+  → Submit → createRefillRequest({ items: [{sku_id, requested_qty}], reason? })
+    → mock: refill_request_id / submitted_at / items_count 응답
+  → 성공 시 confirmation overlay (Account Created 패턴)
+```
+
+### API 매핑 가능 여부
+
+| 영역 | endpoint | 상태 |
+|---|---|---|
+| Refill 제출 | `POST /refill-requests` | 🟢 §3.4 후순위 — mock만. 실 API endpoint 미정 (회신 후 path 확정) |
+| Refill 목록 (Field Requests) | `GET /refill-requests` | 🟢 §3.6 후순위 — Phase 5 운영 화면에서 |
+
+### UI 표시 (선택된 SKU)
+
+| UI | 출처 |
+|---|---|
+| SKU ID / Product Name | 호출자(SkuListPage / SkuDetailPage)가 전달 |
+| Location | `items[i].locationLabel` |
+| Current / Standard Qty | `items[i].currentQty / standardQty` |
+| Suggested Request Qty | `max(standardQty - currentQty, 0)` (frontend 산출) |
+
+### Submit payload (backend schema 미확정)
+
+```js
+POST /refill-requests
+{
+  items: [{ sku_id: '...', requested_qty: 0 }, ...],
+  reason: '...' // optional
+}
+```
+
+응답 schema (mock):
+```
+{ refill_request_id, submitted_at, items_count, status: 'pending' }
+```
+
+---
+
+## 10 User Management (Phase 2 진행 중)
+
+- 출처 합의: [backend_user_management_agreements.md](api_feedback/agreements/backend_user_management_agreements.md) (통합 합의서) — backend 4 신설 완료 (reset-password / password-reset-requests / display_name / 큐 endpoint). Frontend 측 워크플로우 결정 [pending §2.38](../progress/pending_design_decisions.md)
+- 레이아웃: [page_layout_outline.md §15](../specs/page_layout_outline.md) + wireframes `10-1_user_list_*.png` / `10-2_add_user_modal_*.png`
+- Mock: [src/mocks/usersMock.js](../../src/mocks/usersMock.js) (11명 user + zone_permissions + reset request 1건)
+- API 어댑터: [src/api/usersApi.js](../../src/api/usersApi.js)
+- Store: [src/store/usersStore.js](../../src/store/usersStore.js)
+- 컴포넌트: [src/components/users/UserListPage.js](../../src/components/users/UserListPage.js) + 4 modal
+
+### 데이터 흐름
+
+```text
+mount → usersStore.fetchList() → GET /admin/users → state.list.items
+
+row click → usersStore.selectUser(userId)
+  → Promise.all([
+      GET /admin/users/{id}/permissions     // zone 권한
+      GET /admin/users/{id}/reset-password-requests  // pending reset (옵션 C, 신설 예정)
+    ])
+  → state.selected = { userId, permissions, resetRequests, ... }
+
+작업 modal들:
+  • Add User      → POST /admin/users (+ POST /admin/users/{id}/permissions if zone_ids)
+  • Edit User     → PATCH /admin/users/{id} { email }
+  • Edit Zone Access → POST /admin/users/{id}/permissions (added) + DELETE per zone (removed)
+  • Reset Password → POST /admin/users/{id}/reset-password (⏳ 신설 요청)
+  • Disable/Enable → PATCH /admin/users/{id} { is_active }
+```
+
+### API 매핑 가능 여부
+
+| 영역 | endpoint | 상태 |
+|---|---|---|
+| List 조회 | `GET /admin/users` | ✅ backend 구현됨 |
+| 단건 권한 조회 | `GET /admin/users/{id}/permissions` | ✅ backend 구현됨 |
+| Pending reset 조회 | `GET /admin/users/{id}/reset-password-requests` | ⏳ §3.4 옵션 C — backend 담당자 신설 의향, 미구현 |
+| Create | `POST /admin/users` | ✅ backend 구현됨 (temp_password 자동 발급) |
+| Update | `PATCH /admin/users/{id}` | ✅ backend 구현됨 (email / is_active만 — pending §2.36) |
+| Zone grant | `POST /admin/users/{id}/permissions` | ✅ backend 구현됨 |
+| Zone revoke | `DELETE /admin/users/{id}/permissions/{zone_id}` | ✅ backend 구현됨 |
+| Reset password | `POST /admin/users/{id}/reset-password` | ⏳ §3.1 신설 요청 (🔴 즉시) — backend 미구현 |
+| Self-service reset 큐 등록 | `POST /auth/password-reset-requests` | 🔵 §3.2 Post-MVP |
+
+### UI 표시 ↔ 응답 필드
+
+**List row**:
+
+| UI | 응답 필드 |
+|---|---|
+| Avatar initials | `items[i].username.slice(0,2).toUpperCase()` (frontend 산출) |
+| Username (큰 글씨) | `items[i].username` |
+| Short ID | `items[i].userId.replace(/^user-/, '')` (frontend 산출) |
+| Role 표시 | `items[i].role` → label 매핑 (`field_manager` → "Field Manager") |
+| Status badge | `items[i].isActive ? 'Active' : 'Disabled'` |
+
+**Detail panel (Hana Lee 등 선택 후)**:
+
+| UI | 출처 |
+|---|---|
+| Pending reset strip | `selected.resetRequests.items.some(r => r.status === 'pending')` |
+| Account Details (Username/Email/Last Login/Created At) | `list.items[i]` 그대로 |
+| Scope Access — Zone chips | `selected.permissions.zonePermissions[].zoneName` |
+| Edit User / Edit Zone Access / Disable User 버튼 | 각 modal trigger |
+
+**KPI 4 cards** — frontend 산출 (list 전체 기반):
+
+| KPI | 산출 |
+|---|---|
+| Active Users | `list.items.filter(u => u.isActive).length` |
+| Disabled | `list.items.filter(u => !u.isActive).length` |
+| Ops Managers | `list.items.filter(u => u.role === 'ops_manager').length` |
+| Field Managers | `list.items.filter(u => u.role === 'field_manager').length` |
+
+### Modal 별 동작
+
+| Modal | 호출 chain | 응답 처리 |
+|---|---|---|
+| Add User | `POST /admin/users` + (조건부) `POST /admin/users/{id}/permissions` | Account Created — `username`, `temporaryPassword` 표시 + Copy 버튼 |
+| Edit User | `PATCH /admin/users/{id}` { email } | 성공 시 close → list + selected refresh |
+| Edit Zone Access | added → `POST /admin/users/{id}/permissions` { zone_ids } / removed → `DELETE` per zone | refreshSelected |
+| Reset Password | `POST /admin/users/{id}/reset-password` (⏳) — mock 응답 | TempPasswordModal — temp password 표시 + Copy |
+| Disable / Enable | `PATCH /admin/users/{id}` { is_active } | 현재 `window.confirm` 임시 (Phase 2 #4에서 정식 modal로) |
+
+### Frontend 자체 처리
+
+| 항목 | 산출 |
+|---|---|
+| KPI 4 cards | list 전체 filter (전체 카운트 기준) |
+| Pending reset strip 표시 | `selected.resetRequests.items.some(r => r.status === 'pending')` |
+| Warehouse → zone_ids[] expand | Ops Manager scope picker (backend §4.4) — 단일 warehouse 가정. 체크 시 zone 일괄 토글 |
+| Role 분기 — Warehouse UI | field_manager: warehouse label만 / ops_manager: warehouse checkbox / super_admin·ai_monitor: 전체 비활성 |
+| Disable confirmation | `window.confirm` (Phase 2 #4에서 modal 교체 예정) |
+| temp password Copy | `navigator.clipboard.writeText()` |
+
+---
+
 ## 추가 예정 페이지 § (placeholder)
 
 페이지 컴포넌트 작업 진입 시점에 §section 추가:
 
-- §02 SKU List / Detail / Refill Request
 - §03 Zone Overview / Zone Detail / Section Detail
 - §04 Validity Tracking
 - §05 Alert List
 - §06 Alert Settings
 - §07 Operational Stats
 - §09 Account Profile
-- §10 User Management
-- §11 Company Management
+- §11 Company Management — Post-MVP 이연 ([pending §2.29](../progress/pending_design_decisions.md))
 
-00 Auth, 08 AI Monitoring (Grafana 위임)은 본 문서 대상 아님.
+08 AI Monitoring (Grafana 위임)은 본 문서 대상 아님.

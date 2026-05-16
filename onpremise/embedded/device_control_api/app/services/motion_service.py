@@ -1,46 +1,49 @@
-"""모션 이벤트 처리 + Section별 타이머 관리 (ADR-014).
+"""인원 감지 이벤트 처리 + 기업 분석 forward (ADR-029).
 
-상태 모델 (Section 단위):
-  person_count    : 현재 ROI 안에 있는 사람 수
-  last_motion_at  : 마지막 모션 감지 시각
-  delay_task      : 딜레이 대기 중인 asyncio.Task (None 이면 대기 없음)
-  scan_task       : 스캔 진행 중인 asyncio.Task (None 이면 스캔 없음)
+handle_event           — AI 서버(고정 카메라) 이벤트 수신, person_count 캐시 갱신.
+                         ZONE_EXIT + count==0 시 대기 큐 재개.
+execute_analyze_overview — /analyze/overview 처리:
+                           기업이 보낸 이미지 → SSS forward → next_action 확인.
+                           SECTION_FINISH 또는 next_action 없음 → 집계 후 클라우드 전송.
+execute_analyze_retry  — /analyze/retry 처리:
+                           기업이 보낸 이미지 → SSS forward → 아이템 저장.
+                           SECTION_FINISH → 집계 후 클라우드 전송.
 
-이벤트 처리 흐름:
-  enter   → person_count 갱신, 진행 중 스캔 cancel + HOME, delay 재계산
-  exit    → person_count 갱신, person==0 이면 delay 재계산
-  motion  → last_motion_at 갱신, person==0 이면 delay 재계산
-
-스캔 흐름 (_run_scan):
-  set_position → shot_image → analyze → next_action 있으면 move 후 반복
-  next_action 없으면 클라우드 백엔드 POST /internal/scan/result 송신
-  진행 중 cancel 되면 HOME 복귀
+스캔 루프 주체는 기업 분석 서버이며 SSAFY는 루프에 개입하지 않는다.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Optional
 
 import httpx
 
 from app.core.config import Settings
+from app.models.analysis import AnalysisItem, AnalysisResponse
+from app.repositories.interfaces.scan_repo_interface import ScanRepositoryInterface
 from app.services.interfaces.analysis_server_interface import AnalysisServerInterface
 from app.services.interfaces.jetson_client_interface import JetsonClientInterface
+from app.services.interfaces.site_config_interface import SiteConfigInterface
+from app.services.queue_service import QueueService
+from app.services.section_service import SectionService
 
 log = logging.getLogger(__name__)
 
+_ACTION_TO_DIR: dict[str, str] = {
+    "MOVE_RIGHT": "+x",
+    "MOVE_LEFT":  "-x",
+    "MOVE_UP":    "+y",
+    "MOVE_DOWN":  "-y",
+    "NEXT_AREA":  "+x",
+    # MVP 미사용 — 한 Section이 overview 1장에 들어오는 환경 기준
+    "MOVE_RIGHT_SECTION": "+x",
+    "MOVE_UP_SECTION":    "+y",
+}
 
-@dataclass
-class SectionState:
-    person_count: int = 0
-    last_motion_at: datetime = field(
-        default_factory=lambda: datetime.now(timezone.utc)
-    )
-    delay_task: asyncio.Task | None = None
-    scan_task: asyncio.Task | None = None
+_EXIT_EVENTS = frozenset({"ZONE_EXIT", "PLOTTER_EXIT"})
+_FINISH_ACTIONS = frozenset({"SECTION_FINISH", "", None})
 
 
 class MotionService:
@@ -48,109 +51,301 @@ class MotionService:
         self,
         jetson: JetsonClientInterface,
         analysis: AnalysisServerInterface,
+        queue_service: QueueService,
         settings: Settings,
-    ):
+        scan_repo: ScanRepositoryInterface,
+        site_config: SiteConfigInterface,
+        section_service: Optional[SectionService] = None,
+    ) -> None:
         self.jetson = jetson
         self.analysis = analysis
+        self.queue_service = queue_service
         self.settings = settings
-        self._state: dict[str, SectionState] = {}
-        self._lock = asyncio.Lock()
+        self.scan_repo = scan_repo
+        self.site_config = site_config
+        self._section_service = section_service
+
+    # ── 이벤트 수신 ──────────────────────────────────────────────────────
 
     async def handle_event(self, event: dict[str, Any]) -> None:
-        site_id = event["site_id"]
-        zone_id = event["zone_id"]
-        section_id = event["section_id"]
+        """PLOTTER_ENTER → person_count 캐시 갱신.
+        ZONE_EXIT / PLOTTER_EXIT → 캐시 갱신 + count==0 이면 대기 큐 재개."""
         event_type = event["event_type"]
-        person_count = int(event.get("person_count", 0))
+        plotter_id: str = event.get("plotter_id") or self.settings.MQTT_PLOTTER_ID
+        current_count: int = int(event.get("current_person_count", 0))
 
-        async with self._lock:
-            state = self._state.setdefault(section_id, SectionState())
+        await self.queue_service.set_person_count(plotter_id, current_count)
+        log.info(
+            "handle_event type=%s plotter=%s count=%d",
+            event_type, plotter_id, current_count,
+        )
 
-            if event_type == "enter":
-                state.person_count = person_count
-                # 재진입 시 진행 중 스캔 즉시 취소 (ADR-014 결정 4)
-                if state.scan_task and not state.scan_task.done():
-                    state.scan_task.cancel()
-                    log.info("[%s] scan cancelled by re-entry", section_id)
-            elif event_type == "exit":
-                state.person_count = person_count
-            elif event_type == "motion":
-                state.last_motion_at = datetime.now(timezone.utc)
+        if event_type in _EXIT_EVENTS and current_count == 0:
+            await self.queue_service.drain_queue(plotter_id)
 
-            # 딜레이 타이머는 매 이벤트마다 리셋 (간단·안전)
-            if state.delay_task and not state.delay_task.done():
-                state.delay_task.cancel()
+    async def shutdown(self) -> None:
+        pass
 
-            if state.person_count == 0:
-                state.delay_task = asyncio.create_task(
-                    self._wait_then_scan(site_id, zone_id, section_id)
-                )
+    # ── 기업 분석 forward ─────────────────────────────────────────────────
 
-    async def _wait_then_scan(
-        self, site_id: str, zone_id: str, section_id: str
+    async def execute_analyze_overview(
+        self,
+        image_data: bytes,
+        scan_id: int,
+        section_id: int,
+        frame_id: int,
+        zone_id: str = "",
+        x_mm: Optional[float] = None,
+        y_mm: Optional[float] = None,
+        z_mm: Optional[float] = None,
+        camera_id: Optional[str] = None,
+        calibration_id: Optional[str] = None,
+    ) -> AnalysisResponse:
+        """기업이 보낸 이미지 + 컨텍스트 → SSS analyze_overview → next_action 처리.
+
+        SECTION_FINISH 또는 next_action 없음 → scan_items 집계 후 클라우드 전송.
+        그 외 next_action → SSS 응답 그대로 반환 (기업이 후속 /move 등을 직접 호출).
+        """
+        scan_id_str = str(scan_id)
+        await self.scan_repo.create_scan_session(
+            scan_id_str, str(section_id), "", zone_id
+        )
+
+        response = await self.analysis.analyze_overview(
+            scan_id=scan_id_str,
+            section_id=section_id,
+            frame_id=frame_id,
+            image_data=image_data,
+            x_mm=x_mm,
+            y_mm=y_mm,
+            z_mm=z_mm,
+            camera_id=camera_id,
+            calibration_id=calibration_id,
+        )
+
+        await self._process_overview_items(scan_id_str, section_id, response)
+
+        if response.next_action in ("MOVE_FRONT", "MOVE_BACK"):
+            await self._handle_z_action(
+                response.next_action, response.next_action_mm, z_mm, section_id
+            )
+        elif response.next_action in _FINISH_ACTIONS:
+            await self._handle_section_finish(scan_id_str, section_id, zone_id, response)
+
+        return response
+
+    async def execute_analyze_retry(
+        self,
+        image_data: bytes,
+        scan_id: int,
+        section_id: int,
+        target_item_id: int,
+        retry_count: int,
+        zone_id: str = "",
+        x_mm: Optional[float] = None,
+        y_mm: Optional[float] = None,
+        z_mm: Optional[float] = None,
+        camera_id: Optional[str] = None,
+        calibration_id: Optional[str] = None,
+        overview_x_mm: Optional[float] = None,
+        overview_y_mm: Optional[float] = None,
+        overview_z_mm: Optional[float] = None,
+    ) -> AnalysisResponse:
+        """기업이 보낸 이미지 + 컨텍스트 → SSS analyze_retry → 아이템 저장.
+
+        SECTION_FINISH → scan_items 집계 후 클라우드 전송.
+        """
+        scan_id_str = str(scan_id)
+
+        response = await self.analysis.analyze_retry(
+            scan_id=scan_id_str,
+            section_id=section_id,
+            target_item_id=target_item_id,
+            retry_count=retry_count,
+            image_data=image_data,
+            x_mm=x_mm,
+            y_mm=y_mm,
+            z_mm=z_mm,
+            camera_id=camera_id,
+            calibration_id=calibration_id,
+            overview_x_mm=overview_x_mm,
+            overview_y_mm=overview_y_mm,
+            overview_z_mm=overview_z_mm,
+        )
+
+        if response.item:
+            await self._store_item(scan_id_str, section_id, response.item, retry_count=retry_count)
+
+        if response.next_action in ("MOVE_FRONT", "MOVE_BACK"):
+            await self._handle_z_action(
+                response.next_action, response.next_action_mm, z_mm, section_id
+            )
+        elif response.next_action in _FINISH_ACTIONS:
+            await self._handle_section_finish(scan_id_str, section_id, zone_id, response)
+
+        return response
+
+    # ── Z축 이동 (MOVE_FRONT / MOVE_BACK) ────────────────────────────────
+
+    async def _handle_z_action(
+        self,
+        next_action: str,
+        next_action_mm: float,
+        current_z: Optional[float],
+        section_id: int,
     ) -> None:
-        try:
-            await asyncio.sleep(self.settings.DELAY_SECONDS)
-        except asyncio.CancelledError:
+        """MOVE_FRONT/MOVE_BACK next_action을 Z축 이동으로 실행.
+
+        MOVE_FRONT: Z 감소 (overview → close-up). Z < 0 clamp.
+        MOVE_BACK:  Z 증가 (close-up → overview 복귀).
+        이동 후 asyncio.sleep(2.0) 으로 안정화 대기.
+        """
+        z = current_z
+        if z is None and self._section_service is not None:
+            try:
+                sec = await self._section_service.get_section(section_id)
+                z = sec.z_mm
+            except Exception:
+                log.warning(
+                    "Z 이동 중 section %d z_mm 조회 실패 — 이동 생략", section_id
+                )
+                return
+        if z is None:
+            log.warning(
+                "Z 이동 중 current_z 불명 section_id=%d — 이동 생략", section_id
+            )
             return
 
-        async with self._lock:
-            state = self._state.get(section_id)
-            if not state or state.person_count > 0:
+        if next_action == "MOVE_FRONT":
+            # Z를 줄이는 방향. z=0 미만으로 내려가지 않도록 clamp.
+            dist = min(next_action_mm, z)
+            if dist <= 0:
+                log.info("MOVE_FRONT: 이미 Z=0, 이동 생략 (current_z=%.1f)", z)
                 return
-            state.scan_task = asyncio.create_task(
-                self._run_scan(site_id, zone_id, section_id)
-            )
+            direction = "-z"
+        else:  # MOVE_BACK
+            dist = next_action_mm
+            direction = "+z"
 
-    async def _run_scan(
-        self, site_id: str, zone_id: str, section_id: str
+        log.info(
+            "Z 이동: %s dir=%s dist=%.1fmm current_z=%.1f",
+            next_action, direction, dist, z,
+        )
+        await self.jetson.move_z(direction, dist)
+        await asyncio.sleep(2.0)  # 이동 후 안정화 대기
+
+    # ── 아이템 처리 (유지) ────────────────────────────────────────────────
+
+    async def _process_overview_items(
+        self,
+        scan_id: str,
+        section_id: int,
+        response: AnalysisResponse,
     ) -> None:
-        scan_id = int(datetime.now(timezone.utc).timestamp() * 1000)
-        slot_results: list[dict[str, Any]] = []
-        slot_depth: list[dict[str, Any]] = []
+        is_v2 = bool(
+            response.confirmed_items
+            or response.pending_items
+            or response.retry_items
+            or response.skipped_items
+        )
+        if is_v2:
+            for item in response.confirmed_items:
+                await self._store_item(scan_id, section_id, item, retry_count=0)
+            for item in response.skipped_items:
+                log.debug("[section=%d] SKIPPED item_id=%d", section_id, item.item_id)
+        else:
+            for item in response.items:
+                await self._store_item(scan_id, section_id, item, retry_count=0)
 
-        try:
-            await self.jetson.set_position(section_id)
-            next_action: str | None = "_start"  # 초기 진입용 sentinel
-            while next_action is not None:
-                if next_action != "_start":
-                    next_action_mm = getattr(self, "_pending_mm", 0) or 0
-                    await self.jetson.move(next_action, int(next_action_mm))
+    async def _store_item(
+        self,
+        scan_id: str,
+        section_id: int,
+        item: AnalysisItem,
+        retry_count: int,
+    ) -> None:
+        mapped_sku_id: str | None = None
+        if item.read_success and item.barcode:
+            mapped_sku_id = await self.site_config.lookup_sku_by_barcode("", item.barcode)
 
-                jpeg = await self.jetson.shot_image()
-                result = await self.analysis.analyze(jpeg, section_id)
-                slot_results.extend(result.get("slot_results", []))
-                slot_depth.extend(result.get("slot_depth", []))
-                next_action = result.get("next_action")
-                self._pending_mm = result.get("next_action_mm")
+        await self.scan_repo.upsert_item(scan_id, item.item_id, {
+            "scan_id": scan_id,
+            "section_id": section_id,
+            "sku_id": mapped_sku_id,
+            "barcode": item.barcode,
+            "expiry_date": item.expiry_date,
+            "read_success": item.read_success,
+            "sku_identified": mapped_sku_id is not None,
+            "read_method": item.read_method,
+            "reason": item.reason,
+            "quantity": item.quantity,
+            "retry_count": retry_count,
+            "save_status": item.save_status or "CONFIRMED",
+            "save_reason": item.save_reason,
+            "column_status": item.column_status,
+        })
 
-            await self._send_scan_result({
-                "scan_id": scan_id,
-                "site_id": site_id,
-                "zone_id": zone_id,
-                "section_id": section_id,
-                "slot_results": slot_results,
-                "slot_depth": slot_depth,
-                "read_success_count": sum(
-                    1 for s in slot_results if s.get("read_success")
-                ),
-                "read_fail_count": sum(
-                    1 for s in slot_results if not s.get("read_success")
-                ),
+    # ── SECTION_FINISH 처리 (유지) ────────────────────────────────────────
+
+    async def _handle_section_finish(
+        self,
+        scan_id: str,
+        section_id: int,
+        zone_id: str,
+        last_response: AnalysisResponse | None,
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        items = await self.scan_repo.get_items(scan_id)
+
+        identified = [i for i in items if i.get("sku_identified")]
+        unknown_items = [i for i in items if not i.get("sku_identified")]
+
+        sku_quantities: dict[str, int] = {}
+        for item in items:
+            key = item.get("sku_id") or "UNKNOWN"
+            sku_quantities[key] = sku_quantities.get(key, 0) + item.get("quantity", 1)
+
+        summary: dict[str, Any] = {
+            "status": "FINISHED",
+            "finished_at": now.isoformat(),
+            "section_total_quantity": len(items),
+            "identified_quantity": len(identified),
+            "unknown_quantity": len(unknown_items),
+        }
+        if last_response:
+            summary.update({
+                "detected_item_count": last_response.detected_item_count,
+                "read_success_count": last_response.read_success_count,
+                "read_fail_count": last_response.read_fail_count,
             })
-        except asyncio.CancelledError:
-            log.info("[%s] scan interrupted, returning HOME", section_id)
-            try:
-                await self.jetson.home()
-            except Exception as e:  # HOME 실패는 로그만
-                log.warning("[%s] HOME after cancel failed: %s", section_id, e)
-            raise
-        except Exception:
-            log.exception("[%s] scan failed", section_id)
-            try:
-                await self.jetson.home()
-            except Exception:
-                pass
+
+        await self.scan_repo.finish_scan_session(scan_id, summary)
+
+        snapshots = [
+            {
+                "scan_id": scan_id,
+                "section_id": section_id,
+                "sku_id": sku_id,
+                "quantity": qty,
+                "captured_at": now.isoformat(),
+            }
+            for sku_id, qty in sku_quantities.items()
+        ]
+        await self.scan_repo.save_inventory_snapshots(snapshots)
+
+        log.info(
+            "[section=%d] SECTION_FINISH scan_id=%s items=%d identified=%d unknown=%d",
+            section_id, scan_id, len(items), len(identified), len(unknown_items),
+        )
+
+        await self._send_scan_result({
+            "scan_id": int(scan_id),
+            "zone_id": zone_id,
+            "section_id": section_id,
+            "items": items,
+            "snapshots": snapshots,
+            **summary,
+        })
 
     async def _send_scan_result(self, payload: dict[str, Any]) -> None:
         url = f"{self.settings.BACKEND_URL}/api/v1/internal/scan/result"
@@ -164,17 +359,3 @@ class MotionService:
                 )
             except Exception:
                 log.exception("failed to send scan result to %s", url)
-
-    async def shutdown(self) -> None:
-        async with self._lock:
-            tasks: list[asyncio.Task] = []
-            for state in self._state.values():
-                for t in (state.delay_task, state.scan_task):
-                    if t and not t.done():
-                        t.cancel()
-                        tasks.append(t)
-        for t in tasks:
-            try:
-                await t
-            except (asyncio.CancelledError, Exception):
-                pass

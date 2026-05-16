@@ -35,10 +35,17 @@ class AdminRepository(AdminRepositoryInterface):
     async def get_user_by_id(self, user_id: str) -> dict[str, Any] | None:
         result = await self.session.execute(
             text("""
-                SELECT user_id, site_id, username, display_name, email,
-                       password_hash, role, is_active, is_first_login,
-                       last_login_at, created_at
-                FROM users WHERE user_id = :user_id
+                SELECT u.user_id, u.site_id, s.site_name,
+                       s.region_id, r.region_name,
+                       r.customer_id, c.customer_name,
+                       u.username, u.display_name, u.email,
+                       u.password_hash, u.role, u.is_active, u.is_first_login,
+                       u.last_login_at, u.created_at
+                FROM users u
+                LEFT JOIN sites s ON s.site_id = u.site_id
+                LEFT JOIN regions r ON r.region_id = s.region_id
+                LEFT JOIN customers c ON c.customer_id = r.customer_id
+                WHERE u.user_id = :user_id
             """),
             {"user_id": user_id},
         )
@@ -103,6 +110,15 @@ class AdminRepository(AdminRepositoryInterface):
             text("UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE user_id = :user_id"),
             {"user_id": user_id},
         )
+
+    # ===== zones =====
+
+    async def find_zones_by_site(self, site_id: str) -> list[dict[str, Any]]:
+        result = await self.session.execute(
+            text("SELECT zone_id FROM zones WHERE site_id = :site_id AND is_active = TRUE"),
+            {"site_id": site_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
 
     # ===== zone_permissions =====
 
@@ -229,7 +245,7 @@ class AdminRepository(AdminRepositoryInterface):
         self,
         site_id: str,
         sku_id: str,
-        section_id: str | None,
+        section_id: int | None,
         standard_qty: int,
         updated_by: str,
     ) -> None:
@@ -287,5 +303,109 @@ class AdminRepository(AdminRepositoryInterface):
                 "is_active": is_active,
                 "updated_by": updated_by,
             },
+        )
+        return result.rowcount
+
+    # ===== password_reset_requests =====
+
+    async def get_user_by_username_or_email(self, identifier: str) -> dict[str, Any] | None:
+        result = await self.session.execute(
+            text("""
+                SELECT user_id, username, display_name, email
+                FROM users
+                WHERE username = :identifier OR email = :identifier
+                LIMIT 1
+            """),
+            {"identifier": identifier},
+        )
+        row = result.mappings().first()
+        return dict(row) if row else None
+
+    async def find_pending_reset_request_by_user_id(self, user_id: str) -> dict[str, Any] | None:
+        result = await self.session.execute(
+            text("""
+                SELECT request_id, requested_at
+                FROM password_reset_requests
+                WHERE user_id = :user_id AND status = 'pending'
+                ORDER BY requested_at DESC
+                LIMIT 1
+            """),
+            {"user_id": user_id},
+        )
+        row = result.mappings().first()
+        return dict(row) if row else None
+
+    async def insert_password_reset_request(self, data: dict[str, Any]) -> None:
+        await self.session.execute(
+            text("""
+                INSERT INTO password_reset_requests
+                  (request_id, user_id, username_or_email)
+                VALUES
+                  (:request_id, :user_id, :username_or_email)
+            """),
+            data,
+        )
+
+    async def find_password_reset_requests(
+        self, status: str, skip: int, limit: int
+    ) -> list[dict[str, Any]]:
+        result = await self.session.execute(
+            text("""
+                SELECT
+                    prr.request_id,
+                    prr.user_id,
+                    prr.username_or_email,
+                    u.display_name,
+                    prr.status,
+                    prr.requested_at,
+                    prr.completed_at,
+                    prr.completed_by
+                FROM password_reset_requests prr
+                LEFT JOIN users u ON u.user_id = prr.user_id
+                WHERE prr.status = :status
+                ORDER BY prr.requested_at DESC
+                LIMIT :limit OFFSET :skip
+            """),
+            {"status": status, "limit": limit, "skip": skip},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
+    async def count_password_reset_requests(self, status: str) -> int:
+        result = await self.session.execute(
+            text("""
+                SELECT COUNT(*) AS n
+                FROM password_reset_requests
+                WHERE status = :status
+            """),
+            {"status": status},
+        )
+        row = result.mappings().first()
+        return int(row["n"]) if row else 0
+
+    async def get_password_reset_request_by_id(self, request_id: str) -> dict[str, Any] | None:
+        result = await self.session.execute(
+            text("""
+                SELECT request_id, user_id, username_or_email,
+                       status, requested_at, completed_at, completed_by
+                FROM password_reset_requests
+                WHERE request_id = :request_id
+            """),
+            {"request_id": request_id},
+        )
+        row = result.mappings().first()
+        return dict(row) if row else None
+
+    async def complete_password_reset_request(
+        self, request_id: str, completed_by: str
+    ) -> int:
+        result = await self.session.execute(
+            text("""
+                UPDATE password_reset_requests
+                SET status = 'completed',
+                    completed_at = CURRENT_TIMESTAMP,
+                    completed_by = :completed_by
+                WHERE request_id = :request_id
+            """),
+            {"request_id": request_id, "completed_by": completed_by},
         )
         return result.rowcount

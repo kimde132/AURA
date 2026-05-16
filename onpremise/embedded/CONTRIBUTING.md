@@ -102,15 +102,15 @@ pyvenv.cfg
 
 상태에 따라 트래킹 여부가 달라지는 파일들. 본 문서에서 한 번 결정해두고 일관되게 처리한다.
 
-### `onpremise/embedded/plotter_ws/src/plotter_ai_depth/snapshot/`
-**현재 상태**: 27개 파일 트래킹 중 (jpeg/depth.png/depth_vis.png)
-**성격**: `/plotter/snap` 호출 시마다 동적 생성되는 산출물
+### `onpremise/embedded/plotter_ws/src/plotter_camera/snapshot/`
+**현재 상태**: 트래킹 중 (jpeg만, 2026-05-14부터 depth 미생성)
+**성격**: `/plotter/snap` 호출 시마다 동적 생성되는 산출물 (캡처 직후 Device Control API로 업로드되므로 ROS 측 사본은 디버그용)
 **README 명시**: "자동 정리 정책 ❌ (현재 무한정 누적)"
 
 **권장**: `.gitignore` 에 `snapshot/` 추가 + 기존 트래킹 파일은 `git rm --cached -r` 로 정리.
 운영 중 무한정 늘어나는 디렉토리는 트래킹 대상이 아님. 샘플 이미지가 필요하다면 `sample/` 같은 별도 폴더에 소수만 보관.
 
-**조치 시점**: AI 팀과 협의 후 별도 commit으로 정리 (본 문서로는 권장만).
+**조치 시점**: 별도 commit으로 정리 (본 문서로는 권장만).
 
 ### `onpremise/embedded/plotter_ws/src/plotter_section/config/sections.yaml`
 **현재 상태**: 1개 트래킹 중

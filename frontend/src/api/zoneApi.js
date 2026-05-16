@@ -1,0 +1,96 @@
+/**
+ * zoneApi — Zone 도메인 API 어댑터 (03-1 / 03-2 / 03-3)
+ * ─────────────────────────────────────────────────────────────
+ * Backend endpoint 3건 + 옵션 A 우회 (Section detail 4필드 합성):
+ *  - GET /scope/zones                                            → 03-1 Zone Overview
+ *  - GET /inventory/zones/{zone_id}/sections                     → 03-2 Section grid
+ *  - GET /inventory/zones/{zone_id}/sections/{section_id}        → 03-2 panel / 03-3 detail
+ *
+ * 자세한 정합:
+ *  - docs/architecture/api_feedback/requests/backend_zone_request.md §1 진척 표 + §5.5 옵션 A/B
+ *
+ * §3.3 4필드(`total_qty / standard_qty / capacity_rate / stock_status`) 처리:
+ *  - mock 모드: mockZoneSectionDetail이 이미 4필드 포함 — 무관
+ *  - 실 API 모드: backend §3.3 옵션 A/B 결정 대기.
+ *    옵션 A 우회 — fetchZoneSectionDetail이 Promise.all로 /sections + /section/{id} 동시 호출 후
+ *    section_id로 4필드 추출해서 detail에 합성. backend §3.3 옵션 B 채택 시 합성 코드 제거 가능.
+ *
+ * 모드 분기:
+ *  - VITE_USE_MOCK !== 'false' → mock (dev 기본값)
+ *  - VITE_USE_MOCK === 'false' → 실 API
+ */
+
+import { http } from '../core/http.js';
+import { toCamel } from '../core/normalize.js';
+import {
+  mockScopeZones,
+  mockZoneSections,
+  mockZoneSectionDetail,
+} from '../mocks/zoneMock.js';
+
+const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
+
+function fromMock(envelope) {
+  if (!envelope?.success) {
+    const err = new Error(envelope?.message || 'Mock error');
+    err.status = 404;
+    err.body = envelope;
+    return Promise.reject(err);
+  }
+  return Promise.resolve({
+    data:       toCamel(envelope.data),
+    message:    envelope.message,
+    receivedAt: Date.now(),
+  });
+}
+
+// section_id 정합 helper (pending §2.48):
+//   backend section_id는 ADR-028로 INT 통일. mock 'sec-A1' 같은 string은 NaN → raw fallback.
+//   실 API 모드에서 mock 데이터가 INT로 일괄 변환되면(B 옵션) 이 헬퍼는 자연스럽게 INT만 전달.
+function toIntOrRaw(v) {
+  if (v == null || v === '') return v;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : v;
+}
+
+// ─── /scope/zones ────────────────────────────────────────
+export function fetchZoneOverview() {
+  if (USE_MOCK) return fromMock(mockScopeZones());
+  return http.get('/scope/zones');
+}
+
+// ─── /inventory/zones/{zone_id}/sections ────────────────
+export function fetchZoneSections(zoneId) {
+  if (USE_MOCK) return fromMock(mockZoneSections(zoneId));
+  return http.get(`/inventory/zones/${encodeURIComponent(zoneId)}/sections`);
+}
+
+// ─── /inventory/zones/{zone_id}/sections/{section_id} ──
+// 옵션 A 우회 적용: backend 실 응답에 Section-level 4필드가 없으면 /sections list에서 합성.
+// backend §3.3 옵션 B 채택 시: detail 응답이 4필드를 이미 포함 → 합성 noop.
+export async function fetchZoneSectionDetail(zoneId, sectionId) {
+  if (USE_MOCK) return fromMock(mockZoneSectionDetail(zoneId, sectionId));
+
+  const [sectionsRes, detailRes, eventsRes] = await Promise.all([
+    http.get(`/inventory/zones/${encodeURIComponent(zoneId)}/sections`),
+    http.get(`/inventory/zones/${encodeURIComponent(zoneId)}/sections/${encodeURIComponent(sectionId)}`),
+    // section_id는 backend ADR-028로 INT 통일. mock 'sec-A1' string은 NaN → raw fallback (pending §2.48)
+    http.get('/inventory/events', { section_id: toIntOrRaw(sectionId), limit: 5 }).catch(() => ({ data: { items: [] } })),
+  ]);
+  const aggregate = (sectionsRes?.data?.items ?? []).find((s) => s.sectionId === sectionId);
+  const detail = detailRes?.data ?? {};
+
+  // detail에 4필드가 이미 있으면 그대로, 없으면 aggregate에서 보강 (옵션 A 합성)
+  return {
+    ...detailRes,
+    data: {
+      ...detail,
+      totalQty:     detail.totalQty     ?? aggregate?.totalQty,
+      standardQty:  detail.standardQty  ?? aggregate?.standardQty,
+      capacityRate: detail.capacityRate ?? aggregate?.capacityRate,
+      stockStatus:  detail.stockStatus  ?? aggregate?.stockStatus,
+      recentEvents: detail.recentEvents ?? eventsRes?.data?.items ?? [],
+      relatedAlerts: detail.relatedAlerts ?? [],
+    },
+  };
+}

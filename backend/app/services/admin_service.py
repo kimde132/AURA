@@ -144,9 +144,56 @@ class AdminService(AdminServiceInterface):
         self,
         site_id: str,
         sku_id: str,
-        section_id: str | None,
+        section_id: int | None,
         standard_qty: int,
         updated_by: str,
     ) -> None:
         await self.repo.upsert_capacity(site_id, sku_id, section_id, standard_qty, updated_by)
         await self.repo.session.commit()
+
+    # ===== password_reset_requests =====
+
+    async def list_password_reset_requests(
+        self, status: str, page: int, limit: int
+    ) -> dict[str, Any]:
+        skip = max(page - 1, 0) * limit
+        items = await self.repo.find_password_reset_requests(status, skip, limit)
+        total = await self.repo.count_password_reset_requests(status)
+
+        def _fmt(dt: Any) -> str | None:
+            if dt is None:
+                return None
+            if hasattr(dt, "strftime"):
+                return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+            return str(dt)
+
+        for item in items:
+            item["requested_at"] = _fmt(item.get("requested_at"))
+            item["completed_at"] = _fmt(item.get("completed_at"))
+
+        return {"items": items, "total_count": total}
+
+    async def complete_password_reset_request(
+        self, request_id: str, completed_by: str
+    ) -> dict[str, Any]:
+        req = await self.repo.get_password_reset_request_by_id(request_id)
+        if req is None:
+            raise ValueError("not_found")
+        if req["status"] == "completed":
+            raise ValueError("already_completed")
+
+        await self.repo.complete_password_reset_request(request_id, completed_by)
+        await self.repo.session.commit()
+
+        updated = await self.repo.get_password_reset_request_by_id(request_id)
+        completed_at = updated["completed_at"]
+        if hasattr(completed_at, "strftime"):
+            completed_at = completed_at.strftime("%Y-%m-%dT%H:%M:%SZ")
+        else:
+            completed_at = str(completed_at)
+
+        return {
+            "request_id": request_id,
+            "status": "completed",
+            "completed_at": completed_at,
+        }

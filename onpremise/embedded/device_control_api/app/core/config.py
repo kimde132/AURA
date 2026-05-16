@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     MQTT_BROKER_PORT: int = 1883
     MQTT_PLOTTER_ID: str = "plotter-1"
     MQTT_RESPONSE_TIMEOUT: float = 10.0
+    MQTT_USERNAME: str = "s302"
+    MQTT_PASSWORD: str = "1"
 
     # Mock 토글: true 면 MQTT/Jetson/분석서버 Mock 구현체 주입
     DEVICE_MOCK_MODE: bool = True
@@ -28,12 +30,32 @@ class Settings(BaseSettings):
     # 클라우드 백엔드 — 스캔 결과 POST 대상
     BACKEND_URL: str = "http://backend:8000"
 
-    # 기업 분석 서버 — 이미지 분석 호출 대상
-    ANALYSIS_SERVER_URL: str = "http://analysis-server:8002"
+    # 고정 카메라 장치 식별자 — /events/access relay 시 camera_id 필드에 사용
+    CAMERA_ID: str = "fixed-camera-01"
+
+    # 기업 분석 서버 (SSS) — Mock/Real 토글 및 Base URL
+    ANALYSIS_MOCK_MODE: bool = True
+    SSS_BASE_URL: str = "http://paymentinapp.iptime.org:9000"
 
     # ADR-014 딜레이 정책
     DELAY_SECONDS: float = 5.0
     NOISE_DELTA_THRESHOLD: int = 1
+
+    # Redis — person_count 캐시 (ADR-029)
+    REDIS_HOST: str = "redis"
+    REDIS_PORT: int = 6379
+
+    # MySQL — sections 마스터 데이터 (Section CRUD API)
+    MYSQL_HOST: str = "mysql"
+    MYSQL_PORT: int = 3306
+    MYSQL_USER: str = "aura"
+    MYSQL_PASSWORD: str = "aura_pass"
+    MYSQL_DB: str = "aura"
+
+    # JWT — Section CRUD 엔드포인트 인증
+    # 빈 문자열이면 인증 스킵 (개발/Mock 환경). 운영 시 클라우드 백엔드 SECRET_KEY와 일치 필요.
+    JWT_SECRET: str = ""
+    JWT_ALGORITHM: str = "HS256"
 
     model_config = SettingsConfigDict(
         env_file=".env",

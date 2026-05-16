@@ -8,16 +8,42 @@ CREATE DATABASE IF NOT EXISTS aura CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode
 USE aura;
 
 -- ============================================================
--- 1. sites — 현장(창고) 정보
+-- 0. customers — 고객사(최상위 계층)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS customers (
+  customer_id   VARCHAR(36)  PRIMARY KEY,
+  customer_name VARCHAR(100) NOT NULL,
+  is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
+  created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- ============================================================
+-- 0.5. regions — 지역 (customer 하위)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS regions (
+  region_id     VARCHAR(36)  PRIMARY KEY,
+  customer_id   VARCHAR(36)  NOT NULL,
+  region_name   VARCHAR(100) NOT NULL,
+  is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
+  created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (customer_id) REFERENCES customers(customer_id)
+);
+
+-- ============================================================
+-- 1. sites — 현장(창고/warehouse) 정보
 -- ============================================================
 CREATE TABLE IF NOT EXISTS sites (
   site_id     VARCHAR(36)  PRIMARY KEY,
+  region_id   VARCHAR(36)  NULL COMMENT '소속 지역 (customers→regions→sites 계층)',
   site_name   VARCHAR(100) NOT NULL,
   address     VARCHAR(255),
   timezone    VARCHAR(50)  NOT NULL DEFAULT 'Asia/Seoul',
   is_active   BOOLEAN      NOT NULL DEFAULT TRUE,
   created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (region_id) REFERENCES regions(region_id)
 );
 
 -- ============================================================
@@ -43,20 +69,33 @@ CREATE TABLE IF NOT EXISTS zones (
 );
 
 -- ============================================================
--- 3. sections — Section 정보
+-- 3. sections — Section 정보 (S14P31S302-558)
+-- section_id: INT AUTO_INCREMENT (표시용 section_name, 임베디드용 section_no 분리)
+-- 의존 테이블을 먼저 DROP 해야 sections 재정의 가능
 -- ============================================================
-CREATE TABLE IF NOT EXISTS sections (
-  section_id   VARCHAR(36)  PRIMARY KEY,
+DROP TABLE IF EXISTS camera_roi_mappings;
+DROP TABLE IF EXISTS capacity_settings;
+DROP TABLE IF EXISTS plotter_sections;
+DROP TABLE IF EXISTS sections;
+
+CREATE TABLE sections (
+  section_id   INT          NOT NULL AUTO_INCREMENT,
+  section_name VARCHAR(100) NOT NULL COMMENT '표시용 이름 (자유롭게 설정)',
+  section_code VARCHAR(20)  NOT NULL COMMENT 'AI 서버 영상 임베딩용 짧은 코드 (ADR-030)',
+  section_no   INT          NOT NULL COMMENT '임베디드 goto_sec.num 매핑용',
   zone_id      VARCHAR(36)  NOT NULL,
-  site_id      VARCHAR(36)  NOT NULL,
-  section_name VARCHAR(100) NOT NULL,
-  description  VARCHAR(255),
+  plotter_id   VARCHAR(50)  NULL,
+  x_mm         DECIMAL(7,1) NULL COMMENT '장비 X 좌표(mm, 소수점 1자리)',
+  y_mm         DECIMAL(7,1) NULL COMMENT '장비 Y 좌표(mm, 소수점 1자리)',
+  z_mm         DECIMAL(7,1) NULL COMMENT '장비 Z 좌표(mm, 소수점 1자리)',
+  camera_id    VARCHAR(50)  NULL,
   is_active    BOOLEAN      NOT NULL DEFAULT TRUE,
   created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-
-  FOREIGN KEY (zone_id) REFERENCES zones(zone_id),
-  FOREIGN KEY (site_id) REFERENCES sites(site_id)
+  updated_at   DATETIME     NULL ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (section_id),
+  UNIQUE KEY uq_section_code (section_code),
+  UNIQUE KEY uq_section_no_plotter (section_no, plotter_id),
+  FOREIGN KEY (zone_id) REFERENCES zones(zone_id)
 );
 
 -- ============================================================
@@ -80,7 +119,7 @@ CREATE TABLE IF NOT EXISTS plotters (
 -- ============================================================
 CREATE TABLE IF NOT EXISTS plotter_sections (
   plotter_id VARCHAR(36) NOT NULL,
-  section_id VARCHAR(36) NOT NULL,
+  section_id INT         NOT NULL,
   priority   INT         NOT NULL DEFAULT 1,
   created_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -103,9 +142,10 @@ CREATE TABLE IF NOT EXISTS skus (
   unit         VARCHAR(50),
 
   width_mm     DECIMAL(8,2),
-  depth_mm     DECIMAL(8,2),
+  depth_mm     FLOAT        NULL COMMENT 'SKU 깊이(mm), Post-MVP depth 수량 계산용',
   height_mm    DECIMAL(8,2),
 
+  barcode       VARCHAR(100)  NULL,                 -- 바코드 (분석 서버 → SKU 매핑용)
   safety_stock  INT           NOT NULL DEFAULT 0,
   warning_days  INT           NULL DEFAULT NULL,    -- NULL이면 alert_settings 기본값 사용
   critical_days INT           NULL DEFAULT NULL,    -- NULL이면 alert_settings 기본값 사용
@@ -161,7 +201,7 @@ CREATE TABLE IF NOT EXISTS capacity_settings (
   id           BIGINT      AUTO_INCREMENT PRIMARY KEY,
   site_id      VARCHAR(36) NOT NULL,
   sku_id       VARCHAR(36) NOT NULL,
-  section_id   VARCHAR(36),                     -- NULL 이면 SKU 전체 기준
+  section_id   INT,                              -- NULL 이면 SKU 전체 기준
   standard_qty INT         NOT NULL,
   updated_by   VARCHAR(36) NOT NULL,
   updated_at   DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -301,4 +341,44 @@ CREATE TABLE IF NOT EXISTS refill_requests (
   FOREIGN KEY (sku_id)       REFERENCES skus(sku_id),
   FOREIGN KEY (requested_by) REFERENCES users(user_id),
   FOREIGN KEY (handled_by)   REFERENCES users(user_id)
+);
+
+-- ============================================================
+-- 17. camera_roi_mappings — 고정 카메라-플로터 정형 매핑 (ADR-027/034)
+-- pixel 좌표는 MongoDB calibrations 컬렉션에서 관리 (ADR-034 B안)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS camera_roi_mappings (
+  id          BIGINT       NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  site_id     VARCHAR(36)  NOT NULL,
+  camera_id   VARCHAR(50)  NOT NULL COMMENT '고정 카메라 식별자',
+  plotter_id  VARCHAR(36)  NOT NULL COMMENT '해당 카메라가 감시하는 플로터',
+  zone_id     VARCHAR(36)  NULL,
+  section_id  INT          NULL COMMENT '매핑된 Section (선택)',
+  description VARCHAR(200) NULL,
+  created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+                           ON UPDATE CURRENT_TIMESTAMP,
+
+  UNIQUE KEY uq_camera_plotter (camera_id, plotter_id),
+  FOREIGN KEY (site_id)    REFERENCES sites(site_id),
+  FOREIGN KEY (plotter_id) REFERENCES plotters(plotter_id),
+  FOREIGN KEY (zone_id)    REFERENCES zones(zone_id),
+  FOREIGN KEY (section_id) REFERENCES sections(section_id)
+);
+
+-- ============================================================
+-- 18. password_reset_requests — 비밀번호 리셋 요청
+-- status: pending | completed
+-- ============================================================
+CREATE TABLE IF NOT EXISTS password_reset_requests (
+  request_id        VARCHAR(36)  NOT NULL PRIMARY KEY,
+  user_id           VARCHAR(36)  NULL,
+  username_or_email VARCHAR(255) NOT NULL,
+  status            VARCHAR(20)  NOT NULL DEFAULT 'pending',
+  requested_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  completed_at      DATETIME     NULL,
+  completed_by      VARCHAR(36)  NULL,
+
+  FOREIGN KEY (user_id)      REFERENCES users(user_id),
+  FOREIGN KEY (completed_by) REFERENCES users(user_id)
 );

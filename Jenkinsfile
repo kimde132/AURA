@@ -9,6 +9,17 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
+                script {
+                    env.GIT_COMMIT_MSG = sh(
+                        script: 'git log -1 --pretty=%s',
+                        returnStdout: true
+                    ).trim().take(50)
+                }
+            }
+            post {
+                failure {
+                    script { env.FAILED_STAGE = 'Checkout' }
+                }
             }
         }
 
@@ -18,6 +29,27 @@ pipeline {
             }
             steps {
                 sh 'docker compose -f ${WORKSPACE}/docker-compose.yml up -d --build backend'
+                script { env.DEPLOYED_BACKEND = 'Backend ✅' }
+            }
+            post {
+                failure {
+                    script { env.FAILED_STAGE = 'Deploy Backend' }
+                }
+            }
+        }
+
+        stage('Deploy Device Control') {
+            when {
+                changeset "onpremise/embedded/device_control_api/**"
+            }
+            steps {
+                sh 'docker compose -f ${WORKSPACE}/docker-compose.yml up -d --build device_control'
+                script { env.DEPLOYED_DEVICE_CONTROL = 'Device Control ✅' }
+            }
+            post {
+                failure {
+                    script { env.FAILED_STAGE = 'Deploy Device Control' }
+                }
             }
         }
 
@@ -36,6 +68,12 @@ pipeline {
 
                     docker compose -f ${WORKSPACE}/docker-compose.yml up -d --build nginx
                 '''
+                script { env.DEPLOYED_FRONTEND = 'Frontend ✅' }
+            }
+            post {
+                failure {
+                    script { env.FAILED_STAGE = 'Deploy Frontend' }
+                }
             }
         }
 
@@ -59,29 +97,41 @@ pipeline {
                     cp -r ${WORKSPACE}/infra/grafana/provisioning/. /home/ubuntu/app/grafana/provisioning/
                     docker compose -f ${WORKSPACE}/docker-compose.yml up -d --no-recreate
                 '''
+                script { env.DEPLOYED_INFRA = 'Infra ✅' }
+            }
+            post {
+                failure {
+                    script { env.FAILED_STAGE = 'Reload Infra' }
+                }
             }
         }
     }
 
     post {
         success {
-            mattermostSend(
-                color: 'good',
-                message: """✅ 배포 성공
-- 브랜치: ${env.GIT_BRANCH}
-- 커밋: ${env.GIT_COMMIT?.take(7)}
-- 빌드: [#${env.BUILD_NUMBER}](${env.BUILD_URL})"""
-            )
+            script {
+                def deployed = [env.DEPLOYED_BACKEND, env.DEPLOYED_DEVICE_CONTROL, env.DEPLOYED_FRONTEND, env.DEPLOYED_INFRA]
+                    .findAll { it }
+                    .join(' | ')
+                if (!deployed) deployed = '없음 (수동 트리거)'
+                def commitShort = env.GIT_COMMIT?.take(7) ?: 'unknown'
+                def commitMsg   = env.GIT_COMMIT_MSG ?: ''
+                mattermostSend(
+                    color: 'good',
+                    message: "✅ 배포 성공\n브랜치: ${env.GIT_BRANCH}\n커밋: ${commitShort} — ${commitMsg}\n빌드: #${env.BUILD_NUMBER}\n배포: ${deployed}"
+                )
+            }
         }
         failure {
-            mattermostSend(
-                color: 'danger',
-                message: """❌ 배포 실패
-- 브랜치: ${env.GIT_BRANCH}
-- 커밋: ${env.GIT_COMMIT?.take(7)}
-- 빌드: [#${env.BUILD_NUMBER}](${env.BUILD_URL})
-- 로그 확인 필요"""
-            )
+            script {
+                def commitShort  = env.GIT_COMMIT?.take(7) ?: 'unknown'
+                def commitMsg    = env.GIT_COMMIT_MSG ?: ''
+                def failedStage  = env.FAILED_STAGE ?: '알 수 없음'
+                mattermostSend(
+                    color: 'danger',
+                    message: "❌ 배포 실패\n브랜치: ${env.GIT_BRANCH}\n커밋: ${commitShort} — ${commitMsg}\n빌드: #${env.BUILD_NUMBER}\n실패: ${failedStage} ❌"
+                )
+            }
         }
     }
 }

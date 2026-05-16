@@ -4,11 +4,23 @@ MongoDB scan_sessions / scan_items / scan_logs 컬렉션 직접 접근.
 """
 from __future__ import annotations
 
+import datetime
 from typing import Any
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.repositories.interfaces.scan_repo_interface import ScanRepositoryInterface
+
+
+def _coerce_dates(fields: dict[str, Any]) -> dict[str, Any]:
+    """datetime.date → datetime.datetime 변환 (BSON은 date 타입 미지원)."""
+    result = {}
+    for k, v in fields.items():
+        if type(v) is datetime.date:
+            result[k] = datetime.datetime(v.year, v.month, v.day, tzinfo=datetime.timezone.utc)
+        else:
+            result[k] = v
+    return result
 
 
 class ScanRepository(ScanRepositoryInterface):
@@ -48,7 +60,7 @@ class ScanRepository(ScanRepositoryInterface):
     ) -> None:
         await self.db.scan_items.update_one(
             {"scan_id": scan_id, "item_id": item_id},
-            {"$set": fields},
+            {"$set": _coerce_dates(fields)},
             upsert=True,
         )
 

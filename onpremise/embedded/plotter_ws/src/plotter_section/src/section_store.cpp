@@ -29,8 +29,7 @@ bool SectionStore::load(const std::string & path)
       s.name = node["name"].as<std::string>();
       s.x = node["x"].as<double>();
       s.y = node["y"].as<double>();
-      s.width = node["width"].as<double>();
-      s.height = node["height"].as<double>();
+      s.z = node["z"] ? node["z"].as<double>(0.0) : 0.0;
       sections_.push_back(s);
     }
   }
@@ -52,11 +51,10 @@ bool SectionStore::save(const std::string & path) const
   out << YAML::Value << YAML::BeginSeq;
   for (const auto & s : sections_) {
     out << YAML::BeginMap
-        << YAML::Key << "name"   << YAML::Value << s.name
-        << YAML::Key << "x"      << YAML::Value << s.x
-        << YAML::Key << "y"      << YAML::Value << s.y
-        << YAML::Key << "width"  << YAML::Value << s.width
-        << YAML::Key << "height" << YAML::Value << s.height
+        << YAML::Key << "name" << YAML::Value << s.name
+        << YAML::Key << "x"    << YAML::Value << s.x
+        << YAML::Key << "y"    << YAML::Value << s.y
+        << YAML::Key << "z"    << YAML::Value << s.z
         << YAML::EndMap;
   }
   out << YAML::EndSeq;
@@ -81,14 +79,8 @@ std::optional<std::string> SectionStore::add(const Section & s)
   if (s.name.empty()) {
     return "name must not be empty";
   }
-  if (s.width <= 0 || s.height <= 0) {
-    return "width/height must be positive";
-  }
-  if (s.x < 0 || s.y < 0
-    || s.x + s.width > shelf_.width
-    || s.y + s.height > shelf_.height)
-  {
-    return "section out of shelf bounds";
+  if (s.x < 0 || s.y < 0 || s.x > shelf_.width || s.y > shelf_.height) {
+    return "section (x, y) out of shelf bounds";
   }
   for (auto & existing : sections_) {
     if (existing.name == s.name) {

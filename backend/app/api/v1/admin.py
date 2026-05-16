@@ -148,6 +148,39 @@ async def create_sku(
     return SuccessResponse(data=data)
 
 
+# ===== password_reset_requests =====
+
+@router.get("/users/password-reset-requests", response_model=SuccessResponse)
+async def list_password_reset_requests(
+    status: str = "pending",
+    page: int = 1,
+    limit: int = 20,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(session).list_password_reset_requests(status, page, limit)
+    return SuccessResponse(data=data)
+
+
+@router.patch("/users/password-reset-requests/{request_id}", response_model=SuccessResponse)
+async def complete_password_reset_request(
+    request_id: str,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(session).complete_password_reset_request(
+            request_id, completed_by=user["sub"]
+        )
+    except ValueError as exc:
+        if str(exc) == "not_found":
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="요청을 찾을 수 없습니다.")
+        if str(exc) == "already_completed":
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="이미 처리된 요청입니다.")
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
 # ===== capacity_settings =====
 
 @router.get("/capacity-settings", response_model=SuccessResponse)

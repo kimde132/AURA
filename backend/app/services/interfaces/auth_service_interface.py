@@ -25,3 +25,6 @@ class AuthServiceInterface(ABC):
 
     @abstractmethod
     async def get_me(self, user_id: str) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def create_password_reset_request(self, username_or_email: str) -> dict[str, Any]: ...

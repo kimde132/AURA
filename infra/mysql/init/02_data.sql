@@ -6,11 +6,21 @@
 USE aura;
 
 -- ============================================================
+-- 0. customers / regions — 계층 최상위
+-- ============================================================
+INSERT INTO customers (customer_id, customer_name, is_active)
+VALUES ('C-1', 'AURA Hospital Group', TRUE);
+
+INSERT INTO regions (region_id, customer_id, region_name, is_active)
+VALUES ('R-1', 'C-1', 'Korea', TRUE);
+
+-- ============================================================
 -- 1. sites — 현장 1개 (병원 창고)
 -- ============================================================
-INSERT INTO sites (site_id, site_name, address, timezone, is_active)
+INSERT INTO sites (site_id, region_id, site_name, address, timezone, is_active)
 VALUES (
   'site-001',
+  'R-1',
   'AURA 병원 창고',
   '서울특별시 강남구 테헤란로 123',
   'Asia/Seoul',
@@ -26,14 +36,15 @@ VALUES
   ('zone-B', 'site-001', 'Zone B', '의약품 보관 구역 B', TRUE);
 
 -- ============================================================
--- 3. sections — 각 Zone당 2개
+-- 3. sections — 각 Zone당 2개 (section_id: INT AUTO_INCREMENT, section_no: goto_sec.num 매핑)
+-- section_code: AI 서버 영상 임베딩용 짧은 코드 (ADR-030), CONCAT('S-', section_no) 기본값
 -- ============================================================
-INSERT INTO sections (section_id, zone_id, site_id, section_name, description, is_active)
+INSERT INTO sections (section_name, section_code, section_no, zone_id, plotter_id)
 VALUES
-  ('sec-A1', 'zone-A', 'site-001', 'SEC-A1', 'Zone A 1번 섹션', TRUE),
-  ('sec-A2', 'zone-A', 'site-001', 'SEC-A2', 'Zone A 2번 섹션', TRUE),
-  ('sec-B1', 'zone-B', 'site-001', 'SEC-B1', 'Zone B 1번 섹션', TRUE),
-  ('sec-B2', 'zone-B', 'site-001', 'SEC-B2', 'Zone B 2번 섹션', TRUE);
+  ('SEC-A1', 'S-1', 1, 'zone-A', 'plotter-001'),
+  ('SEC-A2', 'S-2', 2, 'zone-A', 'plotter-001'),
+  ('SEC-B1', 'S-3', 3, 'zone-B', 'plotter-001'),
+  ('SEC-B2', 'S-4', 4, 'zone-B', 'plotter-001');
 
 -- ============================================================
 -- 4. plotters — 플로터 1대 (개발/테스트용)
@@ -44,14 +55,13 @@ VALUES
 
 -- ============================================================
 -- 5. plotter_sections — plotter-001이 전체 Section 담당
--- priority 순서대로 (낮을수록 우선순위 높음)
+-- priority 순서대로 (낮을수록 우선순위 높음), section_id: INT
 -- ============================================================
 INSERT INTO plotter_sections (plotter_id, section_id, priority)
-VALUES
-  ('plotter-001', 'sec-A1', 1),
-  ('plotter-001', 'sec-A2', 2),
-  ('plotter-001', 'sec-B1', 3),
-  ('plotter-001', 'sec-B2', 4);
+SELECT 'plotter-001', section_id, section_no
+FROM sections
+WHERE plotter_id = 'plotter-001'
+ORDER BY section_no;
 
 -- (slots 시드 제거됨 — section_id 가 재고 관리 최소 단위)
 
@@ -123,3 +133,11 @@ VALUES
   ('site-001', 'sku-004', NULL, 15, 'user-001'),
   ('site-001', 'sku-005', NULL, 15, 'user-001'),
   ('site-001', 'sku-006', NULL, 20, 'user-001');
+
+-- ============================================================
+-- 10. camera_roi_mappings — 고정 카메라-플로터 정형 매핑 (ADR-027/034)
+-- pixel 좌표는 MongoDB calibrations 컬렉션 관리 (ADR-034 B안)
+-- ============================================================
+INSERT INTO camera_roi_mappings (site_id, camera_id, plotter_id, zone_id, section_id, description)
+VALUES
+  ('site-001', 'camera-001', 'plotter-001', 'zone-A', NULL, 'plotter-001 감시 카메라 (개발용)');

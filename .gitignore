@@ -271,6 +271,7 @@ Icon
 ### 프로젝트 로컬 ###
 # 환경별 비밀 값 / 로컬 오버라이드
 *.local
+*.local.md
 .env.local
 .env.*.local
 

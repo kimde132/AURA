@@ -25,7 +25,7 @@ class InventoryService(InventoryServiceInterface):
         self,
         site_id: str,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         search: str | None = None,
         status: str | None = None,
         sort_by: str = "capacity_rate",
@@ -195,7 +195,7 @@ class InventoryService(InventoryServiceInterface):
         self,
         site_id: str,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         sku_id: str | None = None,
     ) -> dict[str, Any]:
         docs = await self.repo.find_batch_documents(
@@ -226,7 +226,7 @@ class InventoryService(InventoryServiceInterface):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -302,7 +302,7 @@ class InventoryService(InventoryServiceInterface):
         self,
         site_id: str,
         zone_id: str,
-        section_id: str,
+        section_id: int,
         lang: str = "ko",
     ) -> dict[str, Any]:
         sections = await self.repo.find_sections_by_zone(site_id, zone_id)
@@ -338,11 +338,19 @@ class InventoryService(InventoryServiceInterface):
                 "fefo_status": d.get("fefo_status", "unknown"),
             })
 
+        sec_total = sum(int(d.get("total_qty", 0)) for d in docs)
+        sec_standard = sum(cap_map.get(d["sku_id"], 0) for d in docs)
+        sec_capacity_rate = (sec_total / sec_standard) if sec_standard > 0 else 0.0
+
         return {
             "section_id": section_id,
             "section_name": section["section_name"],
             "zone_id": zone_id,
             "zone_name": section.get("zone_name"),
+            "total_qty": sec_total,
+            "standard_qty": sec_standard,
+            "capacity_rate": round(sec_capacity_rate, 4),
+            "stock_status": _classify_stock(sec_total, sec_standard),
             "skus": skus_out,
             "open_alert_count": open_alert_count,
         }
@@ -350,11 +358,13 @@ class InventoryService(InventoryServiceInterface):
     async def create_refill_requests(
         self,
         site_id: str,
-        sku_ids: list[str],
-        requested_qty: int,
+        items: list[dict[str, Any]],
         reason: str | None,
         requested_by: str,
     ) -> dict[str, Any]:
+        sku_ids = [item["sku_id"] for item in items]
+        qty_by_sku = {item["sku_id"]: item["requested_qty"] for item in items}
+
         skus = await self.repo.find_skus_by_ids(sku_ids)
         found_ids = {s["sku_id"] for s in skus}
         missing = [sid for sid in sku_ids if sid not in found_ids]
@@ -393,7 +403,7 @@ class InventoryService(InventoryServiceInterface):
                 "request_id": req_id,
                 "site_id": site_id,
                 "sku_id": sku_id,
-                "requested_qty": requested_qty,
+                "requested_qty": qty_by_sku[sku_id],
                 "reason": reason,
                 "status": "pending",
                 "requested_by": requested_by,
@@ -482,7 +492,7 @@ class InventoryService(InventoryServiceInterface):
         self,
         site_id: str,
         sku_id: str,
-        section_id: str,
+        section_id: int,
         adjusted_qty: int,
         reason: str,
         adjusted_by: str,
@@ -538,7 +548,7 @@ class InventoryService(InventoryServiceInterface):
         self,
         site_id: str,
         sku_id: str,
-        section_id: str,
+        section_id: int,
         expiry_date: date,
         qty: int,
         registered_by: str,

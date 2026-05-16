@@ -26,10 +26,9 @@ export const routes = {
     component: () => import('../components/auth/LoginPage.js'),
     requiresAuth: false, requiresRoles: null, requiresScope: null, layout: 'blank',
   },
-  '/password-reset': {
-    component: () => import('../components/auth/PasswordResetPage.js'),
-    requiresAuth: false, requiresRoles: null, requiresScope: null, layout: 'blank',
-  },
+  // 00-2 Password Reset Request는 LoginPage 의 PasswordResetModal로 처리합니다.
+  //   wireframe 00-2_password_reset_*.png + layout outline §4 정합 (2026-05-13 결정).
+  //   별도 라우트 없음.
 
   // ─── 01 Dashboard ─────────────────────────────────────
   '/dashboard': {
@@ -97,39 +96,37 @@ export const routes = {
   },
 
   // ─── 10 User Management — ops_manager + super_admin ──
+  // scopeLevels: ['customer'] — 회사 내 직원 단위라 TopBar에 customer만 표시
   '/users': {
     component: () => import('../components/users/UserListPage.js'),
     requiresAuth: true, requiresRoles: OPS_SUPER, requiresScope: null, layout: 'app',
+    scopeLevels: ['customer'],
   },
-  '/users/invite': {
-    component: () => import('../components/users/InviteUserPage.js'),
-    requiresAuth: true, requiresRoles: OPS_SUPER, requiresScope: null, layout: 'app',
-  },
-  // #/users/detail?id=user-001
-  '/users/detail': {
-    component: () => import('../components/users/UserDetailPage.js'),
-    requiresAuth: true, requiresRoles: OPS_SUPER, requiresScope: null, layout: 'app',
-  },
-  // #/users/permissions?id=user-001
-  '/users/permissions': {
-    component: () => import('../components/users/PermissionAssignmentPage.js'),
-    requiresAuth: true, requiresRoles: OPS_SUPER, requiresScope: null, layout: 'app',
-  },
+  // 10-2 Invite User · 10-3 User Detail · 10-4 Permission Assignment는 모두 UserListPage 안에서
+  //   modal + 우측 panel로 처리합니다. 별도 라우트 없음 (2026-05-13 결정).
+  //     · 10-2: AddUserModal
+  //     · 10-3: UserListPage row select → 우측 panel
+  //     · 10-4: EditZoneAccessModal (zone-only; warehouse-level / ai_monitor toggle은 backend 합의 후 modal 안에서 확장)
+  //   layout outline §15 + 10-1_user_list_*.png · 10-2_add_user_modal_*.png 정합.
 
   // ─── 11 Company Management — super_admin 전용 ──────
+  // scopeLevels: ['customer'] — 회사 자체를 관리하는 페이지
   '/companies': {
     component: () => import('../components/companies/CompanyListPage.js'),
     requiresAuth: true, requiresRoles: [ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app',
+    scopeLevels: ['customer'],
   },
   // #/companies/scopes?id=company-001
   '/companies/scopes': {
     component: () => import('../components/companies/CompanyScopePage.js'),
     requiresAuth: true, requiresRoles: [ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app',
+    scopeLevels: ['customer'],
   },
   // #/companies/operators?id=company-001
   '/companies/operators': {
     component: () => import('../components/companies/OperatorAssignmentPage.js'),
     requiresAuth: true, requiresRoles: [ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app',
+    scopeLevels: ['customer'],
   },
 
   // ─── 시스템 ────────────────────────────────────────

@@ -42,14 +42,27 @@ class AnalyticsService(AnalyticsServiceInterface):
         sku_ids = list({r["sku_id"] for r in rows})
         skus = await self.inventory_repo.find_skus_by_ids(sku_ids)
         sku_map = {s["sku_id"]: s["sku_name"] for s in skus}
+
+        # sku별 consumed_units 합산 → rank 산정
+        totals: dict[str, int] = {}
+        for r in rows:
+            totals[r["sku_id"]] = totals.get(r["sku_id"], 0) + int(r["total_qty"] or 0)
+        rank_map = {
+            sku: rank
+            for rank, (sku, _) in enumerate(
+                sorted(totals.items(), key=lambda kv: kv[1], reverse=True), start=1
+            )
+        }
+
         items = [
             {
                 "sku_id": r["sku_id"],
-                "sku_name": sku_map.get(r["sku_id"], r["sku_id"]),
+                "display_name": sku_map.get(r["sku_id"], r["sku_id"]),
                 "year": int(r["year"]),
                 "month": int(r["month"]),
-                "total_qty": int(r["total_qty"] or 0),
+                "consumed_units": int(r["total_qty"] or 0),
                 "picking_count": int(r["picking_count"] or 0),
+                "rank": rank_map[r["sku_id"]],
             }
             for r in rows
         ]
@@ -72,8 +85,8 @@ class AnalyticsService(AnalyticsServiceInterface):
         items = [
             {
                 "sku_id": r["_id"],
-                "sku_name": sku_map.get(r["_id"], r["_id"]),
-                "picking_count": int(r["picking_count"]),
+                "display_name": sku_map.get(r["_id"], r["_id"]),
+                "picks": int(r["picking_count"]),
                 "total_qty": int(r["total_qty"]),
                 "rank": idx + 1,
             }
@@ -88,6 +101,9 @@ class AnalyticsService(AnalyticsServiceInterface):
         end_date: datetime,
         zone_id: str | None = None,
     ) -> dict[str, Any]:
+        zones = await self.inventory_repo.find_zones(site_id)
+        zone_name_map = {z["zone_id"]: z["zone_name"] for z in zones}
+
         agg = await self.analytics_repo.aggregate_zone_access(
             site_id, start_date, end_date, zone_id=zone_id,
         )
@@ -99,7 +115,7 @@ class AnalyticsService(AnalyticsServiceInterface):
             )
             items.append({
                 "zone_id": zid,
-                "zone_name": zid,  # 별도 zones 테이블 조회 미구현 — id로 대체
+                "zone_name": zone_name_map.get(zid, zid),
                 "access_count": int(row.get("access_count", 0)),
                 "confirmed_count": int(row.get("confirmed_count", 0)),
                 "avg_dwell_time_sec": int(row.get("avg_dwell_time_sec") or 0),
@@ -129,15 +145,17 @@ class AnalyticsService(AnalyticsServiceInterface):
                 "critical_count": 0,
                 "expired_count": 0,
             },
-            "fefo": {
+            "fefo_watch": {
                 "compliance_rate": compliance,
-                "violation_count": fefo_violations,
+                "violations": fefo_violations,
+                "latest_issue": None,
             },
             "inventory": {
                 "total_picking": int(event_summary.get("picking", 0)),
                 "total_replenishment": int(event_summary.get("replenishment", 0)),
                 "shortage_count": 0,
             },
+            "inventory_accuracy": float(kpi.get("inventory_accuracy") or 0.0),
         }
 
     async def get_events(
@@ -167,11 +185,11 @@ class AnalyticsService(AnalyticsServiceInterface):
                     "event_id": e.get("event_id"),
                     "category": "inventory",
                     "event_type": e.get("event_type"),
-                    "description": _format_inventory_desc(e),
+                    "message": _format_inventory_desc(e),
                     "zone_id": e.get("zone_id"),
                     "sku_id": e.get("sku_id"),
                     "created_by": e.get("detected_by", "system"),
-                    "created_at": e.get("created_at"),
+                    "occurred_at": e.get("created_at"),
                 }
                 for e in raw
             ]
@@ -191,11 +209,11 @@ class AnalyticsService(AnalyticsServiceInterface):
                     "event_id": str(m.get("_id", m.get("log_id", ""))),
                     "category": "motion",
                     "event_type": m.get("log_type"),
-                    "description": f"{m.get('motion_pattern', '')} (zone={m.get('zone_id')})",
+                    "message": f"{m.get('motion_pattern', '')} (zone={m.get('zone_id')})",
                     "zone_id": m.get("zone_id"),
                     "sku_id": None,
                     "created_by": "system",
-                    "created_at": m.get("created_at"),
+                    "occurred_at": m.get("created_at"),
                 }
                 for m in raw
             ]
@@ -214,11 +232,11 @@ class AnalyticsService(AnalyticsServiceInterface):
                     "event_id": str(m.get("_id", "")),
                     "category": "system",
                     "event_type": m.get("metric_type"),
-                    "description": f"{m.get('metric_type')} below threshold ({m.get('value')})",
+                    "message": f"{m.get('metric_type')} below threshold ({m.get('value')})",
                     "zone_id": None,
                     "sku_id": None,
                     "created_by": "system",
-                    "created_at": m.get("measured_at"),
+                    "occurred_at": m.get("measured_at"),
                 }
                 for m in raw
             ]

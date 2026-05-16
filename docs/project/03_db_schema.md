@@ -33,6 +33,38 @@ slots (제거, ADR-020)
   → section_id 가 재고 관리 최소 단위
 ```
 
+### sections 테이블 구조
+```
+section_id   INT          PK AUTO_INCREMENT  -- SSS section_id 전달용 (DB PK)
+section_name VARCHAR(100) NOT NULL           -- 표시용
+section_no   INT          NOT NULL           -- goto_sec.num 매핑용 (임베디드 이동 번호)
+zone_id      VARCHAR(36)  NOT NULL FK → zones
+plotter_id   VARCHAR(50)  NULL               -- 담당 플로터
+x_mm         DECIMAL(7,1) NULL               -- 절대 좌표 X (mm)
+y_mm         DECIMAL(7,1) NULL               -- 절대 좌표 Y (mm)
+z_mm         DECIMAL(7,1) NULL               -- Z 오프셋 (NULL이면 move_z 스킵)
+camera_id    VARCHAR(50)  NULL               -- 담당 고정 카메라
+created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+updated_at   DATETIME     NULL ON UPDATE CURRENT_TIMESTAMP
+
+주의: image_roi_x1/y1/x2/y2, site_id, description, shelf_depth_mm, is_active 미포함 (Deprecated)
+```
+
+### camera_roi_mappings 테이블 구조 (현행)
+```
+id          BIGINT       PK AUTO_INCREMENT
+site_id     VARCHAR(36)  NOT NULL FK → sites
+camera_id   VARCHAR(50)  NOT NULL
+plotter_id  VARCHAR(36)  NOT NULL FK → plotters
+zone_id     VARCHAR(36)  NULL     FK → zones
+section_id  INT          NULL     FK → sections
+description VARCHAR(200) NULL
+created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
+updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+
+UNIQUE KEY (camera_id, plotter_id)
+```
+
 ### plotters 테이블 구조
 ```
 plotter_id    VARCHAR(36)  PK
@@ -48,7 +80,7 @@ updated_at    DATETIME
 ```
 id          BIGINT       PK (AUTO_INCREMENT)
 plotter_id  VARCHAR(36)  FK → plotters
-section_id  VARCHAR(36)  FK → sections
+section_id  INT          FK → sections
 priority    INT          NOT NULL DEFAULT 1
                          -- 동일 Section 다수 플로터 담당 시 우선순위
 created_at  DATETIME
@@ -102,6 +134,32 @@ zone_access_events → Zone 접근 이벤트
 detection_metrics → AI 감지 메트릭 (TTL 30일)
 ```
 
+### scan_items 도큐먼트 구조 (v2 — save_status 추가)
+```json
+{
+  "scan_id": "scan_abc123",
+  "section_id": "sec-A1",
+  "item_id": 1,
+  "sku_id": "sku-001",
+  "barcode": "8801234567890",
+  "expiry_date": "2026-06-01",
+  "read_success": true,
+  "sku_identified": true,
+  "read_method": "barcode",
+  "reason": null,
+  "quantity": 1,
+  "retry_count": 0,
+  "save_status": "CONFIRMED",
+  "save_reason": null,
+  "column_status": "SAFE_COLUMN",
+  "created_at": "...",
+  "updated_at": "..."
+}
+```
+`save_status` 값: `CONFIRMED` | `PENDING` | `RETRY_REQUIRED` | `SKIPPED`  
+`column_status` 값: `SAFE_COLUMN` | `RETRY_COLUMN` | `CLIPPED_COLUMN` | `PAST_CLIPPED_COLUMN`  
+저장 대상: `save_status = "CONFIRMED"` 인 아이템만 저장 (v1 하위 호환: 필드 없을 경우 `CONFIRMED` 처리)
+
 ### batches 도큐먼트 구조 (ADR-020 — slot_id 제거)
 ```json
 {
@@ -131,10 +189,12 @@ UNIQUE key: `(site_id, section_id, sku_id)` — 한 섹션에 같은 SKU 의 배
   "alert_id": "alert_xxx",
   "site_id": "site-001",
   "alert_type": "expiry_warning",
+  "severity": "warning",
+  "title": "유통기한 경고",
   "status": "pending",
   "target": {
     "sku_id": "sku-001",
-    "section_id": "sec-A1",
+    "section_id": 1,
     "batch_id": "batch-001",
     "days_remaining": 25
   },
@@ -142,6 +202,7 @@ UNIQUE key: `(site_id, section_id, sku_id)` — 한 섹션에 같은 SKU 의 배
   "created_at": "..."
 }
 ```
+`status` 허용값: `pending` | `in_process` | `completed` | `cancelled`
 
 ### Redis 상태 키
 ```

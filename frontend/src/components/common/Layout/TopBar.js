@@ -16,17 +16,25 @@
 
 import { authStore } from '../../../store/authStore.js';
 import { appStore } from '../../../store/appStore.js';
+import { alertsStore } from '../../../store/alertsStore.js';
+import { routes } from '../../../constants/routes.js';
 import {
   nameOfCustomer,
   nameOfRegion,
   nameOfWarehouse,
   nameOfZone,
 } from '../../../mocks/scopeMock.js';
+import {
+  mountAlertCenter,
+  toggleAlertCenter,
+  unmountAlertCenter,
+} from '../AlertCenter.js';
 
 const TOPBAR_ID = 'aura-topbar';
 
 let unsubAuth = null;
 let unsubApp = null;
+let unsubAlerts = null;
 let clickHandler = null;
 let docClickHandler = null;
 
@@ -60,14 +68,45 @@ function pushLevel(levels, key, ids) {
   }
 }
 
+// 현재 hash path → routes 메타 → 허용 scope levels (없으면 모두 허용)
+function getAllowedScopeLevels() {
+  const raw = window.location.hash.replace(/^#\/?/, '') || 'login';
+  const [pathRaw] = raw.split('?');
+  const path = '/' + pathRaw.replace(/^\/+/, '');
+  const route = routes[path];
+  return route?.scopeLevels ?? null;   // null = 모두 허용
+}
+
 // ─── breadcrumb 데이터 ───────────────────────────────────
 function buildBreadcrumbLevels(accessScope) {
   if (!accessScope) return [];
+
+  // Backend `/auth/me` 실 응답은 `{ site_id, zone_ids }`만 반환 (pending §2.26).
+  //   customer/region/warehouse 단계는 backend 미합의 — frontend가 mock 매핑으로
+  //   가짜 라벨을 표시하면 사용자가 mock 데이터를 실 데이터로 오인.
+  //   → customerIds 부재(실 API 모드 추정) 시 site_id 단일 라벨로 단순화.
+  //   → mock 모드 (MOCK_SCOPE_BY_ROLE이 customerIds 포함)에서는 기존 4단계 유지.
+  //   backend §2.5 회신(`/auth/me`에 customer/region/warehouse 추가) 받으면
+  //   본 분기 제거하고 4단계 정식 표시로 복귀.
+  if (accessScope.customerIds == null) {
+    return [{
+      key:         'site',
+      options:     null,
+      hasMultiple: false,
+      label:       accessScope.siteId ? `Site ${accessScope.siteId}` : 'Site',
+    }];
+  }
+
+  const allowed = getAllowedScopeLevels();
   const levels = [];
-  pushLevel(levels, 'customer',  accessScope.customerIds);
-  pushLevel(levels, 'region',    accessScope.regionIds);
-  pushLevel(levels, 'warehouse', accessScope.warehouseIds);
-  pushLevel(levels, 'zone',      accessScope.zoneIds);
+  const tryPush = (key, ids) => {
+    if (allowed && !allowed.includes(key)) return;
+    pushLevel(levels, key, ids);
+  };
+  tryPush('customer',  accessScope.customerIds);
+  tryPush('region',    accessScope.regionIds);
+  tryPush('warehouse', accessScope.warehouseIds);
+  tryPush('zone',      accessScope.zoneIds);
   return levels;
 }
 
@@ -156,17 +195,32 @@ function render() {
     openLevel = null;
   }
 
+  // Phase 6: site-wide unread alert count — alertsStore.summary.unreadCount.
+  //   summary slice 미초기화 상태에서는 0. fetchSummary 호출은 alertsStore가 책임.
+  const unreadCount = alertsStore.getState().summary?.unreadCount ?? 0;
+
   topbar.innerHTML = `
     <div class="topbar-left">
       <div class="topbar-breadcrumb">${renderBreadcrumb(accessScope)}</div>
     </div>
     <div class="topbar-right">
+      <button type="button"
+              class="topbar-util topbar-util-icon topbar-bell ${unreadCount > 0 ? 'has-unread' : ''}"
+              data-action="toggle-alert-center"
+              title="Alerts"
+              aria-label="Alerts">
+        <span class="material-symbols-outlined">notifications</span>
+        ${unreadCount > 0 ? `<span class="topbar-bell-badge">${unreadCount > 99 ? '99+' : unreadCount}</span>` : ''}
+      </button>
       <button type="button" class="topbar-util" data-action="toggle-lang" title="Toggle language">
         <span class="material-symbols-outlined">language</span>
         <span class="topbar-util-text">${lang.toUpperCase()}</span>
       </button>
       <button type="button" class="topbar-util topbar-util-icon" data-action="toggle-theme" title="Theme (single in MVP)">
         <span class="material-symbols-outlined">dark_mode</span>
+      </button>
+      <button type="button" class="topbar-util topbar-util-icon" data-action="sign-out" title="Sign out" aria-label="Sign out">
+        <span class="material-symbols-outlined">logout</span>
       </button>
     </div>
   `;
@@ -202,6 +256,16 @@ function render() {
     if (action === 'toggle-theme') {
       // 단일 테마(DHL)라 placeholder. Post-MVP에서 활성.
       console.log('[TopBar] theme toggle — single theme in MVP');
+      return;
+    }
+    if (action === 'sign-out') {
+      authStore.logout();
+      window.location.hash = '#/login';
+      return;
+    }
+    if (action === 'toggle-alert-center') {
+      toggleAlertCenter();
+      return;
     }
   };
   topbar.addEventListener('click', clickHandler);
@@ -220,19 +284,28 @@ export function mountTopBar() {
   render();
   unsubAuth?.();
   unsubApp?.();
-  unsubAuth = authStore.subscribe(render);
-  unsubApp  = appStore.subscribe(render);
+  unsubAlerts?.();
+  unsubAuth   = authStore.subscribe(render);
+  unsubApp    = appStore.subscribe(render);
+  unsubAlerts = alertsStore.subscribe(render);   // unread 뱃지 카운트 동기화
+
+  mountAlertCenter();   // body에 dropdown 패널 1회 마운트 (열기 전엔 hidden)
 
   if (docClickHandler) document.removeEventListener('click', docClickHandler);
   docClickHandler = onDocClick;
   document.addEventListener('click', docClickHandler);
+
+  // 라우트 변경 시 scopeLevels 분기 갱신
+  window.addEventListener('hashchange', render);
 }
 
 export function unmountTopBar() {
   unsubAuth?.();
   unsubApp?.();
-  unsubAuth = null;
-  unsubApp = null;
+  unsubAlerts?.();
+  unsubAuth = unsubApp = unsubAlerts = null;
+  unmountAlertCenter();
   if (docClickHandler) document.removeEventListener('click', docClickHandler);
   docClickHandler = null;
+  window.removeEventListener('hashchange', render);
 }
