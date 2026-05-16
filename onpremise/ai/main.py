@@ -4,6 +4,7 @@ from pathlib import Path
 
 import cv2
 
+from api.device_control import device_control_client
 from input_source import VideoCaptureSource, VideoCaptureSourceError
 from monitoring.metrics import ai_pipeline_error_total, start_metrics_server
 from monitoring.resource_metrics import start_resource_metrics_collector
@@ -78,6 +79,7 @@ def main() -> None:
 
     start_metrics_server(port=METRICS_PORT)
     start_resource_metrics_collector(interval_seconds=2)
+    device_control_client.sync_settings()
 
     logger.info("AI monitoring pipeline started. Press q to quit.")
 
@@ -231,6 +233,23 @@ def main() -> None:
         if pipeline is not None:
             if args.source == "video":
                 pipeline.wait_for_pending_vlm_tasks(timeout=300)
+            device_control_client.stop_worker(flush_timeout=5.0)
+            api_stats = device_control_client.stats()
+            logger.info(
+                "Device Control API summary: enabled=%s worker_enabled=%s "
+                "api_enqueue_count=%s api_sent_count=%s api_failed_count=%s api_skipped_count=%s "
+                "api_queue_max_size=%s api_queue_remaining_on_shutdown=%s api_call_count=%s api_call_total_ms=%.3f",
+                device_control_client.enabled,
+                api_stats["api_worker_enabled"],
+                api_stats["api_enqueue_count"],
+                api_stats["api_sent_count"],
+                api_stats["api_failed_count"],
+                api_stats["api_skipped_count"],
+                api_stats["api_queue_max_size"],
+                api_stats["api_queue_remaining_on_shutdown"],
+                device_control_client.api_call_count,
+                api_stats["api_call_total_ms"],
+            )
             pipeline.close()
         if prediction_logger is not None:
             prediction_logger.close()

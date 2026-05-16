@@ -13,12 +13,15 @@ if not hasattr(av, 'AVError'):
 from transformers import Qwen3VLForConditionalGeneration, AutoProcessor
 from qwen_vl_utils import process_vision_info
 import sys
+from config.calibration_loader import load_calibration
+from config.settings import ENABLE_VLM_PLOTTER_CROP, VLM_CROP_MARGIN_RATIO
 from utils.logger import get_logger, setup_logging
 from utils.vlm_result import DEFAULT_VLM_RESULT, normalize_vlm_result
+from utils.vlm_crop import crop_frame_for_vlm
 
 
-MAX_FRAMES = 16
-MAX_NEW_TOKENS = 512
+MAX_FRAMES = 8
+MAX_NEW_TOKENS = 256
 VLM_MODEL_ID = "nvidia/Cosmos-Reason2-2B"
 logger = get_logger(__name__)
 
@@ -96,7 +99,85 @@ def _load_sampled_frames(video_path: str, sample_indices: set[int]) -> list:
 
     return video_frames
 
-def analyze_video(model, processor, video_path):
+
+def _find_plotter(calibration: dict, plotter_id: str | None) -> dict | None:
+    if not plotter_id:
+        return None
+    for plotter in calibration.get("plotters", []):
+        if plotter.get("id") == plotter_id:
+            return plotter
+    return None
+
+
+def _sections_for_plotter(calibration: dict, plotter_id: str | None) -> list[dict]:
+    sections = calibration.get("sections", [])
+    if not plotter_id:
+        return sections
+    return [section for section in sections if section.get("plotter_id") == plotter_id]
+
+
+def _apply_vlm_plotter_crop(
+    video_frames: list,
+    *,
+    plotter_id: str | None,
+    crop_metadata: dict | None = None,
+) -> list:
+    metadata = crop_metadata if crop_metadata is not None else {}
+    metadata.update(
+        {
+            "vlm_crop_enabled": bool(ENABLE_VLM_PLOTTER_CROP),
+            "vlm_crop_used": False,
+            "vlm_crop_margin_ratio": VLM_CROP_MARGIN_RATIO,
+        }
+    )
+    if not ENABLE_VLM_PLOTTER_CROP:
+        metadata["vlm_crop_fallback_reason"] = "disabled"
+        return video_frames
+    if not video_frames:
+        metadata["vlm_crop_fallback_reason"] = "no_frames"
+        return video_frames
+
+    try:
+        calibration = load_calibration()
+        plotter = _find_plotter(calibration, plotter_id)
+        sections = _sections_for_plotter(calibration, plotter_id)
+        cropped_frames = []
+        first_frame_metadata = None
+        for frame in video_frames:
+            cropped_frame, frame_metadata = crop_frame_for_vlm(
+                frame,
+                plotter=plotter,
+                sections=sections,
+                margin_ratio=VLM_CROP_MARGIN_RATIO,
+            )
+            cropped_frames.append(cropped_frame)
+            if first_frame_metadata is None:
+                first_frame_metadata = frame_metadata
+
+        if first_frame_metadata:
+            metadata.update(first_frame_metadata)
+        metadata["vlm_crop_frame_count"] = len(cropped_frames)
+        logger.info(
+            "[VLM] plotter crop: used=%s plotter_id=%s crop=(%s,%s,%s,%s) size=%sx%s original=%sx%s area_ratio=%s",
+            metadata.get("vlm_crop_used"),
+            plotter_id,
+            metadata.get("vlm_crop_x1", ""),
+            metadata.get("vlm_crop_y1", ""),
+            metadata.get("vlm_crop_x2", ""),
+            metadata.get("vlm_crop_y2", ""),
+            metadata.get("vlm_crop_width", ""),
+            metadata.get("vlm_crop_height", ""),
+            metadata.get("vlm_original_width", ""),
+            metadata.get("vlm_original_height", ""),
+            f"{metadata.get('vlm_crop_area_ratio', 0.0):.3f}" if metadata.get("vlm_crop_used") else "",
+        )
+        return cropped_frames
+    except Exception as exc:
+        metadata["vlm_crop_fallback_reason"] = f"crop_error: {exc}"
+        logger.warning("[VLM] plotter crop failed. Falling back to full frames: %s", exc)
+        return video_frames
+
+def analyze_video(model, processor, video_path, *, plotter_id: str | None = None, crop_metadata: dict | None = None):
     """
     비디오 분석 수행
     제약 사항: sampled frames, max_new_tokens limit
@@ -117,6 +198,11 @@ def analyze_video(model, processor, video_path):
 
         sample_indices = _sample_frame_indices(total_frames, MAX_FRAMES)
         video_frames = _load_sampled_frames(abs_path, sample_indices)
+        video_frames = _apply_vlm_plotter_crop(
+            video_frames,
+            plotter_id=plotter_id,
+            crop_metadata=crop_metadata,
+        )
     except Exception as e:
         logger.error("[VLM] Video loading error with PyAV: %s", e)
         return "Error: Could not load video frames."
@@ -134,8 +220,8 @@ def analyze_video(model, processor, video_path):
             "content": (
                 "You are a video analysis assistant for a shelf inventory monitoring system.\n\n"
                 "You will be given a short video clip captured when a person entered, interacted with, "
-                "and left a shelf/workbench plotter. The plotter contains multiple labeled sections. Each section label "
-                "is shown visually in the video.\n\n"
+                "and left a shelf/workbench plotter. The plotter contains multiple sections. Each section ID/label "
+                "is shown visually in the video and must be preserved exactly.\n\n"
                 "Your task is not to decide the final inventory result. Your task is to help decide "
                 "which shelf sections should be checked for inventory changes.\n\n"
                 "Analyze the video and determine:\n"
@@ -151,11 +237,11 @@ def analyze_video(model, processor, video_path):
                 "- \"None\": The person does not clearly interact with the shelf, only passes by, "
                 "stands near it, or the action is unclear.\n\n"
                 "candidate_sections:\n"
-                "- Return a list of section labels that may have been affected, preserving labels such as \"A-1\" or \"B-1\" exactly as shown.\n"
+                "- Return a list of section IDs/labels that may have been affected, preserving IDs such as \"S-1\", \"A-1\", or \"B-1\" exactly as shown.\n"
                 "- Include all plausible sections, not only the single most likely section.\n"
                 "- If no shelf interaction occurred, return an empty list.\n"
-                "- Use only visible section labels from the video.\n"
-                "- Do not invent section labels.\n\n"
+                "- Use only visible section IDs/labels from the video.\n"
+                "- Do not invent section IDs/labels.\n\n"
                 "occlusion_level:\n"
                 "- \"low\": The interacting hand/arm is visible enough to estimate the affected section.\n"
                 "- \"medium\": The interacting hand/arm is partially hidden, but the affected area can still be roughly estimated.\n"
@@ -176,6 +262,7 @@ def analyze_video(model, processor, video_path):
                 "- However, do not add unrelated sections without visual evidence.\n"
                 "- If action is \"None\", candidate_sections must be [] and search_strategy must be \"ignore\".\n"
                 "- If search_strategy is \"scan_all_sections\", candidate_sections may be [] or include rough candidates if visible.\n"
+                "- The video may be cropped around the active plotter. Section labels and boxes are drawn in the crop image coordinates.\n"
                 "- Output only valid JSON inside <answer>...</answer>.\n"
                 "- Do not include extra text outside the required tags.\n\n"
                 "Return format:\n"
@@ -203,6 +290,7 @@ def analyze_video(model, processor, video_path):
                     "type": "text",
                     "text": (
                         "Analyze this clip as an inventory search-scope assistant. "
+                        "The visible image may be an active-plotter crop, with section labels drawn on that cropped image. "
                         "Return candidate sections as a section-label array, occlusion level, search strategy, confidence, and reason. "
                         "Remember: prioritize recall over precision, but do not invent unrelated sections."
                     ),

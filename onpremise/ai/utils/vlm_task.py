@@ -232,8 +232,15 @@ def _analyze_and_merge(
     overlap_sections = normalize_section_list(overlap_sections, all_sections)
 
     analysis_start = time.time()
+    vlm_crop_metadata = {}
     with vlm_request_seconds.time():
-        result_text = analyze_video(vlm_model, vlm_processor, video_path)
+        result_text = analyze_video(
+            vlm_model,
+            vlm_processor,
+            video_path,
+            plotter_id=(event_metadata or {}).get("plotter_id"),
+            crop_metadata=vlm_crop_metadata,
+        )
     analysis_elapsed = time.time() - analysis_start
     logger.debug("[VLM] analyze_video elapsed: %.2fs", analysis_elapsed)
 
@@ -290,6 +297,7 @@ def _analyze_and_merge(
         event_metadata=event_metadata,
         fallback_used=fallback_used,
         fallback_reason=fallback_reason,
+        vlm_crop_metadata=vlm_crop_metadata,
     )
 
 
@@ -303,6 +311,7 @@ def _save_merge_result(
     event_metadata=None,
     fallback_used=False,
     fallback_reason="",
+    vlm_crop_metadata=None,
 ):
     os.makedirs(result_dir, exist_ok=True)
     overlap_sections = normalize_section_list(overlap_sections)
@@ -324,6 +333,8 @@ def _save_merge_result(
         ),
         "vlm_fallback_used": bool(fallback_used),
     }
+    if vlm_crop_metadata:
+        payload["vlm_crop"] = dict(vlm_crop_metadata)
     if fallback_reason:
         payload["fallback_reason"] = fallback_reason
 
