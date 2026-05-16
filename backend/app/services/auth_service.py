@@ -77,22 +77,42 @@ class AuthService(AuthServiceInterface):
         await self.repo.session.commit()
 
     async def get_me(self, user_id: str) -> dict[str, Any]:
-        """현재 로그인 사용자 + 접근 가능 zone 목록 반환."""
+        """현재 로그인 사용자 + 4단계 계층 접근 범위 반환.
+
+        계층: customers → regions → sites(warehouses) → zones
+        zone_permissions 행이 없으면 zone_ids=null (소속 warehouse 전체 접근으로 간주).
+        """
         user = await self.repo.get_user_by_id(user_id)
         if not user:
             raise ValueError("사용자를 찾을 수 없습니다.")
         perms = await self.repo.find_user_zone_permissions(user_id)
+        zone_ids = [p["zone_id"] for p in perms] if perms else None
+
+        customer_id = user.get("customer_id")
+        region_id = user.get("region_id")
+        site_id = user.get("site_id")
+
+        customer_name = user.get("customer_name")
+        region_name = user.get("region_name")
+        site_name = user.get("site_name")
+
         return {
             "user": {
                 "user_id": user["user_id"],
-                # display_name 우선, 없으면 username 으로 fallback
                 "name": user.get("display_name") or user["username"],
                 "email": user["email"],
                 "role": user["role"],
             },
             "access_scope": {
-                "site_id": user["site_id"],
-                "zone_ids": [p["zone_id"] for p in perms],
+                "site_id": site_id,
+                "site_name": site_name,
+                "customer_ids": [customer_id] if customer_id else None,
+                "customer_names": [customer_name] if customer_name else None,
+                "region_ids": [region_id] if region_id else None,
+                "region_names": [region_name] if region_name else None,
+                "warehouse_ids": [site_id] if site_id else None,
+                "warehouse_names": [site_name] if site_name else None,
+                "zone_ids": zone_ids,
             },
         }
 

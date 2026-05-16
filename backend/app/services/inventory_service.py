@@ -338,11 +338,19 @@ class InventoryService(InventoryServiceInterface):
                 "fefo_status": d.get("fefo_status", "unknown"),
             })
 
+        sec_total = sum(int(d.get("total_qty", 0)) for d in docs)
+        sec_standard = sum(cap_map.get(d["sku_id"], 0) for d in docs)
+        sec_capacity_rate = (sec_total / sec_standard) if sec_standard > 0 else 0.0
+
         return {
             "section_id": section_id,
             "section_name": section["section_name"],
             "zone_id": zone_id,
             "zone_name": section.get("zone_name"),
+            "total_qty": sec_total,
+            "standard_qty": sec_standard,
+            "capacity_rate": round(sec_capacity_rate, 4),
+            "stock_status": _classify_stock(sec_total, sec_standard),
             "skus": skus_out,
             "open_alert_count": open_alert_count,
         }
