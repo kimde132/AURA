@@ -54,7 +54,8 @@ class PlotterService:
             ok = await self.jetson.home()
             return {"success": ok, "position_type": "HOME"}
         if pt == "SECTION":
-            ok = await self.jetson.set_position(f"SECTION:{section_no}")
+            ok = await self.jetson.set_position(str(section_no))
+            # success는 MQTT bool만 기준. x/y/z null은 HW팀 실측 전 정상 케이스.
             return {
                 "success": ok,
                 "position_type": "SECTION",
