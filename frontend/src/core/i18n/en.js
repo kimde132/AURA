@@ -510,9 +510,10 @@ export default {
   'alertList.errorTitle': 'Failed to load alerts.',
   'alertList.empty':      'No alerts match the current filter.',
 
-  'alertList.chip.pending':   'Pending',
-  'alertList.chip.inProcess': 'In Process',
-  'alertList.chip.critical':  'Critical',
+  'alertList.chip.all':         'All',
+  'alertList.chip.pending':     'Pending',
+  'alertList.chip.in_process':  'In Process',
+  'alertList.chip.completed':   'Completed',
 
   'alertList.typeFilter.all':             'All types',
   'alertList.typeFilter.stock_shortage':  'Stock Shortage',

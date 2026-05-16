@@ -93,11 +93,40 @@ async function transitionStatus(alertId, nextStatus) {
   try {
     await updateAlertStatus(alertId, nextStatus);
     const state = inner.getState();
+
+    // list 측 status 갱신 (또는 status filter 미일치 시 제거 — 페이지 흐름이 어색해질 수 있어 보존)
     const items = state.list.items.map((a) =>
       a.alertId === alertId ? { ...a, status: nextStatus } : a,
     );
+
+    // summary 측 동기 갱신 (TopBar 종형 벨 뱃지 + AlertCenter 드롭다운):
+    //   pending → 다른 status로 전이 시 unreadCount -= 1, summary.items에서 제거
+    //   다른 status → pending 으로 (드문 케이스, 재오픈 등)도 호환되도록 정합 유지
+    const prev = state.list.items.find((a) => a.alertId === alertId);
+    const wasPending = prev?.status === 'pending';
+    const isPending  = nextStatus === 'pending';
+    let nextSummary = state.summary;
+    if (wasPending && !isPending) {
+      nextSummary = {
+        ...state.summary,
+        items:       state.summary.items.filter((a) => a.alertId !== alertId),
+        unreadCount: Math.max(0, state.summary.unreadCount - 1),
+      };
+    } else if (!wasPending && isPending) {
+      // 재오픈 — summary에 다시 추가 (중복 방지)
+      const already = state.summary.items.some((a) => a.alertId === alertId);
+      if (!already && prev) {
+        nextSummary = {
+          ...state.summary,
+          items:       [{ ...prev, status: 'pending' }, ...state.summary.items],
+          unreadCount: state.summary.unreadCount + 1,
+        };
+      }
+    }
+
     inner.setState({
       list:            { ...state.list, items },
+      summary:         nextSummary,
       transitioningId: null,
     });
   } catch (err) {

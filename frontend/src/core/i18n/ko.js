@@ -119,9 +119,10 @@ export default {
   'alertList.errorTitle': '알림을 불러오지 못했습니다.',
   'alertList.empty':      '조건에 해당하는 알림이 없습니다.',
 
-  'alertList.chip.pending':   '대기',
-  'alertList.chip.inProcess': '처리 중',
-  'alertList.chip.critical':  '심각',
+  'alertList.chip.all':         '전체',
+  'alertList.chip.pending':     '대기',
+  'alertList.chip.in_process':  '처리 중',
+  'alertList.chip.completed':   '완료',
 
   'alertList.typeFilter.all':             '전체 유형',
   'alertList.typeFilter.stock_shortage':  '재고 부족',

@@ -50,17 +50,23 @@ const ROOT_ID    = 'alert-list-root';
 const PAGE_LIMIT = 10;
 
 // Filter 옵션 — 라벨은 i18n 키로 동적 로드
+//   - Status chip 4종: all / pending / in_process / completed (cancelled는 chip 미노출, all에서만 보임)
+//   - Type / Severity: toolbar dropdown 유지. Status는 chip이 담당하므로 dropdown 제거
+const STATUS_CHIP_VALUES     = ['all', 'pending', 'in_process', 'completed'];
 const TYPE_FILTER_VALUES     = ['all', 'stock_shortage', 'validity_risk', 'device_issue', 'abnormal_access'];
-const STATUS_FILTER_VALUES   = ['active', 'pending', 'in_process', 'completed', 'cancelled', 'all'];
 const SEVERITY_FILTER_VALUES = ['all', 'critical', 'warning', 'info'];
-const SORT_OPTION_VALUES     = ['created_at', 'severity', 'status'];
+// Sort: status 제거 (chip이 책임), severity / created_at만 유지
+const SORT_OPTION_VALUES     = ['severity', 'created_at'];
+
+// severity 우선순위 (페이지당 client-side 재정렬용)
+const SEVERITY_RANK = { critical: 3, warning: 2, info: 1 };
 
 export default function AlertListPage() {
   let search    = '';
   let type      = 'all';
-  let status    = 'active';
+  let status    = 'all';      // default: 전체 보기 (BK 결정)
   let severity  = 'all';
-  let sortBy    = 'created_at';
+  let sortBy    = 'severity'; // default: severity 우선 (페이지당 critical 위로)
   let order     = 'desc';
   let page      = 1;
   let debounceTimer = null;
@@ -83,11 +89,9 @@ export default function AlertListPage() {
     }
     if (severity !== 'all') q.severity = severity;
     // status: backend는 단일 Literal만 받음 (콤마 묶음 미지원).
-    //   'active'는 alertsApi가 pending + in_process 두 번 호출 후 합성 (api 어댑터에서 처리).
-    //   'all'은 status 생략 — backend 전체 반환.
-    //   그 외(pending/in_process/completed/cancelled)는 단일값 전달.
-    if (status === 'active')       q.status = 'active';
-    else if (status !== 'all')     q.status = status;
+    //   'all'은 status 생략 — backend 전체 반환 (cancelled 포함).
+    //   그 외(pending/in_process/completed)는 단일값 전달.
+    if (status !== 'all') q.status = status;
     return q;
   }
 
@@ -136,15 +140,15 @@ export default function AlertListPage() {
           return;
         }
 
-        // summary chip → status 빠른 필터
+        // status chip → 단일 선택 토글 (all / pending / in_process / completed)
         const chipBtn = e.target.closest('[data-action="chip"]');
         if (chipBtn) {
           const next = chipBtn.dataset.chip;
-          if (next === 'pending')    { status = 'pending';    severity = 'all'; }
-          if (next === 'in_process') { status = 'in_process'; severity = 'all'; }
-          if (next === 'critical')   { status = 'active';     severity = 'critical'; }
-          page = 1;
-          refetch();
+          if (STATUS_CHIP_VALUES.includes(next)) {
+            status = next;
+            page = 1;
+            refetch();
+          }
           return;
         }
       };
@@ -165,8 +169,6 @@ export default function AlertListPage() {
       changeHandler = (e) => {
         const typeSel = e.target.closest('[data-action="type"]');
         if (typeSel) { type = typeSel.value; page = 1; refetch(); return; }
-        const statusSel = e.target.closest('[data-action="status"]');
-        if (statusSel) { status = statusSel.value; page = 1; refetch(); return; }
         const sevSel = e.target.closest('[data-action="severity"]');
         if (sevSel) { severity = sevSel.value; page = 1; refetch(); return; }
         const sortSel = e.target.closest('[data-action="sort"]');
@@ -202,9 +204,12 @@ function render(state, ctx) {
   const { list } = state;
   const { isLoading, error, receivedAt } = list;
 
-  // 'active' 필터는 alertsApi.fetchAlertsActive가 backend 두 번 호출 후 합성한 응답을
-  //   이미 보내준다. frontend 추가 필터 불필요.
-  const filteredList = list;
+  // 페이지당 client-side 정렬 (BK 결정 — 그 페이지 안에서만 정렬, backend sort_by 미지원).
+  //   sortBy=severity: SEVERITY_RANK desc → created_at desc
+  //   sortBy=created_at: created_at order만 적용 (backend가 이미 desc로 반환)
+  //   페이지 가로지르는 정렬 정합성은 보장 X — "자주 본다" 전제로 page 1 안에 모임.
+  const sortedItems = sortItemsForView(list.items ?? [], ctx);
+  const filteredList = { ...list, items: sortedItems };
 
   root.innerHTML = `
     <header class="alert-list-header">
@@ -242,6 +247,30 @@ function renderLoading() {
   `;
 }
 
+// 페이지당 정렬 helper
+//   sortBy='severity': severity desc → created_at desc 보조
+//   sortBy='created_at': order에 따라 asc/desc
+//   페이지 가로지르는 정합성은 backend created_at desc 기준이라 보장 X.
+function sortItemsForView(items, ctx) {
+  if (!Array.isArray(items) || items.length === 0) return items;
+  const arr = [...items];
+  const dir = ctx.order === 'asc' ? 1 : -1;
+  if (ctx.sortBy === 'severity') {
+    arr.sort((a, b) => {
+      // desc(default)면 critical 위, asc면 info 위 — `(rankA - rankB) * dir` 형태
+      const sevDiff = ((SEVERITY_RANK[a.severity] ?? 0) - (SEVERITY_RANK[b.severity] ?? 0)) * dir;
+      if (sevDiff !== 0) return sevDiff;
+      // 같은 severity → created_at은 항상 최신순(desc) 보조 정렬
+      return new Date(b.createdAt ?? 0) - new Date(a.createdAt ?? 0);
+    });
+  } else if (ctx.sortBy === 'created_at') {
+    arr.sort((a, b) => {
+      return (new Date(a.createdAt ?? 0) - new Date(b.createdAt ?? 0)) * dir;
+    });
+  }
+  return arr;
+}
+
 function renderError(err) {
   return `
     <div class="alert alert-danger m-4" role="alert">
@@ -251,32 +280,41 @@ function renderError(err) {
   `;
 }
 
-// ─── Summary chips ──────────────────────────────────────
+// ─── Status chips (4종: All / Pending / In-Process / Completed) ──────
+// 단일 선택 토글. Cancelled는 All에서만 보임 (chip 미노출).
+// Critical chip 제거 — Toast popup + 종형 벨 + AlertCenter 드롭다운 3중 보완.
 function renderChips(list, ctx) {
-  const isPendingActive   = ctx.status === 'pending';
-  const isInProcessActive = ctx.status === 'in_process';
-  const isCriticalActive  = ctx.severity === 'critical';
+  // chip별 카운트: backend 응답에 있는 것만 노출 (pending / in_process는 항상,
+  //   completed / all은 backend가 별도 카운트 안 주므로 0 또는 미노출)
+  const totalCount = list.totalCount;
+  const countFor = (chipValue) => {
+    if (chipValue === 'all')        return totalCount;
+    if (chipValue === 'pending')    return list.pendingCount;
+    if (chipValue === 'in_process') return list.inProcessCount;
+    if (chipValue === 'completed')  return list.completedCount;   // backend 미제공 — undefined
+    return undefined;
+  };
+  // chip별 스타일 (성격에 맞춰)
+  const styleFor = (chipValue) => {
+    if (chipValue === 'pending')    return 'alert-chip-warning';
+    if (chipValue === 'in_process') return 'alert-chip-info';
+    if (chipValue === 'completed')  return 'alert-chip-success';
+    return 'alert-chip-neutral';
+  };
 
   return `
     <div class="alert-list-chips">
-      <button type="button"
-              class="alert-chip alert-chip-warning ${isPendingActive ? 'is-active' : ''}"
-              data-action="chip" data-chip="pending">
-        <span class="alert-chip-label">${escapeHtml(t('alertList.chip.pending'))}</span>
-        <span class="alert-chip-count">${list.pendingCount}</span>
-      </button>
-      <button type="button"
-              class="alert-chip alert-chip-info ${isInProcessActive ? 'is-active' : ''}"
-              data-action="chip" data-chip="in_process">
-        <span class="alert-chip-label">${escapeHtml(t('alertList.chip.inProcess'))}</span>
-        <span class="alert-chip-count">${list.inProcessCount}</span>
-      </button>
-      <button type="button"
-              class="alert-chip alert-chip-danger ${isCriticalActive ? 'is-active' : ''}"
-              data-action="chip" data-chip="critical">
-        <span class="alert-chip-label">${escapeHtml(t('alertList.chip.critical'))}</span>
-        <span class="alert-chip-count">${list.criticalCount}</span>
-      </button>
+      ${STATUS_CHIP_VALUES.map((value) => {
+        const count = countFor(value);
+        return `
+          <button type="button"
+                  class="alert-chip ${styleFor(value)} ${ctx.status === value ? 'is-active' : ''}"
+                  data-action="chip" data-chip="${value}">
+            <span class="alert-chip-label">${escapeHtml(t('alertList.chip.' + value))}</span>
+            ${count != null ? `<span class="alert-chip-count">${count}</span>` : ''}
+          </button>
+        `;
+      }).join('')}
     </div>
   `;
 }
@@ -302,12 +340,6 @@ function renderToolbar(ctx) {
       <select data-action="type" class="form-select" aria-label="${escapeHtml(t('alertList.toolbar.typeAria'))}">
         ${TYPE_FILTER_VALUES.map((value) => `
           <option value="${value}" ${value === ctx.type ? 'selected' : ''}>${escapeHtml(t('alertList.typeFilter.' + value))}</option>
-        `).join('')}
-      </select>
-
-      <select data-action="status" class="form-select" aria-label="${escapeHtml(t('alertList.toolbar.statusAria'))}">
-        ${STATUS_FILTER_VALUES.map((value) => `
-          <option value="${value}" ${value === ctx.status ? 'selected' : ''}>${escapeHtml(t('alertList.statusFilter.' + value))}</option>
         `).join('')}
       </select>
 
