@@ -44,3 +44,6 @@ SETTINGS_SYNC_URL = os.getenv(
     "SETTINGS_SYNC_URL",
     "https://k14s302.p.ssafy.io/api/v1/internal/ai/settings-sync",
 )
+
+ENABLE_VLM_PLOTTER_CROP = _env_bool("ENABLE_VLM_PLOTTER_CROP", True)
+VLM_CROP_MARGIN_RATIO = float(os.getenv("VLM_CROP_MARGIN_RATIO", "0.2"))
