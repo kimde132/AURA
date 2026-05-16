@@ -56,7 +56,18 @@ MQTT 통신 규약은 **mqtt_api.md** 참조.
 ## 4-2. MQTT 타임아웃
 
 MQTT 명령 응답을 기다리다 초과하면 `504 Gateway Timeout`으로 응답합니다.
-기본 타임아웃: `MQTT_RESPONSE_TIMEOUT=10.0s`
+
+액션별 개별 타임아웃 적용 (`mqtt_api.md §11-2` 기반):
+
+| 액션 | 타임아웃 | 비고 |
+| --- | --- | --- |
+| `goto_sec` / `goto_xy` | 60s | XY 이동 + Z 이동 합산 |
+| `homing` | 30s | (0,0) 절대 이동 |
+| `snap` | 10s | MQTT 응답 대기 |
+| `z_home` / `move_z` | 5s | |
+| `stop` / `set_home` / `get_position` | 3s | 즉시 응답 |
+
+기본값(`MQTT_RESPONSE_TIMEOUT=10.0s`)은 위 테이블에 없는 액션에만 적용.
 
 ---
 
@@ -164,6 +175,9 @@ MQTT `move_z` 발행. person_count 확인 없이 즉시 실행.
 ---
 
 ## 6-5. `POST /set-position` — 기준점 이동
+
+인원 감지 중(`person_count > 0`)이면 큐 대기. 없으면 즉시 실행. (`/move`와 동일한 정책)
+section 좌표 DB 조회는 큐 진입 전에 수행. 플로터 이동 명령만 큐로 게이팅.
 
 `position_type`에 따라 homing 또는 섹션 이동.
 
@@ -622,13 +636,15 @@ AI 서버(고정 카메라)로부터 선반 접근 인원 감지 이벤트 수�
   │
   ├─ POST /event/access { event_type:"PLOTTER_ENTER", current_person_count:1 }
   │   → person_count=1 캐시
-  │   → 이후 /move · /shot-image 요청 큐 대기
+  │   → 이후 /move · /shot-image · /set-position 요청 큐 대기
   │
   └─ POST /event/access { event_type:"PLOTTER_EXIT", current_person_count:0 }
       → person_count=0 캐시
-      → 대기 큐 drain
+      → 대기 큐 drain (등록 순서대로 순차 실행)
       → 클라우드 ZONE_EXIT relay (fire-and-forget)
 ```
+
+> `/stop`과 `/move-z`는 큐 미경유 — 각각 최우선 긴급 명령, SSS retry 보조 액션으로 즉시 실행.
 
 ---
 
@@ -640,3 +656,4 @@ AI 서버(고정 카메라)로부터 선반 접근 인원 감지 이벤트 수�
 | 2026-05-16 | mqtt_api.md 스타일 기준 재작성. sections 응답 flat화. `data` 래퍼 제거. 이벤트 타입별 처리 표 추가. /internal/snap 응답 케이스 표로 정리 |
 | 2026-05-16 | `homed` → `homing_success`. `/set-position` MQTT 액션 매핑 표 추가. overview `read_success`/`item` retry 전용 명시. `/event/access` relay 실패 drop 정책 명시 |
 | 2026-05-16 | 코드 반영 — `get_position` flat화. `set_home` 추가. `stop → z_home → homing` 시퀀스. `snap` 직후 `z_home` 자동 호출. z_home 실패 시 후속 동작 계속 진행 |
+| 2026-05-16 | `goto_sec` param.num 포맷 수정 (`"SECTION:1"` → `"1"`). MQTT 액션별 타임아웃 표 추가 (goto_sec 60s 등). `/set-position` 큐 게이팅 추가 — `/move`와 동일 정책, 큐 미경유 엔드포인트 명시. §7-2 흐름도 `/set-position` 포함으로 업데이트 |

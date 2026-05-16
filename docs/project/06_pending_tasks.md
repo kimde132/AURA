@@ -180,6 +180,33 @@
    → mqtt_api_v5.md + mqtt_z_api.md 두 문서를 역할 기준으로 분리
    → mqtt_api.md: DCA ↔ Jetson 인터페이스 명세 전담
    → mqtt_z_spec.md: Z축 운용 원리 상세 전담 (리미트 스위치, 정합 모델, 동시성, 펌웨어)
+
+✅ goto_sec MQTT param.num 포맷 수정 (2026-05-16)
+   → plotter_service.py: f"SECTION:{section_no}" → str(section_no)
+   → mqtt_api.md §9-2: num 필드는 숫자 문자열 ("1", "2") — 이전 구현이 "SECTION:1" 전달하던 버그 해소
+
+✅ MQTT 액션별 개별 타임아웃 분리 (2026-05-16, ADR-037)
+   → jetson_client_real.py: 단일 _SNAP_MQTT_TIMEOUT(10s) → _ACTION_TIMEOUTS 딕셔너리로 교체
+   → goto_sec/goto_xy: 60s (XY 이동 + Z 이동 합산 10s 초과 케이스 해소)
+   → homing: 30s / snap: 10s / z_home·move_z: 5s / stop·set_home·get_position: 3s
+   → mqtt_api.md §11-2 권장값 기반
+
+✅ Redis decode_responses=True 수정 (2026-05-16)
+   → queue_service.py: decode_responses=False → True
+   → AI팀 연동 시 Redis에서 bytes(b"1") 반환 → int(b"1") TypeError 선제 방지
+   → 수정 후 str("1") 반환 → int("1") = 1 정상 변환
+
+✅ /set-position person_count 큐 게이팅 추가 (2026-05-16, ADR-037)
+   → plotter.py post_set_position(): plotter_svc 직접 호출 → queue_svc.enqueue_or_execute() 경유
+   → DB 조회(section 좌표)는 큐 밖 유지 (I/O, 물리 동작 없음)
+   → plotter 이동(_do 클로저)만 큐 안으로 격리
+   → /move와 동일한 패턴. person_count > 0 시 SSS /set-position 요청도 큐 대기 처리
+   → 사람이 선반 앞에 있을 때 플로터 즉시 이동하던 안전 문제 해소
+
+✅ /set-position SECTION success 판단 기준 명확화 (2026-05-16)
+   → x_mm/y_mm/z_mm=None이어도 success = MQTT bool 단독 기준
+   → HW팀 실측 전 null 좌표는 정상 케이스 (이동 자체는 section_no 기준으로 정상 수행)
+   → plotter_service.py 주석으로 의도 명시
 ```
 
 ## 진행 중
