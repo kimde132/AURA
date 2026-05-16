@@ -16,6 +16,7 @@
 
 import { authStore } from '../../../store/authStore.js';
 import { appStore } from '../../../store/appStore.js';
+import { alertsStore } from '../../../store/alertsStore.js';
 import { routes } from '../../../constants/routes.js';
 import {
   nameOfCustomer,
@@ -23,11 +24,17 @@ import {
   nameOfWarehouse,
   nameOfZone,
 } from '../../../mocks/scopeMock.js';
+import {
+  mountAlertCenter,
+  toggleAlertCenter,
+  unmountAlertCenter,
+} from '../AlertCenter.js';
 
 const TOPBAR_ID = 'aura-topbar';
 
 let unsubAuth = null;
 let unsubApp = null;
+let unsubAlerts = null;
 let clickHandler = null;
 let docClickHandler = null;
 
@@ -188,11 +195,23 @@ function render() {
     openLevel = null;
   }
 
+  // Phase 6: site-wide unread alert count — alertsStore.summary.unreadCount.
+  //   summary slice 미초기화 상태에서는 0. fetchSummary 호출은 alertsStore가 책임.
+  const unreadCount = alertsStore.getState().summary?.unreadCount ?? 0;
+
   topbar.innerHTML = `
     <div class="topbar-left">
       <div class="topbar-breadcrumb">${renderBreadcrumb(accessScope)}</div>
     </div>
     <div class="topbar-right">
+      <button type="button"
+              class="topbar-util topbar-util-icon topbar-bell ${unreadCount > 0 ? 'has-unread' : ''}"
+              data-action="toggle-alert-center"
+              title="Alerts"
+              aria-label="Alerts">
+        <span class="material-symbols-outlined">notifications</span>
+        ${unreadCount > 0 ? `<span class="topbar-bell-badge">${unreadCount > 99 ? '99+' : unreadCount}</span>` : ''}
+      </button>
       <button type="button" class="topbar-util" data-action="toggle-lang" title="Toggle language">
         <span class="material-symbols-outlined">language</span>
         <span class="topbar-util-text">${lang.toUpperCase()}</span>
@@ -244,6 +263,10 @@ function render() {
       window.location.hash = '#/login';
       return;
     }
+    if (action === 'toggle-alert-center') {
+      toggleAlertCenter();
+      return;
+    }
   };
   topbar.addEventListener('click', clickHandler);
 }
@@ -261,8 +284,12 @@ export function mountTopBar() {
   render();
   unsubAuth?.();
   unsubApp?.();
-  unsubAuth = authStore.subscribe(render);
-  unsubApp  = appStore.subscribe(render);
+  unsubAlerts?.();
+  unsubAuth   = authStore.subscribe(render);
+  unsubApp    = appStore.subscribe(render);
+  unsubAlerts = alertsStore.subscribe(render);   // unread 뱃지 카운트 동기화
+
+  mountAlertCenter();   // body에 dropdown 패널 1회 마운트 (열기 전엔 hidden)
 
   if (docClickHandler) document.removeEventListener('click', docClickHandler);
   docClickHandler = onDocClick;
@@ -275,8 +302,9 @@ export function mountTopBar() {
 export function unmountTopBar() {
   unsubAuth?.();
   unsubApp?.();
-  unsubAuth = null;
-  unsubApp = null;
+  unsubAlerts?.();
+  unsubAuth = unsubApp = unsubAlerts = null;
+  unmountAlertCenter();
   if (docClickHandler) document.removeEventListener('click', docClickHandler);
   docClickHandler = null;
   window.removeEventListener('hashchange', render);

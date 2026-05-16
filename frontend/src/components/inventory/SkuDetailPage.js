@@ -20,6 +20,7 @@ import { skuDetailStore } from '../../store/skuDetailStore.js';
 import { appStore } from '../../store/appStore.js';
 import { t, tf } from '../../core/i18n/index.js';
 import { createRefillRequest } from '../../api/inventoryApi.js';
+import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { stockStatusBadgeClass } from '../../utils/statusDisplay.js';
 import { createChartCanvas } from '../common/ChartCanvas.js';
 import { Chart as ChartJS } from 'chart.js';
@@ -37,6 +38,7 @@ export default function SkuDetailPage({ params } = {}) {
   const skuId = params?.id;
   let unsubStore   = null;
   let unsubApp     = null;
+  let unsubSocket  = null;
   let clickHandler = null;
   let trendChart   = null;
 
@@ -109,6 +111,15 @@ export default function SkuDetailPage({ params } = {}) {
       skuDetailStore.fetchTrend(skuId, '7d');
       skuDetailStore.fetchBatches(skuId);
       skuDetailStore.fetchEvents(skuId, 10);
+
+      // Phase 6: inventory_update 수신 시 현재 SKU의 detail/trend/batches/events refetch
+      const trendPeriod = () => skuDetailStore.getState().trend?.period || '7d';
+      unsubSocket = subscribeInventoryRefetch(() => {
+        skuDetailStore.fetchDetail(skuId);
+        skuDetailStore.fetchTrend(skuId, trendPeriod());
+        skuDetailStore.fetchBatches(skuId);
+        skuDetailStore.fetchEvents(skuId, 10);
+      });
     },
 
     destroy() {
@@ -116,7 +127,8 @@ export default function SkuDetailPage({ params } = {}) {
       trendChart = null;
       unsubStore?.();
       unsubApp?.();
-      unsubStore = unsubApp = null;
+      unsubSocket?.();
+      unsubStore = unsubApp = unsubSocket = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler) root.removeEventListener('click', clickHandler);
       clickHandler = null;

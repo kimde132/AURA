@@ -30,6 +30,7 @@
 import { zoneStore } from '../../store/zoneStore.js';
 import { appStore } from '../../store/appStore.js';
 import { scopeStatusStore } from '../../store/scopeStatusStore.js';
+import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { t, tf } from '../../core/i18n/index.js';
 import { getSectionLayout } from '../../constants/sectionLayout.js';
 
@@ -62,6 +63,7 @@ export default function ZoneDetailPage({ params } = {}) {
   let unsubStore = null;
   let unsubApp   = null;
   let unsubScope = null;
+  let unsubSocket = null;
   let clickHandler = null;
 
   return {
@@ -77,6 +79,11 @@ export default function ZoneDetailPage({ params } = {}) {
       unsubStore = zoneStore.subscribe(() => render(zoneId));
       unsubApp   = appStore.subscribe(() => render(zoneId));   // lang 변경 자동 리렌더
       unsubScope = scopeStatusStore.subscribe(() => render(zoneId));   // hidden pending overlay
+      // Phase 6: inventory_update 수신 시 sections + scope 카운트 refetch
+      unsubSocket = subscribeInventoryRefetch(() => {
+        zoneStore.fetchSections(zoneId);
+        scopeStatusStore.refresh();
+      });
       render(zoneId);
       zoneStore.fetchSections(zoneId);
       scopeStatusStore.refresh();
@@ -102,7 +109,8 @@ export default function ZoneDetailPage({ params } = {}) {
       unsubStore?.();
       unsubApp?.();
       unsubScope?.();
-      unsubStore = unsubApp = unsubScope = null;
+      unsubSocket?.();
+      unsubStore = unsubApp = unsubScope = unsubSocket = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler) root.removeEventListener('click', clickHandler);
       clickHandler = null;

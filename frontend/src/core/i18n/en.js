@@ -24,6 +24,18 @@ export default {
   'common.viewAll': 'View All',
   'common.back': 'Back',
   'common.close': 'Close',
+  'toast.dismiss': 'Dismiss notification',
+  'toast.viewDetails': 'View details',
+
+  // ─── AlertCenter (Phase 6 종형 벨 dropdown) ─────────────
+  'alertCenter.title':       'Notifications',
+  'alertCenter.unreadCount': '{n} unread',
+  'alertCenter.empty':       'No notifications.',
+  'alertCenter.viewAll':     'View all alerts',
+  'alertCenter.time.sec':    '{n}s ago',
+  'alertCenter.time.min':    '{n}m ago',
+  'alertCenter.time.hour':   '{n}h ago',
+  'alertCenter.time.day':    '{n}d ago',
   'common.submit': 'Submit',
 
   // ─── Header / Top Bar ────────────────────────────────────
@@ -391,6 +403,7 @@ export default {
   'validity.status.normal': 'Normal',
 
   // ─── Alert status / priority (metric_definitions §7) ────
+  'alert.untitled':       'Alert',
   'alert.status.pending': 'Pending',
   'alert.status.in_process': 'In Process',
   'alert.status.completed': 'Completed',

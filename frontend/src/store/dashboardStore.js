@@ -20,7 +20,7 @@
 
 import { createStore } from '../core/createStore.js';
 import { fetchDashboardSummary } from '../api/dashboardApi.js';
-import { getSocket } from '../core/socket.js';
+import { subscribeInventoryRefetch } from '../core/socket.js';
 
 const inner = createStore({
   isLoading:  false,
@@ -33,8 +33,6 @@ const inner = createStore({
 let lastParams = null;
 // socket 핸들러 cleanup 함수 (subscribeSocket 호출 시 세팅)
 let socketCleanup = null;
-// inventory_update 폭주 방지용 debounce (300ms)
-let debounceTimer = null;
 
 async function fetchSummary(params) {
   lastParams = params;
@@ -59,32 +57,13 @@ async function fetchSummary(params) {
 /**
  * socket.io `inventory_update` 구독 — Dashboard 진입 시 1회 호출.
  * 이벤트 수신 → 300ms debounce 후 lastParams로 fetchSummary 재호출.
- * 이미 구독 중이면 no-op. socket이 미연결 상태면 warn 후 skip.
+ * 이미 구독 중이면 no-op. mock 모드에서도 동작 (socket bus 경유).
  */
 function subscribeSocket() {
   if (socketCleanup) return;
-  const socket = getSocket();
-  if (!socket) {
-    console.warn('[dashboardStore] socket not initialized — skip subscribe');
-    return;
-  }
-
-  const onInventoryUpdate = (data) => {
-    console.log('[dashboard] inventory_update:', data?.type);
-    if (debounceTimer) clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => {
-      if (lastParams) fetchSummary(lastParams);
-    }, 300);
-  };
-
-  socket.on('inventory_update', onInventoryUpdate);
-  socketCleanup = () => {
-    socket.off('inventory_update', onInventoryUpdate);
-    if (debounceTimer) {
-      clearTimeout(debounceTimer);
-      debounceTimer = null;
-    }
-  };
+  socketCleanup = subscribeInventoryRefetch(() => {
+    if (lastParams) fetchSummary(lastParams);
+  }, { debounceMs: 300 });
 }
 
 function unsubscribeSocket() {

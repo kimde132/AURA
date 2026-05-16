@@ -26,6 +26,7 @@
 
 import { validityStore } from '../../store/validityStore.js';
 import { appStore } from '../../store/appStore.js';
+import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { t, tf } from '../../core/i18n/index.js';
 import {
   mountValidityDetailModal,
@@ -58,6 +59,7 @@ export default function ValidityListPage() {
 
   let unsubStore    = null;
   let unsubApp      = null;
+  let unsubSocket   = null;
   let clickHandler  = null;
   let inputHandler  = null;
   let changeHandler = null;
@@ -149,6 +151,9 @@ export default function ValidityListPage() {
       };
       root?.addEventListener('change', changeHandler);
 
+      // Phase 6: inventory_update 수신 시 현재 query로 refetch (debounce)
+      unsubSocket = subscribeInventoryRefetch(() => refetch());
+
       refetch();
     },
 
@@ -157,7 +162,8 @@ export default function ValidityListPage() {
       debounceTimer = null;
       unsubStore?.();
       unsubApp?.();
-      unsubStore = unsubApp = null;
+      unsubSocket?.();
+      unsubStore = unsubApp = unsubSocket = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler)  root.removeEventListener('click',  clickHandler);
       if (root && inputHandler)  root.removeEventListener('input',  inputHandler);

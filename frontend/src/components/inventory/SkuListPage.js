@@ -23,6 +23,7 @@
 
 import { skuListStore } from '../../store/skuListStore.js';
 import { appStore } from '../../store/appStore.js';
+import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { t, tf } from '../../core/i18n/index.js';
 import { createRefillRequest, registerInbound } from '../../api/inventoryApi.js';
 import {
@@ -63,6 +64,7 @@ export default function SkuListPage() {
 
   let unsubStore    = null;
   let unsubApp      = null;
+  let unsubSocket   = null;
   let clickHandler  = null;
   let inputHandler  = null;
   let changeHandler = null;
@@ -90,6 +92,8 @@ export default function SkuListPage() {
     mount() {
       unsubStore = skuListStore.subscribe(rerender);
       unsubApp   = appStore.subscribe(rerender);  // lang 변경 시 자동 리렌더
+      // Phase 6: inventory_update 수신 시 현재 query로 refetch (debounce)
+      unsubSocket = subscribeInventoryRefetch(() => refetch());
       rerender();
 
       // Refill modal — body에 1회 mount. submit 시 createRefillRequest 호출 후 결과를 modal에 전달
@@ -253,7 +257,8 @@ export default function SkuListPage() {
       debounceTimer = null;
       unsubStore?.();
       unsubApp?.();
-      unsubStore = unsubApp = null;
+      unsubSocket?.();
+      unsubStore = unsubApp = unsubSocket = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler)  root.removeEventListener('click',  clickHandler);
       if (root && inputHandler)  root.removeEventListener('input',  inputHandler);

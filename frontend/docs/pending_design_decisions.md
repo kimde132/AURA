@@ -508,6 +508,60 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 
 **결정 트리거**: Phase 5 Session B 또는 Operational Stats 후속 개선 turn 진입 시.
 
+### 2.41 02-4 New Inbound Modal — 실 API 연결 검증 시 참고 (2026-05-16)
+
+**배경**: New Inbound Modal은 mock + 실 API 양방향 연결이 완료된 상태로 commit됨. 다만 commit 메시지에는 1줄 제목만 두었고, mock/실 API 동시 지원 패턴과 400 분기 처리는 비자명한 결정이므로 실 API 검증 turn 진입 시 참고 필요.
+
+**검증 시 확인 항목**:
+
+1. **mode 토글 검증**:
+   - `VITE_USE_MOCK=true` (기본): `mockRegisterInbound` 가 `SKU_MASTER`의 `(sku_id, section_id)` 매칭으로 성공/실패 분기. 성공 시 `current_qty += qty` mutate, SKU List refetch 시 즉시 반영.
+   - `VITE_USE_MOCK=false`: `http.post('/inventory/inbound', payload)` 직접 호출. `payload = { sku_id, section_id, expiry_date, qty }`로 backend `InboundCreateRequest` schema와 1:1.
+
+2. **400 분기 메시지 처리** (가장 비자명):
+   - Backend (`inventory_service.py:548-550`) 가 `(site_id, section_id, sku_id)` batch 문서 없을 때 한국어 메시지로 400 반환: `"섹션 정보가 등록되어 있지 않습니다. 먼저 섹션·SKU 매핑이 필요합니다."`
+   - Modal은 이 메시지 시그니처(`includes('섹션 정보가 등록되어 있지 않습니다')`)를 감지해 i18n `newInbound.error.noBatchDoc` 로 치환.
+   - 실 API 검증 시 backend가 메시지 텍스트를 임의로 변경하면 분기 깨짐 → 메시지 변경 감지되면 위 시그니처를 함께 업데이트하거나 backend가 별도 error code 필드를 추가하는 방향으로 협의 필요.
+
+3. **section_id 타입**:
+   - Backend는 `int` 기대. Mock SKU_MASTER는 현재 `'sec-A1'` 형태 string.
+   - `parseSectionId(v)` 헬퍼가 `Number(v)` 시도 후 실패 시 raw 그대로 전달.
+   - 실 API DB seed 시 section_id가 numeric으로 들어오면 자동 변환 통과. 그러나 mock 데이터 호환 위해 string도 허용 — 실 API 검증 시 backend 응답의 `section_id` 타입을 확인하고 mock 데이터도 numeric으로 정렬할지 결정 필요 (Post-MVP backlog 후보).
+
+4. **DB seed 의존성**: 현재 DB가 비어 있으면 (`(site_id, section_id, sku_id)` 매핑 자체가 부재) 모든 입고 시도가 400. 실 API 검증 전 backend seed 또는 Swagger 수동 시드 (`POST /admin/skus` → `PATCH /admin/capacity-settings`로 section-sku 매핑 생성)가 선행되어야 함.
+
+**관련 파일**:
+- API 분기: [frontend/src/api/inventoryApi.js](../src/api/inventoryApi.js) `registerInbound`, `USE_MOCK`
+- Mock 거절: [frontend/src/mocks/inventoryMock.js](../src/mocks/inventoryMock.js) `mockRegisterInbound`
+- 메시지 시그니처 분기: [frontend/src/components/inventory/NewInboundModal.js](../src/components/inventory/NewInboundModal.js) `doSubmit`
+- Layout 정합: [docs/page_layout_outline.md §02-4](page_layout_outline.md)
+
+**결정 트리거**: DB seed 완료 후 `VITE_USE_MOCK=false` 검증 turn 진입 시.
+
+### 2.42 03-3 Section Detail Recent Events snapshot 미리보기 — backend 협의 진행 중 (2026-05-16)
+
+**배경**: Section Detail의 Recent Events Action 컬럼 eye 버튼이 dead button 상태. 클릭 시 촬영 snapshot을 미리보기로 띄우는 게 본래 의도지만, backend에 image/snapshot 관련 schema가 zero-base (inventory_event document에 image 필드 0건, 분석 서버 응답에도 image_url 미정의).
+
+**진행 상태**: 본격 협의 제안서 작성 완료. backend 회신 대기.
+
+**참조**:
+- 제안서 본문: [requests/backend_inventory_event_snapshot_request.md](architecture/api_feedback/requests/backend_inventory_event_snapshot_request.md)
+- 핵심 hook: inventory_event document에 이미 `scan_id` 필드 존재 → 별도 `GET /scan-sessions/{scan_id}/snapshots` endpoint 권장
+- 분석 서버 측 image URL 호스팅 + 보존 정책 은 frontend가 확신도 낮은 추정 (backend/분석 서버/임베디드 담당팀 회신 필요)
+
+**Frontend 합의 전 진행 가능 작업** (제안서 §6):
+- Recent Events row의 `scan_id` / `detected_by` 필드 노출
+- eye 버튼을 `scan_id == null` 일 때 disabled로 분기
+
+**다음 액션 체크리스트** (BK):
+
+- [ ] 제안서 §3 추천안 중 동의 안 되는 부분에 빨간펜 (특히 §3.2 분석 서버 호스팅 / §3.4 보존 정책 — frontend 확신도 낮음 표시 항목)
+- [ ] 회신 통로 결정 — Slack 채널 공유 / Jira 티켓 생성 / backend 담당자 직접 공유 중 선택
+- [ ] backend (+ 필요 시 분석 서버/임베디드 담당팀) 에 전달
+- [ ] 회신 도착 시 제안서 §5 합의 결과 채우기
+
+**결정 트리거**: backend 회신 도착 시. 회신 후 제안서 §5 합의 결과 채우고 frontend snapshot modal 구현 진입.
+
 ---
 
 ## 3. 확정된 결정 사항 (이력)

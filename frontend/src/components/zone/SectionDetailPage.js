@@ -7,6 +7,7 @@
 
 import { zoneStore } from '../../store/zoneStore.js';
 import { appStore } from '../../store/appStore.js';
+import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { t, tf } from '../../core/i18n/index.js';
 import { createRefillRequest } from '../../api/inventoryApi.js';
 import {
@@ -32,6 +33,7 @@ export default function SectionDetailPage({ params } = {}) {
   const sectionId = params?.id;
   let unsubStore = null;
   let unsubApp = null;
+  let unsubSocket = null;
   let clickHandler = null;
   let selectedSkuIds = new Set();
 
@@ -48,6 +50,8 @@ export default function SectionDetailPage({ params } = {}) {
       mountRefillModal({ onSubmit: createRefillRequest });
       unsubStore = zoneStore.subscribe(() => render(zoneId, sectionId, selectedSkuIds));
       unsubApp = appStore.subscribe(() => render(zoneId, sectionId, selectedSkuIds));
+      // Phase 6: inventory_update 수신 시 현재 section refetch (debounce)
+      unsubSocket = subscribeInventoryRefetch(() => zoneStore.selectSection(zoneId, sectionId));
       render(zoneId, sectionId, selectedSkuIds);
       zoneStore.selectSection(zoneId, sectionId);
 
@@ -94,7 +98,8 @@ export default function SectionDetailPage({ params } = {}) {
     destroy() {
       unsubStore?.();
       unsubApp?.();
-      unsubStore = unsubApp = null;
+      unsubSocket?.();
+      unsubStore = unsubApp = unsubSocket = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler) root.removeEventListener('click', clickHandler);
       clickHandler = null;

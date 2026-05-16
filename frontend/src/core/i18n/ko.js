@@ -15,6 +15,18 @@ export default {
   'common.descending': '내림차순',
   'common.sortBy':     '정렬 기준',
   'common.toggleSortOrder': '정렬 방향 전환 — 현재 {order}',
+  'toast.dismiss':     '알림 닫기',
+  'toast.viewDetails': '상세 보기',
+
+  // ─── AlertCenter (Phase 6 종형 벨 dropdown) ─────────────
+  'alertCenter.title':       '알림',
+  'alertCenter.unreadCount': '미처리 {n}건',
+  'alertCenter.empty':       '알림이 없습니다.',
+  'alertCenter.viewAll':     '모든 알림 보기',
+  'alertCenter.time.sec':    '{n}초 전',
+  'alertCenter.time.min':    '{n}분 전',
+  'alertCenter.time.hour':   '{n}시간 전',
+  'alertCenter.time.day':    '{n}일 전',
 
   // ─── 01 Dashboard ───────────────────────────────────────
   'dashboard.title':       '대시보드',
@@ -173,6 +185,7 @@ export default {
   'inventory.status.overstock':    '초과',
 
   // ─── Alert status (badge labels — Alert List row 표시용) ──
+  'alert.untitled':          '알림',
   'alert.status.pending':    '대기',
   'alert.status.in_process': '처리 중',
   'alert.status.completed':  '완료',

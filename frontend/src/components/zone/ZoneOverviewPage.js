@@ -23,6 +23,7 @@ import { zoneStore } from '../../store/zoneStore.js';
 import { dashboardStore } from '../../store/dashboardStore.js';
 import { appStore } from '../../store/appStore.js';
 import { scopeStatusStore } from '../../store/scopeStatusStore.js';
+import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { t } from '../../core/i18n/index.js';
 
 const ROOT_ID = 'zone-overview-root';
@@ -52,6 +53,7 @@ export default function ZoneOverviewPage() {
   let unsubDashboard = null;
   let unsubApp       = null;
   let unsubScope     = null;
+  let unsubSocket    = null;
 
   return {
     html: `<section id="${ROOT_ID}" class="zone-overview-page"></section>`,
@@ -69,6 +71,12 @@ export default function ZoneOverviewPage() {
         dashboardStore.fetchSummary();
       }
       scopeStatusStore.refresh();
+
+      // Phase 6: inventory_update 수신 시 overview + scope 카운트 refetch (debounce)
+      unsubSocket = subscribeInventoryRefetch(() => {
+        zoneStore.fetchOverview();
+        scopeStatusStore.refresh();
+      });
     },
 
     destroy() {
@@ -76,7 +84,8 @@ export default function ZoneOverviewPage() {
       unsubDashboard?.();
       unsubApp?.();
       unsubScope?.();
-      unsubZone = unsubDashboard = unsubApp = unsubScope = null;
+      unsubSocket?.();
+      unsubZone = unsubDashboard = unsubApp = unsubScope = unsubSocket = null;
       zoneStore.reset();
     },
   };
