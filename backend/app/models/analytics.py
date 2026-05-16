@@ -11,11 +11,12 @@ from pydantic import BaseModel
 
 class ConsumptionItem(BaseModel):
     sku_id: str
-    sku_name: str
+    display_name: str
     year: int
     month: int
-    total_qty: int
+    consumed_units: int
     picking_count: int
+    rank: int
 
 
 class ConsumptionResponse(BaseModel):
@@ -26,8 +27,8 @@ class ConsumptionResponse(BaseModel):
 
 class OutboundFrequencyItem(BaseModel):
     sku_id: str
-    sku_name: str
-    picking_count: int
+    display_name: str
+    picks: int
     total_qty: int
     rank: int
 
@@ -64,9 +65,10 @@ class StatsExpiry(BaseModel):
     expired_count: int
 
 
-class StatsFefo(BaseModel):
+class StatsFefoWatch(BaseModel):
     compliance_rate: float
-    violation_count: int
+    violations: int
+    latest_issue: str | None = None
 
 
 class StatsInventory(BaseModel):
@@ -77,8 +79,9 @@ class StatsInventory(BaseModel):
 
 class StatsResponse(BaseModel):
     expiry: StatsExpiry
-    fefo: StatsFefo
+    fefo_watch: StatsFefoWatch
     inventory: StatsInventory
+    inventory_accuracy: float
 
 
 # ---------- GET /analytics/events ----------
@@ -87,11 +90,11 @@ class AnalyticsEvent(BaseModel):
     event_id: str
     category: Literal["inventory", "motion", "system", "user"]
     event_type: str
-    description: str
+    message: str
     zone_id: str | None = None
     sku_id: str | None = None
     created_by: str
-    created_at: datetime
+    occurred_at: datetime
 
 
 class AnalyticsEventsResponse(BaseModel):
