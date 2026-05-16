@@ -8,16 +8,42 @@ CREATE DATABASE IF NOT EXISTS aura CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode
 USE aura;
 
 -- ============================================================
--- 1. sites — 현장(창고) 정보
+-- 0. customers — 고객사(최상위 계층)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS customers (
+  customer_id   VARCHAR(36)  PRIMARY KEY,
+  customer_name VARCHAR(100) NOT NULL,
+  is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
+  created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- ============================================================
+-- 0.5. regions — 지역 (customer 하위)
+-- ============================================================
+CREATE TABLE IF NOT EXISTS regions (
+  region_id     VARCHAR(36)  PRIMARY KEY,
+  customer_id   VARCHAR(36)  NOT NULL,
+  region_name   VARCHAR(100) NOT NULL,
+  is_active     BOOLEAN      NOT NULL DEFAULT TRUE,
+  created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (customer_id) REFERENCES customers(customer_id)
+);
+
+-- ============================================================
+-- 1. sites — 현장(창고/warehouse) 정보
 -- ============================================================
 CREATE TABLE IF NOT EXISTS sites (
   site_id     VARCHAR(36)  PRIMARY KEY,
+  region_id   VARCHAR(36)  NULL COMMENT '소속 지역 (customers→regions→sites 계층)',
   site_name   VARCHAR(100) NOT NULL,
   address     VARCHAR(255),
   timezone    VARCHAR(50)  NOT NULL DEFAULT 'Asia/Seoul',
   is_active   BOOLEAN      NOT NULL DEFAULT TRUE,
   created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (region_id) REFERENCES regions(region_id)
 );
 
 -- ============================================================

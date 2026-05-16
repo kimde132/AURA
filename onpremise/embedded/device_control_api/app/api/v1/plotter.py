@@ -59,6 +59,7 @@ async def post_move_z(payload: MoveZRequest, request: Request) -> dict:
 
 @router.post("/set-position")
 async def post_set_position(payload: SetPositionRequest, request: Request) -> dict:
+    queue_svc = get_queue_service(request)
     plotter_svc = get_plotter_service(request)
 
     x_mm: float | None = None
@@ -79,14 +80,17 @@ async def post_set_position(payload: SetPositionRequest, request: Request) -> di
             except Exception:
                 pass  # 좌표 없이 section_no 기준으로 진행
 
-    return await plotter_svc.set_position_by_type(
-        position_type=payload.position_type,
-        section_no=payload.section_no,
-        section_id=payload.section_id,
-        x_mm=x_mm,
-        y_mm=y_mm,
-        z_mm=z_mm,
-    )
+    async def _do():
+        return await plotter_svc.set_position_by_type(
+            position_type=payload.position_type,
+            section_no=payload.section_no,
+            section_id=payload.section_id,
+            x_mm=x_mm,
+            y_mm=y_mm,
+            z_mm=z_mm,
+        )
+
+    return await queue_svc.enqueue_or_execute(settings.MQTT_PLOTTER_ID, _do)
 
 
 @router.get("/get-position")

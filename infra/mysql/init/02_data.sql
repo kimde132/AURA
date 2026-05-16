@@ -6,11 +6,21 @@
 USE aura;
 
 -- ============================================================
+-- 0. customers / regions — 계층 최상위
+-- ============================================================
+INSERT INTO customers (customer_id, customer_name, is_active)
+VALUES ('C-1', 'AURA Hospital Group', TRUE);
+
+INSERT INTO regions (region_id, customer_id, region_name, is_active)
+VALUES ('R-1', 'C-1', 'Korea', TRUE);
+
+-- ============================================================
 -- 1. sites — 현장 1개 (병원 창고)
 -- ============================================================
-INSERT INTO sites (site_id, site_name, address, timezone, is_active)
+INSERT INTO sites (site_id, region_id, site_name, address, timezone, is_active)
 VALUES (
   'site-001',
+  'R-1',
   'AURA 병원 창고',
   '서울특별시 강남구 테헤란로 123',
   'Asia/Seoul',

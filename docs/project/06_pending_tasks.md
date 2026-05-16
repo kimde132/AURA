@@ -180,6 +180,45 @@
    → mqtt_api_v5.md + mqtt_z_api.md 두 문서를 역할 기준으로 분리
    → mqtt_api.md: DCA ↔ Jetson 인터페이스 명세 전담
    → mqtt_z_spec.md: Z축 운용 원리 상세 전담 (리미트 스위치, 정합 모델, 동시성, 펌웨어)
+
+✅ goto_sec MQTT param.num 포맷 수정 (2026-05-16)
+   → plotter_service.py: f"SECTION:{section_no}" → str(section_no)
+   → mqtt_api.md §9-2: num 필드는 숫자 문자열 ("1", "2") — 이전 구현이 "SECTION:1" 전달하던 버그 해소
+
+✅ MQTT 액션별 개별 타임아웃 분리 (2026-05-16, ADR-037)
+   → jetson_client_real.py: 단일 _SNAP_MQTT_TIMEOUT(10s) → _ACTION_TIMEOUTS 딕셔너리로 교체
+   → goto_sec/goto_xy: 60s (XY 이동 + Z 이동 합산 10s 초과 케이스 해소)
+   → homing: 30s / snap: 10s / z_home·move_z: 5s / stop·set_home·get_position: 3s
+   → mqtt_api.md §11-2 권장값 기반
+
+✅ Redis decode_responses=True 수정 (2026-05-16)
+   → queue_service.py: decode_responses=False → True
+   → AI팀 연동 시 Redis에서 bytes(b"1") 반환 → int(b"1") TypeError 선제 방지
+   → 수정 후 str("1") 반환 → int("1") = 1 정상 변환
+
+✅ /set-position person_count 큐 게이팅 추가 (2026-05-16, ADR-037)
+   → plotter.py post_set_position(): plotter_svc 직접 호출 → queue_svc.enqueue_or_execute() 경유
+   → DB 조회(section 좌표)는 큐 밖 유지 (I/O, 물리 동작 없음)
+   → plotter 이동(_do 클로저)만 큐 안으로 격리
+   → /move와 동일한 패턴. person_count > 0 시 SSS /set-position 요청도 큐 대기 처리
+   → 사람이 선반 앞에 있을 때 플로터 즉시 이동하던 안전 문제 해소
+
+✅ /set-position SECTION success 판단 기준 명확화 (2026-05-16)
+   → x_mm/y_mm/z_mm=None이어도 success = MQTT bool 단독 기준
+   → HW팀 실측 전 null 좌표는 정상 케이스 (이동 자체는 section_no 기준으로 정상 수행)
+   → plotter_service.py 주석으로 의도 명시
+
+✅ DCA 내부 동작 설명서 신규 작성 (2026-05-16)
+   → device_control_api/docs/queue_and_access_control.md 신규
+   → 대상: DCA 신규 기여자 + AI팀 연동 담당자
+   → 전체 큐 메커니즘·이벤트 흐름·엣지 케이스·Mock/Real 차이·AI팀 연동 체크리스트 포함
+   → SSS HTTP 타임아웃 시 Future orphan 문제 FAQ에 명시 (기술 부채 기록)
+
+✅ dca_http_api.md 업데이트 (2026-05-16)
+   → §4-2: 단일 10s → 액션별 타임아웃 표 (goto_sec 60s 등)
+   → §6-5 /set-position: 큐 게이팅 동작 명시
+   → §7-2: /set-position 큐 포함, /stop·/move-z 미경유 근거 명시
+   → §8 변경 이력 추가
 ```
 
 ## 진행 중
@@ -654,4 +693,10 @@
 ⬜ SSS 응답 JSON 구조 최종 확인 필요
    → 현재 swagger "string" 타입으로만 표시
    → AnalysisResponse 모델 정합 후 save_status 분기 연계
+
+⬜ 큐 대기 중 SSS HTTP 연결 끊김 시 Future orphan 처리 미구현 (2026-05-16 식별)
+   → SSS 타임아웃으로 연결 끊기면 Future resolve되지 않은 채 큐에 잔존
+   → 이후 drain 시 action_fn은 실행되나 SSS에 응답 전달 불가
+   → 현재는 SSS 측 충분한 타임아웃 설정으로 회피 중
+   → Post-MVP: drain 전 fut.cancelled() 확인 또는 asyncio.wait_for() 래핑 검토
 ```

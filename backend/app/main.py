@@ -10,9 +10,10 @@ from contextlib import asynccontextmanager
 
 import socketio as _sio_lib
 from apscheduler.triggers.cron import CronTrigger
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
+from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.core import database
@@ -131,6 +132,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """500 에러를 ExceptionMiddleware 안에서 처리 → CORSMiddleware가 헤더를 추가할 수 있도록."""
+    logger.exception("Unhandled exception: %s", exc)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error"},
+    )
+
 
 app.include_router(api_router, prefix="/api/v1")
 
