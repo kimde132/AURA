@@ -24,7 +24,8 @@ class Settings(BaseSettings):
     MONGODB_DATABASE: str = "aura"
 
     # MySQL - docker-compose의 MYSQL_* 변수와 공유
-    MYSQL_USER: str = "root"
+    MYSQL_USER: str = "aura"
+    MYSQL_PASSWORD: str = "aura_pass"
     MYSQL_ROOT_PASSWORD: str = "changeme"
     MYSQL_HOST: str = "localhost"            # docker 배포 시 "mysql"로 오버라이드
     MYSQL_PORT: int = 3306
@@ -67,7 +68,7 @@ class Settings(BaseSettings):
     @property
     def MYSQL_URL(self) -> str:
         user = quote_plus(self.MYSQL_USER)
-        pwd = quote_plus(self.MYSQL_ROOT_PASSWORD)
+        pwd = quote_plus(self.MYSQL_PASSWORD)
         return (
             f"mysql+aiomysql://{user}:{pwd}"
             f"@{self.MYSQL_HOST}:{self.MYSQL_PORT}/{self.MYSQL_DATABASE}"
