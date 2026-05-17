@@ -275,6 +275,15 @@ Icon
 .env.local
 .env.*.local
 
+# AWS 자격증명 파일
+*.csv
+accessKeys.csv
+aws-credentials.txt
+
+# .env 전체 (예외: .env.example은 추적)
+.env.*
+!.env.example
+
 # 런타임 로그 디렉터리
 logs/
 
