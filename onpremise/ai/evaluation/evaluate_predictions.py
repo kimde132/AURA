@@ -328,7 +328,7 @@ def evaluate_final_event(event: dict[str, Any], gt: dict[str, Any]) -> dict[str,
     true_section_set = set(true_sections)
     candidate_set = set(final_candidate_sections)
     has_truth = bool(true_sections)
-    hit = bool(true_section_set & candidate_set) if has_truth else len(final_candidate_sections) == 0
+    hit = true_section_set.issubset(candidate_set) if has_truth else len(final_candidate_sections) == 0
     extra_candidate_count = len([section for section in final_candidate_sections if section not in true_section_set])
 
     true_action = gt["true_action"]

@@ -11,8 +11,10 @@ class SectionManager:
     def __init__(self) -> None:
         self.sections = load_calibration()["sections"]
 
-    def get_sections(self) -> list[dict]:
-        return self.sections
+    def get_sections(self, plotter_id: str | None = None) -> list[dict]:
+        if plotter_id is None:
+            return self.sections
+        return [section for section in self.sections if section.get("plotter_id") == plotter_id]
 
     def draw_sections(self, frame) -> None:
         for section in self.sections:
@@ -56,6 +58,7 @@ class SectionManager:
             ranked_sections.append(
                 {
                     "id": section["id"],
+                    "plotter_id": section.get("plotter_id"),
                     "bbox": section["bbox"],
                     "distance": distance,
                 }

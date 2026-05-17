@@ -1,4 +1,4 @@
-# AI 모니터링 Prometheus/Grafana 연결 확인 절차
+﻿# AI 모니터링 Prometheus/Grafana 연결 확인 절차
 
 이 문서는 현재 1차 구현된 AI monitoring metric 기준으로 Prometheus와 Grafana 연결을 확인하는 절차를 정리한다.
 
@@ -364,3 +364,5 @@ increase(ai_pipeline_error_total[5m])
 [ ] Grafana Save & test가 성공하는가?
 [ ] Grafana panel에서 기본 PromQL 값이 표시되는가?
 ```
+
+

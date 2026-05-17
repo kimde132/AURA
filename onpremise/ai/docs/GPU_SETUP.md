@@ -1,4 +1,4 @@
-# GPU 사용 설정 가이드
+﻿# GPU 사용 설정 가이드
 
 이 문서는 AI 프로젝트에서 YOLOX-s 사람 탐지를 GPU로 실행하기 위한 PyTorch CUDA 설치 및 확인 방법을 정리한 문서이다.
 
@@ -121,3 +121,5 @@ python -m venv .venv
 - PyTorch CUDA 버전은 PC의 GPU 드라이버, Python 버전, PyTorch 버전에 영향을 받는다.
 - 다른 CUDA 버전이 필요하면 PyTorch 공식 설치 페이지에서 맞는 `--index-url`을 확인해야 한다.
 - 현재 프로젝트에서는 YOLOX-s가 PyTorch 기반이므로 GPU 사용 여부는 PyTorch CUDA 설정에 의해 결정된다.
+
+

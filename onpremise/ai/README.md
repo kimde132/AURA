@@ -1,12 +1,12 @@
 # Intelligent Shelf Monitoring & Action Analysis System
 
- 이 프로젝트는 **YOLOX-S** 기반의 실시간 객체 탐지/추적과 **NVIDIA Cosmos-Reason2-2B** VLM(Vision-Language Model)을 결합하여, 특정 구역(ROI) 내에서의 사용자 행동을 정밀하게 분석하고 결과를 데이터화하는 지능형 시스템입니다.
+이 프로젝트는 **YOLOX-S** 기반의 실시간 객체 탐지/추적과 **NVIDIA Cosmos-Reason2-2B** VLM(Vision-Language Model)을 결합하여, 특정 plotter(사람이 실제로 접근하는 선반/작업대 단위) 내에서의 사용자 행동을 정밀하게 분석하고 결과를 데이터화하는 지능형 시스템입니다.
 
 ## 🚀 주요 기능
 
 1.  **실시간 모니터링 및 추적**: YOLOX-S 모델을 사용하여 사람을 실시간으로 감지하고, 내장된 IOU Tracker를 통해 고유 ID를 부여하여 추적합니다.
 2.  **대화형 구역 설정 (Interactive UI)**:
-    *   **Approach ROI**: 사람이 감지 구역에 들어왔는지, 체류하는지를 판단하는 영역.
+    *   **Approach Plotter**: 사람이 선반/작업대 단위에 접근했는지, 체류하는지를 판단하는 영역.
     *   **Shelf Area**: 분석 대상이 되는 선반의 전체 영역.
     *   **Sections**: 선반 내의 세부 구역들(드래그를 통해 다중 설정 가능).
 3.  **지능형 녹화 및 분석 파이프라인**:
@@ -85,7 +85,7 @@ python ai/detector.py
 
 ### 구역 설정 (Settings Flow)
 1. 화면 좌측 상단의 **`SETTINGS`** 버튼을 클릭합니다.
-2. **Step 1 (Approach ROI)**: 사람이 들어올 바닥 구역을 드래그합니다. (파란색 박스)
+2. **Step 1 (Approach Plotter)**: 사람이 접근할 선반/작업대 구역을 드래그합니다. (파란색 박스)
 3. **Step 2 (Shelf Area)**: 분석 대상인 선반 전체를 드래그합니다. (흰색 박스)
 4. **Step 3 (Sections)**: 선반 내의 세부 구역들을 원하는 위치에 드래그하여 여러 개 그립니다. (초록색 박스, Sec 1, 2... 자동 명명)
 5. **Step 4 (Confirm)**: 화면의 **`CONFIRM`** 버튼을 눌러 설정을 완료하면 실시간 탐지가 시작됩니다.
