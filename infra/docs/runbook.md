@@ -1,8 +1,9 @@
 # AURA 운영 런북
 
-> 작성 기준: 2026-05-06
-> EC2: Ubuntu, 43.203.121.15
+> 최종 업데이트: 2026-05-17
+> EC2: Ubuntu 22.04 / 43.203.121.15 (k14s302.p.ssafy.io)
 > 관리 방식: Docker Compose + Jenkins 자동 배포
+> 퀵 레퍼런스 → `infrastructure_guide.md` | 초기 설치 → `EC2_server_setup_runbook_gitops.md`
 
 ---
 
@@ -10,16 +11,19 @@
 
 | 컨테이너 | 이미지 | 포트 | 역할 |
 |---|---|---|---|
-| nginx | nginx:alpine | 80, 443 | 리버스 프록시, SSL |
+| nginx | aura-frontend | 80, 443 | 리버스 프록시 + 프론트 서빙 |
 | backend | app-backend | 8000 (내부) | FastAPI Backend API |
-| mongodb | mongo:6 | 27017 (내부) | MongoDB Replica Set |
+| device_control | app-device_control | 8001 | Device Control API (DCA) |
+| mongodb | mongo:6 | 27017 (내부) | MongoDB Replica Set rs0 |
 | mysql | mysql:8 | 127.0.0.1:3306 | MySQL DB |
-| redis | redis:7-alpine | 6379 (내부) | 캐시, 세션 |
+| redis | redis:7-alpine | 6379 (내부) | JWT blacklist, 인원 캐시 |
 | mosquitto | eclipse-mosquitto | 1883, 9001 | MQTT 브로커 |
 | jenkins | jenkins/jenkins:lts | 8080 | CI/CD |
 | prometheus | prom/prometheus | 9090 (내부) | 메트릭 수집 |
 | grafana | grafana/grafana | 3000 (내부) | 메트릭 시각화 |
 | pushgateway | prom/pushgateway | 9091 | On-Premise 메트릭 Push 수신 |
+
+> 외부 노출 포트: **80, 443** (서비스), **8001** (DCA), **1883/9001** (MQTT), **8080** (Jenkins), **9091** (Pushgateway)
 
 ---
 
@@ -73,7 +77,7 @@ docker exec -it mongodb mongosh -u admin -p {MONGO_PASSWORD} \
 
 ### 전체 재시작
 ```bash
-sudo docker compose -f /var/lib/docker/volumes/app_jenkins_data/_data/workspace/S14P31S302/docker-compose.yml up -d
+sudo docker compose -f /home/ubuntu/docker-compose.yml up -d
 ```
 
 ### 특정 컨테이너만 재시작
@@ -86,7 +90,7 @@ docker restart {컨테이너명}
 ```bash
 docker stop {컨테이너명}
 docker rm {컨테이너명}
-sudo docker compose -f /var/lib/docker/volumes/app_jenkins_data/_data/workspace/S14P31S302/docker-compose.yml up -d {컨테이너명}
+sudo docker compose -f /home/ubuntu/docker-compose.yml up -d {컨테이너명}
 ```
 
 ---
@@ -156,21 +160,25 @@ docker exec -it mongodb mongosh \
 docker stop mysql
 docker rm mysql
 docker volume rm app_mysql_data
-sudo docker compose -f /var/lib/docker/volumes/app_jenkins_data/_data/workspace/S14P31S302/docker-compose.yml up -d mysql
+sudo docker compose -f /home/ubuntu/docker-compose.yml up -d mysql
 ```
 
 ---
 
 ## 8. MongoDB Replica Set 수동 초기화
 
-> 볼륨 유지 상태에서 Replica Set이 초기화되지 않은 경우
+> MySQL 볼륨 재초기화(`docker volume rm app_mysql_data`) 후 Replica Set이 깨지는 경우 실행
 
 ```bash
 docker exec -it mongodb mongosh \
   -u admin -p {MONGO_PASSWORD} \
   --authenticationDatabase admin \
   --eval "rs.initiate({_id:'rs0',members:[{_id:0,host:'mongodb:27017'}]})"
+# "already initialized" 응답 → 이미 정상 상태 (오류 아님)
 ```
+
+> ⚠️ MySQL 볼륨 재초기화 후에는 **반드시** 이 절차를 확인할 것.
+> `rs.status().members[0].stateStr`가 "PRIMARY"이면 정상, 그렇지 않으면 위 명령 실행.
 
 ---
 
@@ -226,10 +234,9 @@ sudo docker compose -f ... up -d {컨테이너명}
 
 ### Prometheus 마운트 오류
 ```bash
-# 설정 파일 수동 복사
-mkdir -p /home/ubuntu/app/prometheus
-cp /var/lib/docker/volumes/app_jenkins_data/_data/workspace/S14P31S302/infra/prometheus/prometheus.yml \
+# 설정 파일 수동 복사 (jenkins 컨테이너 내부 경로에서)
+docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/infra/prometheus/prometheus.yml \
    /home/ubuntu/app/prometheus/prometheus.yml
 docker rm prometheus
-sudo docker compose -f ... up -d prometheus
+sudo docker compose -f /home/ubuntu/docker-compose.yml up -d prometheus
 ```

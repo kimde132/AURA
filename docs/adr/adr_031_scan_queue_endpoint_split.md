@@ -56,4 +56,4 @@
 - DCA `api/v1/plotter.py`: /set-position 스키마 변경 (position_type, section_id: int, section_no)
 - AI 서버: /set-position → /scan-queue 호출 경로 변경 (AI팀 통보 필요)
 - 기업 analysis server: /set-position 스키마 변경 통보 필요
-- `docs/api/ai_api_spec_final.md`: /set-position → /scan-queue 반영
+- `docs/api/ai_api_spec.md`: /set-position → /scan-queue 반영

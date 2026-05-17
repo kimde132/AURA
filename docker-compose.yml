@@ -141,35 +141,36 @@ services:
       - app-network
     restart: unless-stopped
 
-  # ── 모니터링 스택 ─────────────────────────────────────────
-  prometheus:
-    image: prom/prometheus:latest
-    container_name: prometheus
-    volumes:
-      - /home/ubuntu/app/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - prometheus_data:/prometheus
-    command:
-      - "--config.file=/etc/prometheus/prometheus.yml"
-      - "--storage.tsdb.path=/prometheus"
-      - "--storage.tsdb.retention.time=15d"
-    networks:
-      - app-network
-    restart: unless-stopped
- 
-  grafana:
-    image: grafana/grafana:latest
-    container_name: grafana
-    env_file:
-      - /home/ubuntu/app/.env
-    volumes:
-      - grafana_data:/var/lib/grafana
-      - /home/ubuntu/app/grafana/provisioning:/etc/grafana/provisioning:ro
-    depends_on:
-      - prometheus
-    networks:
-      - app-network
-    restart: unless-stopped
- 
+  # ── 모니터링 스택 (미사용 — 필요 시 주석 해제) ──────────────
+  # prometheus:
+  #   image: prom/prometheus:latest
+  #   container_name: prometheus
+  #   volumes:
+  #     - /home/ubuntu/app/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+  #     - prometheus_data:/prometheus
+  #   command:
+  #     - "--config.file=/etc/prometheus/prometheus.yml"
+  #     - "--storage.tsdb.path=/prometheus"
+  #     - "--storage.tsdb.retention.time=15d"
+  #   networks:
+  #     - app-network
+  #   restart: unless-stopped
+
+  # grafana:
+  #   image: grafana/grafana:latest
+  #   container_name: grafana
+  #   env_file:
+  #     - /home/ubuntu/app/.env
+  #   volumes:
+  #     - grafana_data:/var/lib/grafana
+  #     - /home/ubuntu/app/grafana/provisioning:/etc/grafana/provisioning:ro
+  #   depends_on:
+  #     - prometheus
+  #   networks:
+  #     - app-network
+  #   restart: unless-stopped
+
+
   pushgateway:
     image: prom/pushgateway:latest
     container_name: pushgateway

@@ -5,22 +5,37 @@
 ### Jenkinsfile Stage 구성
 ```
 Checkout              → GitLab에서 소스 체크아웃
+                         (workspace: /var/jenkins_home/workspace/S14P31S302/)
 Deploy Backend        → backend/** 변경 시 Docker 빌드+배포
 Deploy Device Control → onpremise/embedded/device_control_api/** 변경 시
                          docker compose up -d --build device_control
 Deploy Frontend       → frontend/** 변경 시 배포
 Reload Infra          → infra/**, docker-compose.yml 변경 시
                          또는 수동 빌드(triggeredBy UserIdCause) 시
+                         (infra 설정 파일 → /home/ubuntu/app/ 자동 cp 포함)
+```
+
+### 배포된 컨테이너 목록
+```
+backend          (app-backend)          — FastAPI 백엔드
+device_control   (app-device_control)   — Device Control API (port 8001)
+nginx            (aura-frontend)        — 리버스 프록시 + 프론트 서빙
+mysql            (mysql:8)              — MySQL 8
+mongodb          (mongo:6)              — MongoDB Replica Set rs0
+redis            (redis:7-alpine)       — JWT blacklist, 인원 캐시
+mosquitto        (eclipse-mosquitto)    — MQTT (TCP 1883, WebSocket 9001)
+jenkins          (jenkins/jenkins:lts)  — CI/CD
+prometheus       (prom/prometheus)      — 메트릭 수집
+pushgateway      (prom/pushgateway)     — On-Premise 메트릭 Push
+grafana          (grafana/grafana)      — 메트릭 시각화
 ```
 
 ### docker compose 직접 실행
 ```bash
-# EC2에서 직접 실행 시 실제 경로 사용
+# EC2에서 직접 실행 시 메인 compose 파일 경로 사용
 sudo docker compose \
-  -f /var/lib/docker/volumes/app_jenkins_data/_data/workspace/S14P31S302/docker-compose.yml \
+  -f /home/ubuntu/docker-compose.yml \
   up -d {서비스명}
-
-# /home/ubuntu/docker-compose.yml은 구버전일 수 있으므로 주의
 ```
 
 ### 주의사항
