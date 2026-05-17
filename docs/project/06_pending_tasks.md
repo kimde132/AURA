@@ -702,6 +702,25 @@
    → target_slot_id: 코드 전체 이미 target_item_id로 통일 확인
 ```
 
+## 배포 이전 예정 (온프레미스)
+```
+⬜ device_control + mosquitto → 온프레미스 노트북 이전
+   → 현재 EC2 임시 배포 상태
+   → 이전 시 .env 변경 필요:
+     MQTT_BROKER_HOST=localhost
+     BACKEND_URL=https://k14s302.p.ssafy.io/api/v1
+
+⬜ ai/ (모션감지 서버) → 온프레미스 이전
+   → AI팀 담당 (우리 수정 범위 아님)
+   → 이전 시 DEVICE_CONTROL_URL, BACKEND_URL 변경 필요
+   → 현재 EC2 임시 배포 상태로 표기만 유지
+
+⬜ analysis 서버 → GPU EC2 임시 배포 (개발 중)
+   → onpremise/analysis/ 독립 배포
+   → DCA SSS_BASE_URL=http://<GPU_EC2_IP>:9000 으로 연동
+   → 운영 시 온프레미스 이전 검토 필요
+```
+
 ## 기술 부채
 ```
 ✅ ScanRepository: InternalService에서 분리 완료
