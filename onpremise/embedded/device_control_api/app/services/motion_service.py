@@ -173,8 +173,8 @@ class MotionService:
             overview_z_mm=overview_z_mm,
         )
 
-        if response.item:
-            await self._store_item(scan_id_str, section_id, response.item, retry_count=retry_count)
+        for item in response.items:
+            await self._store_item(scan_id_str, section_id, item, retry_count=retry_count)
 
         if response.next_action in ("MOVE_FRONT", "MOVE_BACK"):
             await self._handle_z_action(
@@ -340,6 +340,7 @@ class MotionService:
 
         await self._send_scan_result({
             "scan_id": int(scan_id),
+            "site_id": self.settings.SITE_ID,
             "zone_id": zone_id,
             "section_id": section_id,
             "items": items,

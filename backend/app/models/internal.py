@@ -14,12 +14,8 @@ from pydantic import BaseModel, ConfigDict
 # ---------- POST /internal/scan/result : Request ----------
 
 
-class SlotResult(BaseModel):
-    """분석 서버가 보고하는 item 단위 인식 결과.
-
-    section_id 가 어느 섹션 소속인지, item_id 가 그 섹션 내 임시 식별자(분석 서버 부여).
-    (구 slot_id 필드는 section_id 로 통일됨 — slot 개념 제거)
-    """
+class ScanItem(BaseModel):
+    """분석 서버가 보고하는 item 단위 인식 결과 (ADR-020: section_id 기준)."""
     section_id: int
     item_id: int | None = None
     barcode: str | None = None
@@ -30,12 +26,6 @@ class SlotResult(BaseModel):
     read_method: str | None = None
     reason: str | None = None
     retry_count: int = 0
-
-
-class SlotDepth(BaseModel):
-    """Section 단위 Depth 측정값 (mm). 클래스명은 호환을 위해 유지."""
-    section_id: int
-    depth_mm: float
 
 
 class ScanResultRequest(BaseModel):
@@ -55,11 +45,10 @@ class ScanResultRequest(BaseModel):
     next_action: str | None = None
     next_action_mm: float | None = None
     reason: str | None = None
-    target_item_id: int | None = None    # 구 target_slot_id — 분석 서버 item 단위 추적
+    target_item_id: int | None = None
     read_success_count: int = 0
     read_fail_count: int = 0
-    slot_results: list[SlotResult] = []
-    slot_depth: list[SlotDepth] = []
+    items: list[ScanItem] = []
 
 
 # ---------- POST /internal/scan/result : Response ----------
