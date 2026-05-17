@@ -20,6 +20,8 @@ class ScanRepositoryMemory(ScanRepositoryInterface):
     async def create_scan_session(
         self, scan_id: str, section_id: str, site_id: str, zone_id: str
     ) -> None:
+        if scan_id in self._sessions:
+            return
         now = datetime.now(timezone.utc).isoformat()
         self._sessions[scan_id] = {
             "scan_id": scan_id,
