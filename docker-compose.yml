@@ -111,6 +111,20 @@ services:
       - app-network
     restart: unless-stopped
 
+  analysis:
+    # SSS (Section Scan Server): 바코드 인식 기반 선반 재고 분석 서버 (개발 환경 EC2 임시 배포).
+    # 운영(온프레미스)에서는 별도 노드에서 실행되며 본 compose 와 분리된다.
+    # device_control_api 의 SSS_BASE_URL=http://analysis:9000 으로 연동.
+    build: ./onpremise/analysis
+    container_name: analysis
+    ports:
+      - "9000:9000"
+    env_file:
+      - /home/ubuntu/app/.env
+    networks:
+      - app-network
+    restart: unless-stopped
+
   device_control:
     # ADR-016: Device Control API (개발 환경 EC2 임시 배포).
     # 운영(온프레미스)에서는 별도 노드에서 실행되며 본 compose 와 분리된다.
