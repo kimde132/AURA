@@ -343,7 +343,7 @@ class MotionService:
             "site_id": self.settings.SITE_ID,
             "zone_id": zone_id,
             "section_id": section_id,
-            "slot_results": items,
+            "items": items,
             "snapshots": snapshots,
             **summary,
         })

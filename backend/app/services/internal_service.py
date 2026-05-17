@@ -3,12 +3,9 @@
 스캔 처리 흐름:
   1. scan_sessions 생성 (status=RUNNING)
   2. before snapshot: section 단위 batches 조회
-  3. slot_results 순회 (item 단위 — 각 entry 가 section_id + item_id 보유)
-     - confidence < 80% → scan_logs 기록 후 스킵
+  3. items 순회 (item 단위 — 각 entry 가 section_id + item_id 보유)
+     - read_success=False → scan_logs 기록 후 스킵
      - SKU 매핑 (barcode 우선, 실패 시 매핑 실패 기록)
-     - depth_mm → after_qty 환산 (depth_mm / sku.depth_mm)
-     - delta = after_qty - before_qty
-     - delta 절대값 ≤ 1 → 노이즈로 스킵 (ADR-013)
      - delta < 0 (피킹): FEFO 차감 시뮬레이션 + 위반 감지
      - delta > 0 (보충): OCR expiry로 신규/병합 배치, fefo_compliant=True
   4. batches 갱신 (replace_batches)
@@ -37,7 +34,6 @@ from app.services.interfaces.internal_service_interface import (
 )
 
 
-CONFIDENCE_THRESHOLD = 0.80
 NOISE_DELTA_THRESHOLD = 1
 
 
@@ -77,25 +73,18 @@ class InternalService(InternalServiceInterface):
         before_by_section_sku: dict[tuple[str, str], dict[str, Any]] = {
             (d["section_id"], d["sku_id"]): d for d in before_docs
         }
-        # depth_mm 는 section 단위 측정값.
-        depth_by_section: dict[str, float] = {
-            d["section_id"]: float(d["depth_mm"])
-            for d in payload.get("slot_depth", [])
-        }
-
-        slot_results = payload.get("slot_results", [])
+        items = payload.get("items", [])
         event_ids: list[str] = []
         violations: list[dict[str, Any]] = []
         identified, unknown = 0, 0
 
-        for sr in slot_results:
+        for sr in items:
             sr_section_id = sr["section_id"]
-            confidence = sr.get("confidence") or 0.0
 
-            if confidence < CONFIDENCE_THRESHOLD:
+            if not sr.get("read_success"):
                 await self._log_failure(
                     scan_id, site_id, zone_id, section_id,
-                    {**sr, "reason": "confidence_low"}, now,
+                    {**sr, "reason": "read_failed"}, now,
                 )
                 unknown += 1
                 continue
@@ -112,7 +101,6 @@ class InternalService(InternalServiceInterface):
                 "read_success": bool(sr.get("read_success")),
                 "read_method": sr.get("read_method"),
                 "sku_identified": identified_flag,
-                "confidence": confidence,
                 "created_at": now,
                 "updated_at": now,
             })
@@ -128,7 +116,6 @@ class InternalService(InternalServiceInterface):
             event_id, violation = await self._reconcile_section(
                 site_id, zone_id, sr_section_id, scan_id, sku_id,
                 before_by_section_sku.get((sr_section_id, sku_id)),
-                depth_by_section.get(sr_section_id),
                 sr, now,
             )
             if event_id:
@@ -165,7 +152,7 @@ class InternalService(InternalServiceInterface):
         await self.scan_repo.update_scan_session(scan_id, {
             "status": "FINISHED",
             "section_total_quantity": payload.get(
-                "detected_item_count", total_items or len(slot_results)
+                "detected_item_count", total_items or len(items)
             ),
             "identified_quantity": identified,
             "unknown_quantity": unknown,
@@ -178,7 +165,7 @@ class InternalService(InternalServiceInterface):
         return ScanResultResponse(
             scan_id=scan_id,
             section_total_quantity=payload.get(
-                "detected_item_count", total_items or len(slot_results)
+                "detected_item_count", total_items or len(items)
             ),
             identified_quantity=identified,
             unknown_quantity=unknown,
@@ -223,34 +210,11 @@ class InternalService(InternalServiceInterface):
         scan_id: int,
         sku_id: str,
         before_doc: dict[str, Any] | None,
-        depth_mm: float | None,
         sr: dict[str, Any],
         now: datetime,
     ) -> tuple[str | None, dict[str, Any] | None]:
-        if not before_doc or before_doc.get("sku_id") != sku_id or depth_mm is None:
-            return None, None
-
-        sku = await self.inventory_repo.get_sku(sku_id)
-        sku_depth = float((sku or {}).get("depth_mm") or 0)
-        if sku_depth <= 0:
-            return None, None
-
-        before_qty = int(before_doc.get("total_qty", 0))
-        after_qty = max(0, round(depth_mm / sku_depth))
-        delta = after_qty - before_qty
-
-        if abs(delta) <= NOISE_DELTA_THRESHOLD:
-            return None, None
-
-        if delta < 0:
-            return await self._handle_picking(
-                site_id, zone_id, section_id, scan_id, sku_id,
-                before_doc, before_qty, after_qty, delta, sr, now,
-            )
-        return await self._handle_replenishment(
-            site_id, zone_id, section_id, scan_id, sku_id,
-            before_doc, before_qty, delta, sr, now,
-        )
+        # depth_mm 기반 수량 계산 제거 (ADR-025)
+        return None, None
 
     async def _handle_picking(
         self,
