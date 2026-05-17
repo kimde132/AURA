@@ -58,81 +58,81 @@ export function mockScopeZones() {
 //   각 section의 total/standard/sku_count는 inventoryMock과 정합
 const SECTION_MASTER = [
   // Zone A — 4 sections
-  { zone_id: 'zone-A', section_id: 'sec-A1', section_name: 'Sec-1', total_qty: 38,  standard_qty: 40,  sku_count: 1 }, // normal
-  { zone_id: 'zone-A', section_id: 'sec-A2', section_name: 'Sec-2', total_qty: 15,  standard_qty: 80,  sku_count: 2 }, // warning
-  { zone_id: 'zone-A', section_id: 'sec-A3', section_name: 'Sec-3', total_qty: 8,   standard_qty: 20,  sku_count: 1 }, // warning
-  { zone_id: 'zone-A', section_id: 'sec-A4', section_name: 'Sec-4', total_qty: 0,   standard_qty: 30,  sku_count: 0 }, // empty
+  { zone_id: 'zone-A', section_id: 1, section_name: 'Sec-1', total_qty: 38,  standard_qty: 40,  sku_count: 1 }, // normal
+  { zone_id: 'zone-A', section_id: 2, section_name: 'Sec-2', total_qty: 15,  standard_qty: 80,  sku_count: 2 }, // warning
+  { zone_id: 'zone-A', section_id: 3, section_name: 'Sec-3', total_qty: 8,   standard_qty: 20,  sku_count: 1 }, // warning
+  { zone_id: 'zone-A', section_id: 4, section_name: 'Sec-4', total_qty: 0,   standard_qty: 30,  sku_count: 0 }, // empty
   // Zone B — 3 sections
-  { zone_id: 'zone-B', section_id: 'sec-B1', section_name: 'Sec-1', total_qty: 32,  standard_qty: 60,  sku_count: 2 }, // warning
-  { zone_id: 'zone-B', section_id: 'sec-B2', section_name: 'Sec-2', total_qty: 49,  standard_qty: 73,  sku_count: 2 }, // warning
-  { zone_id: 'zone-B', section_id: 'sec-B3', section_name: 'Sec-3', total_qty: 2,   standard_qty: 20,  sku_count: 1 }, // critical
+  { zone_id: 'zone-B', section_id: 5, section_name: 'Sec-1', total_qty: 32,  standard_qty: 60,  sku_count: 2 }, // warning
+  { zone_id: 'zone-B', section_id: 6, section_name: 'Sec-2', total_qty: 49,  standard_qty: 73,  sku_count: 2 }, // warning
+  { zone_id: 'zone-B', section_id: 7, section_name: 'Sec-3', total_qty: 2,   standard_qty: 20,  sku_count: 1 }, // critical
   // Zone C — 3 sections
-  { zone_id: 'zone-C', section_id: 'sec-C1', section_name: 'Sec-1', total_qty: 70,  standard_qty: 78,  sku_count: 2 }, // normal
-  { zone_id: 'zone-C', section_id: 'sec-C2', section_name: 'Sec-2', total_qty: 80,  standard_qty: 80,  sku_count: 1 }, // normal
-  { zone_id: 'zone-C', section_id: 'sec-C3', section_name: 'Sec-3', total_qty: 65,  standard_qty: 75,  sku_count: 1 }, // normal
+  { zone_id: 'zone-C', section_id: 8, section_name: 'Sec-1', total_qty: 70,  standard_qty: 78,  sku_count: 2 }, // normal
+  { zone_id: 'zone-C', section_id: 9, section_name: 'Sec-2', total_qty: 80,  standard_qty: 80,  sku_count: 1 }, // normal
+  { zone_id: 'zone-C', section_id: 10, section_name: 'Sec-3', total_qty: 65,  standard_qty: 75,  sku_count: 1 }, // normal
 ];
 
 // Section 안 SKU 매핑 (inventoryMock.js와 정합)
 const SECTION_SKUS = {
-  'sec-A1': [
+  1: [
     { sku_id: 'sku-001', display_name: 'Aspirin 500mg',     current_qty: 38, standard_qty: 40, fefo_status: 'compliant' },
   ],
-  'sec-A2': [
+  2: [
     { sku_id: 'sku-007', display_name: 'Omeprazole 20mg',   current_qty: 15, standard_qty: 50, fefo_status: 'compliant' },
     { sku_id: 'sku-004', display_name: 'Amoxicillin 250mg', current_qty: 0,  standard_qty: 30, fefo_status: 'compliant' },
   ],
-  'sec-A3': [
+  3: [
     { sku_id: 'sku-011', display_name: 'Lisinopril 10mg',   current_qty: 8,  standard_qty: 20, fefo_status: 'compliant' },
   ],
-  'sec-A4': [],
-  'sec-B1': [
+  4: [],
+  5: [
     { sku_id: 'sku-005', display_name: 'Vitamin C 1000mg',  current_qty: 18, standard_qty: 32, fefo_status: 'warning'   },
     { sku_id: 'sku-003', display_name: 'Ibuprofen 200mg',   current_qty: 14, standard_qty: 28, fefo_status: 'violation' },
   ],
-  'sec-B2': [
+  6: [
     { sku_id: 'sku-006', display_name: 'Cetirizine 10mg',   current_qty: 24, standard_qty: 25, fefo_status: 'compliant' },
     { sku_id: 'sku-012', display_name: 'Simvastatin 40mg',  current_qty: 25, standard_qty: 48, fefo_status: 'compliant' },
   ],
-  'sec-B3': [
+  7: [
     { sku_id: 'sku-002', display_name: 'Tylenol 500mg',     current_qty: 2,  standard_qty: 20, fefo_status: 'compliant' },
   ],
-  'sec-C1': [
+  8: [
     { sku_id: 'sku-008', display_name: 'Loratadine 10mg',   current_qty: 30, standard_qty: 28, fefo_status: 'compliant' },
     { sku_id: 'sku-009', display_name: 'Metformin 500mg',   current_qty: 40, standard_qty: 50, fefo_status: 'compliant' },
   ],
-  'sec-C2': [
+  9: [
     { sku_id: 'sku-010', display_name: 'Vitamin D 1000IU',  current_qty: 80, standard_qty: 80, fefo_status: 'compliant' },
   ],
-  'sec-C3': [
+  10: [
     { sku_id: 'sku-010', display_name: 'Vitamin D 1000IU',  current_qty: 65, standard_qty: 75, fefo_status: 'compliant' },
   ],
 };
 
 const SECTION_EVENTS = {
-  'sec-A1': [
+  1: [
     { event_id: 'evt-sec-a1-1', occurred_at: '2026-05-15T14:20:00+09:00', event_type: 'picking', display_name: 'Aspirin 500mg', sku_id: 'sku-001', qty_delta: -5, action: 'snapshot' },
     { event_id: 'evt-sec-a1-2', occurred_at: '2026-05-15T12:15:00+09:00', event_type: 'count_change', display_name: 'Multiple', sku_id: null, qty_delta: 0, action: 'snapshot' },
     { event_id: 'evt-sec-a1-3', occurred_at: '2026-05-15T09:45:00+09:00', event_type: 'replenishment', display_name: 'Aspirin 500mg', sku_id: 'sku-001', qty_delta: 10, action: 'snapshot' },
   ],
-  'sec-A2': [
+  2: [
     { event_id: 'evt-sec-a2-1', occurred_at: '2026-05-15T13:50:00+09:00', event_type: 'picking', display_name: 'Omeprazole 20mg', sku_id: 'sku-007', qty_delta: -12, action: 'snapshot' },
     { event_id: 'evt-sec-a2-2', occurred_at: '2026-05-15T10:10:00+09:00', event_type: 'picking', display_name: 'Amoxicillin 250mg', sku_id: 'sku-004', qty_delta: -8, action: 'snapshot' },
   ],
-  'sec-B1': [
+  5: [
     { event_id: 'evt-sec-b1-1', occurred_at: '2026-05-15T11:35:00+09:00', event_type: 'picking', display_name: 'Ibuprofen 200mg', sku_id: 'sku-003', qty_delta: -6, action: 'snapshot' },
   ],
 };
 
 const SECTION_ALERTS = {
-  'sec-A1': [
+  1: [
     { alert_id: 'al-sec-a1-1', severity: 'critical', message: 'Below standard (2 units short)' },
     { alert_id: 'al-sec-a1-2', severity: 'warning', message: 'Refill review recommended' },
   ],
-  'sec-A2': [
+  2: [
     { alert_id: 'al-sec-a2-1', severity: 'critical', message: 'Below standard (65 units short)' },
     { alert_id: 'al-sec-a2-2', severity: 'warning', message: 'High outbound movement detected' },
   ],
-  'sec-B1': [
+  5: [
     { alert_id: 'al-sec-b1-1', severity: 'warning', message: 'FEFO review recommended' },
   ],
 };
@@ -171,6 +171,8 @@ export function mockZoneSections(zoneId) {
 //   mock은 backend §3.3 옵션 B 흡수 형태 — Section-level 4필드 포함
 //   실 backend가 옵션 A로 가더라도 frontend api 어댑터에서 동일 schema 합성
 export function mockZoneSectionDetail(zoneId, sectionId) {
+  // URL params / dataset 등에서 string으로 올 수 있어 INT 강제 변환 (pending §2.48)
+  sectionId = Number(sectionId);
   const sec = SECTION_MASTER.find((s) => s.zone_id === zoneId && s.section_id === sectionId);
   if (!sec) {
     return { success: false, data: null, message: `Section not found: ${sectionId}` };
@@ -189,7 +191,7 @@ export function mockZoneSectionDetail(zoneId, sectionId) {
 
   // open_alert_count — mock은 section 단위로 임의값 (Phase 6 socket / alerts 연결 시 정합)
   const openAlertCountMap = {
-    'sec-A1': 2, 'sec-A2': 2, 'sec-B1': 1, 'sec-B3': 3,
+    1: 2, 2: 2, 5: 1, 7: 3,
   };
 
   return envelope({

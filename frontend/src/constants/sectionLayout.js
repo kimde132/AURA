@@ -14,26 +14,26 @@ export const SECTION_LAYOUT = Object.freeze({
   'zone-A': {
     cols: 2,
     sections: [
-      { section_id: 'sec-A1', col: 1, row: 1 },
-      { section_id: 'sec-A2', col: 2, row: 1 },
-      { section_id: 'sec-A3', col: 1, row: 2 },
-      { section_id: 'sec-A4', col: 2, row: 2 },
+      { section_id: 1, col: 1, row: 1 },
+      { section_id: 2, col: 2, row: 1 },
+      { section_id: 3, col: 1, row: 2 },
+      { section_id: 4, col: 2, row: 2 },
     ],
   },
   'zone-B': {
     cols: 2,
     sections: [
-      { section_id: 'sec-B1', col: 1, row: 1 },
-      { section_id: 'sec-B2', col: 2, row: 1 },
-      { section_id: 'sec-B3', col: 1, row: 2 },
+      { section_id: 5, col: 1, row: 1 },
+      { section_id: 6, col: 2, row: 1 },
+      { section_id: 7, col: 1, row: 2 },
     ],
   },
   'zone-C': {
     cols: 2,
     sections: [
-      { section_id: 'sec-C1', col: 1, row: 1 },
-      { section_id: 'sec-C2', col: 2, row: 1 },
-      { section_id: 'sec-C3', col: 1, row: 2 },
+      { section_id: 8, col: 1, row: 1 },
+      { section_id: 9, col: 2, row: 1 },
+      { section_id: 10, col: 1, row: 2 },
     ],
   },
 });

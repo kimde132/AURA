@@ -30,7 +30,9 @@ const STATUS_BADGE = {
 
 export default function SectionDetailPage({ params } = {}) {
   const zoneId = params?.zone;
-  const sectionId = params?.id;
+  // URL `?id=1` 은 string. ADR-028 INT 통일 정합 위해 진입 시점에 Number 변환 (pending §2.48)
+  const rawId = params?.id;
+  const sectionId = rawId != null && rawId !== '' && Number.isFinite(Number(rawId)) ? Number(rawId) : rawId;
   let unsubStore = null;
   let unsubApp = null;
   let unsubSocket = null;

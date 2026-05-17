@@ -69,15 +69,16 @@ export function fetchZoneSections(zoneId) {
 // 옵션 A 우회 적용: backend 실 응답에 Section-level 4필드가 없으면 /sections list에서 합성.
 // backend §3.3 옵션 B 채택 시: detail 응답이 4필드를 이미 포함 → 합성 noop.
 export async function fetchZoneSectionDetail(zoneId, sectionId) {
-  if (USE_MOCK) return fromMock(mockZoneSectionDetail(zoneId, sectionId));
+  // URL params 등에서 string으로 올 수 있어 함수 진입 시 INT 변환 (pending §2.48)
+  const sectionIdInt = toIntOrRaw(sectionId);
+  if (USE_MOCK) return fromMock(mockZoneSectionDetail(zoneId, sectionIdInt));
 
   const [sectionsRes, detailRes, eventsRes] = await Promise.all([
     http.get(`/inventory/zones/${encodeURIComponent(zoneId)}/sections`),
-    http.get(`/inventory/zones/${encodeURIComponent(zoneId)}/sections/${encodeURIComponent(sectionId)}`),
-    // section_id는 backend ADR-028로 INT 통일. mock 'sec-A1' string은 NaN → raw fallback (pending §2.48)
-    http.get('/inventory/events', { section_id: toIntOrRaw(sectionId), limit: 5 }).catch(() => ({ data: { items: [] } })),
+    http.get(`/inventory/zones/${encodeURIComponent(zoneId)}/sections/${encodeURIComponent(sectionIdInt)}`),
+    http.get('/inventory/events', { section_id: sectionIdInt, limit: 5 }).catch(() => ({ data: { items: [] } })),
   ]);
-  const aggregate = (sectionsRes?.data?.items ?? []).find((s) => s.sectionId === sectionId);
+  const aggregate = (sectionsRes?.data?.items ?? []).find((s) => s.sectionId === sectionIdInt);
   const detail = detailRes?.data ?? {};
 
   // detail에 4필드가 이미 있으면 그대로, 없으면 aggregate에서 보강 (옵션 A 합성)

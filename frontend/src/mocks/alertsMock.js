@@ -42,7 +42,7 @@ const ALERT_MASTER = [
     target: {
       sku_id: 'sku-004', display_name: 'Amoxicillin 250mg',
       zone_id: 'zone-A', zone_name: 'Zone A',
-      section_id: 'sec-A2', section_name: 'Section A2',
+      section_id: 2, section_name: 'Section A2',
       slot_id: 'slot-A2-03',
       current_qty: 0, standard_qty: 30,
     },
@@ -59,7 +59,7 @@ const ALERT_MASTER = [
     target: {
       sku_id: 'sku-012', display_name: 'Simvastatin 40mg',
       zone_id: 'zone-B', zone_name: 'Zone B',
-      section_id: 'sec-B2', section_name: 'Section B2',
+      section_id: 6, section_name: 'Section B2',
       slot_id: 'slot-B2-05',
       current_qty: 4, standard_qty: 25, capacity_rate: 0.16,
     },
@@ -76,7 +76,7 @@ const ALERT_MASTER = [
     target: {
       sku_id: 'sku-005', display_name: 'Vitamin C 1000mg',
       zone_id: 'zone-B', zone_name: 'Zone B',
-      section_id: 'sec-B1', section_name: 'Section B1',
+      section_id: 5, section_name: 'Section B1',
       slot_id: 'slot-B1-02',
       batch_id: 'V250508', days_remaining: 5, expiry_date: '2026-05-17',
     },
@@ -93,7 +93,7 @@ const ALERT_MASTER = [
     target: {
       sku_id: 'sku-002', display_name: 'Tylenol 500mg',
       zone_id: 'zone-A', zone_name: 'Zone A',
-      section_id: 'sec-A1', section_name: 'Section A1',
+      section_id: 1, section_name: 'Section A1',
       slot_id: 'slot-A1-02',
       current_qty: 2, standard_qty: 20, capacity_rate: 0.1,
     },
@@ -110,7 +110,7 @@ const ALERT_MASTER = [
     target: {
       sku_id: 'sku-001', display_name: 'Aspirin 500mg',
       zone_id: 'zone-A', zone_name: 'Zone A',
-      section_id: 'sec-A1', section_name: 'Section A1',
+      section_id: 1, section_name: 'Section A1',
       slot_id: 'slot-A1-01',
       batch_id: 'A250420', days_remaining: 25, expiry_date: '2026-06-06',
     },
@@ -127,7 +127,7 @@ const ALERT_MASTER = [
     target: {
       sku_id: 'sku-011', display_name: 'Lisinopril 10mg',
       zone_id: 'zone-A', zone_name: 'Zone A',
-      section_id: 'sec-A3', section_name: 'Section A3',
+      section_id: 3, section_name: 'Section A3',
       slot_id: 'slot-A3-04',
       current_qty: 8, standard_qty: 20, capacity_rate: 0.4,
     },
@@ -144,7 +144,7 @@ const ALERT_MASTER = [
     target: {
       sku_id: 'sku-007', display_name: 'Omeprazole 20mg',
       zone_id: 'zone-A', zone_name: 'Zone A',
-      section_id: 'sec-A2', section_name: 'Section A2',
+      section_id: 2, section_name: 'Section A2',
       slot_id: 'slot-A2-01',
       current_qty: 15, standard_qty: 50, capacity_rate: 0.3,
     },
@@ -161,7 +161,7 @@ const ALERT_MASTER = [
     target: {
       sku_id: 'sku-003', display_name: 'Ibuprofen 200mg',
       zone_id: 'zone-B', zone_name: 'Zone B',
-      section_id: 'sec-B1', section_name: 'Section B1',
+      section_id: 5, section_name: 'Section B1',
       slot_id: 'slot-B1-04',
       violated_batch_id: 'I250410', picked_batch_id: 'I250520',
     },
@@ -178,7 +178,7 @@ const ALERT_MASTER = [
     target: {
       sku_id: 'sku-008', display_name: 'Loratadine 10mg',
       zone_id: 'zone-C', zone_name: 'Zone C',
-      section_id: 'sec-C1', section_name: 'Section C1',
+      section_id: 8, section_name: 'Section C1',
       slot_id: 'slot-C1-02',
       current_qty: 30, standard_qty: 28, capacity_rate: 1.07,
     },
@@ -195,7 +195,7 @@ const ALERT_MASTER = [
     target: {
       sku_id: 'sku-009', display_name: 'Metformin 500mg',
       zone_id: 'zone-C', zone_name: 'Zone C',
-      section_id: 'sec-C1', section_name: 'Section C1',
+      section_id: 8, section_name: 'Section C1',
       slot_id: 'slot-C1-01',
       batch_id: 'M250501', days_remaining: 28, expiry_date: '2026-06-09',
     },

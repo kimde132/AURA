@@ -694,7 +694,7 @@ B. 네트워크 탭에서 frontend 실제 query 확인
 | 옵션 | 작업량 | 효과 | 상태 |
 |---|---|---|---|
 | **A. zoneApi.js:68 에 toIntOrRaw 헬퍼 적용** | 1줄 | 즉시 차단 해소 — Section Detail Recent Events | **✅ 적용 완료 (2026-05-16)** |
-| **B. Mock 데이터 일괄 INT 변환** | 30~60분 | 실 API 모드 검증 일관성 + 잠재 케이스 모두 해소 | ⏳ 다음 turn 예정 |
+| **B. Mock 데이터 일괄 INT 변환 + URL params 변환 안전망** | 30~60분 | 실 API 모드 검증 일관성 + 잠재 케이스 모두 해소 | **✅ 적용 완료 (2026-05-16)** |
 | **C. Backend type 완화 (`int | str`)** | backend 작업 | 가장 깔끔하지만 backend 의존. ADR-028 결정 뒤집기 | ❌ 권장 안 함 |
 
 **A 적용 결과** ([zoneApi.js:34-40](../../src/api/zoneApi.js)):
@@ -703,13 +703,34 @@ B. 네트워크 탭에서 frontend 실제 query 확인
 - mock 모드: `'sec-A1'` → NaN → raw string fallback (mock 동작 그대로)
 - 실 API 모드 + Mock 데이터 INT 변환 후 (B 완료): `1` → `Number(1)` → INT 정상 전달
 
-**B 작업 계획** (다음 turn):
-- `inventoryMock.js` SKU_MASTER section_id: `'sec-A1'` → `1`, `'sec-A2'` → `2` 등
-- `alertsMock.js` ALERT_MASTER section_id 동일
-- `dashboardMock.js` 동일
-- 매핑 규칙: A 그룹 (A1=1, A2=2, A3=3) / B 그룹 (B1=4, B2=5, B3=6) / C 그룹 (C1=7) 같은 1-based INT
-- section_name 은 그대로 유지 ("Section A1") — 사용자 표시 라벨
-- 변경 후 build + dev 검증
+**B 작업 결과** (2026-05-16 적용 완료):
+
+매핑 규칙:
+```
+sec-A1 → 1     sec-A2 → 2     sec-A3 → 3     sec-A4 → 4
+sec-B1 → 5     sec-B2 → 6     sec-B3 → 7
+sec-C1 → 8     sec-C2 → 9     sec-C3 → 10
+```
+
+변경 파일 (6개):
+- `mocks/inventoryMock.js` — SKU_MASTER 12 SKU section_id 변환
+- `mocks/alertsMock.js` — ALERT_MASTER 10 alerts section_id 변환
+- `mocks/dashboardMock.js` — top items / watchlist section_id 변환
+- `mocks/zoneMock.js` — SECTION_MASTER 10 sections + SECTION_SKUS/EVENTS/ALERTS key 변환
+- `mocks/validityMock.js` — 12 batches section_id 변환
+- `constants/sectionLayout.js` — section 좌표 config 10개 변환
+
+URL params / dataset → INT 안전망 (defense in depth):
+- `mocks/zoneMock.js` `mockZoneSectionDetail` 진입 시 `sectionId = Number(sectionId)`
+- `mocks/inventoryMock.js` `mockInventoryStock` filter 시 `Number(params.section_id)`
+- `api/zoneApi.js` `fetchZoneSectionDetail` 진입 시 `toIntOrRaw(sectionId)`
+- `components/zone/SectionDetailPage.js` URL `params.id` → Number 변환
+- `components/zone/ZoneDetailPage.js` `tile.dataset.sectionId` → Number 변환
+
+검증:
+- ✅ Build 통과 (2.28s, 0 errors)
+- ⏳ dev 서버 시각 검증 (BK 가 다음 turn 시점에 dev 서버에서 페이지 진입 확인)
+- ⏳ 실 API 모드 검증 (배포 site 또는 로컬 `VITE_USE_MOCK=false`)
 
 **Jenkins / 배포 영향**:
 - Jenkinsfile `--build-arg VITE_USE_MOCK=false` 로 master 빌드 → 배포 site `k14s302.p.ssafy.io` 는 항상 실 API 모드
@@ -717,6 +738,131 @@ B. 네트워크 탭에서 frontend 실제 query 확인
 - 로컬 `npm run dev` 는 mock 모드로 동작 — BK 가 작업 중 보는 화면과 배포 site 동작 다름 (이 점 인지 필요)
 
 **결정 트리거**: A 적용으로 단기 차단 해소. B 는 실 API 모드 검증 진입 시 (`VITE_USE_MOCK=false` 로 로컬 테스트 또는 배포 site 검증).
+
+### 2.49 Multi-warehouse 도입 — Post-MVP backend 협의 (2026-05-17 등록)
+
+#### 1) 배경
+
+TopBar 의 `customer / region / warehouse / zone` 4-tier breadcrumb 중 zone 만 실 filter 가능. warehouse 는 시각만이고 페이지 데이터 변화 0. BK 가 dev 검증 중 발견 (2026-05-17).
+
+frontend mock 데이터든 backend 실 API 든 multi-warehouse 미지원이라 mock 한계가 아닌 backend 운영 가정의 한계.
+
+#### 2) 근본 원인 — Backend `1 site = 1 warehouse` 가정
+
+| 출처 | 명시 |
+|---|---|
+| `backend/app/services/auth_service.py:113-114` | `"warehouse_ids": [site_id] if site_id else None` / `"warehouse_names": [site_name] if site_name else None` |
+| `backend/app/services/inventory_service.py:153` | `"warehouse_id": site_id  # 1 site = 1 warehouse 가정` |
+| `backend/app/models/inventory.py:146,152` | `warehouse_id : site_id 와 동일 (현 단계에서 1 site = 1 warehouse 가정)` / `warehouse_id: str \| None = None` |
+| inventory query endpoint들 (`/inventory/stock`, `/inventory/events`, `/inventory/batches`, `/alerts`) | `warehouse_id` 파라미터 없음 — JWT 의 `site_id` 자동 추출 |
+| `backend/app/services/auth_service.py:82` | 계층 주석: `customers → regions → sites(warehouses) → zones` (sites = warehouses 동일시) |
+
+→ Backend 가 4-tier 계층을 인지하지만 운영상 `site = warehouse` 1:1 매핑. zone_id 는 site 내부에서 글로벌 유일.
+
+#### 3) Frontend 현재 대응 (A1 적용 — 2026-05-17 완료)
+
+| 변경 | Before | After |
+|---|---|---|
+| `authStore.MOCK_SCOPE_BY_ROLE.OPS_MANAGER.warehouseIds` | `['W-1', 'W-2']` | `['W-1']` 단일 |
+| `scopeMock.WAREHOUSE_ZONES` | `{ 'W-1': ['zone-A','zone-B'], 'W-2': ['zone-C'] }` | `{ 'W-1': ['zone-A','zone-B','zone-C'] }` |
+| TopBar 시각 | "Warehouse 1" / "Warehouse 2" 토글 가능 (시각만, 효과 0) | "Warehouse 1" 1개 + chevron 비활성 (정직) |
+
+→ Backend `1 site = 1 warehouse` 가정과 frontend 시각 일관. 발표 시 자연스러움.
+
+#### 4) Post-MVP 도입 시 협의 필요 항목 (Backend + Frontend 양쪽)
+
+##### 4-1) Backend DB schema 변경
+
+```sql
+-- 신규 warehouses 테이블 (또는 sites 분리)
+CREATE TABLE warehouses (
+  warehouse_id   VARCHAR(20)  PRIMARY KEY,   -- 예: 'wh-001'
+  site_id        VARCHAR(36)  NOT NULL,       -- 소속 site
+  warehouse_name VARCHAR(100) NOT NULL,       -- 표시용
+  ...
+  FOREIGN KEY (site_id) REFERENCES sites(site_id)
+);
+
+-- zones 테이블에 warehouse_id 컬럼 추가
+ALTER TABLE zones ADD COLUMN warehouse_id VARCHAR(20);
+ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse_id);
+
+-- 또는 (대안): sites 테이블에 type='warehouse' 컬럼만 추가하고 sites 그대로 다중 레코드 운영
+```
+
+##### 4-2) Backend API endpoint 확장
+
+| Endpoint | 변경 |
+|---|---|
+| `GET /inventory/stock` | `warehouse_id` query 추가 |
+| `GET /inventory/events` | `warehouse_id` query 추가 |
+| `GET /inventory/batches` | `warehouse_id` query 추가 |
+| `GET /alerts` | `warehouse_id` query 추가 |
+| `GET /expiry/batches` | `warehouse_id` query 추가 |
+| `GET /scope/zones` | 응답에 `warehouse_id` / `warehouse_name` 필드 추가 |
+| `GET /auth/me` | `warehouse_ids` 실제 N개 반환 (현재 = `[site_id]` 1개) |
+
+##### 4-3) Backend Repository 측 filter
+
+`_build_event_filter` / `find_inventory_stock` 등에 `if warehouse_id: filter["warehouse_id"] = warehouse_id` 추가. 또는 zone_id → warehouse_id 자동 derive (zone_id 가 어느 warehouse 소속인지 sections.warehouse_id 조회).
+
+##### 4-4) zone_id 글로벌 유일성 정책 결정
+
+현재 zone_id 는 site 내부에서 글로벌 유일 (`zone-A` = site-001 안의 그 zone). Multi-warehouse 도입 시 두 갈래:
+
+- **A. zone_id 시스템 전체 글로벌 유일 강제** — 예: `wh001-zone-A` / `wh002-zone-A` 처럼 prefix. 마이그레이션 부담 큼
+- **B. `warehouse_id + zone_id` 복합키** — zone_id 는 warehouse 내부 유일. 모든 query 에 두 키 필요
+
+추천: 운영 단순성 위해 A. 다만 마이그레이션 정책은 backend 결정.
+
+##### 4-5) ADR 갱신
+
+- ADR-031: site_id / zone_id 식별자 정책에 warehouse_id 추가
+- ADR-032: 식별자 명명 규칙 (warehouse 형식: `wh-001` 권장)
+- 신규 ADR (예: ADR-037): Multi-warehouse 도입 결정 + 마이그레이션 정책
+
+##### 4-6) Frontend 작업
+
+```
+- Mock 데이터 확장:
+  - WAREHOUSE_ZONES 2개 이상으로 확장
+  - SKU_MASTER 에 warehouse_id 추가 (각 SKU 가 어느 warehouse 소속인지)
+  - alertsMock / dashboardMock 도 동일
+- authStore.MOCK_SCOPE_BY_ROLE 의 warehouseIds 다시 ['W-1', 'W-2'] 형태로 확장
+- scopeStore 에 warehouseId 추가:
+  - 현재 { zoneId } → { warehouseId, zoneId }
+  - setWarehouse(warehouseId) action 추가
+  - warehouse 변경 시 자동 zone reset 로직은 이미 TopBar 측에 있음
+- TopBar URL ↔ scopeStore 양방향에 warehouse 도 포함
+- 각 페이지 buildQuery 에 warehouse_id 추가:
+  if (scopeWarehouse) q.warehouse_id = scopeWarehouse;
+```
+
+#### 5) 추정 작업량
+
+| 측면 | 시간 |
+|---|---|
+| Backend DB schema 변경 + 마이그레이션 스크립트 | 0.5~1일 |
+| Backend API 5~6 endpoint warehouse_id 받기 + repo filter | 0.5일 |
+| Backend 단위 테스트 + Swagger 검증 | 0.5일 |
+| ADR 갱신 + 합의 | 0.5일 |
+| Frontend mock 확장 + scopeStore 확장 | 0.5일 |
+| Frontend 페이지 buildQuery 갱신 + TopBar URL ↔ store warehouse 동기화 | 0.5일 |
+| 통합 E2E 검증 (mock + 실 API 모드) | 0.5일 |
+| **총** | **3~4일** (backend + frontend + ADR + 검증) |
+
+#### 6) 결정 트리거
+
+다음 중 하나 발생 시 협의 시작:
+- SaaS 확장 결정 (다중 창고 운영 비즈니스 요구)
+- 발표 후 다음 마일스톤 사이클 진입 시
+- BK 가 "warehouse 도 동작해야 함" 명시적 요구 시 (현재는 A1 으로 발표 가능)
+
+#### 7) Backend 협의 자료
+
+본 §2.49 본문을 backend 담당자에게 그대로 공유 가능. 또는 별도 협의서 (`architecture/api_feedback/requests/backend_multi_warehouse_request.md`) 작성 후 전달.
+
+협의 채널 + 시점 미정. **본 마일스톤 (~2026-05-19) 범위 밖**.
 
 ---
 
