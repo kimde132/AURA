@@ -19,6 +19,7 @@ def analyze_overview(
     image_data: bytes,
     scan_id: int,
     section_id: int,
+    frame_id: int = 0,
 ) -> AnalysisResponse:
     """overview 모드: pyzbar → contour fallback → next_action 결정."""
     barcode_results = barcode_detector.detect(image_data)
@@ -32,26 +33,34 @@ def analyze_overview(
         regions = contour_detector.detect(image_data)
         for idx, region in enumerate(regions, 1):
             items.append(AnalysisItem(
-                item_id=f"ITEM-{idx:03d}",
+                item_id=idx,
                 barcode=None,
                 quantity=1,
+                read_success=False,
+                read_method="contour",
                 confidence=region.confidence,
                 bbox=region.bbox,
             ))
 
     next_action = _decide_next_action(items, retry_count=0)
+    read_success_count = sum(1 for it in items if it.read_success)
+    retry_ids = [it.item_id for it in items if not it.read_success]
 
     log.info(
-        "analyze_overview scan_id=%d section_id=%d items=%d next_action=%s",
-        scan_id, section_id, len(items), next_action,
+        "analyze_overview scan_id=%d section_id=%d frame_id=%d items=%d next_action=%s",
+        scan_id, section_id, frame_id, len(items), next_action,
     )
 
     return AnalysisResponse(
-        success=True,
+        mode="overview",
         scan_id=scan_id,
-        section_id=f"S-{section_id}",
-        detected_item_count=len(items),
+        section_id=section_id,
+        frame_id=frame_id,
         next_action=next_action,
+        detected_item_count=len(items),
+        read_success_count=read_success_count,
+        read_fail_count=len(items) - read_success_count,
+        retry_target_ids=retry_ids,
         items=items,
     )
 
@@ -61,6 +70,8 @@ def analyze_retry(
     scan_id: int,
     section_id: int,
     retry_count: int,
+    frame_id: int = 0,
+    target_item_id: int | None = None,
 ) -> AnalysisResponse:
     """retry 모드: 강화 전처리 후 탐지 → retry_count 기반 next_action 결정."""
     if retry_count >= settings.RETRY_COUNT_LIMIT:
@@ -69,11 +80,15 @@ def analyze_retry(
             scan_id, section_id, retry_count,
         )
         return AnalysisResponse(
-            success=True,
+            mode="retry",
             scan_id=scan_id,
-            section_id=f"S-{section_id}",
-            detected_item_count=0,
+            section_id=section_id,
+            frame_id=frame_id,
             next_action="UNKNOWN",
+            target_item_id=target_item_id,
+            detected_item_count=0,
+            read_success_count=0,
+            read_fail_count=0,
             items=[],
         )
 
@@ -87,26 +102,35 @@ def analyze_retry(
         regions = contour_detector.detect(image_data)
         for idx, region in enumerate(regions, 1):
             items.append(AnalysisItem(
-                item_id=f"ITEM-{idx:03d}",
+                item_id=idx,
                 barcode=None,
                 quantity=1,
+                read_success=False,
+                read_method="contour",
                 confidence=region.confidence,
                 bbox=region.bbox,
             ))
 
     next_action = _decide_next_action(items, retry_count=retry_count)
+    read_success_count = sum(1 for it in items if it.read_success)
+    retry_ids = [it.item_id for it in items if not it.read_success]
 
     log.info(
-        "analyze_retry scan_id=%d section_id=%d retry_count=%d items=%d next_action=%s",
-        scan_id, section_id, retry_count, len(items), next_action,
+        "analyze_retry scan_id=%d section_id=%d frame_id=%d retry_count=%d items=%d next_action=%s",
+        scan_id, section_id, frame_id, retry_count, len(items), next_action,
     )
 
     return AnalysisResponse(
-        success=True,
+        mode="retry",
         scan_id=scan_id,
-        section_id=f"S-{section_id}",
-        detected_item_count=len(items),
+        section_id=section_id,
+        frame_id=frame_id,
         next_action=next_action,
+        target_item_id=target_item_id,
+        detected_item_count=len(items),
+        read_success_count=read_success_count,
+        read_fail_count=len(items) - read_success_count,
+        retry_target_ids=retry_ids,
         items=items,
     )
 
@@ -121,9 +145,11 @@ def _group_barcodes(barcode_results) -> list[AnalysisItem]:
     for idx, (barcode, detections) in enumerate(groups.items(), 1):
         best_confidence = max(d.confidence for d in detections)
         items.append(AnalysisItem(
-            item_id=f"ITEM-{idx:03d}",
+            item_id=idx,
             barcode=barcode,
             quantity=len(detections),
+            read_success=True,
+            read_method="barcode",
             confidence=best_confidence,
             bbox=detections[0].bbox,
         ))
@@ -132,10 +158,10 @@ def _group_barcodes(barcode_results) -> list[AnalysisItem]:
 
 def _decide_next_action(items: list[AnalysisItem], retry_count: int) -> str:
     """
-    confidence > 0.7  → SUCCESS
-    confidence <= 0.7 → RETRY
-    retry_count >= 3  → UNKNOWN (호출 전 처리됨, 방어 코드)
-    items 없음        → RETRY
+    confidence > threshold  → SUCCESS
+    confidence <= threshold → RETRY
+    retry_count >= limit    → UNKNOWN (호출 전 처리됨, 방어 코드)
+    items 없음              → RETRY
     """
     if retry_count >= settings.RETRY_COUNT_LIMIT:
         return "UNKNOWN"

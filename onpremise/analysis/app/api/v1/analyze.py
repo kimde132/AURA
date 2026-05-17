@@ -31,6 +31,7 @@ async def post_analyze_overview(
         image_data=image_data,
         scan_id=scan_id,
         section_id=section_id,
+        frame_id=frame_id,
     )
 
 
@@ -41,6 +42,7 @@ async def post_analyze_retry(
     section_id: int = Form(...),
     target_item_id: int = Form(...),
     retry_count: int = Form(...),
+    frame_id: int = Form(0),
     zone_id: str = Form(""),
     x_mm: Optional[float] = Form(None),
     y_mm: Optional[float] = Form(None),
@@ -59,4 +61,6 @@ async def post_analyze_retry(
         scan_id=scan_id,
         section_id=section_id,
         retry_count=retry_count,
+        frame_id=frame_id,
+        target_item_id=target_item_id,
     )
