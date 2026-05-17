@@ -345,7 +345,7 @@ class InventoryRepository(InventoryRepositoryInterface):
                        s.zone_id,    z.zone_name
                 FROM sections s
                 JOIN zones z ON z.zone_id = s.zone_id
-                WHERE s.site_id = :site_id AND s.is_active = TRUE
+                WHERE z.site_id = :site_id AND s.is_active = TRUE
                 ORDER BY s.section_name
             """),
             {"site_id": site_id},
@@ -361,7 +361,7 @@ class InventoryRepository(InventoryRepositoryInterface):
                        s.zone_id,    z.zone_name
                 FROM sections s
                 JOIN zones z ON z.zone_id = s.zone_id
-                WHERE s.site_id = :site_id AND s.zone_id = :zone_id AND s.is_active = TRUE
+                WHERE z.site_id = :site_id AND s.zone_id = :zone_id AND s.is_active = TRUE
                 ORDER BY s.section_name
             """),
             {"site_id": site_id, "zone_id": zone_id},
