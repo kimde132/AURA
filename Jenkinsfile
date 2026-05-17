@@ -2,7 +2,9 @@ pipeline {
     agent any
 
     environment {
-        MM_WEBHOOK = credentials('mattermost-webhook')
+        MM_WEBHOOK       = credentials('mattermost-webhook')
+        MYSQL_USER       = credentials('mysql-user')
+        MYSQL_PASSWORD   = credentials('mysql-password')
     }
 
     stages {
@@ -19,6 +21,24 @@ pipeline {
             post {
                 failure {
                     script { env.FAILED_STAGE = 'Checkout' }
+                }
+            }
+        }
+
+        stage('Setup MySQL User') {
+            steps {
+                sh '''
+                    ROOT_PASS=$(grep '^MYSQL_ROOT_PASSWORD=' /home/ubuntu/app/.env | cut -d'=' -f2-)
+                    docker exec mysql mysql -u root -p"${ROOT_PASS}" -e "
+                    CREATE USER IF NOT EXISTS '${MYSQL_USER}'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
+                    GRANT ALL PRIVILEGES ON aura.* TO '${MYSQL_USER}'@'%';
+                    FLUSH PRIVILEGES;
+                    " 2>/dev/null || true
+                '''
+            }
+            post {
+                failure {
+                    script { env.FAILED_STAGE = 'Setup MySQL User' }
                 }
             }
         }
