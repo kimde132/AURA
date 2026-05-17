@@ -26,6 +26,7 @@ import {
   mockScopeZones,
   mockZoneSections,
   mockZoneSectionDetail,
+  mockEventSnapshots,
 } from '../mocks/zoneMock.js';
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
@@ -94,4 +95,13 @@ export async function fetchZoneSectionDetail(zoneId, sectionId) {
       relatedAlerts: detail.relatedAlerts ?? [],
     },
   };
+}
+
+// ─── GET /inventory/events/{event_id}/snapshots ─────────
+// backend_snapshot_agreements §2: Recent Events eye 버튼 → 이벤트 시점 촬영 snapshot.
+//   scan 이벤트만 이미지 보유, 수동(scan_id null)은 snapshots:[] 안전 응답.
+//   실 API presigned URL 만료 1h → 모달 오픈 시점 lazy fetch (호출 측에서 보장).
+export function fetchEventSnapshots(eventId) {
+  if (USE_MOCK) return fromMock(mockEventSnapshots(eventId));
+  return http.get(`/inventory/events/${encodeURIComponent(eventId)}/snapshots`);
 }

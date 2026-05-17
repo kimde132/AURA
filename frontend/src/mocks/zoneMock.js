@@ -108,20 +108,56 @@ const SECTION_SKUS = {
   ],
 };
 
+// recent_events — backend 정합 (pending §2.54): event_type 은 picking/replenishment 2종만.
+//   count_change 제거 (backend 없음 + delta 0 은 timeline 제외 정책, page_layout §02-2).
+//   자동/수동 구분 = scan_id(스캔만 값, 수동 null) + detected_by("system"/user).
+//   eye 버튼: scan_id 있으면 표시, 수동(scan_id null)은 미렌더(공란) — backend_snapshot_agreements §2.
 const SECTION_EVENTS = {
   1: [
-    { event_id: 'evt-sec-a1-1', occurred_at: '2026-05-15T14:20:00+09:00', event_type: 'picking', display_name: 'Aspirin 500mg', sku_id: 'sku-001', qty_delta: -5, action: 'snapshot' },
-    { event_id: 'evt-sec-a1-2', occurred_at: '2026-05-15T12:15:00+09:00', event_type: 'count_change', display_name: 'Multiple', sku_id: null, qty_delta: 0, action: 'snapshot' },
-    { event_id: 'evt-sec-a1-3', occurred_at: '2026-05-15T09:45:00+09:00', event_type: 'replenishment', display_name: 'Aspirin 500mg', sku_id: 'sku-001', qty_delta: 10, action: 'snapshot' },
+    { event_id: 'evt-sec-a1-1', occurred_at: '2026-05-15T14:20:00+09:00', event_type: 'picking',       display_name: 'Aspirin 500mg', sku_id: 'sku-001', qty_delta: -5,  scan_id: 'scan-a1-031', detected_by: 'system' },
+    { event_id: 'evt-sec-a1-2', occurred_at: '2026-05-15T11:05:00+09:00', event_type: 'picking',       display_name: 'Aspirin 500mg', sku_id: 'sku-001', qty_delta: -3,  scan_id: null,          detected_by: 'user-ops' },
+    { event_id: 'evt-sec-a1-3', occurred_at: '2026-05-15T09:45:00+09:00', event_type: 'replenishment', display_name: 'Aspirin 500mg', sku_id: 'sku-001', qty_delta: 10,  scan_id: 'scan-a1-028', detected_by: 'system' },
   ],
   2: [
-    { event_id: 'evt-sec-a2-1', occurred_at: '2026-05-15T13:50:00+09:00', event_type: 'picking', display_name: 'Omeprazole 20mg', sku_id: 'sku-007', qty_delta: -12, action: 'snapshot' },
-    { event_id: 'evt-sec-a2-2', occurred_at: '2026-05-15T10:10:00+09:00', event_type: 'picking', display_name: 'Amoxicillin 250mg', sku_id: 'sku-004', qty_delta: -8, action: 'snapshot' },
+    { event_id: 'evt-sec-a2-1', occurred_at: '2026-05-15T13:50:00+09:00', event_type: 'picking',       display_name: 'Omeprazole 20mg',  sku_id: 'sku-007', qty_delta: -12, scan_id: 'scan-a2-045', detected_by: 'system' },
+    { event_id: 'evt-sec-a2-2', occurred_at: '2026-05-15T10:10:00+09:00', event_type: 'picking',       display_name: 'Amoxicillin 250mg', sku_id: 'sku-004', qty_delta: -8,  scan_id: 'scan-a2-040', detected_by: 'system' },
   ],
   5: [
-    { event_id: 'evt-sec-b1-1', occurred_at: '2026-05-15T11:35:00+09:00', event_type: 'picking', display_name: 'Ibuprofen 200mg', sku_id: 'sku-003', qty_delta: -6, action: 'snapshot' },
+    { event_id: 'evt-sec-b1-1', occurred_at: '2026-05-15T11:35:00+09:00', event_type: 'picking',       display_name: 'Ibuprofen 200mg',  sku_id: 'sku-003', qty_delta: -6,  scan_id: 'scan-b1-022', detected_by: 'system' },
   ],
 };
+
+// 전체 section event 평탄화 → event_id 로 단건 조회 (mockEventSnapshots 용)
+function findSectionEventById(eventId) {
+  for (const evs of Object.values(SECTION_EVENTS)) {
+    const found = evs.find((e) => e.event_id === eventId);
+    if (found) return found;
+  }
+  return null;
+}
+
+// ─── GET /inventory/events/{event_id}/snapshots ──────────
+//   backend_snapshot_agreements §2: scan 이벤트(scan_id 값)만 이미지 보유.
+//   수동(scan_id null) / 미존재 event 는 snapshots:[] 안전 응답 (backend 동일 동작).
+//   실 API는 presigned S3 URL(1h) — mock 은 placeholder 이미지.
+export function mockEventSnapshots(eventId) {
+  const ev = findSectionEventById(eventId);
+  if (!ev || ev.scan_id == null) {
+    return envelope({ event_id: eventId, scan_id: ev?.scan_id ?? null, snapshots: [] });
+  }
+  return envelope({
+    event_id:  eventId,
+    scan_id:   ev.scan_id,
+    snapshots: [
+      {
+        id:            1,
+        presigned_url: `https://placehold.co/640x420/eef/445?text=${encodeURIComponent(ev.scan_id)}`,
+        file_size_kb:  128,
+        captured_at:   ev.occurred_at,
+      },
+    ],
+  });
+}
 
 const SECTION_ALERTS = {
   1: [

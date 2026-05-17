@@ -15,6 +15,11 @@ import {
   unmountRefillModal,
   openRefillModal,
 } from '../inventory/RefillRequestModal.js';
+import {
+  mountSnapshotModal,
+  unmountSnapshotModal,
+  openSnapshotModal,
+} from './SnapshotModal.js';
 
 const ROOT_ID = 'section-detail-root';
 
@@ -50,6 +55,7 @@ export default function SectionDetailPage({ params } = {}) {
       }
 
       mountRefillModal({ onSubmit: createRefillRequest });
+      mountSnapshotModal();
       unsubStore = zoneStore.subscribe(() => render(zoneId, sectionId, selectedSkuIds));
       unsubApp = appStore.subscribe(() => render(zoneId, sectionId, selectedSkuIds));
       // Phase 6: inventory_update 수신 시 현재 section refetch (debounce)
@@ -92,6 +98,13 @@ export default function SectionDetailPage({ params } = {}) {
               locationLabel: `${detail.zoneName ?? zoneId} / ${detail.sectionName ?? detail.sectionId}`,
             }));
           if (items.length > 0) openRefillModal(items);
+          return;
+        }
+
+        const snapBtn = e.target.closest('[data-action="view-snapshot"]');
+        if (snapBtn) {
+          const eid = snapBtn.dataset.eventId;
+          if (eid) openSnapshotModal(eid);
         }
       };
       document.getElementById(ROOT_ID)?.addEventListener('click', clickHandler);
@@ -107,6 +120,7 @@ export default function SectionDetailPage({ params } = {}) {
       clickHandler = null;
       selectedSkuIds = new Set();
       unmountRefillModal();
+      unmountSnapshotModal();
       zoneStore.reset();
     },
   };
@@ -350,9 +364,14 @@ function renderEventRow(event) {
       <td>${escapeHtml(event.displayName ?? event.skuId ?? event.sku_id ?? t('sectionDetail.events.multiple'))}</td>
       <td>${delta > 0 ? '+' : ''}${Number(delta).toLocaleString()}</td>
       <td>
-        <button type="button" class="section-detail-icon-btn" aria-label="${escapeHtml(t('sectionDetail.events.viewSnapshot'))}">
-          <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
-        </button>
+        ${(event.scanId ?? event.scan_id) != null ? `
+          <button type="button" class="section-detail-icon-btn"
+                  data-action="view-snapshot"
+                  data-event-id="${escapeHtml(event.eventId ?? event.event_id ?? '')}"
+                  aria-label="${escapeHtml(t('sectionDetail.events.viewSnapshot'))}">
+            <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+          </button>
+        ` : ''}
       </td>
     </tr>
   `;

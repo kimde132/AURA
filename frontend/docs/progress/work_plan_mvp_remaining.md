@@ -414,3 +414,25 @@ backend 1번 호출/확인이면 끝 (BK + 1행위):
 
 → **진짜 미완 = F-008 (03-2 Zone Detail ROI FEFO 준수율) 1건.** 미세 잔여 3건(F-002 기준일UI→06 / F-005·6 도넛 형태 / F-010 Ctrl+F)은 후순위. F-001/F-019 → checklist "반영" 갱신 완료.
 
+---
+
+## 11. 🔴 즉시 결정·점검 1순위 (2026-05-17 승격)
+
+> BK 지시: 블록 cross-check 결과 work_plan 과 정합 안 된 2건을 pending(메모장)에만 두지 않고 work_plan 1순위로 승격. work_plan = "꼭 짚을 1순위", pending = 메모장 원칙.
+
+### 11.1 §2.43 Section 표시 라벨 정책 (ADR-030 후속) — 🔴 결정 필요
+
+- **결정할 것**: `section_no`(int 1) / `section_name`("Section A1") / `section_code`("S-1") 중 화면 어디에 무엇을 표시할지
+- **영향 화면**: 03-2 Zone Detail / 03-3 Section Detail / 02-1 SKU List Location
+- **현재**: frontend 는 `sectionName` 만 사용. AI/임베디드/SSS 팀 통신은 다른 표기 가능 → 데모/협업 시 "왜 다르지" 충돌 우려
+- **의존**: 다른 팀(AI/임베디드/SSS) 표기 통일 합의 — BK 가 합의 가져오면 frontend 1턴. frontend 단독으로는 못 정함
+- **상태**: BK "뭔 소리인지 잘 모르겠음 → 일단 승격, 추후 재고". 상세 = pending §2.43
+- ⚠️ 블록의 "Phase 6 전 결정 권장" 은 **stale** (Phase 6 완료). 현 트리거 = 타 팀 표기 불일치 발생 또는 BK 재고 시
+
+### 11.2 ADR-033 event_type i18n 라벨 점검 — 🔴→낮음 (거의 해소)
+
+- **점검할 것**: backend ADR-033 신규 `event_type`(`PLOTTER_ENTER`/`PLOTTER_EXIT`/`ZONE_EXIT`, `ZONE_ENTER` 제거)를 frontend i18n + `getEventLabel()` 이 다 커버하는지
+- **영향 화면**: 03-3 Section Detail Recent Events 표 라벨
+- **상태**: §10.3 정밀검증서 `getEventLabel()` 구현 확인됨 → 블록의 🔴 에서 **"미세 점검"으로 격하**. `PLOTTER_*` i18n 키 존재 여부만 확인하면 종결 (누락 시 키 추가, ~0.3턴)
+- **트리거**: 03-3 snapshot 구현(B-1) 진입 시 Recent Events 표 손볼 때 함께 점검 (작업 동선 겹침)
+

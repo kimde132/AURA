@@ -936,6 +936,21 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 
 **재진입 트리거**: Post-MVP 단계 또는 F-021 시계열 예측 진입 시.
 
+### 2.54 backend event_type / snapshot 구현 — master pull 후 재확인 (2026-05-17 등록)
+
+> 📌 **추적 메모 — 지금 실행 안 함.** BK 가 나중에 master pull 한 뒤 본 항목 대조용.
+
+**배경**: 03-3 snapshot 구현 진입 시 backend `event_type` 을 코드 조사(`internal_service.py` / `inventory_service.py`). 현 조사 기준 = **`picking` / `replenishment` 2종** + 자동/수동은 `detected_by`("system"/user)·`scan_id`(스캔만)로 구분 (`count_change`/`manual` event_type 은 backend 에 없음 — mock 임의 명칭이었음). **단 backend 가 master 에 머지 2회 한 것을 아직 pull 안 한 상태**라 머지 2회로 바뀌었을 가능성 남음.
+
+**master pull 후 재확인 항목**:
+- inventory_events `event_type` 최신값 = `picking`/`replenishment` 2종 유지?
+- `GET /inventory/events/{event_id}/snapshots` 응답 schema(`presigned_url`/`file_size_kb`/`captured_at`) 변동 없나?
+- `detected_by`("system"/user) · `scan_id`(스캔만 값, 수동 null) 노출 그대로인가?
+
+**현 진행 정책**: 재확인 전이라도 frontend snapshot 구현은 **현 조사 기준으로 진행**. master pull 후 차이 발견 시 zoneMock/zoneApi **5~10줄 패치로 흡수** (mock-first 패턴, Phase 3 schema mismatch 흡수 방식과 동일).
+
+**재진입 트리거**: BK 가 master pull(backend 머지 2회 흡수) 후 본 항목 대조.
+
 ---
 
 ## 3. 확정된 결정 사항 (이력)
