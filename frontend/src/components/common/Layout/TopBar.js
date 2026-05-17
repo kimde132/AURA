@@ -17,6 +17,7 @@
 import { authStore } from '../../../store/authStore.js';
 import { appStore } from '../../../store/appStore.js';
 import { alertsStore } from '../../../store/alertsStore.js';
+import { scopeStore } from '../../../store/scopeStore.js';
 import { routes } from '../../../constants/routes.js';
 import {
   nameOfCustomer,
@@ -35,6 +36,7 @@ const TOPBAR_ID = 'aura-topbar';
 let unsubAuth = null;
 let unsubApp = null;
 let unsubAlerts = null;
+let unsubScope = null;
 let clickHandler = null;
 let docClickHandler = null;
 
@@ -110,10 +112,22 @@ function buildBreadcrumbLevels(accessScope) {
   return levels;
 }
 
+// zone 단일 진실: scopeStore.zoneId. 다른 레벨은 currentSelection (MVP 미사용).
+//   zone 의 selected idx 는 scopeStore.zoneId 를 accessScope.zoneIds 에서 찾아 derive.
+function getSelectedIdx(level) {
+  if (level.key === 'zone') {
+    const zoneId = scopeStore.getState().zoneId;
+    if (!zoneId) return null;
+    const idx = level.options.indexOf(zoneId);
+    return idx >= 0 ? idx : null;
+  }
+  return currentSelection[level.key];
+}
+
 function getDisplayLabel(level) {
   if (level.options === null) return level.label || 'All';
   if (level.options.length === 0) return '—';
-  const idx = currentSelection[level.key];
+  const idx = getSelectedIdx(level);
   // null = "All" 선택
   if (idx === null || idx === undefined) {
     return ALL_LABEL[level.key] || 'All';
@@ -127,7 +141,7 @@ function getDisplayLabel(level) {
 // ─── 렌더 ────────────────────────────────────────────────
 function renderDropdown(level) {
   if (!level.hasMultiple || openLevel !== level.key) return '';
-  const selectedIdx = currentSelection[level.key];
+  const selectedIdx = getSelectedIdx(level);
   const isAllSelected = selectedIdx === null || selectedIdx === undefined;
   return `
     <div class="topbar-bc-dropdown" role="listbox">
@@ -192,6 +206,7 @@ function render() {
   if (user?.role !== lastRole) {
     lastRole = user?.role;
     currentSelection = { customer: 0, region: 0, warehouse: 0, zone: 0 };
+    scopeStore.reset();   // zone 단일 진실 reset
     openLevel = null;
   }
 
@@ -242,8 +257,25 @@ function render() {
       const level = target.dataset.level;
       const indexAttr = target.dataset.index;
       if (!level) return;
-      // "all" 선택 → null, 그 외는 숫자 인덱스
-      currentSelection[level] = indexAttr === 'all' ? null : parseInt(indexAttr, 10);
+      // zone 은 scopeStore + URL 양쪽 동기화. 다른 레벨은 currentSelection (MVP 미사용 fallback).
+      if (level === 'zone') {
+        let nextZoneId = null;
+        if (indexAttr !== 'all') {
+          const idx = parseInt(indexAttr, 10);
+          const zoneIds = authStore.getState().accessScope?.zoneIds ?? [];
+          nextZoneId = zoneIds[idx] ?? null;
+        }
+        scopeStore.setZone(nextZoneId);
+        pushZoneToURL(nextZoneId);   // URL 도 갱신 → 다른 페이지가 URL parse 시 정합
+      } else {
+        currentSelection[level] = indexAttr === 'all' ? null : parseInt(indexAttr, 10);
+        // 계층 reset: warehouse / region / customer 변경 시 하위 zone 은 "All zones" 로 reset
+        //   (선택 zone 이 다른 warehouse 소속일 수 있어 자동 reset 이 자연스러움)
+        if (level === 'customer' || level === 'region' || level === 'warehouse') {
+          scopeStore.setZone(null);
+          pushZoneToURL(null);
+        }
+      }
       openLevel = null;
       render();
       return;
@@ -271,6 +303,42 @@ function render() {
   topbar.addEventListener('click', clickHandler);
 }
 
+// ─── URL ↔ scopeStore 동기화 (L3-3) ───────────────────────
+// URL 패턴별 zone 추출 위치:
+//   #/zone/detail?id=zone-A          → param 'id'
+//   #/zone/section?zone=zone-A&id=1  → param 'zone'
+//   그 외 (SkuList 등)                → param 'zone' (TopBar dropdown 으로 push)
+function getZoneFromURL() {
+  const hash = window.location.hash;
+  const [path, queryStr] = hash.split('?');
+  if (!queryStr) return null;
+  const params = new URLSearchParams(queryStr);
+  const candidate = path.includes('/zone/detail')
+    ? params.get('id')
+    : params.get('zone');
+  return candidate && /^zone-/.test(candidate) ? candidate : null;
+}
+
+// hashchange 또는 mount 시 호출 — URL → scopeStore 단방향 동기화
+function syncScopeFromURL() {
+  scopeStore.setZone(getZoneFromURL());
+}
+
+// TopBar dropdown 으로 zone 변경 시 호출 — scopeStore → URL 단방향 push
+// 현재 URL 의 query 에 zone=... 만 갱신 (path 유지). 같은 값이면 no-op (무한 루프 방지).
+function pushZoneToURL(zoneId) {
+  const hash = window.location.hash;
+  const [path, queryStr] = hash.split('?');
+  const params = new URLSearchParams(queryStr || '');
+  // /zone/detail 경로는 ?id= 가 zone 의미라 그쪽을 갱신
+  const zoneKey = path.includes('/zone/detail') ? 'id' : 'zone';
+  if (zoneId) params.set(zoneKey, zoneId);
+  else params.delete(zoneKey);
+  const newQuery = params.toString();
+  const newHash = newQuery ? `${path}?${newQuery}` : path;
+  if (newHash !== hash) window.location.hash = newHash;
+}
+
 // ─── outside click → 드롭다운 닫기 ───────────────────────
 function onDocClick(e) {
   if (openLevel === null) return;
@@ -280,14 +348,23 @@ function onDocClick(e) {
   render();
 }
 
+// hashchange handler — URL 변경 시 scopeStore 동기화 + 화면 갱신
+function onHashChange() {
+  syncScopeFromURL();   // URL → scopeStore (페이지 이동 시 자동 갱신)
+  render();             // accessScope route 분기 등 갱신
+}
+
 export function mountTopBar() {
+  syncScopeFromURL();   // 페이지 새로고침 / 첫 진입 시 URL → scopeStore 1회 초기화
   render();
   unsubAuth?.();
   unsubApp?.();
   unsubAlerts?.();
+  unsubScope?.();
   unsubAuth   = authStore.subscribe(render);
   unsubApp    = appStore.subscribe(render);
   unsubAlerts = alertsStore.subscribe(render);   // unread 뱃지 카운트 동기화
+  unsubScope  = scopeStore.subscribe(render);    // zone 선택 변경 시 breadcrumb 갱신
 
   mountAlertCenter();   // body에 dropdown 패널 1회 마운트 (열기 전엔 hidden)
 
@@ -295,17 +372,18 @@ export function mountTopBar() {
   docClickHandler = onDocClick;
   document.addEventListener('click', docClickHandler);
 
-  // 라우트 변경 시 scopeLevels 분기 갱신
-  window.addEventListener('hashchange', render);
+  // 라우트 변경 시 URL → scopeStore 동기화 + scopeLevels 분기 갱신
+  window.addEventListener('hashchange', onHashChange);
 }
 
 export function unmountTopBar() {
   unsubAuth?.();
   unsubApp?.();
   unsubAlerts?.();
-  unsubAuth = unsubApp = unsubAlerts = null;
+  unsubScope?.();
+  unsubAuth = unsubApp = unsubAlerts = unsubScope = null;
   unmountAlertCenter();
   if (docClickHandler) document.removeEventListener('click', docClickHandler);
   docClickHandler = null;
-  window.removeEventListener('hashchange', render);
+  window.removeEventListener('hashchange', onHashChange);
 }

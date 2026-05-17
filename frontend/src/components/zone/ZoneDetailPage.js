@@ -92,7 +92,9 @@ export default function ZoneDetailPage({ params } = {}) {
       clickHandler = (e) => {
         const tile = e.target.closest('[data-action="select-section"]');
         if (tile) {
-          const sectionId = tile.dataset.sectionId;
+          // dataset 은 항상 string. ADR-028 INT 통일 정합 (pending §2.48)
+          const raw = tile.dataset.sectionId;
+          const sectionId = raw && Number.isFinite(Number(raw)) ? Number(raw) : raw;
           if (sectionId) zoneStore.selectSection(zoneId, sectionId);
           return;
         }

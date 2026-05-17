@@ -26,6 +26,7 @@
 
 import { validityStore } from '../../store/validityStore.js';
 import { appStore } from '../../store/appStore.js';
+import { scopeStore } from '../../store/scopeStore.js';
 import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { t, tf } from '../../core/i18n/index.js';
 import {
@@ -60,6 +61,7 @@ export default function ValidityListPage() {
   let unsubStore    = null;
   let unsubApp      = null;
   let unsubSocket   = null;
+  let unsubScope    = null;
   let clickHandler  = null;
   let inputHandler  = null;
   let changeHandler = null;
@@ -72,6 +74,9 @@ export default function ValidityListPage() {
     } else if (status !== 'all') {
       q.status = status;
     }
+    // scope filter
+    const scopeZone = scopeStore.getState().zoneId;
+    if (scopeZone) q.zone_id = scopeZone;
     return q;
   }
 
@@ -153,6 +158,8 @@ export default function ValidityListPage() {
 
       // Phase 6: inventory_update 수신 시 현재 query로 refetch (debounce)
       unsubSocket = subscribeInventoryRefetch(() => refetch());
+      // scope 변경 시 page=1 reset + refetch
+      unsubScope = scopeStore.subscribe(() => { page = 1; refetch(); });
 
       refetch();
     },
@@ -163,7 +170,8 @@ export default function ValidityListPage() {
       unsubStore?.();
       unsubApp?.();
       unsubSocket?.();
-      unsubStore = unsubApp = unsubSocket = null;
+      unsubScope?.();
+      unsubStore = unsubApp = unsubSocket = unsubScope = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler)  root.removeEventListener('click',  clickHandler);
       if (root && inputHandler)  root.removeEventListener('input',  inputHandler);

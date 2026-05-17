@@ -41,21 +41,21 @@ function deriveStatus(daysRemaining) {
 // ─── mock master (12 batches — 다양한 status 분포) ───────
 const BATCH_MASTER_RAW = [
   // expired 1건
-  { batch_id: 'A250320', sku_id: 'sku-001', display_name: 'Aspirin 500mg',     qty: 5,   days: -5, zone_id: 'zone-A', zone_name: 'Zone A', section_id: 'sec-A1', section_name: 'Section A1' },
+  { batch_id: 'A250320', sku_id: 'sku-001', display_name: 'Aspirin 500mg',     qty: 5,   days: -5, zone_id: 'zone-A', zone_name: 'Zone A', section_id: 1, section_name: 'Section A1' },
   // critical 3건 (1~7 days)
-  { batch_id: 'V250508', sku_id: 'sku-005', display_name: 'Vitamin C 1000mg',  qty: 12,  days: 5,  zone_id: 'zone-B', zone_name: 'Zone B', section_id: 'sec-B1', section_name: 'Section B1', fefo_violation: false },
-  { batch_id: 'T250510', sku_id: 'sku-002', display_name: 'Tylenol 500mg',     qty: 8,   days: 7,  zone_id: 'zone-A', zone_name: 'Zone A', section_id: 'sec-A1', section_name: 'Section A1' },
-  { batch_id: 'I250410', sku_id: 'sku-003', display_name: 'Ibuprofen 200mg',   qty: 22,  days: 2,  zone_id: 'zone-B', zone_name: 'Zone B', section_id: 'sec-B1', section_name: 'Section B1', fefo_violation: true },
+  { batch_id: 'V250508', sku_id: 'sku-005', display_name: 'Vitamin C 1000mg',  qty: 12,  days: 5,  zone_id: 'zone-B', zone_name: 'Zone B', section_id: 5, section_name: 'Section B1', fefo_violation: false },
+  { batch_id: 'T250510', sku_id: 'sku-002', display_name: 'Tylenol 500mg',     qty: 8,   days: 7,  zone_id: 'zone-A', zone_name: 'Zone A', section_id: 1, section_name: 'Section A1' },
+  { batch_id: 'I250410', sku_id: 'sku-003', display_name: 'Ibuprofen 200mg',   qty: 22,  days: 2,  zone_id: 'zone-B', zone_name: 'Zone B', section_id: 5, section_name: 'Section B1', fefo_violation: true },
   // warning 6건 (8~30 days)
-  { batch_id: 'M250501', sku_id: 'sku-009', display_name: 'Metformin 500mg',   qty: 40,  days: 18, zone_id: 'zone-C', zone_name: 'Zone C', section_id: 'sec-C1', section_name: 'Section C1' },
-  { batch_id: 'A250425', sku_id: 'sku-001', display_name: 'Aspirin 500mg',     qty: 22,  days: 22, zone_id: 'zone-A', zone_name: 'Zone A', section_id: 'sec-A1', section_name: 'Section A1' },
-  { batch_id: 'C250515', sku_id: 'sku-006', display_name: 'Cetirizine 10mg',   qty: 30,  days: 15, zone_id: 'zone-B', zone_name: 'Zone B', section_id: 'sec-B2', section_name: 'Section B2' },
-  { batch_id: 'O250520', sku_id: 'sku-007', display_name: 'Omeprazole 20mg',   qty: 35,  days: 25, zone_id: 'zone-A', zone_name: 'Zone A', section_id: 'sec-A2', section_name: 'Section A2' },
-  { batch_id: 'L250425', sku_id: 'sku-008', display_name: 'Loratadine 10mg',   qty: 100, days: 28, zone_id: 'zone-C', zone_name: 'Zone C', section_id: 'sec-C1', section_name: 'Section C1' },
-  { batch_id: 'S250428', sku_id: 'sku-012', display_name: 'Simvastatin 40mg',  qty: 45,  days: 12, zone_id: 'zone-B', zone_name: 'Zone B', section_id: 'sec-B2', section_name: 'Section B2', fefo_violation: true },
+  { batch_id: 'M250501', sku_id: 'sku-009', display_name: 'Metformin 500mg',   qty: 40,  days: 18, zone_id: 'zone-C', zone_name: 'Zone C', section_id: 8, section_name: 'Section C1' },
+  { batch_id: 'A250425', sku_id: 'sku-001', display_name: 'Aspirin 500mg',     qty: 22,  days: 22, zone_id: 'zone-A', zone_name: 'Zone A', section_id: 1, section_name: 'Section A1' },
+  { batch_id: 'C250515', sku_id: 'sku-006', display_name: 'Cetirizine 10mg',   qty: 30,  days: 15, zone_id: 'zone-B', zone_name: 'Zone B', section_id: 6, section_name: 'Section B2' },
+  { batch_id: 'O250520', sku_id: 'sku-007', display_name: 'Omeprazole 20mg',   qty: 35,  days: 25, zone_id: 'zone-A', zone_name: 'Zone A', section_id: 2, section_name: 'Section A2' },
+  { batch_id: 'L250425', sku_id: 'sku-008', display_name: 'Loratadine 10mg',   qty: 100, days: 28, zone_id: 'zone-C', zone_name: 'Zone C', section_id: 8, section_name: 'Section C1' },
+  { batch_id: 'S250428', sku_id: 'sku-012', display_name: 'Simvastatin 40mg',  qty: 45,  days: 12, zone_id: 'zone-B', zone_name: 'Zone B', section_id: 6, section_name: 'Section B2', fefo_violation: true },
   // normal 2건 (>30 days)
-  { batch_id: 'L250601', sku_id: 'sku-011', display_name: 'Lisinopril 10mg',   qty: 60,  days: 75, zone_id: 'zone-A', zone_name: 'Zone A', section_id: 'sec-A3', section_name: 'Section A3' },
-  { batch_id: 'V250610', sku_id: 'sku-010', display_name: 'Vitamin D 1000IU',  qty: 80,  days: 90, zone_id: 'zone-C', zone_name: 'Zone C', section_id: 'sec-C2', section_name: 'Section C2' },
+  { batch_id: 'L250601', sku_id: 'sku-011', display_name: 'Lisinopril 10mg',   qty: 60,  days: 75, zone_id: 'zone-A', zone_name: 'Zone A', section_id: 3, section_name: 'Section A3' },
+  { batch_id: 'V250610', sku_id: 'sku-010', display_name: 'Vitamin D 1000IU',  qty: 80,  days: 90, zone_id: 'zone-C', zone_name: 'Zone C', section_id: 9, section_name: 'Section C2' },
 ];
 
 const BATCH_MASTER = BATCH_MASTER_RAW.map((b) => {

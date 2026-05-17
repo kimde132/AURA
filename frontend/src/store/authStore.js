@@ -30,11 +30,12 @@ const MOCK_TOKEN_PREFIX = 'mock-token-';
  * 실 로그인 흐름은 `/auth/me` 응답 사용.
  */
 const MOCK_SCOPE_BY_ROLE = {
-  [ROLE.FIELD_MANAGER]: { customerIds: ['C-1'], regionIds: ['R-1'], warehouseIds: ['W-1'], zoneIds: ['Z-1', 'Z-2'], siteId: 'site-001' },
-  // Ops Manager: 할당된 warehouse(W-1, W-2)의 모든 zone(Z-1, Z-2, Z-3)에 접근.
-  //   backend `/auth/me`도 같은 형태 응답 (DB user_zone_permissions 테이블 join 결과).
-  //   warehouse 선택 → 해당 warehouse의 zone만 노출하는 의존 로직은 Phase 5 이후 별도 작업.
-  [ROLE.OPS_MANAGER]:   { customerIds: ['C-1'], regionIds: ['R-1'], warehouseIds: ['W-1', 'W-2'], zoneIds: ['Z-1', 'Z-2', 'Z-3'], siteId: 'site-001' },
+  [ROLE.FIELD_MANAGER]: { customerIds: ['C-1'], regionIds: ['R-1'], warehouseIds: ['W-1'], zoneIds: ['zone-A', 'zone-B'], siteId: 'site-001' },
+  // Ops Manager: 현재 backend 운영 가정 (1 site = 1 warehouse). pending §2.26 의 multi-warehouse 는 Post-MVP.
+  //   backend `1 site = 1 warehouse` 가정 (auth_service.py:113, inventory_service.py:153) 과 정합 위해
+  //   warehouseIds = ['W-1'] 단일. TopBar dropdown 옵션 1개라 자동으로 chevron 비활성.
+  //   향후 multi-warehouse 도입 시 backend ADR 갱신 + 본 mock 도 ['W-1', 'W-2'] 로 확장.
+  [ROLE.OPS_MANAGER]:   { customerIds: ['C-1'], regionIds: ['R-1'], warehouseIds: ['W-1'], zoneIds: ['zone-A', 'zone-B', 'zone-C'], siteId: 'site-001' },
   [ROLE.SUPER_ADMIN]:   { customerIds: ['C-1', 'C-2', 'C-3'], regionIds: null, warehouseIds: null, zoneIds: null, siteId: 'site-001' },
   [ROLE.AI_MONITOR]:    { customerIds: ['C-1', 'C-2'], regionIds: null, warehouseIds: null, zoneIds: null, siteId: 'site-001' },
 };

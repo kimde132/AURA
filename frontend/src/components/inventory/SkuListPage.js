@@ -23,6 +23,7 @@
 
 import { skuListStore } from '../../store/skuListStore.js';
 import { appStore } from '../../store/appStore.js';
+import { scopeStore } from '../../store/scopeStore.js';
 import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { t, tf } from '../../core/i18n/index.js';
 import { createRefillRequest, registerInbound } from '../../api/inventoryApi.js';
@@ -65,6 +66,7 @@ export default function SkuListPage() {
   let unsubStore    = null;
   let unsubApp      = null;
   let unsubSocket   = null;
+  let unsubScope    = null;
   let clickHandler  = null;
   let inputHandler  = null;
   let changeHandler = null;
@@ -73,6 +75,9 @@ export default function SkuListPage() {
     const q = { page, limit: PAGE_LIMIT, sort_by: sortBy, order };
     if (search.trim())        q.search = search.trim();
     if (status && status !== 'all') q.status = status;
+    // scope filter (TopBar zone dropdown 선택 시 자동 적용)
+    const scopeZone = scopeStore.getState().zoneId;
+    if (scopeZone) q.zone_id = scopeZone;
     return q;
   }
 
@@ -94,6 +99,8 @@ export default function SkuListPage() {
       unsubApp   = appStore.subscribe(rerender);  // lang 변경 시 자동 리렌더
       // Phase 6: inventory_update 수신 시 현재 query로 refetch (debounce)
       unsubSocket = subscribeInventoryRefetch(() => refetch());
+      // scope (TopBar zone) 변경 시 자동 page=1 reset + refetch
+      unsubScope = scopeStore.subscribe(() => { page = 1; selectedIds = new Set(); refetch(); });
       rerender();
 
       // Refill modal — body에 1회 mount. submit 시 createRefillRequest 호출 후 결과를 modal에 전달
@@ -258,7 +265,8 @@ export default function SkuListPage() {
       unsubStore?.();
       unsubApp?.();
       unsubSocket?.();
-      unsubStore = unsubApp = unsubSocket = null;
+      unsubScope?.();
+      unsubStore = unsubApp = unsubSocket = unsubScope = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler)  root.removeEventListener('click',  clickHandler);
       if (root && inputHandler)  root.removeEventListener('input',  inputHandler);

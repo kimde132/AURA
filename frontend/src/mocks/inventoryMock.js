@@ -48,102 +48,102 @@ const SKU_MASTER = [
   {
     sku_id: 'sku-004', display_name: 'Amoxicillin 250mg',
     category: 'Antibiotic', supplier: 'KPharm', uom: 'capsules',
-    current_qty: 0, standard_qty: 30, safety_stock: 6,
+    current_qty: 0, prev_qty: 5, standard_qty: 30, safety_stock: 6,
     monthly_consumption: 18, fefo_status: 'compliant',
-    section_id: 'sec-A2', section_name: 'Section A2', zone_id: 'zone-A', zone_name: 'Zone A',
+    section_id: 2, section_name: 'Section A2', zone_id: 'zone-A', zone_name: 'Zone A',
     last_updated_at: '2026-05-09T13:42:00Z',
   },
   // critical 2건 (rate < 0.20)
   {
     sku_id: 'sku-002', display_name: 'Tylenol 500mg',
     category: 'Analgesic', supplier: 'JN-Med', uom: 'tablets',
-    current_qty: 2, standard_qty: 20, safety_stock: 5,
+    current_qty: 2, prev_qty: 4, standard_qty: 20, safety_stock: 5,
     monthly_consumption: 12, fefo_status: 'compliant',
-    section_id: 'sec-A1', section_name: 'Section A1', zone_id: 'zone-A', zone_name: 'Zone A',
+    section_id: 1, section_name: 'Section A1', zone_id: 'zone-A', zone_name: 'Zone A',
     last_updated_at: '2026-05-09T13:50:00Z',
   },
   {
     sku_id: 'sku-012', display_name: 'Simvastatin 40mg',
     category: 'Lipid-lowering', supplier: 'KPharm', uom: 'tablets',
-    current_qty: 4, standard_qty: 25, safety_stock: 6,
+    current_qty: 4, prev_qty: 4, standard_qty: 25, safety_stock: 6,
     monthly_consumption: 15, fefo_status: 'compliant',
-    section_id: 'sec-B2', section_name: 'Section B2', zone_id: 'zone-B', zone_name: 'Zone B',
+    section_id: 6, section_name: 'Section B2', zone_id: 'zone-B', zone_name: 'Zone B',
     last_updated_at: '2026-05-09T11:20:00Z',
   },
   // warning 4건 (0.20 ≤ rate < 0.70)
   {
     sku_id: 'sku-007', display_name: 'Omeprazole 20mg',
     category: 'Antacid', supplier: 'KPharm', uom: 'capsules',
-    current_qty: 15, standard_qty: 50, safety_stock: 10,
+    current_qty: 15, prev_qty: 20, standard_qty: 50, safety_stock: 10,
     monthly_consumption: 22, fefo_status: 'compliant',
-    section_id: 'sec-A2', section_name: 'Section A2', zone_id: 'zone-A', zone_name: 'Zone A',
+    section_id: 2, section_name: 'Section A2', zone_id: 'zone-A', zone_name: 'Zone A',
     last_updated_at: '2026-05-09T12:35:00Z',
   },
   {
     sku_id: 'sku-011', display_name: 'Lisinopril 10mg',
     category: 'Antihypertensive', supplier: 'JN-Med', uom: 'tablets',
-    current_qty: 8, standard_qty: 20, safety_stock: 5,
+    current_qty: 8, prev_qty: 8, standard_qty: 20, safety_stock: 5,
     monthly_consumption: 10, fefo_status: 'compliant',
-    section_id: 'sec-A3', section_name: 'Section A3', zone_id: 'zone-A', zone_name: 'Zone A',
+    section_id: 3, section_name: 'Section A3', zone_id: 'zone-A', zone_name: 'Zone A',
     last_updated_at: '2026-05-09T10:15:00Z',
   },
   {
     sku_id: 'sku-003', display_name: 'Ibuprofen 200mg',
     category: 'NSAID', supplier: 'JN-Med', uom: 'tablets',
-    current_qty: 10, standard_qty: 20, safety_stock: 5,
+    current_qty: 10, prev_qty: 13, standard_qty: 20, safety_stock: 5,
     monthly_consumption: 14, fefo_status: 'compliant',
-    section_id: 'sec-B1', section_name: 'Section B1', zone_id: 'zone-B', zone_name: 'Zone B',
+    section_id: 5, section_name: 'Section B1', zone_id: 'zone-B', zone_name: 'Zone B',
     last_updated_at: '2026-05-09T09:50:00Z',
   },
   {
     sku_id: 'sku-001', display_name: 'Aspirin 500mg',
     category: 'Analgesic', supplier: 'KPharm', uom: 'tablets',
-    current_qty: 13, standard_qty: 20, safety_stock: 5,
+    current_qty: 13, prev_qty: 10, standard_qty: 20, safety_stock: 5,
     monthly_consumption: 11, fefo_status: 'compliant',
-    section_id: 'sec-A1', section_name: 'Section A1', zone_id: 'zone-A', zone_name: 'Zone A',
+    section_id: 1, section_name: 'Section A1', zone_id: 'zone-A', zone_name: 'Zone A',
     last_updated_at: '2026-05-09T13:55:00Z',
   },
   // watch 2건 (0.70 ≤ rate < 0.95)
   {
     sku_id: 'sku-005', display_name: 'Vitamin C 1000mg',
     category: 'Vitamin', supplier: 'KPharm', uom: 'tablets',
-    current_qty: 18, standard_qty: 25, safety_stock: 5,
+    current_qty: 18, prev_qty: 18, standard_qty: 25, safety_stock: 5,
     monthly_consumption: 8, fefo_status: 'compliant',
-    section_id: 'sec-B1', section_name: 'Section B1', zone_id: 'zone-B', zone_name: 'Zone B',
+    section_id: 5, section_name: 'Section B1', zone_id: 'zone-B', zone_name: 'Zone B',
     last_updated_at: '2026-05-09T11:00:00Z',
   },
   {
     sku_id: 'sku-009', display_name: 'Metformin 500mg',
     category: 'Antidiabetic', supplier: 'JN-Med', uom: 'tablets',
-    current_qty: 35, standard_qty: 40, safety_stock: 8,
+    current_qty: 35, prev_qty: 30, standard_qty: 40, safety_stock: 8,
     monthly_consumption: 20, fefo_status: 'compliant',
-    section_id: 'sec-C1', section_name: 'Section C1', zone_id: 'zone-C', zone_name: 'Zone C',
+    section_id: 8, section_name: 'Section C1', zone_id: 'zone-C', zone_name: 'Zone C',
     last_updated_at: '2026-05-09T08:30:00Z',
   },
   // normal 2건 (0.95 ≤ rate ≤ 1.05)
   {
     sku_id: 'sku-006', display_name: 'Cetirizine 10mg',
     category: 'Antihistamine', supplier: 'JN-Med', uom: 'tablets',
-    current_qty: 24, standard_qty: 25, safety_stock: 5,
+    current_qty: 24, prev_qty: 24, standard_qty: 25, safety_stock: 5,
     monthly_consumption: 13, fefo_status: 'compliant',
-    section_id: 'sec-B2', section_name: 'Section B2', zone_id: 'zone-B', zone_name: 'Zone B',
+    section_id: 6, section_name: 'Section B2', zone_id: 'zone-B', zone_name: 'Zone B',
     last_updated_at: '2026-05-09T12:10:00Z',
   },
   {
     sku_id: 'sku-010', display_name: 'Atorvastatin 20mg',
     category: 'Lipid-lowering', supplier: 'KPharm', uom: 'tablets',
-    current_qty: 22, standard_qty: 22, safety_stock: 4,
+    current_qty: 22, prev_qty: 22, standard_qty: 22, safety_stock: 4,
     monthly_consumption: 16, fefo_status: 'compliant',
-    section_id: 'sec-A3', section_name: 'Section A3', zone_id: 'zone-A', zone_name: 'Zone A',
+    section_id: 3, section_name: 'Section A3', zone_id: 'zone-A', zone_name: 'Zone A',
     last_updated_at: '2026-05-09T10:42:00Z',
   },
   // overstock 1건 (rate > 1.05)
   {
     sku_id: 'sku-008', display_name: 'Loratadine 10mg',
     category: 'Antihistamine', supplier: 'KPharm', uom: 'tablets',
-    current_qty: 30, standard_qty: 28, safety_stock: 5,
+    current_qty: 30, prev_qty: 33, standard_qty: 28, safety_stock: 5,
     monthly_consumption: 9, fefo_status: 'compliant',
-    section_id: 'sec-C1', section_name: 'Section C1', zone_id: 'zone-C', zone_name: 'Zone C',
+    section_id: 8, section_name: 'Section C1', zone_id: 'zone-C', zone_name: 'Zone C',
     last_updated_at: '2026-05-09T09:00:00Z',
   },
 ];
@@ -187,7 +187,11 @@ export function mockInventoryStock(params = {}) {
 
   // zone / section filter
   if (params.zone_id)    items = items.filter((r) => r.zone_id === params.zone_id);
-  if (params.section_id) items = items.filter((r) => r.section_id === params.section_id);
+  if (params.section_id) {
+    // ADR-028 INT 통일. string 들어와도 안전하게 비교 (pending §2.48)
+    const sid = Number(params.section_id);
+    items = items.filter((r) => r.section_id === sid);
+  }
 
   // sort (default: capacity_rate asc — 위험도 높은 SKU 우선)
   const sortBy = params.sort_by || 'capacity_rate';

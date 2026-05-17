@@ -174,9 +174,7 @@ function render(state) {
       </div>
     </div>
 
-    ${renderEventsCard(detail)}
-
-    ${renderAlertsLink(detail, alerts)}
+    ${renderEventsCard(detail, alerts)}
   `;
 }
 
@@ -560,7 +558,7 @@ function renderLotRow(lot) {
 
 // ─── Recent Stock Events (wireframe 정합) ────────────────
 //   backend `/inventory/events?sku_id={id}` 활용. full-width table 형식.
-function renderEventsCard(_detail) {
+function renderEventsCard(detail, alerts) {
   const events = skuDetailStore.getState().events;
   if (events.error) {
     return `
@@ -586,6 +584,7 @@ function renderEventsCard(_detail) {
     <section class="sku-detail-card sku-detail-events-card">
       <header class="sku-detail-card-header">
         <h2 class="sku-detail-card-title">${escapeHtml(t('skuDetail.events.title'))}</h2>
+        ${renderAlertsLink(detail, alerts)}
       </header>
       ${items.length === 0
         ? `<div class="text-muted small">${escapeHtml(t('skuDetail.events.empty'))}</div>`

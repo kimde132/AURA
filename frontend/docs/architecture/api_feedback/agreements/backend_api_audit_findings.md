@@ -1,30 +1,36 @@
-# Backend API 감사 결과 — Frontend 측 발견 사항
+# Backend API 감사 — 백엔드 반영 확인 (Agreement)
 
 > **작성**: Frontend (BK)
-> **공유일**: 2026-05-14
+> **최초 공유**: 2026-05-14 (요청 단계) · **반영 확인**: 2026-05-17 (백엔드 코드 전수 확인)
 > **Swagger**: https://k14s302.p.ssafy.io/api/v1/docs
-> **배경**: Mock UI 작업이 거의 완료된 시점에서 실 API 모드(`VITE_USE_MOCK=false`)로 로컬 검증해보다 발견된 갭들을 정리한 문서입니다. frontend 측에서 자체 우회 / 처리 가능한 부분은 이미 패치 완료 ([변경 이력](#5-frontend-측-패치-이력) 참조). 본 문서는 frontend 시점에서 본 사항을 공유하는 목적이고, **backend 측 사정 / 일정 / 다른 해법이 더 적절할 수 있다**는 점 미리 말씀드립니다. 코드 스니펫이나 schema 예시는 frontend 시점 가설일 뿐이라 다른 방향이 더 좋으시면 환영합니다.
+> **문서 성격**: 2026-05-14 공유한 실 API 검증 갭 8건에 대해, 2026-05-17 백엔드 코드를 전수 확인한 **반영 결과 합의 문서**입니다 (요청 → agreement 전환).
+>
+> - ✅ **반영 6건**: §2.1 · §2.3 · §2.4 · §2.6 · §2.7 + §2.5(코드·DDL 레벨)
+> - ⏳ **미해결·검증대기 3건**: §2.2 (미반영 → frontend 우회 종결) · §2.5 (prod 런타임 미검증) · §2.8 (합동 검증 1회 남음) — [pending §2.51](../../../progress/pending_design_decisions.md) 에서 추적
+> - 각 항목 본문 첫 줄에 반영 상태 배지. 미해결 항목 본문은 추적용 보존. 코드 스니펫/schema 예시는 당시 frontend 가설이라 그대로 두되, 실제 반영은 배지의 코드 위치 기준.
 
 ---
 
 ## 1. 진척 요약
 
-| 항목 | 우선순위 | 적용 상태 | 차단 영향 |
+| 항목 | 우선순위 | 반영 상태 (2026-05-17 확인) | 비고 |
 |---|---|---|---|
-| §2.1 `/alerts` 500 — 응답 직렬화 추정 | 🔴 즉시 | ❌ 발생 | 05 Alert List, 02-2 SKU Detail Related Alerts |
-| §2.2 `/alerts` status 콤마 묶음 (선택) | 🟡 1차 | ❌ 미지원 | frontend가 두 번 호출로 우회 ✅ |
-| §2.3 CORS 헤더 — 에러 응답에도 부착 | 🟡 1차 | ❌ 누락 | 4xx/5xx 시 브라우저 콘솔에 CORS 에러로 표시 (혼란 유발) |
-| §2.4 `/auth/me` accessScope — Customer/Region/Warehouse 노출 | 🟡 1차 | ❌ zone_ids만 반환 | TopBar breadcrumb 일부 mock fallback (pending §2.26) |
-| §2.5 `password_reset_requests` 테이블 500 (GET + POST 동시) | 🔴 즉시 | ❌ 발생 | 10 User Mgmt 큐 + 00-2 Password Reset Modal — mock 우회 ✅ |
-| §2.6 `/analytics/*` schema 갭 + 시드 부재 | 🟡 1차 | ❌ 발생 | 07 Operational Stats — graceful "No data" ✅ |
-| §2.7 `POST /internal/scan/result` `expiry_date` BSON | 🟡 1차 | ❌ 발생 | scan 흐름 (backend 자체 발견) |
-| §2.8 socket.io emit 검증 협조 | 🟢 후순위 | ⏳ 합동 검증 대기 | Dashboard 실시간 갱신 (connect는 성공, emit 1회 검증만 남음) |
+| §2.1 `/alerts` 500 — 응답 직렬화 | 🔴 즉시 | ✅ **반영** | `alerts_repo.py:34` + `alerts_service.py:50` |
+| §2.2 `/alerts` status 콤마 묶음 (선택) | 🟡 1차 | ❌ **미반영 → 우회 종결** | `alerts.py:26` 단일 Literal 유지. frontend 2회 호출 우회. pending §2.51 |
+| §2.3 CORS 헤더 — 에러 응답 부착 | 🟡 1차 | ✅ **반영** | `main.py:136` exception_handler + CORSMiddleware |
+| §2.4 `/auth/me` accessScope | 🟡 1차 | ✅ **반영** | `auth_service.py:110-115` customer/region/site/zone 노출 |
+| §2.5 `password_reset_requests` 500 | 🔴 즉시 | ⚠️ **코드·DDL ✅ / prod 런타임 미검증** | `admin.py:153/165` + `01_ddl.sql:370`. pending §2.51 |
+| §2.6 `/analytics/*` schema 갭 | 🟡 1차 | ✅ **반영** | `analytics_service.py` frontend 가정 필드명으로 정합 |
+| §2.7 `POST /internal/scan/result` BSON | 🟡 1차 | ✅ **반영** | `scan_repo.py:16-20` date→datetime helper |
+| §2.8 socket.io emit 검증 협조 | 🟢 후순위 | ⏳ **합동 검증 대기** | BK 수행 예정. pending §2.51 |
 
 ---
 
 ## 2. 요청 항목
 
 ### 2.1 `/alerts` 500 — 응답 직렬화 추정 — 🔴 즉시
+
+> ✅ **반영 확인 (2026-05-17)** — `backend/app/repositories/alerts_repo.py:34` `find(f, {"_id": 0})` projection + `services/alerts_service.py:50` `{k:v for ... if k != "_id"}` 매핑. 둘 다 적용됨.
 
 #### 증상
 
@@ -65,6 +71,8 @@ items = [
 
 ### 2.2 `/alerts` status 콤마 묶음 지원 — 🟡 1차 (선택)
 
+> ❌ **미반영 (2026-05-17 확인)** — `backend/app/api/v1/alerts.py:26` 여전히 단일 `Literal["pending","in_process","completed","cancelled"] | None`. 백엔드 답장 없음. **frontend 2회 호출 우회로 종결 처리** (기능 영향 0). 추적: [pending §2.51](../../../progress/pending_design_decisions.md).
+
 #### 배경
 
 [`alerts.py:26`](../../../../../backend/app/api/v1/alerts.py#L26)의 status가 단일 `Literal["pending","in_process","completed","cancelled"]`로 받음. frontend의 05 Alert List 'Active (Pending + In Process)' 가상 필터는 **frontend가 backend를 두 번 호출 후 합성**으로 우회 ([src/api/alertsApi.js:fetchAlertsActive](../../../../src/api/alertsApi.js)).
@@ -83,6 +91,8 @@ statuses = [s.strip() for s in status.split(",")] if status else None
 다만 우회로 동작은 하니까 시간 여유 있으실 때 보시면 될 것 같습니다.
 
 ### 2.3 CORS 헤더 — 에러 응답에도 부착 — 🟡 1차
+
+> ✅ **반영 확인 (2026-05-17)** — `backend/app/main.py:136` `@app.exception_handler(Exception)` 주석 "500 에러를 ExceptionMiddleware 안에서 처리 → CORSMiddleware가 헤더를 추가할 수 있도록" + `main.py:129` CORSMiddleware. 에러 응답 CORS 처리됨.
 
 #### 증상
 
@@ -105,6 +115,8 @@ app.add_middleware(
 ```
 
 ### 2.4 `/auth/me` accessScope — Customer/Region/Warehouse 노출 — 🟡 1차
+
+> ✅ **반영 확인 (2026-05-17)** — `backend/app/services/auth_service.py:110-115` `access_scope` 에 `customer_ids / region_ids / site_id / zone_ids` 노출 (옵션 A 형태). warehouse 는 1site=1warehouse 가정(pending §2.49)이라 site_id 기반. frontend TopBar 4단계 복귀 가능.
 
 #### 증상
 
@@ -141,6 +153,8 @@ TopBar의 scope breadcrumb은 `Customer > Region > Warehouse > Zone` 4단계로 
 
 ### 2.5 `password_reset_requests` 테이블 관련 500 (GET + POST 동시) — 🔴 즉시
 
+> ⚠️ **코드·DDL 반영 / prod 런타임 미검증 (2026-05-17)** — `backend/app/api/v1/admin.py:153` GET · `:165` PATCH endpoint + `infra/mysql/init/01_ddl.sql:370` 테이블 존재. 단 audit 핵심인 **prod DB 실제 반영은 코드만으론 판정 불가**. 검증 주체: ① 백엔드 prod MySQL `SHOW TABLES`/`DESC users` ② BK 실 API 모드 재현. 추적: [pending §2.51](../../../progress/pending_design_decisions.md).
+
 #### 증상
 
 같은 테이블을 건드리는 **두 endpoint 모두 500 반환**:
@@ -174,6 +188,8 @@ DESC users;   -- display_name 컬럼 존재 여부
 - 다음 라운드(통합 큐 화면 신설 시 — [pending §2.38](../../../progress/pending_design_decisions.md))에 본 두 endpoint 정상 동작 가정.
 
 ### 2.6 `/analytics/*` 응답 schema 갭 + 시드 데이터 부재 — 🟡 1차
+
+> ✅ **schema 반영 확인 (2026-05-17)** — `backend/app/services/analytics_service.py` 가 `display_name`(:60,88) / `picks`(:89) / `consumed_units`(:63) / `inventory_accuracy`(:158) / `message`(:188) 등 frontend 가정 필드명으로 정합 (옵션 A). ※ (b) 시드 데이터 부재는 운영/scan 흐름 활성화 시 자연 적재 — 별도.
 
 #### 증상
 
@@ -213,6 +229,8 @@ user-facing label은 Track 1 §66 / wireframe 표기를 따르고 backend 응답
 
 ### 2.7 `POST /internal/scan/result` `expiry_date` BSON 직렬화 — 🟡 1차 (Backend 자체 발견)
 
+> ✅ **반영 확인 (2026-05-17)** — `backend/app/repositories/scan_repo.py:16-20` `datetime.date → datetime.datetime` 변환 helper 추가 ("BSON은 date 타입 미지원" 주석).
+
 > 본 항목은 backend 담당자가 자체 발견하여 정리한 후속 작업. frontend 측 영향 0 — 정보 통합 차원.
 
 #### 증상
@@ -242,6 +260,8 @@ if isinstance(payload.get("expiry_date"), date) and not isinstance(payload["expi
 실 분석 서버가 항상 `expiry_date` 함께 보낼 텐데 그때 일관되게 터질 수 있으니 한 번 봐 주시면 좋겠습니다.
 
 ### 2.8 Socket.io emit 검증 협조 요청 — 🟢 후순위 (Backend ↔ Frontend 합동)
+
+> ⏳ **합동 검증 대기 (2026-05-17)** — 코드만으로 판정 불가 (항목 자체가 emit 1회 검증만 남았다 명시). **BK 가 나중에 검증** (backend 컨테이너 `db.inventory_events.insertOne(...)` → frontend console emit 수신). 추적: [pending §2.51](../../../progress/pending_design_decisions.md).
 
 > 본 항목은 backend 담당자가 socket.io 파이프라인 활성화 작업 마무리 단계에서 frontend 측에 합동 검증 협조 요청한 항목.
 
@@ -275,20 +295,20 @@ Change Stream이 자동 감지해서 frontend로 emit 흘려보내면 검증 끝
 
 ---
 
-## 3. 우선순위 정리
+## 3. 반영 결과 요약 (2026-05-17 전수 확인)
 
-| 우선순위 | 항목 | 검토 영역 |
+| 반영 상태 | 항목 | 후속 |
 |---|---|---|
-| 🔴 즉시 | §2.1 `/alerts` 500 직렬화 | repo/service 응답 가공 |
-| 🔴 즉시 | §2.5 `password_reset_requests` 테이블 500 (GET + POST) | prod DB schema 반영 여부 확인 |
-| 🟡 1차 | §2.3 CORS 헤더 에러 응답 | middleware 또는 exception handler |
-| 🟡 1차 | §2.4 `/auth/me` access_scope 4단계 | 옵션 A/B/C 중 어느 게 편하실지 |
-| 🟡 1차 | §2.6 `/analytics/*` 응답 schema 갭 + 시드 데이터 부재 | 응답 필드 / 시드 데이터 |
-| 🟡 1차 | §2.7 `POST /internal/scan/result` `expiry_date` BSON | (Backend 자체 발견 항목) |
-| 🟢 후순위 | §2.2 alerts status 콤마 묶음 | 시간 여유 있으실 때 (frontend 우회 완료) |
-| 🟢 후순위 | §2.8 socket.io emit 검증 협조 요청 | Frontend ↔ Backend 합동 검증 |
+| ✅ 반영 | §2.1 `/alerts` 500 직렬화 | 종결 — 05 Alert List / 02-2 Related Alerts 정상화 |
+| ✅ 반영 | §2.3 CORS 에러 응답 헤더 | 종결 |
+| ✅ 반영 | §2.4 `/auth/me` access_scope | 종결 — frontend TopBar 4단계 복귀 가능 |
+| ✅ 반영 | §2.6 `/analytics/*` schema | 종결 (시드 데이터는 운영 흐름 시 자연 적재) |
+| ✅ 반영 | §2.7 scan/result BSON | 종결 |
+| ⚠️ 코드 ✅ / 런타임 미검증 | §2.5 `password_reset_requests` 500 | **pending §2.51** — prod DB 검증 (①백엔드 ②BK 실 API) |
+| ❌ 미반영 → 우회 종결 | §2.2 alerts status 콤마 | **pending §2.51** — frontend 2회 호출 우회 영구 가정 |
+| ⏳ 합동 검증 대기 | §2.8 socket.io emit | **pending §2.51** — BK 검증 예정 |
 
-🔴 §2.1 / §2.5 두 건이 가장 영향이 큽니다. 처리해주시면 05 Alert List / 02-2 SKU Detail / 10 User Management / 00-2 Password Reset Modal 동작이 같이 정상화됩니다.
+→ **8건 중 6건 종결 ✅. 미해결 3건(§2.2/§2.5/§2.8)은 [pending §2.51](../../../progress/pending_design_decisions.md) 추적.** 본 문서는 `agreements/` 로 이동 예정 (파일 이동은 BK 수행).
 
 ---
 
@@ -324,3 +344,4 @@ Change Stream이 자동 감지해서 frontend로 emit 흘려보내면 검증 끝
 | 2026-05-14 | 초안 — Phase 4 실 API 검증 후 발견된 갭 정리 | Frontend (BK) |
 | 2026-05-14 | §2.5 (password_reset DDL 반영), §2.6 (analytics schema 갭 + 시드 부재), §2.7 (scan/result expiry_date BSON), §2.8 (socket.io emit 합동 검증) 추가. Frontend 측 우회 패치 (alerts 두 호출 합성 / TopBar site 단순화 / skuDetail graceful) 적용 + 이력 추가 | Frontend (BK) |
 | 2026-05-14 | §2.5 확장 — `POST /auth/password-reset-requests` 500 추가 발견 (`{username_or_email: "field1@aura.com"}` 호출 시). §1 진척 표 + §3 우선순위 표 + §4 검증 시나리오 정합 | Frontend (BK) |
+| 2026-05-17 | 백엔드 코드 전수 확인 → 반영 6건(§2.1/2.3/2.4/2.6/2.7 + §2.5 코드레벨) / 미해결 3건(§2.2 미반영·우회종결 / §2.5 prod 런타임 미검증 / §2.8 합동검증). 요청 → agreement 전환 재작성 (헤더·§1·§3 표·각 항목 배지). 미해결 3건 pending §2.51 추적. 파일 `requests/` → `agreements/` 이동 BK 수행 예정 | Frontend (BK) |

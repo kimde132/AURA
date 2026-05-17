@@ -32,6 +32,7 @@
 
 import { alertsStore } from '../../store/alertsStore.js';
 import { appStore } from '../../store/appStore.js';
+import { scopeStore } from '../../store/scopeStore.js';
 import { t, tf } from '../../core/i18n/index.js';
 import {
   ALERT_TYPE_CATEGORY,
@@ -69,10 +70,14 @@ export default function AlertListPage() {
   let sortBy    = 'severity'; // default: severity 우선 (페이지당 critical 위로)
   let order     = 'desc';
   let page      = 1;
+  // 02-2 SKU Detail "View alerts on this SKU" 진입 시 #/alerts?sku_id=X 수신.
+  //   mount 1회 파싱 (hashchange 미구독 — 단발 진입). backend /alerts?sku_id= 지원 (alerts_repo.py:25).
+  let skuId     = null;
   let debounceTimer = null;
 
   let unsubStore    = null;
   let unsubApp      = null;
+  let unsubScope    = null;
   let clickHandler  = null;
   let inputHandler  = null;
   let changeHandler = null;
@@ -92,6 +97,11 @@ export default function AlertListPage() {
     //   'all'은 status 생략 — backend 전체 반환 (cancelled 포함).
     //   그 외(pending/in_process/completed)는 단일값 전달.
     if (status !== 'all') q.status = status;
+    // scope filter
+    const scopeZone = scopeStore.getState().zoneId;
+    if (scopeZone) q.zone_id = scopeZone;
+    // SKU Detail 진입 필터 (sku_id) — backend find_alerts 가 직접 지원
+    if (skuId) q.sku_id = skuId;
     return q;
   }
 
@@ -107,9 +117,15 @@ export default function AlertListPage() {
     html: `<section id="${ROOT_ID}" class="alert-list-page"></section>`,
 
     mount() {
+      // #/alerts?sku_id=X 진입 시 해당 SKU로 필터 (SkuDetail "View alerts on this SKU")
+      const qs = window.location.hash.split('?')[1];
+      skuId = new URLSearchParams(qs || '').get('sku_id') || null;
+
       mountAlertDetailModal();
       unsubStore = alertsStore.subscribe(rerender);
       unsubApp   = appStore.subscribe(rerender);   // lang 변경 시 자동 리렌더
+      // scope (TopBar zone) 변경 시 page=1 reset + refetch
+      unsubScope = scopeStore.subscribe(() => { page = 1; refetch(); });
       rerender();
 
       const root = document.getElementById(ROOT_ID);
@@ -184,7 +200,8 @@ export default function AlertListPage() {
       debounceTimer = null;
       unsubStore?.();
       unsubApp?.();
-      unsubStore = unsubApp = null;
+      unsubScope?.();
+      unsubStore = unsubApp = unsubScope = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler)  root.removeEventListener('click',  clickHandler);
       if (root && inputHandler)  root.removeEventListener('input',  inputHandler);
