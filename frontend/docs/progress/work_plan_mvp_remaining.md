@@ -296,3 +296,57 @@ B-3:      backend 결정 대기. F-017 작업 진입 전 확인 필요
   - 🔵 Post-MVP 항목 → `architecture/api_feedback/post_mvp_backlog.md` §1 (회색지대 추적)
   - **본 문서는 archive 또는 삭제**. work_plan 역할은 2일짜리 sprint backlog였고, 끝나면 평소 추적 문서로 회귀.
 - **발표 시점에는**: checklist + pending + post_mvp_backlog 만 살아 있음 (확정/보류/이연 3 카테고리). 임시 sprint 문서는 흔적 없음.
+
+---
+
+## 9. 부록 — 마감 (2026-05-21) 전 MVP 범위 결정 잔여 9건
+
+> **분류 원칙 (BK 2026-05-16 명시)**: "발표 시 인지 가능" 같은 임의 기준 ❌. **프로젝트 마감 2026-05-21** 기준으로, MVP 범위에서 코드/문서/UX 에 영향이 남아있는 §2.x 결정 잔여 항목만 모은 부록.
+>
+> 본 9건은 모두 `pending_design_decisions.md` §2.x 에 이미 등록되어 있음 (별도 신규 등록 없음). 본 부록은 work_plan timeline 안에서 BK 가 "결정만 내리면" 작업 단위가 떨어지는 항목을 한 곳에 모은 인덱스 역할.
+>
+> **그룹 A/B/C/D 와의 차이**: 그룹 A/B/C/D 는 페이지/기능 단위 작업 큐. 본 부록은 **결정 잔여** 단위 — 결정 → 코드 영향 1줄 vs 다 페이지 영향 1턴까지 분량이 들쭉날쭉. 그래서 작업 큐 안에 섞지 않고 부록으로 분리.
+
+### 9.1 인덱스 표
+
+| § | 항목 | 미결정 핵심 | 마감 전 영향 | 결정 트리거 / 다음 액션 |
+|---|---|---|---|---|
+| §2.2 | Heading / 현재 위치 표시 | 좌측 navbar active vs 상단 노란색 영역 페이지 제목 중복 정리 | 페이지마다 제목/Scope breadcrumb 표시 불일치 — 데모 시 화면 일관성 ↓ | BK 가 "상단 = Scope breadcrumb only / 본문 = 페이지 업무명" 권장안 채택 여부 확정 → TopBar/PageHeader 조정 1턴 |
+| §2.13 | picking/placing 이벤트 Alert 승격 조건 | 일반 이벤트가 Alert 로 승격되는 예외 룰 (e.g. 단시간 다량 picking) | Alert 룰 placeholder 상태 — 데모 시연 시 "왜 안 뜨지?" 질문 가능 | backend 룰 엔진 정합 (Settings rule placeholder 와 함께 결정). 결정만 내리면 frontend 영향 없음 (백엔드 발사 + Phase 6 socket 흡수) |
+| §2.14 | Alert 상세 snapshot 필수 여부 | Alert detail 에서 snapshot 필수 표시 / optional 표시 / 없이 표시 | §2.42 snapshot 협의 결과에 종속 — backend 회신 도착 시 함께 결정 | §2.42 backend 회신 도착 후 frontend 결정. 회신 전엔 결정 불가 |
+| §2.15 | Field Requests placeholder vs 실 데이터 | Ops Manager 의 Field Requests 카드 — placeholder UI 만 / 실 데이터 연동 | Ops Manager Dashboard 1 카드 — 데모 시 빈 카드 / placeholder 텍스트 노출 | BK 가 "placeholder 유지" 확정만 하면 작업 0턴 (현재 상태 그대로). 실 데이터 연동 결정 시 backend `/inventory/refill-requests?status=pending&assignee=*` 합의 필요 — 마감 전 비현실적 |
+| §2.36 | Edit User Modal 수정 가능 필드 확장 | 현재 email 1개만 수정 가능. `display_name` 추가 여부 | 10-3 User Detail UX — email 하나만 보이면 "이게 다야?" 인상 | `backend_account_agreements §3.4` display_name 컬럼 회신 도착 후 결정. 회신 도착 시 frontend 1턴. 미도착이면 현 상태 유지 (email only) |
+| §2.37 | TopBar Scope Breadcrumb depth | 페이지별 scope depth 분기 (현재 10/11 만 `scopeLevels: ['customer']`) | 07 Operational Stats / 09 Account Profile depth 미정 — 페이지 진입 시 breadcrumb 위계가 다른 페이지와 다르게 보일 수 있음 | 07 (warehouse vs zone) / 09 (hide vs 그대로) 결정만 내리면 `routes.js` scopeLevels 메타 1줄씩 |
+| §2.38 | Password Reset 큐 처리 흐름 | 큐 노출 위치 (A 별도 화면 / B User Detail 패널 / C 둘 다) + 처리 UX | 10 User Management 진입 시 backend 신설된 `/admin/users/password-reset-requests` 가 frontend 미연결 — pending count chip 노출 X | BK 결정 (§2.38.1 A/B/C 중 1택). A 결정 시 신규 페이지 1턴, B 결정 시 User Detail 패널 보강 0.5턴, C 결정 시 1.5턴 |
+| §2.40 | Op Stats KPI Trend 기간 필터 | Period selector (Today/7d/30d/Month) ↔ Chart.js X축 길이 정합 | 07 페이지 데모 시 30d 선택해도 7개 점만 그려질 가능성 — 시각 부정합 | backend `/analytics/summary` 응답이 period 별 다른 `kpi.days[]` 길이를 반환하는지 확인 (Swagger / 직접 호출). 확인만 끝나면 frontend Chart.js 갱신 0.5턴 |
+| §2.43 | section 표시 라벨 정책 (ADR-030 후속) | section_no(1) / section_name("Section A1") / section_code("S-1") 중 어디서 무엇 표시 | 현재 frontend 는 `sectionName` 만 사용. AI / 임베디드 / SSS 팀 통신과 표기 불일치 시 데모 중 "왜 다르지?" 발생 가능 | 다른 팀 (AI / 임베디드 / SSS) 합의. BK 가 표기 통일 합의 가져오면 frontend 1턴. 합의 못하면 현 sectionName 유지 (현 상태도 깨지진 않음) |
+
+### 9.2 마감 전 처리 가능성 매트릭스
+
+```
+즉시 결정 가능 (BK 단독, 작업 0~1턴):
+  §2.15 (placeholder 유지 확정)
+  §2.37 (07/09 scope depth 결정)
+  §2.2  (heading 권장안 채택)
+
+외부 회신 대기 (마감 전 도착 시 1턴):
+  §2.14 (§2.42 snapshot 회신 종속)
+  §2.36 (backend §3.4 display_name 회신 종속)
+
+backend 1번 호출/확인이면 끝 (BK + 1행위):
+  §2.40 (Swagger 또는 직접 호출로 period 별 응답 확인)
+
+다른 팀 합의 필요 (마감 전 비현실적):
+  §2.13 (룰 엔진 + 백엔드 발사)
+  §2.43 (AI/임베디드/SSS 표기 합의)
+
+결정 분기 큰 항목 (BK 결정 → 0.5~1.5턴):
+  §2.38 (큐 노출 위치 A/B/C)
+```
+
+### 9.3 본 부록의 work_plan 와의 관계
+
+- 본 부록은 그룹 A/B/C/D 의 **작업 진입 우선순위에 영향 주지 않음**. 그룹 A (frontend 단독 UI 작업 7건) 이 여전히 최우선.
+- 본 부록 9건은 **그룹 A 작업 사이 자투리 시간에 "결정만" 박아두는 용도**. 결정만 내리면 코드는 마감 다음 sprint 에 흡수 가능 (한 항목당 0~1.5턴이라 큰 비용 X).
+- 본 부록은 **2026-05-18 종료 시 흡수 정책**(§8) 에서 별도 흡수 대상 아님 — §2.x 가 이미 단일 진실 위치이므로, 본 부록은 archive 시 그냥 삭제.
+

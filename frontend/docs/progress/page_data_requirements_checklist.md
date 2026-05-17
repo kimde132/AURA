@@ -171,9 +171,9 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 
 | F-ID | 기능명 | 사용자 | 범위 | v2 페이지 매핑 | 주요 반영 문서 | 반영 상태 | 보완 필요 |
 |---|---|---|---|---|---|---|---|
-| F-009 | 재고 현황 대시보드 | 운영, 현장 | MVP | 02-1 SKU List + 01 Dashboard Capacity 카드 | page_layout §6, ADR-018 | 부분 반영 | **신규 명세 컬럼 정렬**: 약품 품목 / 현재 재고 / 금월 소모량 / Standard Qty / Capacity 현황 / 안전 재고 기준 / 부족 수량 — 02-1 SKU List 컬럼 보강 필요 |
+| F-009 | 재고 현황 대시보드 | 운영, 현장 | MVP | 02-1 SKU List + 01 Dashboard Capacity 카드 | page_layout §6, ADR-018, **backend_inventory_agreements §3.2** | 부분 반영 | **§3.2 합의 기준 (2026-05-17 교정, 구 "7컬럼 정렬" 폐기)** — 02-1 표시: `current/standard_qty` 동반표기 + `target_shortage_qty` 부족문구 (capacity_rate 정렬·stock_status 뱃지·location 은 기 반영). 02-1 **미표시 합의**: 금월소모량(→02-2 F-015), Capacity현황(`capacity_rate`로 대체·`capacity_status` 선택/제거가능), 안전재고 raw(→06 Alert Settings 이연), fefo_status(→02-2). 부족수량 standard↔safety 기준은 별도 논의(잠정) |
 | F-010 | 구역별 배치 현황 조회 + 시각화 | 운영, 현장 | MVP | 03-2 Zone Detail (Section 카드), 02-1 SKU List Location | page_layout §8, ADR-021 | 부분 반영 | Section worst-case 승격 (ADR-021) frontend mock에 반영 점검. `Ctrl+F` 품목 검색 단축키 |
-| F-011 | 재고 변화 시각화 (전후 수량) | 운영, 현장 | MVP | 02-1 SKU List 변화량 컬럼, 03-3 Section Detail | page_layout §7-8 | 부분 반영 | "3 → 2" 형태 표기, 변화 없는 섹션 생략 표시 |
+| F-011 | 재고 변화 시각화 (전후 수량) | 운영, 현장 | MVP | 03-3 Section Detail (02-1 행별 보류 §2.50) | page_layout §7-8, pending §2.50 | 부분 반영 | 02-1 행별 변화량 컬럼 **보류 (pending §2.50, 2026-05-17)** — 고객 SSAFY §22-2 엔 변화량 없음(§22-1 은 section 요약). 고객 요구는 03-3 충족: 이벤트별 ±N (Recent Events Change ✅) + scan 요약 (§6.5 KPI, `scan_sessions.delta_qty` 백엔드 존재). "page_layout §7-8" 출처표기는 02-1 영역에 변화량 명세 없음(정정) |
 | F-012 | 재고 변화 이력 조회 (최대 3개월) | 운영, 현장 | MVP | 02-2 SKU Detail Stock Trend chart | backend `/inventory/stock/{sku_id}/trend` (`06_pending_tasks` ✅) | 반영 | 일/주/월 단위 필터, 발주 비교 평가 지표. Phase 5.4 frontend 진입 완료 (2026-05-15) |
 | F-013 | 재고 부족 경고 알림 (안전 재고 기준) | 운영, 현장 | MVP | 05 Alert List (`stock_warning`/`stock_critical`/`out_of_stock`/`stock_overstock`), 01 Dashboard Stock Watchlist | metric_definitions §6, ADR-019 | 반영 | backend alert_jobs.py가 6단계 stockStatus → 4종 alert_type 매핑 (`alert_jobs.py:281-285`) |
 | F-014 (보정) | 수동 재고 보정 | 운영, 현장 | **MVP** | 02-2 SKU Detail 수동 보정 입력 | backend `POST /inventory/manual` (`inventory.py:203`) | 부분 반영 | 보정 UI 입력란 + 감사 이력 표기 (`eventType: manual_correction`, F-019 연계). 단일 SKU 보정 backend 구현 완료, frontend UI 미진입 |
@@ -185,7 +185,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 
 | F-ID | 기능명 | 사용자 | 범위 | v2 페이지 매핑 | 주요 반영 문서 | 반영 상태 | 보완 필요 |
 |---|---|---|---|---|---|---|---|
-| F-015 | 재고 소모량 집계 (월간 SKU별) | 운영, 현장 | MVP | 07 Operational Stats Trend, 02-2 SKU Detail | wireframe §12 | 부분 반영 | 꺾은선 + Bar 차트, F-009 금월 소모량 컬럼 연결. Phase 5.6 frontend 진입 완료 (2026-05-15) |
+| F-015 | 재고 소모량 집계 (월간 SKU별) | 운영, 현장 | MVP | 07 Operational Stats Trend, 02-2 SKU Detail | wireframe §12, backend_inventory_agreements §3.2 | 부분 반영 | 07 OpStats SKU Consumption (`/analytics/consumption`) Phase 5.6 완료. 금월소모량 (`/inventory/stock` `monthly_consumption`) = **02-2 SKU Detail 보조 (§3.2 line195 합의) 방향, frontend 02-2 미구현** — 구체 위치/형태는 F-021 시계열 예측 논의 시 확정. 구 "F-009 02-1 컬럼 연결"은 §3.2 List 미표시 합의로 폐기 (2026-05-17) |
 | F-016 | 출고 빈도 분석 | 운영, 현장 | MVP | 07 Operational Stats | wireframe §12 | 부분 반영 | F-028 결과 수신, 빈도 상위 정렬 |
 | F-017 | Zone별 접근 빈도 시각화 (Bar + 히트맵) | 운영 | MVP | 07 Operational Stats, 03-1 Zone Overview | wireframe §8, §12 | 부분 반영 | **히트맵 색상 (빨강 진하기)** Chart.js 호환 여부 확인. zone_access_events `dwell_time_sec` 미저장 이슈 (`06_pending_tasks` ⬜) |
 | F-018 | 종합 운영 통계 (유통기한/FEFO/재고/이상행동) | 운영 | MVP | 07 Operational Stats | wireframe §12 | 부분 반영 | 이상행동 항목은 F-022 Post-MVP 연동 후 활성화 |

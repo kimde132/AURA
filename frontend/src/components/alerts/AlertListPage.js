@@ -70,6 +70,9 @@ export default function AlertListPage() {
   let sortBy    = 'severity'; // default: severity 우선 (페이지당 critical 위로)
   let order     = 'desc';
   let page      = 1;
+  // 02-2 SKU Detail "View alerts on this SKU" 진입 시 #/alerts?sku_id=X 수신.
+  //   mount 1회 파싱 (hashchange 미구독 — 단발 진입). backend /alerts?sku_id= 지원 (alerts_repo.py:25).
+  let skuId     = null;
   let debounceTimer = null;
 
   let unsubStore    = null;
@@ -97,6 +100,8 @@ export default function AlertListPage() {
     // scope filter
     const scopeZone = scopeStore.getState().zoneId;
     if (scopeZone) q.zone_id = scopeZone;
+    // SKU Detail 진입 필터 (sku_id) — backend find_alerts 가 직접 지원
+    if (skuId) q.sku_id = skuId;
     return q;
   }
 
@@ -112,6 +117,10 @@ export default function AlertListPage() {
     html: `<section id="${ROOT_ID}" class="alert-list-page"></section>`,
 
     mount() {
+      // #/alerts?sku_id=X 진입 시 해당 SKU로 필터 (SkuDetail "View alerts on this SKU")
+      const qs = window.location.hash.split('?')[1];
+      skuId = new URLSearchParams(qs || '').get('sku_id') || null;
+
       mountAlertDetailModal();
       unsubStore = alertsStore.subscribe(rerender);
       unsubApp   = appStore.subscribe(rerender);   // lang 변경 시 자동 리렌더

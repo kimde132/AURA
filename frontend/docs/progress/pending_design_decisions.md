@@ -645,6 +645,8 @@ SSAFY §22.2 대시보드 예시에서도 UNKNOWN을 별도 row로 표시.
 
 ### 2.48 `GET /inventory/events?section_id=` 실 API 동작 불일치 — Frontend section_id type 정합 (2026-05-16 등록)
 
+> ✅ **RESOLVED (2026-05-17, bk_agent_working.md §70.1.D)** — A) `zoneApi.js` `toIntOrRaw` helper + B) mock 6파일 INT 일괄 변환 + URL/dataset Number 안전망 5곳 모두 적용, commit `7dab5ae`. 본 항목은 §3 이력 흡수 대상 (work_plan §8 마감 후 흡수 타이밍에 §3 으로 이동). 그때까지 §2 에 추적용으로 잔존.
+
 **배경**: BK 가 실 API 모드 검증 중 `/inventory/events?section_id=...` 호출이 동작 안 함을 발견. 처음 [backend_zone_request.md §3.4](../architecture/api_feedback/agreements/backend_zone_request.md) 에 요청해 ✅ 적용 완료로 표기됐고, BK 가 다시 details로 강조해서 재요청했지만 여전히 ✅ 완료 표기. backend 코드 검증해보니 실제로는 **backend 4-layer 모두 정상 반영**되어 있었고, **frontend 측 type mismatch** 가 진짜 원인이었음.
 
 **Backend 코드 검증 결과 (정상)**:
@@ -863,6 +865,68 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 본 §2.49 본문을 backend 담당자에게 그대로 공유 가능. 또는 별도 협의서 (`architecture/api_feedback/requests/backend_multi_warehouse_request.md`) 작성 후 전달.
 
 협의 채널 + 시점 미정. **본 마일스톤 (~2026-05-19) 범위 밖**.
+
+### 2.50 F-011 재고 변화량 — 02-1 SKU List 행별 컬럼 보류 (2026-05-17 등록)
+
+**배경**: F-011 "재고 변화 시각화 (전후 수량)" 을 02-1 SKU List 에 **행별 변화량 컬럼**("3 → 2")으로 넣으려 검토하다, 출처·권위 추적 결과 보류로 결정.
+
+**출처 5중 추적 결과** (checklist line 176 은 출처를 `page_layout §7-8` 로 표기):
+
+| 출처 후보 | 결과 |
+|---|---|
+| 고객 SSAFY §22-2 (SKU별 재고) | ❌ 행별 변화량 없음 (`SKU\|Barcode\|유통기한\|수량` 4컬럼) |
+| 고객 SSAFY §22-1 (section 요약) | ✅ 단 **section 통째 "이전 scan 대비 전체 변화량 -3개"** — SKU 행별 아님 |
+| page_layout §7-8 (checklist 명시 출처) | ❌ 02-1 영역에 변화량 컬럼 명세 없음 (checklist 표기와 불일치) |
+| 팀 기능명세 F-011 원문 | ⚠️ `docs/03_기능_명세.md` repo 부재로 직접 확인 불가 |
+| 백엔드 주장 / `backend_api_audit_findings` | ❌ 무관 |
+
+→ "02-1 SKU List 행별 변화량 컬럼" 은 checklist 작성 단계(구 Track1)의 **근거 약한 매핑 추정**. 고객이 실제 요구한 형태(§22-1 = section 요약)와 어긋남.
+
+**"직전" 정의**: 직전 scan 시점 (정기/매일 고정 아님 — 1시간 전 scan 작동했으면 1시간 전과 비교). SSAFY §21-2 상 scan 은 "사용자가 section 선택 → 시작"이라 주기 미보장. scan 트리거 모호성은 **[pending §2.45 Scan 수동 트리거]** 와 연결 (ADR-029 자동 흐름 ↔ SSAFY §21.2 수동 흐름 충돌).
+
+**계산 주체**: frontend 직접 delta 누적 ❌ (`backend_inventory_agreements` line 325 가 누적오차/누락이벤트 위험 경고). backend snapshot 비교 → 응답 제공이 정석. 단 `/inventory/stock` 응답에 SKU별 `prev_qty`/`change` 필드는 **미합의·미구현** (요청 이력도 없음).
+
+**고객 요구는 03-3 Section Detail 로 충족** (별도 항목, F-011 02-1 행별과 무관):
+- ① 이벤트별 변화량(±N): 03-3 Recent Events "Change" 컬럼 — ✅ **이미 반영** (checklist §6.6 "현재 그대로 유지")
+- ② scan 요약 전체 변화량(-3개): 03-3 상단 KPI 4개 (`scan_sessions.delta_qty`) — 🟡 부분 반영, 백엔드 데이터 이미 존재 (checklist §6.5)
+
+**결정**: **02-1 SKU List 행별 변화량 컬럼 = 보류.** 고객 변화량 요구는 03-3 으로 정리되므로, 행별의 추가 운영 타당성이 확인되기 전까지 02-1 진입 안 함.
+
+**mock 영향**: `inventoryMock.js` SKU_MASTER 12건에 검토 중 임의 추가된 `prev_qty` 필드 존재. 행별 보류이므로 불필요하나 현재 화면 미사용(렌더 안 함)이라 무해. 제거 여부는 재진입 시점에 결정.
+
+**재진입 트리거**: (a) 02-1 행별 변화량의 운영 타당성이 별도로 확인되거나 (b) backend `/inventory/stock` 응답에 SKU별 변화 필드가 합의되면 재검토.
+
+**2026-05-17 갱신**: checklist line 174(F-009)/176(F-011)/188(F-015) 를 `backend_inventory_agreements §3.2` 합의 기준으로 교정 완료 — 단일 진실은 checklist 로 이관됨. 본 §2.50 은 결정 맥락 추적 포인터로만 유지 (pending 난립 방지, BK 2026-05-17 지침). 부족수량 standard↔safety 기준 논의는 checklist 교정 후 별도 진행 (보류).
+
+### 2.51 audit findings 후속 추적 — 미반영/검증대기 3건 (2026-05-17 등록)
+
+**배경**: `backend_api_audit_findings.md` §2.1~§2.8 의 백엔드 반영 여부를 백엔드 코드로 전수 확인 (2026-05-17). 8건 중 6건 ✅ 반영 (§2.1/§2.3/§2.4/§2.6/§2.7 + §2.5 코드레벨), 문서는 agreements 로 이동 예정. 본 항목은 **이동 후에도 추적이 필요한 미반영/검증대기 3건**.
+
+| # | 상태 | 후속 |
+|---|---|---|
+| **§2.2** alerts status 콤마 묶음 | 백엔드 **미반영** (답장 없음). `alerts.py:26` 여전히 단일 `Literal`. | frontend 2회 호출 우회로 **종결 처리** (기능 영향 0). 백엔드 답장/여유 시 재확인 후보 — 지금은 우회 영구 가정 |
+| **§2.5** password_reset 500 | 백엔드 **코드/DDL ✅** (`admin.py:153/165` + `01_ddl.sql:370`). 단 **prod DB 런타임 반영 미검증** | 검증 주체: ① 1차 = 백엔드 (prod MySQL `SHOW TABLES LIKE 'password_reset_requests'` / `DESC users`) ② 2차 = frontend BK 가 실 API 모드(`VITE_USE_MOCK=false`)로 password reset 호출 → 500 재현 안 되는지. 검증 전까지 실 API 모드 graceful 유지 |
+| **§2.8** socket.io emit | 백엔드↔frontend **합동 검증 1회 남음** | BK 가 나중에 검증 (backend 컨테이너 `db.inventory_events.insertOne(...)` → frontend console emit 수신 확인). 통과 시 socket 파이프라인 활성화 종결 |
+
+**문서 처리**: 반영 6건은 audit findings 에 "반영 상태" 표시 후 `agreements/` 로 이동 (파일 이동은 BK 수행). 미해결 3건(위 표)은 본 §2.51 로 추적 잔존.
+
+**재진입 트리거**: §2.2 백엔드 답장 / §2.5 검증 완료 / §2.8 합동 검증 완료 시 각각 종결 처리.
+
+### 2.52 F-014 수동 재고 보정 — frontend 진입 결정 (2026-05-17 등록)
+
+**배경**: F-014 "수동 재고 보정" 은 팀 기능명세 **MVP** 기능 (checklist line 92/179). AI 오인식 / baseline 차이 발생 시 운영자가 SKU 수량을 직접 수정. 고객 SSAFY *문서* 엔 "재고 수동 보정" 명시 없음(문서의 "보정"은 전부 장비/카메라 calibration) — 단 **고객 구두**로 "3·6개월 전수조사" 운영 전제 (권위 ① 구두, checklist line 81 "전수조사로 baseline 확보 가정" 반영). 전수조사로 baseline 잡고 이후 차이를 보정하는 흐름이라 **운영상 필수**. backend 구현 완료, **frontend UI 미진입** (입고 F-014 입고는 2026-05-16 완료, 보정만 남음).
+
+**backend 구현 방향** (코드 확인 — 읽기만):
+- `POST /inventory/manual` ([inventory.py:203](../../../backend/app/api/v1/inventory.py#L203)) — `status 201 Created`
+- body `ManualAdjustRequest` ([models/inventory.py:220](../../../backend/app/models/inventory.py#L220)): `{ sku_id, adjusted_qty(보정 후 절대 수량), reason }`. `adjusted_by` 는 JWT 토큰(`user["sub"]`)에서 자동.
+- service `inventory_service.py:491 manual_adjust(...)` — 응답 `ManualAdjustResponse`(`adjusted_by` 등). 이력은 `manual_correction` 이벤트로 F-019 기록.
+- → frontend 가 만들 것: **버튼 + 모달** (현재 수량 표시 + 새 수량 입력 + 사유 입력 → `POST /inventory/manual`). NewInboundModal 의 mock+실API 양방향·400 분기 패턴 재사용 가능 → 비교적 빠름 (BK 추정과 일치).
+
+**진입 위치**: layout §02-2 명세 = "02-2 SKU Detail 수동 보정 입력" (checklist line 179). work_plan_mvp_remaining.md 그룹 A Day1 "02-2 SKU Detail F-014 수동 보정 UI" 와 동일 항목.
+
+**결정**: **수동 보정 frontend 진입 = 진행 방향 확정** (BK 2026-05-17 지시). 구체 시점은 work_plan 그룹 A 진행 순서에 따름. 진입 시 결정 필요: ① 버튼 위치(02-2 SKU Detail 본문 vs Validity Summary 옆 vs 02-1 행 액션) ② 모달 필드(새 수량 절대값 입력 vs 증감 입력 — backend 는 `adjusted_qty` 절대값) ③ 사유 입력 필수/선택 (backend `reason: str` 필수) ④ mock 처리(SKU_MASTER current_qty mutate).
+
+**재진입 트리거**: work_plan 그룹 A 에서 02-2 SKU Detail 작업 진입 시 본 §2.52 의 backend 방향대로 구현.
 
 ---
 
@@ -1221,6 +1285,19 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] SKU List 다중 선택과 SKU Detail 단일 SKU 진입을 같은 modal이 처리한다.
 - [x] Request Refill 제출 성공은 toast가 아니라 확인형 overlay/dialog로 표시하고 OK를 눌러 닫는다.
 
+### 3.21 Validity Tracking 정책 확정 (2026-05-10)
+
+- [x] 04 Validity Tracking row 기준은 `SKU + Batch/Lot + Expiry Date`.
+- [x] 같은 SKU가 여러 Batch/Lot 또는 expiry date를 가지면 같은 SKU ID / Product Name이 여러 row에 반복될 수 있다. 이는 도메인 특성으로 허용한다.
+- [x] 중복처럼 보이는 문제는 grouping이 아니라 셀 구성으로 완화한다. `Product Name + SKU ID`를 한 셀에 2줄로 묶고, `Batch/Lot`, `Expiry Date`, `D-day`를 row identity로 명확히 노출한다.
+- [x] Dashboard에서 04로 진입하면 현재 TopBar scope의 전체 Batch/Lot을 보여주고 기본 정렬은 `expiryDate asc` / `daysRemaining asc`.
+- [x] SKU Detail에서 04로 진입하면 `skuId` 필터를 자동 적용하고, 해당 SKU의 Batch/Lot만 `expiryDate asc`로 보여준다.
+- [x] `status`는 백엔드 응답값을 우선 사용한다. `/expiry/batches` 응답의 `status`(`normal | warning | critical | expired`)를 신뢰하고, 응답 누락 시에만 D-30 warning / D-7 critical / D-0 expired fallback을 검토한다.
+- [x] 컬럼 순서는 만료 리스크 판단 우선. 권장: `Expiry / D-day`, `Product`, `Batch/Lot`, `Qty`, `Location`, `Status`.
+- [x] Validity row 상세는 MVP에서 view-only modal. 유통기한/Batch 수정 기능은 MVP에 포함하지 않고 Post-MVP 후보로 둔다.
+- [x] OCR/snapshot/read method는 목록 컬럼이 아니라 상세 모달에서만 표시한다.
+- [x] FEFO는 04와 03에서 역할을 분리한다. 04는 Batch 만료 위험과 FEFO 우선 출고 대상/위반 신호를 보여주고, 03 Section Detail은 위치/행동 이벤트/snapshot 기반으로 실제 원인을 확인하는 화면으로 둔다.
+
 ## 4. 문서 반영 위치 (요약 표)
 
 | 항목 | 반영된 기준 | 반영 위치 |
@@ -1248,18 +1325,7 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 | List 페이지 공통 패턴 | 기본 pageSize 10, `Showing 1 to 10 of {totalCount} results` 표기, 본문 첫 영역에 굵은 페이지 제목 | `page_layout_outline.md` §1, `data_specification.md` |
 | 화면 ↔ 데이터 분리 (재고 / AI 모니터링) | 운영 화면 데이터(skuId, currentQty, standardQty 등)와 장비 원시 상태 데이터(cameraId, fps, plotter 좌표 등)를 별도 영역으로 정리 | `metric_definitions.md` §8, `page_data_requirements.md` §15, `wireframe_data_specification.md` §18 |
 | V1 / v2 문서 분리 | V1 폴더 5개 보존본(11장 와이어프레임 기준)과 v2 root 문서를 명확히 분리, 모든 V1 파일은 `*_v1.md`로 통일 | `bk_agent_working.md` §13, `frontend/docs/V1/` |
-### 3.21 Validity Tracking 정책 확정 (2026-05-10)
 
-- [x] 04 Validity Tracking row 기준은 `SKU + Batch/Lot + Expiry Date`.
-- [x] 같은 SKU가 여러 Batch/Lot 또는 expiry date를 가지면 같은 SKU ID / Product Name이 여러 row에 반복될 수 있다. 이는 도메인 특성으로 허용한다.
-- [x] 중복처럼 보이는 문제는 grouping이 아니라 셀 구성으로 완화한다. `Product Name + SKU ID`를 한 셀에 2줄로 묶고, `Batch/Lot`, `Expiry Date`, `D-day`를 row identity로 명확히 노출한다.
-- [x] Dashboard에서 04로 진입하면 현재 TopBar scope의 전체 Batch/Lot을 보여주고 기본 정렬은 `expiryDate asc` / `daysRemaining asc`.
-- [x] SKU Detail에서 04로 진입하면 `skuId` 필터를 자동 적용하고, 해당 SKU의 Batch/Lot만 `expiryDate asc`로 보여준다.
-- [x] `status`는 백엔드 응답값을 우선 사용한다. `/expiry/batches` 응답의 `status`(`normal | warning | critical | expired`)를 신뢰하고, 응답 누락 시에만 D-30 warning / D-7 critical / D-0 expired fallback을 검토한다.
-- [x] 컬럼 순서는 만료 리스크 판단 우선. 권장: `Expiry / D-day`, `Product`, `Batch/Lot`, `Qty`, `Location`, `Status`.
-- [x] Validity row 상세는 MVP에서 view-only modal. 유통기한/Batch 수정 기능은 MVP에 포함하지 않고 Post-MVP 후보로 둔다.
-- [x] OCR/snapshot/read method는 목록 컬럼이 아니라 상세 모달에서만 표시한다.
-- [x] FEFO는 04와 03에서 역할을 분리한다. 04는 Batch 만료 위험과 FEFO 우선 출고 대상/위반 신호를 보여주고, 03 Section Detail은 위치/행동 이벤트/snapshot 기반으로 실제 원인을 확인하는 화면으로 둔다.
 ## Track2/Post-MVP note - 10 vs 11 responsibility boundary
 
 - [x] 10 User Management is user-centric: account creation, role, active/inactive state, and zone access assignment.

@@ -2,7 +2,6 @@
 
 날짜: 2026년 5월 4일
 분류: 멘토자료
-생성자: 김보경
 
 ## 장비 제어 / Section 설정 / 이미지 분석 연동 / SKU 기준 재고량 관리 / 장비 측정값 정리
 
@@ -1441,3 +1440,224 @@ SSAFY 측은 분석 서버가 반환하는 공식 JSON 응답만 기준으로 �
 12. 이전 scan과 비교하여 SKU별 변화량을 계산합니다.
 13. 대시보드는 SKU별 재고량, section 전체 감지 item 개수, UNKNOWN 수량, 변화량, 실패 항목을 표시합니다.
 ```
+
+
+
+
+
+
+
+
+---
+
+
+
+
+
+
+
+# 5/12 SSAFY FASTAPI 변경점
+
+날짜: 2026년 5월 12일
+분류: 멘토자료
+
+## SSAFY 연동 문서 추가 안내: 응답 저장 기준 보완
+
+이번 분석 서버 수정은 SSAFY 측 구현 범위를 크게 변경하는 내용은 아닙니다.
+
+기존처럼 SSAFY 측은 장비 제어, 이미지 촬영, 분석 서버 API 호출, 분석 결과 DB 저장, SKU 매핑, 재고 집계를 담당하면 됩니다.
+
+다만 분석 서버 응답에서 **DB에 바로 확정 저장 가능한 항목**과 **재촬영/보류가 필요한 항목**을 더 명확히 구분하기 위해 아래 응답 그룹이 추가됩니다.
+
+```
+confirmed_items
+pending_items
+retry_items
+skipped_items
+```
+
+### 처리 기준
+
+```
+confirmed_items
+→ DB 확정 저장 가능
+→ SKU 매핑 및 재고 집계 대상
+
+pending_items
+→ 화면 끝에 걸린 열에 속한 항목
+→ 아직 확정 저장하지 않고 보류
+→ 이후 overview 재촬영 결과로 확정
+
+retry_items
+→ 화면 안쪽에 있지만 barcode/OCR 판독이 실패한 항목
+→ close-up 또는 위치 보정 후 /analyze/retry 대상
+
+skipped_items
+→ 이미 지나온 영역으로 판단한 항목
+→ 기본 retry 대상에서 제외
+```
+
+즉 SSAFY 측에서는 기존처럼 `items` 전체를 참고할 수 있지만, **재고 DB 확정 저장 및 SKU 집계는 `confirmed_items` 기준으로 처리하는 것을 권장합니다.**
+
+---
+
+## overview 응답 예시 보완
+
+기존 overview 응답 예시에 아래 필드가 추가될 수 있습니다.
+
+```
+{
+  "scan_id":101,
+  "mode":"overview",
+  "section_id":"A-1",
+  "frame_id":0,
+  "next_action":"MOVE_LEFT",
+  "next_action_mm":80,
+  "reason":"retry_column_1_slots_[13, 7, 1]",
+
+  "target_item_id":13,
+  "target_slot_id":13,
+  "retry_target_ids": [13,7,1],
+  "retry_target_column":1,
+
+  "detected_item_count":28,
+  "read_success_count":17,
+  "read_fail_count":11,
+
+  "confirmed_count":17,
+  "pending_count":6,
+  "retry_count":5,
+  "skipped_count":0,
+
+  "confirmed_items": [],
+  "pending_items": [],
+  "retry_items": [],
+  "skipped_items": [],
+
+  "items": []
+}
+```
+
+`items`는 전체 분석 결과 확인, 화면 표시, 로그 저장 용도로 사용할 수 있습니다.
+
+다만 최종 재고 집계는 `confirmed_items` 또는 `save_status="CONFIRMED"`인 항목을 기준으로 처리합니다.
+
+---
+
+## item 상태 필드
+
+각 item에는 아래 상태값이 포함될 수 있습니다.
+
+```
+{
+  "item_id":3,
+  "slot_id":3,
+  "barcode":"8801234567890",
+  "ocr_text":null,
+  "expiry_date":"2026-08-30",
+  "read_success":true,
+  "read_method":"barcode",
+
+  "column_status":"CLIPPED_COLUMN",
+  "save_status":"PENDING",
+  "save_reason":"read_success_but_column_clipped_pending_rescan"
+}
+```
+
+상태 의미는 아래와 같습니다.
+
+| 필드 | 값 | 의미 |
+| --- | --- | --- |
+| `column_status` | `SAFE_COLUMN` | 정상적으로 화면 안에 들어온 열 |
+| `column_status` | `RETRY_COLUMN` | 화면 안쪽 열이지만 일부 항목 판독 실패 |
+| `column_status` | `CLIPPED_COLUMN` | 오른쪽/위쪽 경계에 걸려 다시 봐야 하는 열 |
+| `column_status` | `PAST_CLIPPED_COLUMN` | 왼쪽/아래쪽 등 이미 지나온 영역으로 판단한 열 |
+| `save_status` | `CONFIRMED` | DB 확정 저장 및 SKU 집계 가능 |
+| `save_status` | `PENDING` | 잘린 열에 속해 재촬영 후 확정 필요 |
+| `save_status` | `RETRY_REQUIRED` | retry 촬영 필요 |
+| `save_status` | `SKIPPED` | 기본 retry 대상에서 제외 |
+
+중요한 기준은 아래입니다.
+
+```
+read_success=true라도 save_status=PENDING이면 아직 확정 저장하지 않습니다.
+최종 저장 기준은 read_success 단독이 아니라 save_status입니다.
+```
+
+---
+
+## DB 저장 기준 최소 변경
+
+기존 문서의 `11-4. 응답값과 DB 저장 기준` 부분만 아래처럼 바꾸면 됩니다.
+
+```
+overview 응답 수신
+→ confirmed_items를 scan_items에 확정 저장
+→ confirmed_items는 SKU 매핑 및 재고 집계 대상
+→ pending_items는 잘린 열에 속한 항목이므로 확정 저장하지 않고 보류
+→ retry_items는 retry queue에 등록
+→ skipped_items는 기본 retry 대상에서 제외
+→ items 전체는 디버깅/화면 표시/원천 로그 용도로만 사용 가능
+→ next_action 확인
+→ 이동 / 재촬영 / section 종료 처리
+```
+
+```
+retry 응답 수신
+→ target_item_id 또는 target_slot_id 기준으로 기존 scan_items 갱신
+→ 성공하면 해당 item의 barcode / OCR / expiry_date 반영
+→ SSAFY DB에서 SKU 매핑 후 확정 저장
+→ 실패하면 retry_count 증가 또는 UNKNOWN 유지
+→ 필요 시 원래 overview 위치로 복귀
+```
+
+---
+
+## next_action 보완
+
+기존 `next_action` 기준은 유지하되, 아래 2개 action이 추가될 수 있습니다.
+
+| next_action | 의미 | SSAFY 측 처리 |
+| --- | --- | --- |
+| `MOVE_UP_SECTION` | 위쪽 잘린 열/영역을 더 보기 위한 section 단위 이동 | 위쪽 이동 후 overview 재촬영 |
+| `MOVE_RIGHT_SECTION` | 오른쪽 잘린 열 또는 다음 window 촬영을 위한 section 단위 이동 | 오른쪽 이동 후 overview 재촬영 |
+
+또한 retry 상황에서는 `RETRY`라는 추상 action 대신 아래처럼 구체 이동 action이 반환될 수 있습니다.
+
+```
+MOVE_LEFT
+MOVE_RIGHT
+MOVE_UP
+MOVE_DOWN
+MOVE_FRONT
+```
+
+SSAFY 측은 `next_action`, `next_action_mm`, `target_item_id 또는 target_slot_id`를 기준으로 장비를 이동하고, 이동 후 이미지를 촬영하여 `/analyze/retry`를 호출하면 됩니다.
+
+---
+
+## 구현 부담 관련 안내
+
+이번 변경은 SSAFY 측에서 이미지 분석 내부 로직을 구현하라는 의미가 아닙니다.
+
+SSAFY 측은 아래 내부 판단을 구현하지 않아도 됩니다.
+
+```
+bbox 잘림 판단
+열별 성공/실패 판단
+retry 우선순위 판단
+barcode/OCR 판독
+next_action 산정
+```
+
+이 판단은 분석 서버가 수행하고, SSAFY 측은 응답값만 기준으로 처리하면 됩니다.
+
+MVP 기준으로는 아래 3가지만 반영하면 충분합니다.
+
+```
+1. confirmed_items만 DB 확정 저장 및 SKU 집계에 사용
+2. retry_items가 있으면 target_item_id 기준으로 retry 촬영 수행
+3. pending_items는 확정 저장하지 않고 다음 overview 재촬영 결과로 확정
+```
+
+이 정도면 기존 문서 구조를 크게 바꾸지 않고도 현재 분석 서버 응답과 맞출 수 있습니다.
