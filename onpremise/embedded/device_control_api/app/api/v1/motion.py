@@ -59,6 +59,7 @@ async def _relay_to_backend(payload: AccessEvent) -> None:
 async def post_access_event(
     payload: AccessEvent, request: Request
 ) -> dict[str, bool]:
+    log.info(f"[event/access] body={payload.model_dump()}")
     asyncio.create_task(_relay_to_backend(payload))
 
     service = get_motion_service(request)

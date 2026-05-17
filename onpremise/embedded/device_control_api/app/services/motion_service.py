@@ -75,10 +75,7 @@ class MotionService:
         current_count: int = int(event.get("current_person_count", 0))
 
         await self.queue_service.set_person_count(plotter_id, current_count)
-        log.info(
-            "handle_event type=%s plotter=%s count=%d",
-            event_type, plotter_id, current_count,
-        )
+        log.info(f"[handle_event] type={event_type} plotter_id={plotter_id} count={current_count}")
 
         if event_type in _EXIT_EVENTS and current_count == 0:
             await self.queue_service.drain_queue(plotter_id)
