@@ -538,29 +538,13 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 
 **결정 트리거**: DB seed 완료 후 `VITE_USE_MOCK=false` 검증 turn 진입 시.
 
-### 2.42 03-3 Section Detail Recent Events snapshot 미리보기 — backend 협의 진행 중 (2026-05-16)
+### 2.42 03-3 Section Detail Recent Events snapshot 미리보기 — ✅ 회신 도착·시나리오 A 확정 (2026-05-16 등록, 2026-05-17 해소)
 
-**배경**: Section Detail의 Recent Events Action 컬럼 eye 버튼이 dead button 상태. 클릭 시 촬영 snapshot을 미리보기로 띄우는 게 본래 의도지만, backend에 image/snapshot 관련 schema가 zero-base (inventory_event document에 image 필드 0건, 분석 서버 응답에도 image_url 미정의).
+> ✅ **RESOLVED (2026-05-17)** — backend 회신 도착. **시나리오 A 확정·구현·배포(2026-05-16)**. 합의 단일 진실 = [agreements/backend_snapshot_agreements.md](../architecture/api_feedback/agreements/backend_snapshot_agreements.md) §2 (request+response 합본). pending 추적 종료, frontend 구현은 work_plan 그룹 B-1.
 
-**진행 상태**: 본격 협의 제안서 작성 완료. backend 회신 대기.
+**합의 결과**: `GET /inventory/events/{event_id}/snapshots` (JWT, presigned URL 1h). `detected_by` 항상(스캔 `"system"`/수동 user) · `scan_id` 스캔 이벤트만(수동 null). 수동 이벤트는 `snapshots:[]` 안전 응답. **`scan_id==null` → eye 버튼 disabled (필수)**.
 
-**참조**:
-- 제안서 본문: [requests/backend_inventory_event_snapshot_request.md](architecture/api_feedback/requests/backend_inventory_event_snapshot_request.md)
-- 핵심 hook: inventory_event document에 이미 `scan_id` 필드 존재 → 별도 `GET /scan-sessions/{scan_id}/snapshots` endpoint 권장
-- 분석 서버 측 image URL 호스팅 + 보존 정책 은 frontend가 확신도 낮은 추정 (backend/분석 서버/임베디드 담당팀 회신 필요)
-
-**Frontend 합의 전 진행 가능 작업** (제안서 §6):
-- Recent Events row의 `scan_id` / `detected_by` 필드 노출
-- eye 버튼을 `scan_id == null` 일 때 disabled로 분기
-
-**다음 액션 체크리스트** (BK):
-
-- [ ] 제안서 §3 추천안 중 동의 안 되는 부분에 빨간펜 (특히 §3.2 분석 서버 호스팅 / §3.4 보존 정책 — frontend 확신도 낮음 표시 항목)
-- [ ] 회신 통로 결정 — Slack 채널 공유 / Jira 티켓 생성 / backend 담당자 직접 공유 중 선택
-- [ ] backend (+ 필요 시 분석 서버/임베디드 담당팀) 에 전달
-- [ ] 회신 도착 시 제안서 §5 합의 결과 채우기
-
-**결정 트리거**: backend 회신 도착 시. 회신 후 제안서 §5 합의 결과 채우고 frontend snapshot modal 구현 진입.
+**frontend 구현 (work_plan B-1)**: ① `zoneApi.fetchEventSnapshots(eventId)` ② zoneMock `scan_id`·`detected_by`·snapshot ③ SectionDetailPage Recent Events eye 버튼(scan_id null disabled) ④ snapshot 미리보기 모달 신규(lazy fetch) ⑤ (선택) detected_by 자동/수동 구분. 상세 = agreement §2.3.
 
 ### 2.43 section 표시 라벨 정책 — ADR-030 후속 (2026-05-16 등록)
 
@@ -927,6 +911,30 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 **결정**: **수동 보정 frontend 진입 = 진행 방향 확정** (BK 2026-05-17 지시). 구체 시점은 work_plan 그룹 A 진행 순서에 따름. 진입 시 결정 필요: ① 버튼 위치(02-2 SKU Detail 본문 vs Validity Summary 옆 vs 02-1 행 액션) ② 모달 필드(새 수량 절대값 입력 vs 증감 입력 — backend 는 `adjusted_qty` 절대값) ③ 사유 입력 필수/선택 (backend `reason: str` 필수) ④ mock 처리(SKU_MASTER current_qty mutate).
 
 **재진입 트리거**: work_plan 그룹 A 에서 02-2 SKU Detail 작업 진입 시 본 §2.52 의 backend 방향대로 구현.
+
+### 2.53 부족 수량 동적 기준 표시 — 재검토 아이디어 (현행 유지, 2026-05-17 등록)
+
+> ⚠️ **결론: 현행 유지 (A안). 본 항목은 "이런 아이디어가 있었다" 재검토용 기록일 뿐, MVP 변경 없음.**
+
+**배경**: §2.50 부족수량 논의 중 BK 가 제안한 대안 아이디어. 02-2 SKU Detail 에서 부족수량을 **고정 기준(항상 Standard)** 이 아니라 **재고 수준에 따라 비교 기준을 동적 전환**해 한 줄로 보여주는 방식.
+
+```
+재고 80% → "적정(Standard)보다 20% 부족"      (standard 기준 = 보충 계획 모드)
+재고 30% → "안전재고까지 10개 남음 ⚠"          (safety 기준 = 위험 경보 모드)
+          └ 임계값에서 기준이 자동 전환
+```
+
+**현행 결정 (A안 유지)**: 02-2 SKU Detail 은 현재 구현대로 — `Below Standard N / target M` 고정 표시 + Capacity% KPI (`SkuDetailPage.js:246-271`). safety 미달은 화면 숫자 X, `stock_status` critical 뱃지 + F-013 alert(`alert_jobs.py` 20%↓ critical 전이) 가 담당.
+
+**X안 보류 사유**:
+- safety 를 MVP 제외(BK 결정)했는데 X안은 safety 를 화면에 재도입 → MVP 범위 충돌
+- 기준이 동적이라 사용자가 매번 "이 숫자가 standard 냐 safety 냐" 확인 필요 (인지 부담)
+- 전환 임계값(언제 standard→safety 로 바꾸나)을 새로 정해야 함
+- 조건 분기 + 동적 라벨 구현 복잡 (현행은 0)
+
+**재검토 가치 (Post-MVP)**: F-021 소비 패턴 예측(Post-MVP)과 묶으면 "재고 수준 + 예측 + 상황별 안내"로 스마트해질 여지. 그때 재검토.
+
+**재진입 트리거**: Post-MVP 단계 또는 F-021 시계열 예측 진입 시.
 
 ---
 

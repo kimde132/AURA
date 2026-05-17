@@ -89,15 +89,28 @@
 
 ### 2.1 작성 완료, **BK 전달 액션 대기**
 
-#### B-1. snapshot 미리보기 협의 (§2.42)
+#### B-1. snapshot 미리보기 (§2.42) — ✅ 회신 도착, 작업 가능
 
-- **제안서**: [requests/backend_inventory_event_snapshot_request.md](architecture/api_feedback/requests/backend_inventory_event_snapshot_request.md)
-- **상태**: 본문 작성 완료, **backend에 미전달**
-- **다음 액션** (BK):
-  - [ ] 제안서 §3 추천안에 빨간펜 (특히 §3.2 분석 서버 호스팅 / §3.4 보존 정책 — 확신도 낮음 표시)
-  - [ ] 회신 통로 결정 (Slack / Jira / 직접)
-  - [ ] backend / 분석 서버 / 임베디드 담당팀에 전달
-- **frontend 영향**: Section Detail Recent Events eye 버튼 활성화 차단 (회신 도착 후 진행)
+- **합의 문서**: [agreements/backend_snapshot_agreements.md](architecture/api_feedback/agreements/backend_snapshot_agreements.md) §2 (request+response 합본)
+- **상태**: ✅ **회신 도착·시나리오 A 확정·backend 배포(2026-05-16)**. 차단 해소, frontend 구현 가능
+- **frontend 작업** (코드):
+  - [ ] `zoneApi.fetchEventSnapshots(eventId)` + zoneMock `scan_id`·`detected_by`·snapshot
+  - [ ] SectionDetailPage Recent Events **eye 버튼** (`scan_id==null` disabled — 필수)
+  - [ ] snapshot 미리보기 **모달 신규** (lazy fetch, `snapshots:[]` 안전 표시)
+  - [ ] (선택) `detected_by` 자동(`system`)/수동 구분
+- **frontend 영향**: 03-3 Section Detail eye 버튼 — 차단 해소
+
+##### B-1.1 detected_by 자동/수동 구분 — 구현 시 결정 (장단점)
+
+> backend §3.2: `detected_by`="system"(스캔 자동) / user_id(수동). backend 가 **"선택"으로 명시**(필수 아님). 03-3 snapshot 구현(B-1) 시 함께 결정. ①②③④(eye/lazy fetch/빈배열/구분)는 구현 턴에 재논의 (BK 2026-05-17).
+
+| 방식 | 장점 | 단점 |
+|---|---|---|
+| **A. 아이콘** (자동=스캔/카메라, 수동=손/사람) | Recent Events 표 공간 절약(컬럼 추가 X), 빠른 시각 구분, i18n 무관 | 아이콘 의미 학습 필요(범례 없으면 모호) |
+| **B. 텍스트 칩** ("자동"/"수동") | 명시적, 학습 불필요 | 공간 차지, i18n 키 필요(ko/en) |
+| **C. 생략** (MVP 미표시) | 작업 0. **`scan_id==null`→eye disabled 가 이미 "수동" 간접 신호** (scan_id↔detected_by 거의 1:1) | "자동/수동" 명시 정보 없음 — 단 eye disabled 로 간접 파악되어 실질 손실 작음 |
+
+→ **권고: C(생략) 우선, 여유 시 A(아이콘).** 이유: backend 가 "선택"이라 했고, eye 버튼 disabled(scan_id null) 자체가 "수동=사진없음" 신호라 C 로도 운영 구분 가능. 운영자가 자동/수동 명시 구분을 강하게 원하면 A. **최종 결정은 B-1 snapshot 구현 턴에 BK 와.**
 
 #### B-2. Device API 좌표 / 통신 protocol 정렬 (미확인)
 
@@ -349,4 +362,55 @@ backend 1번 호출/확인이면 끝 (BK + 1행위):
 - 본 부록은 그룹 A/B/C/D 의 **작업 진입 우선순위에 영향 주지 않음**. 그룹 A (frontend 단독 UI 작업 7건) 이 여전히 최우선.
 - 본 부록 9건은 **그룹 A 작업 사이 자투리 시간에 "결정만" 박아두는 용도**. 결정만 내리면 코드는 마감 다음 sprint 에 흡수 가능 (한 항목당 0~1.5턴이라 큰 비용 X).
 - 본 부록은 **2026-05-18 종료 시 흡수 정책**(§8) 에서 별도 흡수 대상 아님 — §2.x 가 이미 단일 진실 위치이므로, 본 부록은 archive 시 그냥 삭제.
+
+---
+
+## 10. Phase 정합 점검 (2026-05-17)
+
+> 목적: "Phase 7 까지 끝났다"는 표현 ↔ 실제 미완 사이 갭을 두 관점으로 점검. (2.a) architecture_plan §8 Phase **단계** 완료기준 ↔ 실제 / (2.b) checklist "부분 반영" **기능(F-ID)** ↔ work_plan 그룹 A 추적 여부.
+>
+> ⚠️ 한계: checklist "부분 반영" 라벨이 Phase 5 차트(5.4/5.5/5.6)로 이미 해소됐을 가능성 있음(라벨 stale). 아래 누락 후보는 "라벨 기준 1차 식별"이며, 각 F-ID 실제 frontend 구현 정밀 확인은 별도.
+
+### 10.1 (2.a) architecture_plan §8 Phase 완료기준 ↔ 실제
+
+| Phase | 완료 기준 | 실제 | 근거 |
+|---|---|---|---|
+| 0 의존성 / 1 인프라셸 / 2 공통레이아웃 / 3 Dashboard E2E | 각 §8 정의 | ✅ 완료 | core/router/authStore 존재, TopBar scopeStore 동기화(§69/70), Dashboard 실 API+socket master 머지 |
+| **4 도메인 확장(mock)** | 22p mock 동작 + 종료 체크리스트 | ⚠️ **부분** | 페이지 mock 동작 O. "후반에 채움" 미완(Recent Stock Events 실데이터·F-014 보정 UI). 종료 체크리스트(src-v1 폐기 §2.25) 미확인 |
+| 5 차트+Blinking | ChartCanvas+도메인차트+Blinking | ✅ 대체로 | Phase 5.4/5.5/5.6 완료(checklist line 382). Blinking 뱃지 미확인 |
+| 6 실시간 연동 | socket+notification fan-out | ✅ 완료 | Phase 6 Socket+벨+Toast(§69) |
+| **7 실 API 전환(Dashboard 외)** | api 토글+authStore mock 제거+도메인 socket | ⚠️ **부분/진행** | 토글 구조 O. 실 API 갭 6/8 반영(audit findings). `?role=` dev 보조 잔존. 도메인별 실 API 정합 미완 존재 |
+| Post-MVP | requiresScope·한국어·overstock 등 | ⬜ 의도된 미진입 | — |
+
+→ **Phase 0~3·5·6 완료. Phase 4·7 만 "부분".** "Phase 7 끝"은 파이프라인 단계 완료지 화면 기능 100% 아님. Phase 4 "후반에 채움" 미룬 디테일이 그룹 A 로 빠진 게 미완의 정체.
+
+### 10.2 (2.b) checklist "부분 반영" ↔ work_plan 그룹 A — 누락 후보 (checklist 기준)
+
+| F-ID | checklist 보완 | 그룹 A | 판정 |
+|---|---|---|---|
+| F-009 / F-011 / F-014보정 / F-004 / F-017 | 각 보완 | 02-1/02-2/04/07 ✅ | ✅ 추적됨 (checklist 교정·§2.50~2.53) |
+| **F-001** 유통기한 배치 단위 노출 | 부분 반영 | ❌ 04는 F-004만 | ⚠️ **누락 후보** |
+| **F-002** 위험품목 3단계 색상·기준일 UI | 부분 반영 | ❌ | ⚠️ **누락 후보** (06 Alert Settings 일부 가능) |
+| **F-005/006/008** FEFO 도넛·Bar·ROI | 부분 반영 | ❌ 07엔 F-017만 | ⚠️ **누락 후보** (Phase 5 차트 일부 가능) |
+| **F-010** Section worst-case 점검·Ctrl+F | 부분 반영 | ❌ | ⚠️ **누락 후보** |
+| **F-019** Recent Section Events event_type 라벨 매핑 | 부분 반영 | △ 03-3 §6.5 일부 | ⚠️ **부분 누락** |
+| F-015/016/018 07 OpStats 잔여 | 부분 반영 | △ | Phase 5 차트 일부 (checklist 교정 추적) |
+| F-037 / NF-001 | Console·정확도 | — | Grafana 위임 영역 |
+
+→ **누락 후보 = checklist 기준** (architecture_plan Phase 와 무관). "checklist 는 미완이라 보는데 work_plan 그룹 A 가 작업 항목으로 안 잡은 갭" 5건: **F-001 / F-002 / F-005·006·008 / F-010 / F-019**. → §10.3 에서 정밀 검증 완료.
+
+### 10.3 (가) 누락 후보 정밀 검증 결과 (2026-05-17)
+
+§10.2 5건을 frontend 코드로 정밀 검증. **결과: §10.2 는 over-report — 진짜 미완은 F-008 1건 + 미세 잔여 3건. F-001/F-019 는 라벨 stale(이미 반영).**
+
+| F-ID | 코드 확인 | 판정 | 후속 |
+|---|---|---|---|
+| F-001 유통기한 배치 | ValidityListPage batch row+색상+상태필터 | ✅ **stale → 반영** | checklist 갱신 완료 |
+| F-019 Section Events 라벨 | `getEventLabel()` + snapshot 버튼(line 349/353) | ✅ **stale → 반영** | checklist 갱신 완료 (ADR-033 신규 event_type 라벨 커버 점검만 미세) |
+| F-002 위험품목 3단계 | 색상 ✅ / "기준일 설정 UI" ❌ | △ 미세 잔여 | 기준일 UI = 06 Alert Settings 영역 |
+| F-005/006 FEFO | `complianceRate` bar ✅ (명세는 "도넛") | △ 형태 차이 | 기능 OK, 도넛↔bar 형태는 후순위 |
+| F-010 Zone+Ctrl+F | Section tile 시각화 ✅ / Ctrl+F ❌ | △ 미세 잔여 | Ctrl+F 품목 검색 단축키 미완 |
+| **F-008 ROI FEFO** | ZoneDetailPage `fefo`/`roi` 0건 | ❌ **진짜 미완** | **그룹 A 편입 후보 (BK 판단)** |
+
+→ **진짜 미완 = F-008 (03-2 Zone Detail ROI FEFO 준수율) 1건.** 미세 잔여 3건(F-002 기준일UI→06 / F-005·6 도넛 형태 / F-010 Ctrl+F)은 후순위. F-001/F-019 → checklist "반영" 갱신 완료.
 

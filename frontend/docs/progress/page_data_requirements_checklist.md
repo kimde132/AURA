@@ -156,7 +156,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 
 | F-ID | 기능명 | 사용자 | 범위 | v2 페이지 매핑 | 주요 반영 문서 | 반영 상태 | 보완 필요 |
 |---|---|---|---|---|---|---|---|
-| F-001 | 유통기한 결과 조회 (배치 단위) | 운영, 현장 | MVP | 04 Validity Tracking, 02-2 SKU Detail Validity Summary | page_layout §9, page_data_req §6 | 부분 반영 | 화면에는 Batch 단위만 노출. ~~Slot은 백엔드 매핑용으로만~~ → ADR-020으로 slot 폐기, `item_id` 임시 ID로만 백엔드 잔존 |
+| F-001 | 유통기한 결과 조회 (배치 단위) | 운영, 현장 | MVP | 04 Validity Tracking, 02-2 SKU Detail Validity Summary | page_layout §9, page_data_req §6 | **반영** | 화면에는 Batch 단위만 노출. ~~Slot은 백엔드 매핑용으로만~~ → ADR-020으로 slot 폐기, `item_id` 임시 ID로만 백엔드 잔존. **2026-05-17 정밀검증: ValidityListPage batch row + 상태색상 + 필터 구현 확인 (구 "부분 반영" 라벨 stale 해소, work_plan §10.3)** |
 | F-002 | 위험 품목 분류 (정상/경고/위험 3단계) | 운영, 현장 | MVP | 04 Validity Tracking row 색상, 06 Alert Settings 기준일 | metric_definitions §5, ADR-019 | 부분 반영 | 3단계 색상 (초록/노랑/빨강) 기준일 설정 UI |
 | F-003 | 유통기한 임박 알림 | 운영, 현장 | MVP | 05 Alert List (`expiry_warning`), 01 Dashboard Validity 카드 | ADR-019, socket_io_guide §alert | 반영 | Alert 임박 기준값과 위험 기준값 분리 표시 |
 | F-004 | 유통기한 만료 경고 알림 + 출고 차단 | 운영, 현장 | MVP | 05 Alert List, 04 Validity Tracking 격리 표시 | ADR-019 | 부분 반영 | **격리 표시 / 출고 차단 플래그** UI 미반영 |
@@ -189,7 +189,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | F-016 | 출고 빈도 분석 | 운영, 현장 | MVP | 07 Operational Stats | wireframe §12 | 부분 반영 | F-028 결과 수신, 빈도 상위 정렬 |
 | F-017 | Zone별 접근 빈도 시각화 (Bar + 히트맵) | 운영 | MVP | 07 Operational Stats, 03-1 Zone Overview | wireframe §8, §12 | 부분 반영 | **히트맵 색상 (빨강 진하기)** Chart.js 호환 여부 확인. zone_access_events `dwell_time_sec` 미저장 이슈 (`06_pending_tasks` ⬜) |
 | F-018 | 종합 운영 통계 (유통기한/FEFO/재고/이상행동) | 운영 | MVP | 07 Operational Stats | wireframe §12 | 부분 반영 | 이상행동 항목은 F-022 Post-MVP 연동 후 활성화 |
-| F-019 | 운영 이벤트 로그 조회 | 운영, AI 모니터링 | MVP | 03-3 Section Detail Events, 05 Alert List, 08 AI Console System Logs | ADR-033, wireframe §13 | 부분 반영 | **5개 카테고리 분리** (재고변동/행동/AI성능/시스템·HW/사용자관리) — 운영자는 1·2·5번, AI 모니터링은 3·4번. **event_type 재정의 (ADR-033)**: `PLOTTER_ENTER` / `PLOTTER_EXIT` / `ZONE_EXIT` (`ZONE_ENTER` 제거). Recent Section Events 표의 event_type 라벨 매핑 점검 필요 |
+| F-019 | 운영 이벤트 로그 조회 | 운영, AI 모니터링 | MVP | 03-3 Section Detail Events, 05 Alert List, 08 AI Console System Logs | ADR-033, wireframe §13 | **반영** | **5개 카테고리 분리** (재고변동/행동/AI성능/시스템·HW/사용자관리) — 운영자는 1·2·5번, AI 모니터링은 3·4번. **event_type 재정의 (ADR-033)**: `PLOTTER_ENTER` / `PLOTTER_EXIT` / `ZONE_EXIT` (`ZONE_ENTER` 제거). **2026-05-17 정밀검증: SectionDetailPage `getEventLabel()` + snapshot 버튼 구현 확인 → "반영". ADR-033 신규 event_type(PLOTTER_*) 라벨 커버 여부만 미세 점검 잔여 (work_plan §10.3)** |
 | F-020 | KPI 대시보드 (재고정확도/FEFO/AI탐지정확도) | 운영, 슈퍼어드민 | MVP | 07 Operational Stats KPI 카드 | wireframe §12 | 반영 | 일/주/월 단위 통계 그래프. Phase 5.5 frontend 진입 완료 (2026-05-15) |
 | F-021 | 소비 패턴 예측 + 사전 알림 (PyTorch 시계열) | 운영 | Post-MVP | 07 Operational Stats Decision Candidates, 05 Alert List | wireframe §12 | 보류 | F-009 금월 예상 소모량 컬럼 활성화 트리거 |
 | F-022 | 이상행동 감지 + 알림 (무단접근/반복방문/체류초과) | 운영, 현장 | Post-MVP | 05 Alert List (`abnormal_access`), 08 AI Console Detection 패널 | wireframe §10, §13 | 보류 | F-032 MediaPipe 연동 후 정확도 향상. **현재 backend는 `abnormal_access` alert_type 미발사** (`alertConstants.js` 매핑 비어 있음) |
