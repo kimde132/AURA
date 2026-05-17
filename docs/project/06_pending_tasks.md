@@ -219,6 +219,33 @@
    → §6-5 /set-position: 큐 게이팅 동작 명시
    → §7-2: /set-position 큐 포함, /stop·/move-z 미경유 근거 명시
    → §8 변경 이력 추가
+
+✅ sections → zones JOIN 버그 수정 (2026-05-17)
+   → scope_repo.py find_section_counts_by_zone(): sections.site_id 없음 → JOIN zones 추가
+   → inventory_repo.py find_sections(), find_sections_by_zone(): 동일 수정
+
+✅ analytics 5개 엔드포인트 응답 필드명 프론트 기준으로 정렬 (2026-05-16)
+   → analytics_repo.py aggregation $project 단계 필드명 수정
+
+✅ super_admin GET /scope/zones zone_ids 전체 반환 (2026-05-17)
+   → super_admin: zone_ids = None 처리 → 전체 zones 반환
+
+✅ python-multipart 누락 수정 (2026-05-17)
+   → requirements.txt: python-multipart>=0.0.9 추가
+   → UploadFile Form 파싱에 필요
+
+✅ backend/.env.example 신규 작성 (2026-05-17)
+   → 실제 값 없이 키 이름+설명만 포함한 템플릿
+   → config.py의 모든 환경변수 키 커버
+
+✅ infra/docs/infrastructure_guide.md 신규 작성 (2026-05-17)
+   → 실제 EC2 구조 기반 퀵 레퍼런스
+   → 호스트 파일 구조, 컨테이너 목록, Jenkins 배포 구조, .env 키 목록
+   → MySQL/MongoDB 접속 절차, S3 정보, 주요 주의사항
+
+✅ backend_milestone_response.md 작성 (2026-05-17)
+   → frontend/docs/architecture/api_feedback/responses/ 신규
+   → §2 fix 확인, §3.3 Scenario A 선택, scan_id 필드 존재 확인 회신
 ```
 
 ## 진행 중
@@ -270,7 +297,7 @@
    → AI 서버 /event/access 연동 테스트 대기 중
 
 ⬜ SSS — /analyze/overview 응답 분석 로직 미연동 확인 (외부 블로커, 2026-05-16)
-   → detected_item_count: 0, items: [] 반환 중 (API 정상 응답이나 실제 분析 결과 미반환)
+   → detected_item_count: 0, items: [] 반환 중 (API 정상 응답이나 실제 분석 결과 미반환)
    → 멘토님 문의 중
 
 ⬜ zone_access_events access_confirmed / dwell_time_sec 필드 불일치 해소
@@ -324,9 +351,13 @@
 ⬜ 보충 시 OCR expiry 페이로드 합의
    → SlotResult.expiry_date 필드 포함 여부 기업 분석 서버와 협의 필요
 
-⬜ S3 이미지/영상 저장 설계
-   → 미확정 (ADR-016 결정 6), 추후 추가 가능
-   → 위반 증거/AI 학습용 보관 워크플로 명확해진 시점에 도입
+✅ S3 이미지/영상 저장 설계 및 구현 (2026-05-17)
+   → S3 버킷: aura-s302-media-storage (ap-northeast-2)
+   → app/services/s3_service.py 신규: upload_image(), generate_presigned_url()
+   → POST /internal/scan/{scan_id}/image — AI 서버 캡처 이미지 수신 → S3 업로드 → image_assets insert
+   → GET /inventory/events/{event_id}/snapshots — image_assets 조회 → presigned URL 반환 (1시간)
+   → S3 key 형식: scan-images/{scan_id}/{uuid}.{ext}
+   → image_assets.s3_url에 key(경로)만 저장, presigned URL은 요청 시 생성
 
 ⬜ Prometheus /metrics 엔드포인트
    → /metrics 404 상태, Pushgateway 연동 미구현
@@ -347,7 +378,7 @@
    → common_ground.md §4: section_code S-1, camera-001, plotter-001, section_name 행 추가
      plotter_id/roi_id/section_id/section_code 주의사항 갱신 (ADR-032/034)
    → common_ground.md §5: /set-position → /scan-queue
-   → common_ground.md §6: AI 서버 /scan-queue, 기업 분析 서버 /analyze/overview 추가
+   → common_ground.md §6: AI 서버 /scan-queue, 기업 분석 서버 /analyze/overview 추가
    → common_ground.md §7: ai_api_spec /scan-queue 반영
    → 04_api_endpoints.md: PLOTTER_ENTER|PLOTTER_EXIT 확정, DCA 섹션 호출 주체별 재정렬
      settings-sync MongoDB calibrations 저장 명시
@@ -361,7 +392,7 @@
    → 04_api_endpoints.md: 전체 엔드포인트 목록 현행화
      PLOTTER_ENTER|PLOTTER_EXIT 명시, ZONE_EXIT DCA 내부 전용 명시
      DCA 섹션: AI 서버 전용 / 기업 analysis server 전용 그룹 재정렬
-   → ai_api_spec_final.md: 한자 제거 (분析→analysis server)
+   → ai_api_spec_final.md: 한자 제거 (분석→analysis server)
    → 08_enterprise_integration_spec.md:
      section_id string→int 전환
      /set-position 기업 analysis server 전용 명시
@@ -408,11 +439,11 @@
 ⬜ SECTION_FINISH 집계 기준 (save_status 분기 완료 후)
    → save_status 구현 완료 시 confirmed_items 기준으로 집계 변경 필요
 
-✅ 분析 서버 호출 주체 확정 (ADR-029)
-   → 스캔 루프 주체: 기업 분析 서버
+✅ 분석 서버 호출 주체 확정 (ADR-029)
+   → 스캔 루프 주체: 기업 분석 서버
    → AI 서버: 고정 카메라로 사람 유무 판단 → current_person_count 지속 공급 (스캔 루프 불개입)
    → SSAFY: analyze_overview()로 이미지 올려주면 기업 서버가 응답만 반환
-   → retry 트리거: 기업 분析 서버 자체 주도
+   → retry 트리거: 기업 분석 서버 자체 주도
    → Device Control API: 기업 요청 큐 보관, 인원 캐시 0 되면 순차 실행
    → MotionService 리팩토링 필요 (Claude Code 작업 대상, 아래 별도 항목)
 
@@ -587,7 +618,6 @@
    → AI 팀과 연동 테스트 필요
 
 ⬜ 용어 통일 (코드 + 문서)
-   → 분析 → 분석 코드 내 잔여 확인
    → event_type 값 통일 (enter/exit/motion_detected → PLOTTER_ENTER/ZONE_EXIT)
    → Section Scan Server 용어 통일
 
@@ -597,10 +627,10 @@
    → internal.py: unknown image_name 드롭 → _image_buffer 저장으로 변경
    → ADR-022 순서 보장 여부 무관하게 양방향 타이밍 모두 정상 동작
 
-⬜ 04_api_endpoints.md 업데이트
-   → /motion/event 엔드포인트 event_type 수정 반영
-   → Section CRUD API 엔드포인트 추가
-   → POST /stop, POST /move-z 추가
+✅ 04_api_endpoints.md 업데이트 (2026-05-14)
+   → PLOTTER_ENTER|PLOTTER_EXIT 확정, DCA 섹션 호출 주체별 재정렬
+   → settings-sync MongoDB calibrations 저장 명시
+   → Section CRUD, /stop, /move-z 추가 반영 완료
 ```
 
 ## HW팀 의존 미결 사항

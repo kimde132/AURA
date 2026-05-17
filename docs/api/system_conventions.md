@@ -176,8 +176,8 @@ AI 서버 ──▶ nginx ──▶ 클라우드 백엔드  (settings-sync, 직�
 
 | 문서 | 대상 팀 | 내용 |
 | --- | --- | --- |
-| `docs/api/ai_api_spec_final.md` | AI 서버 ↔ Device Control API | /event/access, /scan-queue, settings-sync |
-| `docs/api/08_enterprise_integration_spec.md` | 기업 분석 서버 ↔ Device Control API | /move, /set-position, /shot-image, /analyze/* |
+| `docs/api/ai_api_spec.md` | AI 서버 ↔ Device Control API | /event/access, /scan-queue, settings-sync |
+| `docs/api/enterprise_integration_spec.md` | 기업 분석 서버 ↔ Device Control API | /move, /set-position, /shot-image, /analyze/* |
 | `docs/project/04_api_endpoints.md` | 전체 | 클라우드 백엔드 전체 엔드포인트 |
 
 ---

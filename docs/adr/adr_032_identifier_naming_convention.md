@@ -42,5 +42,5 @@ AI 서버 calibration.json의 section_code 형태도 미확정 상태였음.
 
 ## 영향 범위
 - `infra/mysql/init/02_data.sql`: 초기 데이터 식별자 형식 통일
-- `docs/api/common_ground.md`: 식별자 체계 예시값 업데이트
-- `docs/api/ai_api_spec_final.md`: API 예시값 업데이트
+- `docs/api/system_conventions.md`: 식별자 체계 예시값 업데이트
+- `docs/api/ai_api_spec.md`: API 예시값 업데이트

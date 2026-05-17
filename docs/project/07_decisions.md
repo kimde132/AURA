@@ -42,7 +42,7 @@
 | 033 | event_type 집합 재정의 및 relay 전략 확정 | PLOTTER_EXIT 추가, ZONE_ENTER 제거, relay 변환 테이블 확정 |
 | 034 | calibration 연동 구조 확정 (B안) | AI 서버 calibration.json → MongoDB upsert, pixel 컬럼 폐기 |
 | 035 | refill-requests 복수 SKU 개별 수량 지정 | items: [{sku_id, requested_qty}] 배열로 교체 |
-| 036 | 분析 서버 retry 이동 로직 + Z축 정책 확정 | bbox 중심 동적 이동량 (X:4.062px/mm, Y:4.026px/mm), overview Z=30mm, close-up Z=0mm, XY범위 425×610mm, 안정화 2초 |
+| 036 | 분석 서버 retry 이동 로직 + Z축 정책 확정 | bbox 중심 동적 이동량 (X:4.062px/mm, Y:4.026px/mm), overview Z=30mm, close-up Z=0mm, XY범위 425×610mm, 안정화 2초 |
 | 037 | DCA 큐 게이팅 범위 + MQTT 타임아웃 정책 확정 | /set-position 큐 게이팅 추가 (/move와 동일 정책). goto_sec/goto_xy 60s 등 액션별 개별 타임아웃 도입 (기존 단일 10s 폐기) |
 
 ---

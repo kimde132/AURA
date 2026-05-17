@@ -84,4 +84,4 @@ Z축 운영 기준 (기업 문서 기준, HW 실측 보완)
 ## 영향 범위
 - 분석 서버 SSS: next_action_mm 동적 계산 유지, 이미지 ↔ 플로터 매핑표 고정.
 - Device Control API `motion_service.py`: goto_xy/goto_settle_s 적용, MOVE_FRONT/BACK clamp.
-- 문서: `docs/api/mqtt_api_v5.md` §7-4, §7-5, §7-6, `docs/api/08_enterprise_integration_spec.md`.
+- 문서: `docs/api/mqtt_api.md` §7-4, §7-5, §7-6, `docs/api/enterprise_integration_spec.md`.
