@@ -135,6 +135,22 @@ async def get_zone_section_detail(
     return SuccessResponse(data=data)
 
 
+@router.get("/events/{event_id}/snapshots", response_model=SuccessResponse)
+async def get_event_snapshots(
+    event_id: str,
+    user: dict = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    try:
+        data = await _service(db, session).get_event_snapshots(
+            site_id=user["site_id"], event_id=event_id
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
 @router.get("/events", response_model=SuccessResponse)
 async def get_events(
     sku_id: str | None = None,

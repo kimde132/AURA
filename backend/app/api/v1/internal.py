@@ -5,10 +5,11 @@ Device Control API / AI 서버 전용. 외부 클라이언트 접근 금지.
 """
 from __future__ import annotations
 
+import uuid
 from datetime import datetime, timezone as dt_tz
 from typing import Any
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, File, Form, UploadFile, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -21,6 +22,7 @@ from app.repositories.alerts_repo import AlertsRepository
 from app.repositories.inventory_repo import InventoryRepository
 from app.repositories.scan_repo import ScanRepository
 from app.services.internal_service import InternalService
+from app.services.s3_service import get_s3_service
 
 router = APIRouter()
 
@@ -72,6 +74,44 @@ async def post_scan_item_update(
 ):
     data = await _service(db, session).update_scan_item(payload)
     return SuccessResponse(data=data)
+
+
+@router.post(
+    "/scan/{scan_id}/image",
+    response_model=SuccessResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_scan_image(
+    scan_id: int,
+    site_id: str = Form(...),
+    file: UploadFile = File(...),
+    captured_at: datetime | None = Form(None),
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    """AI 서버가 스캔 완료 후 캡처 이미지를 업로드하는 엔드포인트.
+
+    S3 key: scan-images/{scan_id}/{uuid}.{ext}
+    image_assets.s3_url에는 S3 key(경로)를 저장한다.
+    """
+    file_bytes = await file.read()
+    ext = (file.filename or "image.jpg").rsplit(".", 1)[-1].lower() or "jpg"
+    key = f"scan-images/{scan_id}/{uuid.uuid4().hex}.{ext}"
+
+    s3 = get_s3_service()
+    await s3.upload_image(file_bytes, key, content_type=file.content_type or "image/jpeg")
+
+    file_size_kb = len(file_bytes) // 1024 or None
+    repo = InventoryRepository(db, session)
+    await repo.insert_image_asset(
+        site_id=site_id,
+        asset_type="scan",
+        reference_id=str(scan_id),
+        s3_key=key,
+        file_size_kb=file_size_kb,
+        captured_at=captured_at,
+    )
+    return SuccessResponse(data={"scan_id": scan_id, "s3_key": key})
 
 
 @router.post("/ai/settings-sync", response_model=SuccessResponse)
