@@ -158,16 +158,15 @@ def _group_barcodes(barcode_results) -> list[AnalysisItem]:
 
 def _decide_next_action(items: list[AnalysisItem], retry_count: int) -> str:
     """
-    confidence > threshold  → SUCCESS
-    confidence <= threshold → RETRY
-    retry_count >= limit    → UNKNOWN (호출 전 처리됨, 방어 코드)
-    items 없음              → RETRY
+    모든 item read_success=True  → SECTION_FINISH
+    read_success=False item 존재  → RETRY
+    items 없음                   → RETRY
+    retry_count >= limit         → UNKNOWN (호출 전 처리됨, 방어 코드)
     """
     if retry_count >= settings.RETRY_COUNT_LIMIT:
         return "UNKNOWN"
     if not items:
         return "RETRY"
-    threshold = settings.BARCODE_CONFIDENCE_THRESHOLD
-    if all(item.confidence > threshold for item in items):
-        return "SUCCESS"
+    if all(item.read_success for item in items):
+        return "SECTION_FINISH"
     return "RETRY"
