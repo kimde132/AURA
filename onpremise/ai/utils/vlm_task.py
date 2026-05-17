@@ -20,6 +20,7 @@ from utils.vlm_result import (
     normalize_section_list,
     normalize_vlm_result,
 )
+from utils.vlm_timing import enrich_vlm_timing, record_vlm_timing
 
 
 vlm_queue = queue.Queue()
@@ -233,6 +234,7 @@ def _analyze_and_merge(
 
     analysis_start = time.time()
     vlm_crop_metadata = {}
+    vlm_timing_metadata = {}
     with vlm_request_seconds.time():
         result_text = analyze_video(
             vlm_model,
@@ -240,9 +242,20 @@ def _analyze_and_merge(
             video_path,
             plotter_id=(event_metadata or {}).get("plotter_id"),
             crop_metadata=vlm_crop_metadata,
+            timing_metadata=vlm_timing_metadata,
         )
     analysis_elapsed = time.time() - analysis_start
     logger.debug("[VLM] analyze_video elapsed: %.2fs", analysis_elapsed)
+    try:
+        vlm_timing_metadata = enrich_vlm_timing(
+            vlm_timing_metadata,
+            result_text=result_text,
+            event_metadata=event_metadata,
+            video_path=video_path,
+        )
+        record_vlm_timing(result_dir, vlm_timing_metadata)
+    except Exception:
+        logger.exception("[VLM] Failed to record timing metadata.")
 
     log_file = os.path.join(result_dir, f"{video_base_name}.txt")
     try:
@@ -298,6 +311,7 @@ def _analyze_and_merge(
         fallback_used=fallback_used,
         fallback_reason=fallback_reason,
         vlm_crop_metadata=vlm_crop_metadata,
+        vlm_timing_metadata=vlm_timing_metadata,
     )
 
 
@@ -312,6 +326,7 @@ def _save_merge_result(
     fallback_used=False,
     fallback_reason="",
     vlm_crop_metadata=None,
+    vlm_timing_metadata=None,
 ):
     os.makedirs(result_dir, exist_ok=True)
     overlap_sections = normalize_section_list(overlap_sections)
@@ -335,6 +350,8 @@ def _save_merge_result(
     }
     if vlm_crop_metadata:
         payload["vlm_crop"] = dict(vlm_crop_metadata)
+    if vlm_timing_metadata:
+        payload["vlm_timing"] = dict(vlm_timing_metadata)
     if fallback_reason:
         payload["fallback_reason"] = fallback_reason
 
