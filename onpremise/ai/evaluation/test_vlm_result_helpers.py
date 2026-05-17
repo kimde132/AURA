@@ -10,6 +10,7 @@ AI_ROOT = Path(__file__).resolve().parents[1]
 if str(AI_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_ROOT))
 
+from tools.vlm import extract_json_from_output
 from utils.vlm_result import merge_candidate_sections, normalize_section_id, normalize_vlm_result
 from utils.vlm_task import run_vlm_analysis, run_vlm_analysis_sync, vlm_queue
 
@@ -39,6 +40,32 @@ class VLMResultHelperTests(unittest.TestCase):
 
         self.assertEqual(result["candidate_sections"], [])
         self.assertEqual(result["search_strategy"], "ignore")
+
+    def test_reason_is_optional_in_vlm_json(self):
+        result = normalize_vlm_result(
+            {
+                "action": "pickup",
+                "candidate_sections": ["S-1"],
+                "occlusion_level": "medium",
+                "search_strategy": "use_candidates",
+                "confidence": 0.7,
+            },
+            ["S-1", "S-2"],
+        )
+
+        self.assertEqual(result["candidate_sections"], ["S-1"])
+        self.assertEqual(result["reason"], "")
+
+    def test_extract_json_from_answer_without_think(self):
+        output = (
+            '<answer>{"action":"pickup","candidate_sections":["S-1"],'
+            '"occlusion_level":"medium","search_strategy":"use_candidates","confidence":0.7}</answer>'
+        )
+
+        result = json.loads(extract_json_from_output(output))
+
+        self.assertEqual(result["candidate_sections"], ["S-1"])
+        self.assertEqual(result["reason"], "")
 
     def test_section_string_normalization(self):
         self.assertEqual(normalize_section_id("A-1"), "A-1")
@@ -70,6 +97,29 @@ class VLMResultHelperTests(unittest.TestCase):
         )
 
         self.assertEqual(merged, ["A-2", "B-1", "B-2"])
+
+    def test_merge_is_independent_of_reason_field(self):
+        with_reason = merge_candidate_sections(
+            pose_candidates=[],
+            vlm_result={
+                "action": "pickup",
+                "candidate_sections": ["B-1"],
+                "search_strategy": "expand_candidates",
+                "reason": "debug only",
+            },
+            all_sections=["A-1", "A-2", "B-1", "B-2"],
+        )
+        without_reason = merge_candidate_sections(
+            pose_candidates=[],
+            vlm_result={
+                "action": "pickup",
+                "candidate_sections": ["B-1"],
+                "search_strategy": "expand_candidates",
+            },
+            all_sections=["A-1", "A-2", "B-1", "B-2"],
+        )
+
+        self.assertEqual(with_reason, without_reason)
 
     def test_scan_all_sections_returns_all_sections(self):
         result = normalize_vlm_result(

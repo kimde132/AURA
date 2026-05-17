@@ -2,6 +2,7 @@ import torch
 import re
 import av
 import os
+import time
 
 # [FIX] torchvision.io.read_video 오류 방지를 위해 비디오 리더 백엔드를 av(PyAV)로 강제 지정
 os.environ["QWEN_VL_VIDEO_READER"] = "av"
@@ -177,7 +178,15 @@ def _apply_vlm_plotter_crop(
         logger.warning("[VLM] plotter crop failed. Falling back to full frames: %s", exc)
         return video_frames
 
-def analyze_video(model, processor, video_path, *, plotter_id: str | None = None, crop_metadata: dict | None = None):
+def analyze_video(
+    model,
+    processor,
+    video_path,
+    *,
+    plotter_id: str | None = None,
+    crop_metadata: dict | None = None,
+    timing_metadata: dict | None = None,
+):
     """
     비디오 분석 수행
     제약 사항: sampled frames, max_new_tokens limit
@@ -185,25 +194,51 @@ def analyze_video(model, processor, video_path, *, plotter_id: str | None = None
     # [FIX] 경로 정규화 및 abs_path 정의 추가
     import os
     abs_path = os.path.abspath(video_path).replace("\\", "/")
+    timing = timing_metadata if timing_metadata is not None else {}
+    total_analyze_start = time.perf_counter()
+    timing.update(
+        {
+            "max_frames": MAX_FRAMES,
+            "max_new_tokens": MAX_NEW_TOKENS,
+            "processor_includes_device_move": True,
+        }
+    )
 
     # [FIX] torchvision.io.read_video 오류를 원천 차단하기 위해 av로 직접 프레임 추출
     video_frames = []
     try:
+        video_load_start = time.perf_counter()
         container = av.open(abs_path)
         total_frames = _metadata_frame_count(container)
         container.close()
 
         if total_frames <= 0:
             total_frames = _count_frames(abs_path)
+        timing["video_load_seconds"] = time.perf_counter() - video_load_start
+        timing["source_frame_count"] = total_frames
 
+        frame_sample_start = time.perf_counter()
         sample_indices = _sample_frame_indices(total_frames, MAX_FRAMES)
         video_frames = _load_sampled_frames(abs_path, sample_indices)
+        timing["frame_sample_seconds"] = time.perf_counter() - frame_sample_start
+        timing["sampled_frame_count"] = len(video_frames)
+
+        crop_start = time.perf_counter()
         video_frames = _apply_vlm_plotter_crop(
             video_frames,
             plotter_id=plotter_id,
             crop_metadata=crop_metadata,
         )
+        timing["crop_seconds"] = time.perf_counter() - crop_start
+        if crop_metadata:
+            timing["crop_used"] = bool(crop_metadata.get("vlm_crop_used"))
+            timing["crop_area_ratio"] = crop_metadata.get("vlm_crop_area_ratio")
+            timing["crop_width"] = crop_metadata.get("vlm_crop_width")
+            timing["crop_height"] = crop_metadata.get("vlm_crop_height")
+            timing["original_width"] = crop_metadata.get("vlm_original_width")
+            timing["original_height"] = crop_metadata.get("vlm_original_height")
     except Exception as e:
+        timing["total_analyze_video_seconds"] = time.perf_counter() - total_analyze_start
         logger.error("[VLM] Video loading error with PyAV: %s", e)
         return "Error: Could not load video frames."
 
@@ -212,6 +247,7 @@ def analyze_video(model, processor, video_path, *, plotter_id: str | None = None
     logger.debug("[VLM] max_new_tokens: %s", MAX_NEW_TOKENS)
 
     if not video_frames:
+        timing["total_analyze_video_seconds"] = time.perf_counter() - total_analyze_start
         return "Error: No frames extracted from video."
 
     messages = [
@@ -263,18 +299,20 @@ def analyze_video(model, processor, video_path, *, plotter_id: str | None = None
                 "- If action is \"None\", candidate_sections must be [] and search_strategy must be \"ignore\".\n"
                 "- If search_strategy is \"scan_all_sections\", candidate_sections may be [] or include rough candidates if visible.\n"
                 "- The video may be cropped around the active plotter. Section labels and boxes are drawn in the crop image coordinates.\n"
-                "- Output only valid JSON inside <answer>...</answer>.\n"
-                "- Do not include extra text outside the required tags.\n\n"
+                "- Return ONLY valid JSON inside <answer>...</answer>.\n"
+                "- Do not output <think>.\n"
+                "- Do not include reason.\n"
+                "- Do not include markdown.\n"
+                "- Do not include explanation.\n"
+                "- Do not include any text outside <answer>.\n\n"
                 "Return format:\n"
-                "<think>\nBriefly explain the visual evidence you used.\n</think>\n"
                 "<answer>\n"
                 "{\n"
                 "  \"action\": \"pickup\",\n"
-                "  \"candidate_sections\": [\"A-1\", \"A-2\"],\n"
+                "  \"candidate_sections\": [\"S-1\"],\n"
                 "  \"occlusion_level\": \"medium\",\n"
                 "  \"search_strategy\": \"expand_candidates\",\n"
-                "  \"confidence\": 0.72,\n"
-                "  \"reason\": \"The hand is partially hidden but appears to interact near sections 1 and 2.\"\n"
+                "  \"confidence\": 0.72\n"
                 "}\n"
                 "</answer>"
             )
@@ -291,7 +329,8 @@ def analyze_video(model, processor, video_path, *, plotter_id: str | None = None
                     "text": (
                         "Analyze this clip as an inventory search-scope assistant. "
                         "The visible image may be an active-plotter crop, with section labels drawn on that cropped image. "
-                        "Return candidate sections as a section-label array, occlusion level, search strategy, confidence, and reason. "
+                        "Return only the required JSON fields: action, candidate_sections, occlusion_level, search_strategy, confidence. "
+                        "Do not include reasoning, explanation, markdown, or reason. "
                         "Remember: prioritize recall over precision, but do not invent unrelated sections."
                     ),
                 }
@@ -303,8 +342,11 @@ def analyze_video(model, processor, video_path, *, plotter_id: str | None = None
     text = processor.apply_chat_template(
         messages, tokenize=False, add_generation_prompt=True
     )
+    process_vision_start = time.perf_counter()
     image_inputs, video_inputs = process_vision_info(messages)
-    
+    timing["process_vision_info_seconds"] = time.perf_counter() - process_vision_start
+
+    processor_start = time.perf_counter()
     inputs = processor(
         text=[text],
         images=image_inputs,
@@ -312,19 +354,26 @@ def analyze_video(model, processor, video_path, *, plotter_id: str | None = None
         padding=True,
         return_tensors="pt",
     ).to(model.device)
+    timing["processor_seconds"] = time.perf_counter() - processor_start
 
     # 텍스트 생성 
     logger.debug("[VLM] Running analysis: video=%s", video_path)
     with torch.no_grad():
+        generate_start = time.perf_counter()
         generated_ids = model.generate(**inputs, max_new_tokens=MAX_NEW_TOKENS)
+        timing["generate_seconds"] = time.perf_counter() - generate_start
     
     # 출력 디코딩
     generated_ids_trimmed = [
         out_ids[len(in_ids) :] for in_ids, out_ids in zip(inputs.input_ids, generated_ids)
     ]
+    timing["generated_token_count"] = sum(int(ids.numel()) for ids in generated_ids_trimmed)
+    decode_start = time.perf_counter()
     output_text = processor.batch_decode(
         generated_ids_trimmed, skip_special_tokens=True, clean_up_tokenization_spaces=False
     )[0]
+    timing["decode_seconds"] = time.perf_counter() - decode_start
+    timing["total_analyze_video_seconds"] = time.perf_counter() - total_analyze_start
 
     return output_text
 
