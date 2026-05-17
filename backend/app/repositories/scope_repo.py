@@ -54,10 +54,11 @@ class ScopeRepository(ScopeRepositoryInterface):
     async def find_section_counts_by_zone(self, site_id: str) -> dict[str, int]:
         result = await self.session.execute(
             text("""
-                SELECT zone_id, COUNT(*) AS cnt
-                FROM sections
-                WHERE site_id = :site_id AND is_active = TRUE
-                GROUP BY zone_id
+                SELECT s.zone_id, COUNT(*) AS cnt
+                FROM sections s
+                JOIN zones z ON z.zone_id = s.zone_id
+                WHERE z.site_id = :site_id AND s.is_active = TRUE
+                GROUP BY s.zone_id
             """),
             {"site_id": site_id},
         )

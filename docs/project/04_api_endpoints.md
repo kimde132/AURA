@@ -2,7 +2,8 @@
 
 ## Base URL
 ```
-https://k14s302.p.ssafy.io/api/v1
+클라우드 백엔드:  https://k14s302.p.ssafy.io/api/v1
+Device Control:  http://localhost:8001  (개발: EC2 내부)
 ```
 
 ## 인증
@@ -10,9 +11,33 @@ https://k14s302.p.ssafy.io/api/v1
 POST  /auth/login                    → access_token 반환
 POST  /auth/logout
 PATCH /auth/password
-GET   /auth/me                       → 현재 사용자 정보 + access_scope
+GET   /auth/me                       → 현재 사용자 정보 + 4단계 접근 범위
 POST  /auth/password-reset-requests  → 비밀번호 리셋 요청 (인증 없음)
 ```
+
+### `/auth/me` 응답 구조
+```json
+{
+  "user": {
+    "user_id": "string",
+    "name": "string",
+    "email": "string",
+    "role": "super_admin | ops_manager | field_manager | ai_monitor"
+  },
+  "access_scope": {
+    "site_id":         "site-001",
+    "site_name":       "AURA 병원 창고",
+    "customer_ids":    ["C-1"],
+    "customer_names":  ["AURA Hospital Group"],
+    "region_ids":      ["R-1"],
+    "region_names":    ["Korea"],
+    "warehouse_ids":   ["site-001"],
+    "warehouse_names": ["AURA 병원 창고"],
+    "zone_ids":        ["zone-A", "zone-B"]  // null = 전체 접근 (super_admin은 zones 테이블 전체 반환)
+  }
+}
+```
+> customers/regions DDL은 추가됨 (customers → regions → sites 계층 FK). 별도 CRUD 엔드포인트 없음.
 
 ## 글로벌
 ```
@@ -31,17 +56,21 @@ GET /dashboard/validity-list → 유통기한 임박 목록
 
 ## 재고
 ```
-GET  /inventory/stock                              → 재고 현황 (search/status/sort_by/order 파라미터)
-GET  /inventory/stock/{sku_id}                     → 단건 SKU 재고 조회
-GET  /inventory/stock/{sku_id}/trend               → 일자별 잔량 시계열 (period=7d|30d)
-GET  /inventory/zones/{zone_id}/sections           → section 카드 그리드
+GET  /inventory/stock                                  → 재고 현황 (search/status/sort_by/order 파라미터)
+GET  /inventory/stock/{sku_id}                         → 단건 SKU 재고 조회
+GET  /inventory/stock/{sku_id}/trend                   → 일자별 잔량 시계열 (period=7d|30d)
+GET  /inventory/zones/{zone_id}/sections               → section 카드 그리드
+                                                         응답: section_name, total_qty, standard_qty,
+                                                               capacity_rate, stock_status, sku_count
 GET  /inventory/zones/{zone_id}/sections/{section_id} → section 사이드 패널
-GET  /inventory/batches                            → 배치 목록
-GET  /inventory/events                             → 재고 이벤트 이력
-POST /inventory/manual                             → 수동 재고 조정
-POST /inventory/inbound                            → 수동 입고 등록
-POST /inventory/refill-requests                    → 보충 요청 생성 (items: [{sku_id, requested_qty}])
-GET  /inventory/refill-requests                    → 보충 요청 목록
+                                                         응답: total_qty, standard_qty, capacity_rate,
+                                                               stock_status, skus[], open_alert_count
+GET  /inventory/batches                                → 배치 목록
+GET  /inventory/events                                 → 재고 이벤트 이력
+POST /inventory/manual                                 → 수동 재고 조정
+POST /inventory/inbound                                → 수동 입고 등록
+POST /inventory/refill-requests                        → 보충 요청 생성 (items: [{sku_id, requested_qty}])
+GET  /inventory/refill-requests                        → 보충 요청 목록
 ```
 
 ## 유통기한
@@ -56,17 +85,40 @@ GET /expiry/fefo/by-zone     → Zone별 FEFO 현황
 ## 운영 통계
 ```
 GET /analytics/consumption        → 월별 소모량
+                                    items[]: {sku_id, display_name, year, month,
+                                              consumed_units, picking_count, rank}
+                                    rank = sku별 consumed_units 합산 내림차순
+
 GET /analytics/outbound-frequency → 출고 빈도
+                                    items[]: {sku_id, display_name, picks, total_qty, rank}
+
 GET /analytics/zone-access        → Zone 접근 현황
+                                    items[]: {zone_id, zone_name, access_count,
+                                              confirmed_count, avg_dwell_time_sec, trend[]}
+                                    zone_name: zones 테이블 실 이름 (zone_id 아님)
+
 GET /analytics/stats              → 통계 요약
+                                    {
+                                      expiry:   {warning_count, critical_count, expired_count},
+                                      fefo_watch: {compliance_rate, violations, latest_issue},
+                                      inventory: {total_picking, total_replenishment, shortage_count},
+                                      inventory_accuracy: float
+                                    }
+
 GET /analytics/events             → 이벤트 목록
+                                    items[]: {event_id, category, event_type, message,
+                                              zone_id, sku_id, created_by, occurred_at}
+                                    category: inventory | motion | system
+
 GET /analytics/kpi                → KPI 현황
+                                    {inventory_accuracy, fefo_compliance, ocr_success_rate,
+                                     detection_accuracy, false_positive_rate, trend[]}
 ```
 
 ## 알림
 ```
 GET   /alerts                          → 알림 목록
-PATCH /alerts/{alert_id}               → 알림 상태 변경
+PATCH /alerts/{alert_id}               → 알림 상태 변경 (pending→in_process→completed|cancelled)
 GET   /alerts/settings                 → 알림 임계값 설정
 PATCH /alerts/settings/{alert_type}    → 임계값 수정
 ```
@@ -84,24 +136,26 @@ GET /monitoring/system-logs   → 시스템 로그
 ## 이벤트
 ```
 POST /events/access → 인원 감지 이벤트 수신 (클라우드 백엔드 relay 수신용)
+                      요청: {event_type, camera_id, roi_id, timestamp}
                       event_type: PLOTTER_ENTER | PLOTTER_EXIT
-                      (ZONE_EXIT는 DCA relay 시 내부 변환 전용 — 외부 직접 전송 안 함)
+                      (ZONE_EXIT는 DCA relay 내부 변환 전용 — 외부 직접 전송 안 함)
 ```
 
 ## 관리자
 ```
 GET/POST   /admin/users
 PATCH      /admin/users/{user_id}
-POST       /admin/users/{user_id}/reset-password          → 임시 비밀번호 재발급
+POST       /admin/users/{user_id}/reset-password              → 임시 비밀번호 재발급
 GET/POST   /admin/users/{user_id}/permissions
 DELETE     /admin/users/{user_id}/permissions/{zone_id}
-GET        /admin/users/password-reset-requests           → 비밀번호 리셋 요청 목록
+GET        /admin/users/password-reset-requests               → 비밀번호 리셋 요청 목록
 PATCH      /admin/users/password-reset-requests/{request_id} → 완료 처리
 GET/POST   /admin/skus
-GET/PATCH  /admin/capacity-settings
+GET        /admin/capacity-settings
+PATCH      /admin/capacity-settings
 ```
 
-## 내부 (AI 서버 / Device Control API → Backend)
+## 내부 (AI 서버 / Device Control API → 클라우드 백엔드)
 ```
 POST /internal/scan/result       → 스캔 결과 수신
 POST /internal/scan/item-update  → 스캔 항목 업데이트
@@ -110,38 +164,64 @@ POST /internal/ai/settings-sync  → AI 서버 calibration body 수신 → Mongo
                                    응답: {timezone, delay_sec, section_mappings: [{section_code, section_id, section_no}]}
 ```
 
-## Device Control API (온프레미스)
-Base URL: http://localhost:8001 (개발: EC2 내부)
-```
-# AI 서버 전용
-POST /event/access     → PLOTTER_ENTER | PLOTTER_EXIT 이벤트 수신
-                         요청: {event_type, plotter_id, current_person_count, timestamp}
-                         PLOTTER_EXIT → 클라우드 ZONE_EXIT relay
-                         PLOTTER_ENTER → relay 생략 (person_count 캐시 갱신 전용)
-POST /scan-queue       → 탐색할 section 목록 전달 (fire-and-forget, ADR-031)
-                         요청: {sections: int[], plotter_id: str}
+---
 
-# 기업 분석 서버 전용
+## Device Control API (온프레미스)
+
+### AI 서버 전용
+```
+POST /event/access  → PLOTTER_ENTER | PLOTTER_EXIT 이벤트 수신
+                      요청: {event_type, plotter_id, current_person_count, timestamp}
+                      PLOTTER_EXIT → 클라우드 ZONE_EXIT relay
+                      PLOTTER_ENTER → relay 생략 (person_count 캐시 갱신 전용)
+                      응답: 202 Accepted (fire-and-forget)
+
+POST /scan-queue    → 탐색할 section 목록 전달 (ADR-031, fire-and-forget)
+                      요청: {sections: int[], plotter_id: str}
+```
+
+### 기업 분석 서버 전용
+```
 POST /set-position     → 기준점 이동 (ADR-031)
                          요청: {position_type: HOME|SECTION|CUSTOM, section_id: int, section_no: int}
-POST /shot-image       → 촬영 후 JPEG 반환
-POST /move             → 현재 위치 기준 미세 이동 (direction, distance_mm)
+                         큐 게이팅 적용 (인원 감지 중이면 대기)
+POST /shot-image       → 촬영 후 JPEG 반환 (큐 게이팅 적용)
+POST /move             → 현재 위치 기준 미세 이동 (큐 게이팅 적용)
+                         요청: {direction: str, distance_mm: int}
 POST /analyze/overview → 이미지 + 컨텍스트 → SSS forward → next_action 응답
-                         Form: scan_id, section_id, frame_id, zone_id, x/y/z_mm, camera_id, calibration_id
+                         Form: scan_id, section_id, frame_id, zone_id, x/y/z_mm,
+                               camera_id, calibration_id
 POST /analyze/retry    → retry 이미지 → SSS forward → 아이템 저장 → next_action 응답
                          Form: scan_id, section_id, target_item_id, retry_count, zone_id,
                                x/y/z_mm, camera_id, calibration_id, overview_x/y/z_mm
-
-# Section 관리
-GET    /sections             → 전체 Section 목록
-GET    /sections/{section_id} → 단건 Section 조회
-POST   /sections             → Section 생성
-PUT    /sections/{section_id} → Section 수정
-DELETE /sections/{section_id} → Section 삭제
-
-# 내부 (Jetson → DCA)
-POST /internal/snap → Jetson이 촬영 후 이미지 업로드 (multipart)
 ```
+
+### 공통 (SSS / 관리자)
+```
+POST /stop          → 즉시 정지 + z_home + homing 시퀀스 (큐 미경유, 즉시 실행)
+POST /move-z        → Z축 단독 이동 (큐 미경유)
+                      요청: {direction: "+z"|"-z", distance_mm: float}
+GET  /get-position  → 현재 XY 위치 조회
+                      응답: {p_x: float, p_y: float, bool: bool}
+                      ※ Z축은 Jetson 펌웨어 SSoT — 응답에 미포함 (mqtt_api.md §9-7)
+```
+> `/z-home` HTTP 엔드포인트 없음. z_home은 /stop 및 /shot-image 내부에서 자동 호출.
+
+### Section 관리 (SSS 전용, ADR-031)
+```
+GET    /sections              → 전체 Section 목록
+GET    /sections/{section_id} → 단건 Section 조회
+POST   /sections              → Section 생성
+PUT    /sections/{section_id} → Section 수정 (좌표 x_mm/y_mm/z_mm 포함)
+DELETE /sections/{section_id} → Section 삭제
+```
+
+### 내부 (Jetson → DCA)
+```
+POST /internal/snap → Jetson이 촬영 후 이미지 업로드 (multipart/form-data)
+```
+
+---
 
 ## 응답 구조
 ```json
@@ -161,7 +241,7 @@ watch:         0.70 <= capacity_rate < 0.95
 normal:        0.95 <= capacity_rate <= 1.05
 overstock:     capacity_rate > 1.05
 
-capacity_rate = currentQty / standard_qty
+capacity_rate = current_qty / standard_qty
 ```
 
 ## 유통기한 상태 4단계
@@ -170,4 +250,18 @@ expired:         days_remaining <= 0
 expiry_critical: 0 < days_remaining <= critical_days (기본 7)
 expiry_warning:  critical_days < days_remaining <= warning_days (기본 30)
 normal:          days_remaining > warning_days
+```
+
+## 알림 상태 4단계
+```
+pending → in_process → completed | cancelled
+```
+
+## MQTT 액션별 타임아웃 (DCA ↔ Jetson, ADR-037)
+```
+goto_sec / goto_xy: 60s
+homing:             30s
+snap:               10s
+z_home / move_z:     5s
+stop / set_home / get_position: 3s
 ```
