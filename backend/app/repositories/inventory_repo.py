@@ -521,6 +521,61 @@ class InventoryRepository(InventoryRepositoryInterface):
         result = await self.session.execute(stmt, params)
         return result.scalar() or 0
 
+    # ===== MongoDB: inventory_events (단건 조회) =====
+
+    async def find_event_by_id(self, event_id: str) -> dict[str, Any] | None:
+        return await self.db.inventory_events.find_one({"event_id": event_id})
+
+    # ===== MySQL: image_assets =====
+
+    async def insert_image_asset(
+        self,
+        site_id: str,
+        asset_type: str,
+        reference_id: str,
+        s3_key: str,
+        file_size_kb: int | None = None,
+        captured_at: datetime | None = None,
+    ) -> None:
+        params: dict[str, Any] = {
+            "site_id": site_id,
+            "asset_type": asset_type,
+            "reference_id": reference_id,
+            "s3_key": s3_key,
+            "file_size_kb": file_size_kb,
+        }
+        if captured_at is not None:
+            sql = """
+                INSERT INTO image_assets
+                  (site_id, asset_type, reference_id, s3_url, file_size_kb, created_at)
+                VALUES
+                  (:site_id, :asset_type, :reference_id, :s3_key, :file_size_kb, :captured_at)
+            """
+            params["captured_at"] = captured_at
+        else:
+            sql = """
+                INSERT INTO image_assets
+                  (site_id, asset_type, reference_id, s3_url, file_size_kb)
+                VALUES
+                  (:site_id, :asset_type, :reference_id, :s3_key, :file_size_kb)
+            """
+        await self.session.execute(text(sql), params)
+        await self.session.commit()
+
+    async def find_image_assets(
+        self, asset_type: str, reference_id: str
+    ) -> list[dict[str, Any]]:
+        result = await self.session.execute(
+            text("""
+                SELECT id, site_id, asset_type, reference_id, s3_url, file_size_kb, created_at
+                FROM image_assets
+                WHERE asset_type = :asset_type AND reference_id = :reference_id
+                ORDER BY created_at ASC
+            """),
+            {"asset_type": asset_type, "reference_id": reference_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
     # ===== helpers =====
 
     @staticmethod

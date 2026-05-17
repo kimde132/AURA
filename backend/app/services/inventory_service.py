@@ -607,6 +607,34 @@ class InventoryService(InventoryServiceInterface):
             "created_at": now,
         }
 
+    async def get_event_snapshots(
+        self, site_id: str, event_id: str
+    ) -> dict[str, Any]:
+        """inventory_event → scan_id → image_assets → presigned URLs."""
+        from app.services.s3_service import get_s3_service
+
+        event = await self.repo.find_event_by_id(event_id)
+        if not event or event.get("site_id") != site_id:
+            raise ValueError(f"이벤트를 찾을 수 없습니다: {event_id}")
+
+        scan_id = event.get("scan_id")
+        if not scan_id:
+            return {"event_id": event_id, "scan_id": None, "snapshots": []}
+
+        assets = await self.repo.find_image_assets("scan", str(scan_id))
+        s3 = get_s3_service()
+        snapshots = []
+        for asset in assets:
+            presigned_url = await s3.generate_presigned_url(asset["s3_url"])
+            snapshots.append({
+                "id": asset["id"],
+                "presigned_url": presigned_url,
+                "file_size_kb": asset.get("file_size_kb"),
+                "captured_at": asset["created_at"],
+            })
+
+        return {"event_id": event_id, "scan_id": scan_id, "snapshots": snapshots}
+
     # ===== helpers =====
 
     async def _fetch_monthly_consumption(

@@ -221,3 +221,26 @@ class InventoryRepositoryInterface(ABC):
         site_id: str,
         statuses: list[str] | None = None,
     ) -> int: ...
+
+    # ===== MongoDB: inventory_events (단건 조회) =====
+
+    @abstractmethod
+    async def find_event_by_id(self, event_id: str) -> dict[str, Any] | None: ...
+
+    # ===== MySQL: image_assets =====
+
+    @abstractmethod
+    async def insert_image_asset(
+        self,
+        site_id: str,
+        asset_type: str,
+        reference_id: str,
+        s3_key: str,
+        file_size_kb: int | None = None,
+        captured_at: datetime | None = None,
+    ) -> None: ...
+
+    @abstractmethod
+    async def find_image_assets(
+        self, asset_type: str, reference_id: str
+    ) -> list[dict[str, Any]]: ...
