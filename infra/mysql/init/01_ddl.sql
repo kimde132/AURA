@@ -382,3 +382,10 @@ CREATE TABLE IF NOT EXISTS password_reset_requests (
   FOREIGN KEY (user_id)      REFERENCES users(user_id),
   FOREIGN KEY (completed_by) REFERENCES users(user_id)
 );
+
+-- ============================================================
+-- 애플리케이션 유저 생성 (컨테이너 최초 초기화 시 1회 실행)
+-- ============================================================
+CREATE USER IF NOT EXISTS 'aura'@'%' IDENTIFIED BY 'aura_pass';
+GRANT ALL PRIVILEGES ON aura.* TO 'aura'@'%';
+FLUSH PRIVILEGES;
