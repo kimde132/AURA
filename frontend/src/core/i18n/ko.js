@@ -698,7 +698,7 @@ export default {
   'zoneDetail.panel.skuEmpty':     '이 섹션에 SKU가 없습니다.',
   'zoneDetail.panel.viewSectionDetail': '섹션 상세 보기',
   'zoneDetail.panel.refreshing':   '새로고침 중…',
-  'zoneDetail.events.title':       '최근 섹션 이벤트',
+  'zoneDetail.events.title':       '최근 구역 이벤트',
   'zoneDetail.events.selected':    '선택: {name}',
   'zoneDetail.events.selectFirst': '섹션을 선택하면 이벤트가 표시됩니다',
   'zoneDetail.events.placeholder': 'Phase 6 소켓 fan-out 활성화 시 섹션 이벤트 피드가 연결됩니다.',
@@ -903,7 +903,7 @@ export default {
   'alertSettings.rules.device_issue.unit': '분 이상 오프라인',
 
   'alertSettings.rules.abnormal_access.title': '비정상 접근',
-  'alertSettings.rules.abnormal_access.desc': '비정상 접근 시도 또는 정상 운영 시간 외 접근 패턴을 감지합니다.',
+  'alertSettings.rules.abnormal_access.desc': '비인가 접근 시도 또는 이상 행동·도난 의심 패턴을 감지합니다.',
   'alertSettings.rules.abnormal_access.unit': '회',
 
   'alertSettings.action.push_notification': '푸시 알림',

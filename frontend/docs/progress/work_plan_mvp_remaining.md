@@ -176,6 +176,7 @@ B-3:      backend 결정 대기. F-017 작업 진입 전 확인 필요
 - **결정**: 후보 A·B 폐기. **mock-first 데모 구현** 채택 (제외 X — 발표 임팩트 기능). 근거: alert 파이프(`/alerts`+`alert` socket)가 실배포·제네릭이라 abnormal_access는 별도 API/READY-가드 불필요 = *구조적으로 이미 연결*. 빠진 건 데이터 생산자(ML)뿐 → mock seed가 데모용으로 메움.
 - **FE 구현 완료**: `alertsMock.js` abnormal_access alert 2건 seed(critical/pending·warning/in_process, target에 `snapshot_url`/`event_id`/`detected_at`) · `AlertDetailModal.js` 스냅샷 이미지 블록(`targ.snapshotUrl` 있을 때만, 없으면 안전 숨김) + i18n `alertDetail.field.snapshot` + CSS. Settings/필터/API **무수정**(필터 `[]`→fallback이 이미 정상, 06 Settings 토글 기존 존재). build✓
 - **정직 표기**: 데모는 시뮬레이션 데이터 — "AI 비정상 접근 감지(로드맵)" 프레이밍. 실 기능인 척 X.
+- **후속 (2026-05-19, BK dev 검증)**: ① Issue-1 — `ALERT_TYPE_CATEGORY`에 `abnormal_access` 누락으로 Type이 "Stock Shortage"로 폴백되던 버그 수정(`alertConstants.js`). ② 전역 alert 표시 i18n — `alertDisplay()` 신설로 title/message를 `alertType`+`target` 렌더 i18n 생성(AlertList·Modal), `alert.tpl.*` 9종 ko/en. mock 한국어 문자열은 죽은 폴백 → 데이터층(mock/실 API) 분기 0. → **post_mvp_backlog #8 해소**. mock EN/KO 정상 BK 검증·커밋 완료. build✓
 - **실 연결 갭(Post-MVP, backend 신규 요청 0 — commitment 없는 ML이라 핑/요청 안 함)**: ① backend ML 이상행동 감지 활성화 ② 고정카메라 감지프레임 S3 이미지 파이프 — **B-1 `scan-images`(플로터 선반 스캔)와 별개 테마**. snapshot_url은 backend_alerts_agreements §C145 합의 스키마에 이미 포함 → 신규 요청 아님, ML 활성화 시 동반.
 - **반영 문서**: `post_mvp_backlog #2` 보강(실연결 = ML + 고정카메라 S3 별도). C-5 전용 pending §2.x 없음 → 결정 본문은 본 §C-5.
 - ~~방안 검토 / 후보 A·B~~ → 종결
@@ -435,7 +436,8 @@ backend 1번 호출/확인이면 끝 (BK + 1행위):
 - 현재: `ZoneDetailPage.renderRecentEvents(selected)` = 선택 섹션 1개 기준 placeholder("Phase 6 socket fan-out 시 연결"). §10.1 Phase 6 ✅ 완료 표기였으나 이 영역은 그 작업에 안 엮인 orphan.
 - **설계 (BK)**: 03-2 는 **Zone overview** 성격. *섹션 단위* 이벤트는 03-3 Section Detail 에 이미 있으므로 **여기서 섹션별 이벤트를 중복 노출하지 않음**. 우측 패널(Selected Section)이 03-3 진입 경로 역할. → 하단 영역은 **zone 단위 집계 overview** 로 재정의, 명칭 `Recent Section Events` → **`Recent Zone Events`**.
 - 데이터: backend `GET /inventory/events?zone_id=` (zone 스코프). backend 신규 없음. 03-3 events 렌더 패턴 재사용.
-- 규모: frontend ~0.5턴 (events api zone 필터 + 렌더 + i18n + ADR-033 event_type 매핑 §11.2 동선 겹침). **BK 오늘 처리 예정.**
+- 규모: frontend ~0.5턴 (events api zone 필터 + 렌더 + i18n + ADR-033 event_type 매핑 §11.2 동선 겹침).
+- **✅ 구현 완료 (2026-05-19)**: `zoneApi.fetchZoneEvents`(기존 `/inventory/events`에 `zone_id` 필터, backend 신규 0) · `mockZoneEvents`(zone→section 병합·occurred_at desc) · `zoneStore.recentEvents` 슬라이스+`fetchRecentEvents` · `ZoneDetailPage.renderRecentEvents` placeholder→zone 이벤트 테이블(03-3 패턴 재사용, 4열 Time/Event/SKU/Change, action/snapshot 열 제외=overview 성격) · i18n `zoneDetail.events.title`→"Recent Zone Events/최근 구역 이벤트" · Phase6 socket refetch 포함. build✓. 잔여: `zoneDetail.events.selected/selectFirst/placeholder` i18n 키 dead(무해, 정리 선택). 검증=BK dev.
 - **[이벤트 트리거] R-1 해소 시 → ⑥ F-008 카드 배치 재검토**: R-1(=`Recent Zone Events`, zone 집계)이 구현되면 zone-scope 통일로 "scope 혼선" 무효 → F-008 카드를 **2a(풀폭 스택) → Recent Zone Events 와 좌우 split** 전환 재검토. R-1 미구현 동안은 **2a 유지**(빈 placeholder 옆 배치 금지).
 
 ---

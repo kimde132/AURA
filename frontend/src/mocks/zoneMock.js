@@ -136,6 +136,18 @@ function findSectionEventById(eventId) {
   return null;
 }
 
+// ─── GET /inventory/events?zone_id= (R-1 Recent Zone Events) ──
+//   zone 단위 집계 overview. backend 동일 endpoint (03-3=section_id, 여기=zone_id).
+//   mock: zone→section 매핑으로 SECTION_EVENTS 병합 후 occurred_at desc.
+const ZONE_SECTION_IDS = { 'zone-A': [1, 2], 'zone-B': [5] };
+export function mockZoneEvents(zoneId) {
+  const items = (ZONE_SECTION_IDS[zoneId] ?? [])
+    .flatMap((sid) => SECTION_EVENTS[sid] ?? [])
+    .sort((a, b) => new Date(b.occurred_at) - new Date(a.occurred_at))
+    .slice(0, 5);
+  return envelope({ items });
+}
+
 // ─── GET /inventory/events/{event_id}/snapshots ──────────
 //   backend_snapshot_agreements §2: scan 이벤트(scan_id 값)만 이미지 보유.
 //   수동(scan_id null) / 미존재 event 는 snapshots:[] 안전 응답 (backend 동일 동작).

@@ -28,6 +28,7 @@ import {
   mockZoneSectionDetail,
   mockEventSnapshots,
   mockZoneFefo,
+  mockZoneEvents,
   mockCreateSection,
 } from '../mocks/zoneMock.js';
 
@@ -133,4 +134,11 @@ export function createSection(payload) {
 export function fetchZoneFefo(zoneId) {
   if (USE_MOCK) return fromMock(mockZoneFefo(zoneId));
   return http.get('/expiry/fefo/by-zone', { zone_id: zoneId });
+}
+
+// ─── GET /inventory/events?zone_id= (R-1 Recent Zone Events) ──
+//   03-3 section events 와 동일 endpoint, zone_id 필터. backend 신규 0.
+export function fetchZoneEvents(zoneId) {
+  if (USE_MOCK) return fromMock(mockZoneEvents(zoneId));
+  return http.get('/inventory/events', { zone_id: zoneId, limit: 5 });
 }

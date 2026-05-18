@@ -741,7 +741,7 @@ export default {
   'zoneDetail.panel.skuEmpty':     'No SKU in this section.',
   'zoneDetail.panel.viewSectionDetail': 'View Section Detail',
   'zoneDetail.panel.refreshing':   'Refreshing…',
-  'zoneDetail.events.title':       'Recent Section Events',
+  'zoneDetail.events.title':       'Recent Zone Events',
   'zoneDetail.events.selected':    'Selected: {name}',
   'zoneDetail.events.selectFirst': 'Select a section to view events',
   'zoneDetail.events.placeholder': 'Section events feed will be wired when Phase 6 socket fan-out is enabled.',
@@ -995,7 +995,7 @@ export default {
   'alertSettings.rules.device_issue.unit': 'minutes offline',
 
   'alertSettings.rules.abnormal_access.title': 'Abnormal Access',
-  'alertSettings.rules.abnormal_access.desc': 'Detects unauthorized access attempts or access patterns outside expected operating hours.',
+  'alertSettings.rules.abnormal_access.desc': 'Detects unauthorized access attempts or anomalous behavior patterns (e.g. suspected theft).',
   'alertSettings.rules.abnormal_access.unit': 'events',
 
   'alertSettings.action.push_notification': 'Push Notification',

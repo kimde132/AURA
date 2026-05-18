@@ -20,6 +20,7 @@ import {
   fetchZoneSections,
   fetchZoneSectionDetail,
   fetchZoneFefo,
+  fetchZoneEvents,
 } from '../api/zoneApi.js';
 
 const initialState = {
@@ -51,6 +52,13 @@ const initialState = {
     error:      null,
     receivedAt: null,
   },
+  recentEvents: {
+    zoneId:     null,
+    items:      [],
+    isLoading:  false,
+    error:      null,
+    receivedAt: null,
+  },
 };
 
 const inner = createStore({
@@ -58,6 +66,7 @@ const inner = createStore({
   sections:      { ...initialState.sections },
   sectionDetail: { ...initialState.sectionDetail },
   fefo:          { ...initialState.fefo },
+  recentEvents:  { ...initialState.recentEvents },
 });
 
 // ─── 03-1 Zone Overview ───────────────────────────────────
@@ -159,12 +168,37 @@ async function fetchFefo(zoneId) {
   }
 }
 
+// ─── 03-2 Zone Detail — R-1 Recent Zone Events ───────────
+async function fetchRecentEvents(zoneId) {
+  if (!zoneId) return;
+  inner.setState({
+    recentEvents: { ...initialState.recentEvents, zoneId, isLoading: true },
+  });
+  try {
+    const res = await fetchZoneEvents(zoneId);
+    inner.setState({
+      recentEvents: {
+        zoneId,
+        items:      res.data?.items ?? [],
+        isLoading:  false,
+        error:      null,
+        receivedAt: res.receivedAt,
+      },
+    });
+  } catch (err) {
+    inner.setState({
+      recentEvents: { ...inner.getState().recentEvents, isLoading: false, error: err },
+    });
+  }
+}
+
 function reset() {
   inner.setState({
     overview:      { ...initialState.overview },
     sections:      { ...initialState.sections },
     sectionDetail: { ...initialState.sectionDetail },
     fefo:          { ...initialState.fefo },
+    recentEvents:  { ...initialState.recentEvents },
   });
 }
 
@@ -176,5 +210,6 @@ export const zoneStore = {
   selectSection,
   clearSelectedSection,
   fetchFefo,
+  fetchRecentEvents,
   reset,
 };
