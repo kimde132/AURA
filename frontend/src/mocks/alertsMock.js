@@ -29,7 +29,7 @@ function iso(minutesAgo) {
   return new Date(Date.now() - minutesAgo * 60 * 1000).toISOString();
 }
 
-// ─── alert 마스터 데이터 (10건, 다양성 확보) ──────────────
+// ─── alert 마스터 데이터 (12건, 다양성 확보) ──────────────
 //   inventoryMock.js의 SKU_MASTER와 sku_id / display_name / zone / section 정합
 const ALERT_MASTER = [
   // 1. out_of_stock — critical / pending, 30분 전
@@ -201,6 +201,41 @@ const ALERT_MASTER = [
     },
     status: 'cancelled',
     created_at: iso(60 * 24 * 5),
+  },
+  // 11. abnormal_access — critical / pending, 8분 전 (운영 시간 외 접근). F-022 mock-first.
+  //   실 연결 시 backend ML 감지 + 고정카메라 S3 이미지 파이프(B-1 scan-images와 별개) = Post-MVP.
+  {
+    alert_id: 'alert-011',
+    alert_type: 'abnormal_access',
+    severity: 'critical',
+    title: '비정상 접근 감지',
+    message: 'Zone A Section A1 에 운영 시간 외 접근이 감지되었습니다.',
+    target: {
+      zone_id: 'zone-A', zone_name: 'Zone A',
+      section_id: 1, section_name: 'Section A1',
+      snapshot_url: 'https://placehold.co/640x420/fdeaea/b02a37?text=Abnormal+Access',
+      event_id: 'evt-acc-7741',
+      detected_at: iso(8),
+    },
+    status: 'pending',
+    created_at: iso(8),
+  },
+  // 12. abnormal_access — warning / in_process, 50분 전 (단시간 반복 접근 패턴)
+  {
+    alert_id: 'alert-012',
+    alert_type: 'abnormal_access',
+    severity: 'warning',
+    title: '비정상 접근 감지',
+    message: 'Zone C Section C1 에서 단시간 반복 접근 패턴이 감지되었습니다.',
+    target: {
+      zone_id: 'zone-C', zone_name: 'Zone C',
+      section_id: 8, section_name: 'Section C1',
+      snapshot_url: 'https://placehold.co/640x420/fdeaea/b02a37?text=Abnormal+Access',
+      event_id: 'evt-acc-7762',
+      detected_at: iso(50),
+    },
+    status: 'in_process',
+    created_at: iso(50),
   },
 ];
 

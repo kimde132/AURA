@@ -488,6 +488,7 @@ export default {
   'alertDetail.field.fefoViolated':   'FEFO 위반',
   'alertDetail.field.fefoPicked':     'FEFO 선택',
   'alertDetail.field.created':        '생성 시각',
+  'alertDetail.field.snapshot':       '현장 스냅샷',
   'alertDetail.viewSku':              'SKU 상세 보기 →',
   'alertDetail.noTransitions':        '추가 상태 변경이 없습니다.',
   'alertDetail.changeStatus':         '상태 변경:',

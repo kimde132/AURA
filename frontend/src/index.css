@@ -3230,6 +3230,25 @@ code, pre {
   word-break: break-word;
 }
 
+.alert-modal-snapshot {
+  margin: 0;
+}
+.alert-modal-snapshot-cap {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--bs-secondary-color, #6c757d);
+  margin-bottom: 0.35rem;
+}
+.alert-modal-snapshot-img {
+  display: block;
+  width: 100%;
+  max-height: 22rem;
+  object-fit: contain;
+  border: 1px solid #e5e7eb;
+  border-radius: 0.4rem;
+  background: #f8f9fa;
+}
+
 .alert-modal-links a {
   color: var(--aura-dhl-red, #d40511);
   text-decoration: none;

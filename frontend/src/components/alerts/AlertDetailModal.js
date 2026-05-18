@@ -214,6 +214,14 @@ function renderContent(a, isTransitioning) {
         ${renderField(i18nT('alertDetail.field.created'), `${formatDateTime(a.createdAt)} <span class="text-muted small">(${escapeHtml(formatRelative(a.createdAt))})</span>`, { html: true })}
       </dl>
 
+      ${targ.snapshotUrl
+        ? `<figure class="alert-modal-snapshot mt-3">
+            <figcaption class="alert-modal-snapshot-cap">${escapeHtml(i18nT('alertDetail.field.snapshot'))}</figcaption>
+            <img class="alert-modal-snapshot-img" src="${escapeHtml(targ.snapshotUrl)}"
+                 alt="${escapeHtml(i18nT('alertDetail.field.snapshot'))}" loading="lazy">
+          </figure>`
+        : ''}
+
       ${targ.skuId
         ? `<div class="alert-modal-links mt-3">
             <a href="#/inventory/sku-detail?id=${encodeURIComponent(targ.skuId)}"

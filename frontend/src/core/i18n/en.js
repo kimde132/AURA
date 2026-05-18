@@ -348,6 +348,7 @@ export default {
   'alertDetail.field.fefoViolated':   'FEFO violated',
   'alertDetail.field.fefoPicked':     'FEFO picked',
   'alertDetail.field.created':        'Created',
+  'alertDetail.field.snapshot':       'Scene snapshot',
   'alertDetail.viewSku':              'View SKU Detail →',
   'alertDetail.noTransitions':        'No further status transition.',
   'alertDetail.changeStatus':         'Change status:',
