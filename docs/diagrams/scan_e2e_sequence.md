@@ -28,19 +28,24 @@ sequenceDiagram
     end
 
     rect rgb(60, 30, 30)
-        Note over DCA,Jetson: DCA 섹션 이동
+        Note over DCA,Jetson: DCA 섹션 이동 (goto_sec 전 Z=0 확보)
+        DCA->>Jetson: MQTT z_home {}
+        Jetson-->>DCA: MQTT {bool:true}
         DCA->>Jetson: MQTT goto_sec {num:"1"}
+        Note over Jetson: XY 이동만. Z 변화 없음.
         Jetson-->>DCA: MQTT {bool:true} 이동 완료
         Note over DCA: asyncio.sleep(5.0) 안정화
     end
 
     rect rgb(20, 45, 70)
-        Note over DCA,Jetson: snap 1회 (섹션 도착 후 정지 상태)
+        Note over DCA,Jetson: overview 높이 복원 → snap 1회
+        DCA->>Jetson: MQTT move_z {dir:"+z", dist:30}
+        Jetson-->>DCA: MQTT {bool:true}
         DCA->>Jetson: MQTT snap {}
         Jetson->>DCA: POST /internal/snap (JPEG)
         DCA->>Jetson: MQTT z_home {}
         Jetson-->>DCA: MQTT {bool:true}
-        Note over DCA: asyncio.sleep(2.0) Z 안정화
+        Note over DCA: asyncio.sleep(2.0) 안정화
     end
 
     rect rgb(40, 40, 60)
@@ -66,12 +71,16 @@ sequenceDiagram
         DCA->>SSS: POST /analyze/overview (새 이미지)
         SSS-->>DCA: {next_action}
 
-    else MOVE_UP_SECTION / MOVE_RIGHT_SECTION (XY 이동)
+    else MOVE_UP_SECTION / MOVE_RIGHT_SECTION (XY 이동, Z=0 상태로 안전 이동)
         DCA->>Jetson: MQTT move {direction, dist_mm}
         Jetson-->>DCA: MQTT {bool:true}
         Note over DCA: asyncio.sleep(5.0) 안정화
+        DCA->>Jetson: MQTT move_z {dir:"+z", dist:30}
+        Jetson-->>DCA: MQTT {bool:true}
         DCA->>Jetson: MQTT snap {} (재촬영)
         Jetson->>DCA: POST /internal/snap (JPEG)
+        DCA->>Jetson: MQTT z_home {}
+        Jetson-->>DCA: MQTT {bool:true}
         DCA->>SSS: POST /analyze/overview (새 이미지)
         SSS-->>DCA: {next_action}
 
