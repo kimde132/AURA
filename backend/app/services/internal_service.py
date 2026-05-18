@@ -9,9 +9,9 @@
      - GS1-128 바코드 파싱 (_extract_gtin)
      - SKU 매핑: get_sku_by_barcode → 없으면 임시 SKU 자동 생성
      - 바코드 없음 → scan_logs(sku_mapping_failed) 후 스킵
-  5. (section_id, sku_id) 단위 수량 집계 → 절대값 reconcile
-     - is_initial_scan=True: batches 초기화만 (events 미생성)
-     - is_initial_scan=False: delta 비교 → picking/replenishment event
+  5. (section_id, sku_id, expiry_date) 단위 수량 집계 → 절대값 reconcile
+     - is_initial_scan=True: expiry_date별 batch 초기화만 (events 미생성)
+     - is_initial_scan=False: expiry_date별 qty 교체 → total delta → picking/replenishment event
   6. sections.last_scanned_at 갱신
   7. scan_sessions FINISHED + is_initial_scan 기록
 """
@@ -77,8 +77,8 @@ class InternalService(InternalServiceInterface):
         items = payload.get("items", [])
         event_ids: list[str] = []
         identified, unknown = 0, 0
-        # 스캔 절대값 누적: (section_id, sku_id) → 스캔 감지 수량
-        scan_qty_map: dict[tuple[int, str], int] = {}
+        # (section_id, sku_id) → {expiry_date: qty}
+        scan_qty_map: dict[tuple[int, str], dict[str | None, int]] = {}
 
         for sr in items:
             sr_section_id = int(sr["section_id"])
@@ -124,14 +124,15 @@ class InternalService(InternalServiceInterface):
             identified += 1
 
             key = (sr_section_id, sku_id)
-            scan_qty_map[key] = scan_qty_map.get(key, 0) + int(sr.get("quantity", 1))
+            bucket = scan_qty_map.setdefault(key, {})
+            bucket[expiry_date] = bucket.get(expiry_date, 0) + int(sr.get("quantity", 1))
 
-        # 스캔 절대값 기준 재고 조정 — SKU 단위 집계 후 before 대비 delta 계산
-        for (sr_section_id, sku_id), scan_qty in scan_qty_map.items():
+        # (section_id, sku_id) 단위로 expiry_date별 batch 집계 후 reconcile
+        for (sr_section_id, sku_id), scan_by_expiry in scan_qty_map.items():
             before_doc = before_by_section_sku.get((sr_section_id, sku_id))
             event_id = await self._reconcile_section(
                 site_id, zone_id, sr_section_id, scan_id, sku_id,
-                before_doc, scan_qty, is_initial_scan, now,
+                before_doc, scan_by_expiry, is_initial_scan, now,
             )
             if event_id:
                 event_ids.append(event_id)
@@ -205,77 +206,80 @@ class InternalService(InternalServiceInterface):
         scan_id: int,
         sku_id: str,
         before_doc: dict[str, Any] | None,
-        scan_qty: int,
+        scan_by_expiry: dict[str | None, int],
         is_initial_scan: bool,
         now: datetime,
     ) -> str | None:
-        """스캔 절대값(scan_qty)과 저장된 before_qty 비교 → 재고 이벤트 발생.
+        """expiry_date별 스캔 절대값으로 batches 업데이트 → total delta → 재고 이벤트.
 
-        초기 스캔(last_scanned_at IS NULL): 배치 초기화만 수행, inventory_events 미생성.
-        이후 스캔: before vs scan_qty delta → picking / replenishment 이벤트.
+        초기 스캔: expiry_date별 batch 신규 생성만, inventory_events 미생성.
+        이후 스캔:
+          - 기존 batch expiry_date 존재 → qty 교체 (없는 경우 qty=0, 이력 보존)
+          - 신규 expiry_date → batch INSERT
+          - total delta 계산 → picking / replenishment 이벤트
         """
         if is_initial_scan:
-            if scan_qty > 0:
-                batch_id = f"batch_{uuid.uuid4().hex[:12]}"
+            new_batches = [
+                {
+                    "batch_id": f"batch_{uuid.uuid4().hex[:12]}",
+                    "expiry_date": exp,
+                    "qty": qty,
+                    "registered_at": now,
+                    "source": "initial_scan",
+                }
+                for exp, qty in scan_by_expiry.items()
+                if qty > 0
+            ]
+            if new_batches:
+                total_qty = sum(b["qty"] for b in new_batches)
                 await self.inventory_repo.replace_batches(
-                    site_id, section_id, sku_id,
-                    [{"batch_id": batch_id, "expiry_date": None, "qty": scan_qty,
-                      "registered_at": now, "source": "initial_scan"}],
-                    scan_qty, "compliant", now,
+                    site_id, section_id, sku_id, new_batches, total_qty, "compliant", now,
                 )
             return None
 
-        before_qty = int((before_doc or {}).get("total_qty", 0))
-        delta = scan_qty - before_qty
+        existing_batches: list[dict[str, Any]] = [
+            dict(b) for b in (before_doc or {}).get("batches", [])
+        ]
+        before_qty = sum(int(b.get("qty", 0)) for b in existing_batches)
+
+        # 기존 batch의 expiry_date는 scan 값으로 교체 (없으면 qty=0, 이력 보존)
+        seen_expiry: set[str | None] = set()
+        new_batches: list[dict[str, Any]] = []
+        for b in existing_batches:
+            exp = b.get("expiry_date")
+            seen_expiry.add(exp)
+            b["qty"] = scan_by_expiry.get(exp, 0)
+            new_batches.append(b)
+
+        # 이번 스캔에 처음 등장한 expiry_date → 신규 batch
+        for exp, qty in scan_by_expiry.items():
+            if exp not in seen_expiry and qty > 0:
+                new_batches.append({
+                    "batch_id": f"batch_{uuid.uuid4().hex[:12]}",
+                    "expiry_date": exp,
+                    "qty": qty,
+                    "registered_at": now,
+                    "source": "scan",
+                })
+
+        new_batches.sort(key=lambda b: b.get("expiry_date") or "9999-99-99")
+        after_qty = sum(int(b.get("qty", 0)) for b in new_batches)
+        delta = after_qty - before_qty
+
+        # expiry_date 분포 변화는 delta 여부와 무관하게 항상 저장
+        await self.inventory_repo.replace_batches(
+            site_id, section_id, sku_id, new_batches, after_qty, "compliant", now,
+        )
 
         if abs(delta) < NOISE_DELTA_THRESHOLD:
             return None
 
-        if delta < 0:
-            return await self._handle_picking(
-                site_id, zone_id, section_id, scan_id, sku_id,
-                before_doc or {}, before_qty, scan_qty, delta, now,
-            )
-        return await self._handle_replenishment(
-            site_id, zone_id, section_id, scan_id, sku_id,
-            before_doc or {}, before_qty, delta, now,
-        )
-
-    async def _handle_picking(
-        self,
-        site_id: str,
-        zone_id: str,
-        section_id: int,
-        scan_id: int,
-        sku_id: str,
-        before_doc: dict[str, Any],
-        before_qty: int,
-        after_qty: int,
-        delta: int,
-        now: datetime,
-    ) -> str:
-        sorted_batches: list[dict[str, Any]] = sorted(
-            (dict(b) for b in before_doc.get("batches", [])),
-            key=lambda b: b.get("expiry_date") or datetime.max,
-        )
-        remaining = -delta
-        for b in sorted_batches:
-            take = min(int(b.get("qty", 0)), remaining)
-            b["qty"] = int(b["qty"]) - take
-            remaining -= take
-            if remaining == 0:
-                break
-        new_batches = [b for b in sorted_batches if int(b.get("qty", 0)) > 0]
-        batches_affected = [b.get("batch_id") for b in sorted_batches if b.get("batch_id")]
-
-        await self.inventory_repo.replace_batches(
-            site_id, section_id, sku_id, new_batches, after_qty, "compliant", now,
-        )
+        event_type = "replenishment" if delta > 0 else "picking"
         event_id = f"evt_scan_{uuid.uuid4().hex[:12]}"
         await self.inventory_repo.insert_inventory_event({
             "event_id": event_id,
             "site_id": site_id,
-            "event_type": "picking",
+            "event_type": event_type,
             "zone_id": zone_id,
             "section_id": section_id,
             "sku_id": sku_id,
@@ -284,54 +288,7 @@ class InternalService(InternalServiceInterface):
             "delta_qty": delta,
             "fefo_compliant": True,
             "detected_by": "system",
-            "batches_affected": batches_affected,
-            "scan_id": scan_id,
-            "created_at": now,
-        })
-        return event_id
-
-    async def _handle_replenishment(
-        self,
-        site_id: str,
-        zone_id: str,
-        section_id: int,
-        scan_id: int,
-        sku_id: str,
-        before_doc: dict[str, Any],
-        before_qty: int,
-        delta: int,
-        now: datetime,
-    ) -> str:
-        batches: list[dict[str, Any]] = [dict(b) for b in before_doc.get("batches", [])]
-        new_batch_id = f"batch_{uuid.uuid4().hex[:12]}"
-        batches.append({
-            "batch_id": new_batch_id,
-            "expiry_date": None,
-            "qty": delta,
-            "registered_at": now,
-            "source": "scan",
-        })
-        batches = [b for b in batches if int(b.get("qty", 0)) > 0]
-        batches.sort(key=lambda b: b.get("expiry_date") or datetime.max)
-        new_total = sum(int(b.get("qty", 0)) for b in batches)
-
-        await self.inventory_repo.replace_batches(
-            site_id, section_id, sku_id, batches, new_total, "compliant", now,
-        )
-        event_id = f"evt_scan_{uuid.uuid4().hex[:12]}"
-        await self.inventory_repo.insert_inventory_event({
-            "event_id": event_id,
-            "site_id": site_id,
-            "event_type": "replenishment",
-            "zone_id": zone_id,
-            "section_id": section_id,
-            "sku_id": sku_id,
-            "before_qty": before_qty,
-            "after_qty": new_total,
-            "delta_qty": delta,
-            "fefo_compliant": True,
-            "detected_by": "system",
-            "batches_affected": [new_batch_id],
+            "batches_affected": [b["batch_id"] for b in new_batches if b.get("batch_id")],
             "scan_id": scan_id,
             "created_at": now,
         })

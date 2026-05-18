@@ -282,11 +282,29 @@ class MotionService:
             "sku_identified": mapped_sku_id is not None,
             "read_method": item.read_method,
             "reason": item.reason,
+            "ocr_text": item.ocr_text,
             "quantity": item.quantity,
             "retry_count": retry_count,
             "save_status": item.save_status or "CONFIRMED",
             "save_reason": item.save_reason,
             "column_status": item.column_status,
+            "column_reason": item.column_reason,
+            # 위치 정보
+            "visual_row_index": item.visual_row_index,
+            "visual_col_index": item.visual_col_index,
+            "row_index": item.row_index,
+            "col_index": item.col_index,
+            "center_x_ratio": item.center_x_ratio,
+            "center_y_ratio": item.center_y_ratio,
+            # 바운딩박스
+            "label_bbox": item.label_bbox,
+            "barcode_bbox": item.barcode_bbox,
+            # 클리핑
+            "is_clipped_left": item.is_clipped_left,
+            "is_clipped_right": item.is_clipped_right,
+            "is_clipped_top": item.is_clipped_top,
+            "is_clipped_bottom": item.is_clipped_bottom,
+            "needs_retry": item.needs_retry,
         })
 
     # ── SECTION_FINISH 처리 (유지) ────────────────────────────────────────
@@ -321,6 +339,13 @@ class MotionService:
                 "detected_item_count": last_response.detected_item_count,
                 "read_success_count": last_response.read_success_count,
                 "read_fail_count": last_response.read_fail_count,
+                "confirmed_count": last_response.confirmed_count,
+                "pending_count": last_response.pending_count,
+                "retry_count_total": last_response.retry_count,
+                "skipped_count": last_response.skipped_count,
+                "visual_column_summary": last_response.visual_column_summary,
+                "visual_row_summary": last_response.visual_row_summary,
+                "frame_window": last_response.frame_window,
             })
 
         await self.scan_repo.finish_scan_session(scan_id, summary)
