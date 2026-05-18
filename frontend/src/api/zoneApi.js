@@ -28,6 +28,7 @@ import {
   mockZoneSectionDetail,
   mockEventSnapshots,
   mockZoneFefo,
+  mockCreateSection,
 } from '../mocks/zoneMock.js';
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
@@ -105,6 +106,20 @@ export async function fetchZoneSectionDetail(zoneId, sectionId) {
 export function fetchEventSnapshots(eventId) {
   if (USE_MOCK) return fromMock(mockEventSnapshots(eventId));
   return http.get(`/inventory/events/${encodeURIComponent(eventId)}/snapshots`);
+}
+
+// ─── POST section 등록 (C-2, mock-first) ────────────────
+// 고객 SSAFY §8 section 등록. 실 endpoint·계약은 backend 회신 시 확정(pending §2.44).
+//   현재 mock 분기만 동작 — backend 회신 시 http.post 한 줄만 실 경로로(UI 변경 0).
+export function createSection(payload) {
+  if (USE_MOCK) {
+    const env = mockCreateSection(payload);
+    if (!env.success) {
+      return Promise.reject({ body: { message: env.message }, message: env.message });
+    }
+    return fromMock(env);
+  }
+  return http.post(`/inventory/zones/${encodeURIComponent(payload.zone_id)}/sections`, payload);
 }
 
 // ─── GET /expiry/fefo/by-zone (03-2 Zone Detail F-008 구역별 FEFO 준수율) ─

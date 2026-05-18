@@ -144,20 +144,18 @@ B-3:      backend 결정 대기. F-017 작업 진입 전 확인 필요
 
 > ⚠️ 어조 주의: 이 5개는 단순 보류가 아니라 **방안을 세워야 하는 결정 작업**. BK 가 2026-05-16 명시.
 
-### C-1. §2.43 section 표시 라벨 정책 (ADR-030 후속)
+### C-1. §2.43 section 표시 라벨 정책 (ADR-030 후속) — ✅ RESOLVED (2026-05-18)
 
-- **방안 검토**: section_no(1) vs section_name("Section A1") vs section_code("S-1") 중 화면 어디에 무엇을 보일지
-- **충돌 트리거**: AI / 임베디드 / SSS 팀이 자기들 통신에서 "S-1"로 부르다가 "웹에서 왜 다르지?" 라고 질문 들어올 가능성
-- **현재 frontend**: `sectionName` 만 사용 중
-- **다음 액션**: 다른 팀과 표기 통일 논의 필요 시 frontend 결정
+- **결정**: `section_name (section_code)` 병기. section_code 미수신 → `S-${section_id}` 파생 폴백(`sectionCode ?? 'S-'+id`, ADR-030 DDL 기본값 동일·backend 노출 시 자동 정합). 적용: 03-3 hero / 03-2 타일·패널·Recent Events selected. build✓
+- **반영 문서**: `pending §2.43` RESOLVED · `backend_followup_queue Q-4`(section_code 응답 노출, 우선순위 낮음)
+- ~~방안 검토 / 다음 액션~~ → 종결. 잔여 트리거: backend가 section_code 커스텀 운영 시 Q-4 노출 필수화(폴백 자동 전환)
 
-### C-2. §2.44 SSAFY §8 Section 드래그 설정 UI
+### C-2. §2.44 SSAFY §8 Section 등록 UI — ✅ RESOLVED (2026-05-19, mock-first)
 
-- **방안 검토**: backend가 image_roi 컬럼 Deprecated 처리 → 어떻게 section 등록할지
-- 후보 A: 별도 관리자 페이지 (12 Section Management) 신설 — x_mm/y_mm/z_mm 직접 입력
-- 후보 B: 11 Company Management 하위 탭
-- 후보 C: admin SQL/Swagger 시드만 (MVP 시점 UI 없음)
-- **현재**: backend admin seed 가정
+- **결정**: 고객 요청(드래그 전제는 고객 철회·backend image_roi MVP제외) → 좌표/식별자 폼으로 **mock-first 풀구현**. `SectionRegisterModal.js`+`zoneApi.createSection`+`mockCreateSection`, 03-2 Zone Detail 헤더 `+ 섹션 등록`(OPS_MANAGER·SUPER_ADMIN 게이트). build✓
+- **즉시연결 준비**: backend 회신 시 `createSection` http.post 1줄만 실 endpoint로(UI 변경 0). 계약 = `{zone_id,section_name,section_no,section_code?,x/y/z_mm?,camera_id?}`
+- **반영 문서**: `pending §2.44` RESOLVED. backend 요청 = `backend_followup_queue.md` **Q-6 등록**(협의 톤·필수아님·"현재좌표 자동저장" 갭 명시). 잔여: backend endpoint/계약 회신 시 실연결(코드 1줄)·HW 실측 시 좌표 실값
+- ~~방안 검토 / 후보 A·B·C~~ → 종결
 
 ### C-3. §2.45 SSAFY §6 Scan 수동 트리거
 

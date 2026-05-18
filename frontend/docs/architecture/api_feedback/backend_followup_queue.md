@@ -75,4 +75,21 @@
 - **출처/추적**: pending §2.51 §2.8 · `agreements/backend_api_audit_findings.md §2.8`
 - **우선순위**: **낮음 · 데모 비차단.** dev mock 모드는 socketMock 으로 동작 + 코드 배선도 검증됨. 본 항목은 "실 배포 런타임 1회 확인"일 뿐 — **별도 seed 작업을 요구하는 게 아니라, 이미 seed/스크립트 보유 시 1줄 insert 로 끝나는 수준**의 확인 요청.
 
+---
+
+## Q-6. Section 등록 endpoint·계약 + "현재 장비좌표 자동 저장" 가능 여부 (협의 — 필수 구현 아님)
+
+> 이 항목은 "이렇게 해주세요" 요구가 아니라, **고객 SSAFY §8 의 section 등록을 frontend가 현 가능 범위로 mock-first 구현했는데, 실 연결 endpoint·계약 + 더 나은 방식**에 대한 backend 의견 요청입니다.
+
+- **배경 (고객 요청 + 그 변경)**: SSAFY §8 (line 418 "section 영역 드래그 후 **현재 장비 좌표와 함께 저장**", line 432 "section 드래그 설정") = 고객 요청. 단 **고객이 카메라-드래그 전제는 본인 오해라며 철회**. backend `image_roi` = MVP 제외 확정(`06_pending_tasks:517`). x/y/z_mm = HW 실측 전 NULL.
+- **frontend 현 구현 (mock-first, 가짜 아님)**: 03-2 Zone Detail `+ Register Section` 모달(OPS_MANAGER·SUPER_ADMIN). 드래그 캔버스 아닌 **식별자/좌표 폼**. `zoneApi.createSection` → 현재 `mockCreateSection`. 계약:
+  `POST { zone_id, section_name, section_no, section_code?(미지정 시 S-{no}), x_mm?, y_mm?, z_mm?, camera_id? }`
+- **확인 요청 (의견 부탁, 즉시 변경 요구 아님)**:
+  - section 등록/수정 frontend endpoint 경로·응답 계약을 위 payload 기준으로 확정 가능한지? (backend 컨벤션 편한 형태 우선 — 위는 출발 제안)
+  - 원안의 "**드래그 시점 현재 플로터 좌표 자동 저장**"을, 현 구현은 *좌표 수동 입력*으로 대체했음. 향후 backend/장비가 **현재 장비 좌표를 조회/주입**해줄 수 있는 경로가 있으면 그 흐름(등록 시 현재 좌표 자동 채움)으로 정합 가능 — 그런 경로/계획이 있는지? 없으면 수동 입력 + HW 실측 후 갱신으로 갑니다.
+  - 권한선(현 OPS_MANAGER·SUPER_ADMIN)·section_code 자동(S-{no}) 정책이 backend 와 어긋나지 않는지?
+- **frontend 측**: 회신 무관하게 mock-first 로 동작·데모 가능. 회신 시 `zoneApi.createSection` 의 `http.post` 한 줄만 실 경로로 = UI/검증/계약 변경 0.
+- **출처/추적**: 고객 SSAFY §8 · [pending §2.44](../../progress/pending_design_decisions.md) · 결정 C-2 (BK 2026-05-19)
+- **우선순위**: 중 — **필수 구현 기능 아님**(고객도 드래그 철회, MVP=admin seed 로도 동작). frontend 차단 아님.
+
 ## (이후 항목 여기 누적)
