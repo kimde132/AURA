@@ -29,7 +29,7 @@
 | **Batch** | 동일 SKU 내 **유통기한이 다른 입고 단위** (`SKU + 유통기한` 묶음). FEFO 계산용 | 논리 — 유통기한 그룹 | **백엔드 FEFO 로직 + 화면 일부** |
 | **Standard Qty / Capacity Standard (내부 `baselineQty`)** | SKU별 **적정 보유 수량 기준**. 관리자 설정. JIT 철학상 "이 정도 갖고 있어야 정상" | 운영 지표 — 정상 기준선 | 화면 (F-009 컬럼) |
 | **Safety Stock (안전 재고)** | **재고 부족 알림 임계값**. Capacity와 별개의 알림 트리거 | 운영 지표 — 알림 임계값 | 화면 (F-009 / 06 Alert Settings) |
-| **UNKNOWN 수량** | 감지는 됐지만 SKU 식별에 실패한 item 수. SSAFY 측 DB에서 집계 (SSAFY 연동 §2-3, §3-6) | 분석 결과 — 식별 실패 | **화면 표시 필요 (§6.3 누락)** |
+| **UNKNOWN 수량** | 감지는 됐지만 SKU 식별에 실패한 item 수. SSAFY 측 DB에서 집계 (SSAFY 연동 §2-3, §3-6) | 분석 결과 — 식별 실패 | **반영 (2026-05-18, §3.46)** — Last Scan 패널 인라인 마커 |
 | FEFO | First Expired, First Out — 임박한 Batch부터 출고 | 정책 | — |
 | JIT | Just In Time — Capacity 설정의 철학적 근거 | 정책 | — |
 
@@ -146,7 +146,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | 10 User Management | F-041, F-042 |
 | 11 Company Management | F-041 (계정 생성), F-042 (구역 권한), Company/Region/Warehouse/Zone 트리 관리 |
 | 시스템 내부 (UI 없음) | F-025, F-026, F-027, F-028, F-029, F-030, F-032 |
-| **(미배치) — §6 SSAFY 누락** | Section 드래그 설정 UI / Scan 시작·종료 컨트롤 / UNKNOWN 수량 표시 / Retry·실패 항목 관리 |
+| **(미배치) — §6 SSAFY 누락** | Section 드래그 설정 UI / Scan 시작·종료 컨트롤 / Retry·실패 항목 관리 |
 
 ## 3. 도메인별 F-ID 반영 매핑
 
@@ -159,11 +159,11 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | F-001 | 유통기한 결과 조회 (배치 단위) | 운영, 현장 | MVP | 04 Validity Tracking, 02-2 SKU Detail Validity Summary | page_layout §9, page_data_req §6 | **반영** | 화면에는 Batch 단위만 노출. ~~Slot은 백엔드 매핑용으로만~~ → ADR-020으로 slot 폐기, `item_id` 임시 ID로만 백엔드 잔존. **2026-05-17 정밀검증: ValidityListPage batch row + 상태색상 + 필터 구현 확인 (구 "부분 반영" 라벨 stale 해소, work_plan §10.3)** |
 | F-002 | 위험 품목 분류 (정상/경고/위험 3단계) | 운영, 현장 | MVP | 04 Validity Tracking row 색상, 06 Alert Settings 기준일 | metric_definitions §5, ADR-019 | 부분 반영 | 3단계 색상 (초록/노랑/빨강) 기준일 설정 UI |
 | F-003 | 유통기한 임박 알림 | 운영, 현장 | MVP | 05 Alert List (`expiry_warning`), 01 Dashboard Validity 카드 | ADR-019, socket_io_guide §alert | 반영 | Alert 임박 기준값과 위험 기준값 분리 표시 |
-| F-004 | 유통기한 만료 경고 알림 + 출고 차단 | 운영, 현장 | MVP | 05 Alert List, 04 Validity Tracking 격리 표시 | ADR-019 | 부분 반영 | **격리 표시 / 출고 차단 플래그** UI 미반영 |
+| F-004 | 유통기한 만료 경고 알림 + 출고 차단 | 운영, 현장 | MVP | 05 Alert List, 04 Validity Tracking 격리 표시 | ADR-019 | **반영 (2026-05-18)** | 04 Validity: `status==='expired'` row 옅은빨강 배경 + `출고 차단/Hold` 뱃지. 파생 표시(새 backend 필드 없음), 동작·데이터 무변경. (05 Alert List 경고는 기존 alert 흐름) |
 | F-005 | FEFO 준수율 시각화 (도넛 차트) | 운영 | MVP | 07 Operational Stats KPI | wireframe §12 | 부분 반영 | 도넛 차트 + 기간 필터 (일/주/월) |
 | F-006 | FEFO 위반 현황 조회 (Bar 차트) | 운영 | MVP | 07 Operational Stats, 04 Validity Tracking | wireframe §12 | 부분 반영 | 구역별/SKU별 위반 Bar 차트, 클릭 시 상세 |
 | F-007 | FEFO 위반 알림 | 운영, 현장 | MVP | 05 Alert List (`fefo_violation`) | ADR-013, internal_service.py:427 | 반영 | F-030 위반 판정 → 알림 전달 흐름 명시. **backend 구현 완료** |
-| F-008 | 구역별(ROI) FEFO 준수율 조회 | 운영, 현장 | MVP | 03 Zone Detail, 07 Operational Stats | page_layout §8 | 부분 반영 | ROI 선택 시 Zone Detail에서 FEFO 위반 이력 시간순 표시 |
+| F-008 | 구역별(ROI) FEFO 준수율 조회 | 운영, 현장 | MVP | 03 Zone Detail, 07 Operational Stats | page_layout §8 | **반영 (2026-05-18)** | 03-2 Zone Detail 풀폭 `Zone FEFO Compliance` 카드 — 준수율% + 위반건수 + 위반 이력 시간순 top5(시각·SKU·Sec). `zoneStore.fefo` + mock/실API `GET /expiry/fefo/by-zone` 정합. (07 Op Stats 측 F-005/006 도넛/Bar는 별도) |
 
 ### 3.2 재고 관리 (F-009 ~ F-014) — MVP
 
@@ -187,7 +187,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 |---|---|---|---|---|---|---|---|
 | F-015 | 재고 소모량 집계 (월간 SKU별) | 운영, 현장 | MVP | 07 Operational Stats Trend, 02-2 SKU Detail | wireframe §12, backend_inventory_agreements §3.2 | 부분 반영 | 07 OpStats SKU Consumption (`/analytics/consumption`) Phase 5.6 완료. 금월소모량 (`/inventory/stock` `monthly_consumption`) = **02-2 SKU Detail 보조 (§3.2 line195 합의) 방향, frontend 02-2 미구현** — 구체 위치/형태는 F-021 시계열 예측 논의 시 확정. 구 "F-009 02-1 컬럼 연결"은 §3.2 List 미표시 합의로 폐기 (2026-05-17) |
 | F-016 | 출고 빈도 분석 | 운영, 현장 | MVP | 07 Operational Stats | wireframe §12 | 부분 반영 | F-028 결과 수신, 빈도 상위 정렬 |
-| F-017 | Zone별 접근 빈도 시각화 (Bar + 히트맵) | 운영 | MVP | 07 Operational Stats, 03-1 Zone Overview | wireframe §8, §12 | 부분 반영 | **히트맵 색상 (빨강 진하기)** Chart.js 호환 여부 확인. zone_access_events `dwell_time_sec` 미저장 이슈 (`06_pending_tasks` ⬜) |
+| F-017 | Zone별 접근 빈도 시각화 (Bar + 히트맵) | 운영 | MVP | 07 Operational Stats | wireframe §8, §12 | **반영 (2026-05-18)** | 07 Op Stats Zone Activity = A+ 비율폭 색타일 히트맵(폭·색강도 ∝ accessCount, `/analytics/zone-access` 정합). 하단 4카드 고정 2×2(reflow 0). 단일 zone: KPI `전체 기준` 태그·Zone Activity 안내(숨김 X). **Zone Overview 복제 안 함**(중복 회피, BK 결정 — checklist의 03-1 병기는 후보 나열이었음). 트리맵/2D 시간매트릭스·dwell(B-3)·Op Stats 분할 = Post-MVP `pending §2.56/§2.57` |
 | F-018 | 종합 운영 통계 (유통기한/FEFO/재고/이상행동) | 운영 | MVP | 07 Operational Stats | wireframe §12 | 부분 반영 | 이상행동 항목은 F-022 Post-MVP 연동 후 활성화 |
 | F-019 | 운영 이벤트 로그 조회 | 운영, AI 모니터링 | MVP | 03-3 Section Detail Events, 05 Alert List, 08 AI Console System Logs | ADR-033, wireframe §13 | **반영** | **5개 카테고리 분리** (재고변동/행동/AI성능/시스템·HW/사용자관리) — 운영자는 1·2·5번, AI 모니터링은 3·4번. **event_type 재정의 (ADR-033)**: `PLOTTER_ENTER` / `PLOTTER_EXIT` / `ZONE_EXIT` (`ZONE_ENTER` 제거). **2026-05-17 정밀검증: SectionDetailPage `getEventLabel()` + snapshot 버튼 구현 확인 → "반영". ADR-033 신규 event_type(PLOTTER_*) 라벨 커버 여부만 미세 점검 잔여 (work_plan §10.3)** |
 | F-020 | KPI 대시보드 (재고정확도/FEFO/AI탐지정확도) | 운영, 슈퍼어드민 | MVP | 07 Operational Stats KPI 카드 | wireframe §12 | 반영 | 일/주/월 단위 통계 그래프. Phase 5.5 frontend 진입 완료 (2026-05-15) |
@@ -464,7 +464,7 @@ Phase 5.1 ChartCanvas wrapper, 5.2 Top Movement bar, 5.4 SKU Detail Stock Trend,
 - 운영자가 "지금 이 section을 다시 스캔하라"는 수동 트리거 요구가 있는지 BK 결정 사안
 - **추천**: 운영 흐름 분석 결과 자동만 충분하다면 MVP 제외. 수동 트리거 필요 시 03-3 Section Detail 상단에 `Rescan Now` 버튼 추가 — `pending §2.45` 후보
 
-### 6.3 UNKNOWN 수량 표시 (SSAFY §2-3, §22.2, §15.2) — 🟡 누락 (화면 표시 미정의)
+### 6.3 UNKNOWN 수량 표시 (SSAFY §2-3, §22.2, §15.2) — ✅ 반영 (2026-05-18)
 
 **왜 필요한가**: SSAFY 연동 §2-3 재고 계산 단계:
 
@@ -482,20 +482,12 @@ SKU-A + SKU-B + SKU-C + UNKNOWN = section_total_quantity
 
 backend는 `inventory_snapshots.unknown_quantity` 집계 완료 (SSAFY §14-4, internal_service.py `unknown` 카운트).
 
-**현재 상태**:
+**반영 (2026-05-18, 결정 이력 = pending §3.46)**:
 
-- ⚠️ **부분 누락** — frontend 03-3 Section Detail에 SKU 목록은 있지만 **UNKNOWN을 별도 row로 표시하는 정책이 없음**
-- 02-1 SKU List는 SKU 마스터 기반이므로 UNKNOWN row 자체가 존재할 자리가 없음
-
-**상태**: 🟡 **누락 / 표시 정책 결정 필요**
-
-**보완 필요**:
-
-- 03-3 Section Detail SKU 표 마지막에 `UNKNOWN` row 추가 (sku_id 없음, qty만 표시)
-- 또는 별도 banner: "이 section에 SKU 미식별 N개 항목 존재 → 카메라 재촬영 권장"
-- 02-2 SKU Detail에는 표시할 자리 없으므로 03-3에 한정
-- 01 Dashboard Stock Watchlist에 site-wide `total_unknown_qty` 카드 추가 후보
-- `pending §2.46` 등록 권장
+- 후보 A(03-3 SKU 표 `UNKNOWN` row) / B(재촬영 권장 banner) / C(Dashboard `total_unknown_qty` 카드) **모두 비채택**
+- 채택: **03-3 §6.5 Last Scan 패널 `Unidentified` 값 좌측 인라인 `▲ recheck needed` 마커** (`unknownQuantity>0`일 때만, 작은 회색끼 글씨, 숫자 우측정렬 컬럼 유지)
+- 근거: §6.5 Last Scan 패널이 이미 `Unidentified` 수치 노출 → 고객 SSAFY §2-3 "역산되게 표기만" 요구 충족. A=숫자 중복+비-SKU 행 오염 / B=고객 미요청 행동지침 over-interpret / C=다른 페이지(범위 밖)
+- 별도 row/banner 없음, 행동 트리거·재스캔 큐 약속 없음 (재스캔 큐 = pending §2.45/ADR-029 미해결·Post-MVP). 파생 표시만·동작 무변경. build✓
 
 ### 6.4 Retry / 실패 항목 관리 표시 (SSAFY §11-4, §17, §23 5순위) — 🔵 누락 (Post-MVP 후보)
 
@@ -590,12 +582,12 @@ SKU 식별 실패: 2개
 | F-014 입고 등록 화면 | **MVP 완료 (NewInboundModal, 2026-05-16)** | 다중 SKU 일괄 입고 / barcode 스캐너 / 모바일 연동은 Post-MVP |
 | MongoDB Change Stream + Socket.io | **backend 완료**, frontend Phase 6 진입 예정 (alert + inventory_update 채널) | Step B 인프라 코딩 (socket.io-client, toast, 종형 벨, 드롭다운) |
 | 차트 라이브러리 | Chart.js 4.5 단일 확정. Phase 5.1~5.7 진입 완료 | F-017 히트맵 Chart.js 호환 여부 점검 |
-| F-004 격리/출고 차단 UI | 미반영 | 04 Validity Tracking row 격리 표시, 출고 차단 플래그 |
+| F-004 격리/출고 차단 UI | **반영 (2026-05-18)** | 04 Validity expired row 옅은빨강 + `출고 차단/Hold` 뱃지 (파생 표시, 동작 무변경) |
 | F-017 Zone 히트맵 | 미반영 + `dwell_time_sec` backend 미저장 | backend EventsService 저장 정책 결정 (`06_pending_tasks ⬜`) |
 | NF-015 최초 비밀번호 강제 변경 | MVP 제외 | 09 Account Profile에서 선택 변경 |
 | **SSAFY §8 Section 드래그 설정** | 누락 / image_roi 컬럼 Deprecated | Post-MVP 이연 권장 (`pending §2.44`) |
 | **SSAFY §6 Scan 시작·종료** | 누락 / ADR-029 자동 흐름과 충돌 | 수동 트리거 필요성 확인 후 결정 (`pending §2.45`) |
-| **SSAFY §2-3 UNKNOWN 수량 표시** | 03-3 Section Detail에 자리 없음 | UNKNOWN row 또는 banner 추가 (`pending §2.46`) |
+| **SSAFY §2-3 UNKNOWN 수량 표시** | **반영 (2026-05-18)** | 03-3 Last Scan 패널 `Unidentified` 옆 인라인 `▲ recheck needed` (unknown>0 시). row/banner 비채택 — §3.46 |
 | **SSAFY §17 Retry / 실패 항목** | 누락 / Grafana 위임 가능 여부 미확정 | 운영자 권한이 봐야 하는지 결정 (`pending §2.47`) |
 | **SSAFY §22.1 section_total/identified/unknown 검산** | 03-3 Section Detail KPI에 4 필드 미반영 | backend `/sections/{section_id}` 응답 필드 확인 → frontend 추가 |
 | MVP/Post-MVP 데드라인 | 명세에 없음 | bk_agent_working.md Track 2 추정치 유지 |

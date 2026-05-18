@@ -302,10 +302,10 @@ function renderTable(list) {
       <thead>
         <tr>
           <th class="validity-col-expiry">${escapeHtml(t('validity.col.expiry'))}</th>
-          <th>${escapeHtml(t('validity.col.product'))}</th>
+          <th class="validity-col-product">${escapeHtml(t('validity.col.product'))}</th>
           <th class="validity-col-batch">${escapeHtml(t('validity.col.batch'))}</th>
-          <th class="validity-col-qty text-end">${escapeHtml(t('validity.col.qty'))}</th>
-          <th>${escapeHtml(t('validity.col.location'))}</th>
+          <th class="validity-col-qty">${escapeHtml(t('validity.col.qty'))}</th>
+          <th class="validity-col-location">${escapeHtml(t('validity.col.location'))}</th>
           <th class="validity-col-status">${escapeHtml(t('validity.col.status'))}</th>
         </tr>
       </thead>
@@ -325,7 +325,7 @@ function renderRow(b) {
   const dDayCls = b.daysRemaining <= 7 ? 'validity-d-day-critical' : '';
 
   return `
-    <tr class="validity-list-row"
+    <tr class="validity-list-row${b.status === 'expired' ? ' validity-row-hold' : ''}"
         data-action="open-batch"
         data-id="${escapeHtml(b.batchId)}">
       <td>
@@ -337,11 +337,12 @@ function renderRow(b) {
         <div class="text-muted small">${escapeHtml(b.skuId ?? '')}</div>
       </td>
       <td><code>${escapeHtml(b.batchId ?? '')}</code></td>
-      <td class="text-end">${(b.qty ?? 0).toLocaleString()} ${escapeHtml(t('validity.row.units'))}</td>
+      <td>${(b.qty ?? 0).toLocaleString()} ${escapeHtml(t('validity.row.units'))}</td>
       <td class="text-muted small">${escapeHtml(b.zoneName ?? '—')} / ${escapeHtml(b.sectionName ?? '—')}</td>
       <td>
         <span class="badge ${badge}">${escapeHtml(label)}</span>
-        ${b.fefoViolation ? `<span class="badge bg-danger ms-1">FEFO</span>` : ''}
+        ${b.status === 'expired' ? `<span class="badge validity-hold-badge ms-1">${escapeHtml(t('validity.badge.hold'))}</span>` : ''}
+        ${b.fefoViolation ? `<span class="badge validity-fefo-badge ms-1">FEFO</span>` : ''}
       </td>
     </tr>
   `;

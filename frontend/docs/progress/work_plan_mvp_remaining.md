@@ -414,6 +414,30 @@ backend 1번 호출/확인이면 끝 (BK + 1행위):
 
 → **진짜 미완 = F-008 (03-2 Zone Detail ROI FEFO 준수율) 1건.** 미세 잔여 3건(F-002 기준일UI→06 / F-005·6 도넛 형태 / F-010 Ctrl+F)은 후순위. F-001/F-019 → checklist "반영" 갱신 완료.
 
+### 10.4 Placeholder 전수 점검 (2026-05-18)
+
+> BK 요청 — 웹 전체 미구현/placeholder UI 재스캔. **신규 추적 1건(R-1) 외 나머지는 의도된 placeholder(기존 추적)로, 액션 불필요**.
+
+| # | 화면 surface | 종류 | 판정 |
+|---|---|---|---|
+| **R-1** | **03-2 Zone Detail "Recent Section Events"** | Phase-6 placeholder, 데이터 미연결 | **신규 추적 (아래 상세) — BK 오늘 처리** |
+| R-2 | 07 OpStats `Create Purchase Order` 버튼 | click → alert "PO API 미연동(MVP 자리표기)" | 의도된 MVP scope (외부 PO API 미연동). 버튼 자리만 — 정상 |
+| R-3 | 07 OpStats `Refill Requests inbox` | click → alert "Post-MVP" | 의도된 Post-MVP |
+| R-4 | 07 OpStats `LIVE FEED` 배지 | 정적 표기 (Phase 6 socket 시 의미) | 경미·의도됨 |
+| R-5 | 01 Dashboard `custom` 기간 | 최근 10일 hardcode, date picker 없음 | 기능 placeholder. **후속(후순위, 마감 비차단) — 추적만** |
+| R-6 | 08 AI Monitoring 페이지 | 전체 createPlaceholder | 의도 — Grafana 위임 (pending §3.20) |
+| R-7 | Company Mgmt 3페이지(List/Scope/OperatorAssign) | 전체 createPlaceholder | 의도 — Post-MVP (pending §2.29) |
+| R-8 | 06 AlertSettings `Action channels` chip | disabled chip | 의도 — Post-MVP |
+
+> 부수 확인: 03-3 SectionDetail "Recent Section Events" 는 **실데이터 테이블 렌더**(mock, `renderEvents`) — placeholder 아님. `sectionDetail.events.subtitle/body` i18n 키만 stale·미사용(무해). `opStats.kpi.placeholderNote` 도 미렌더(Chart.js Phase5 완료) stale 키.
+
+**R-1 상세 — 03-2 Zone Detail 하단 영역 (BK 2026-05-18 설계 확정)**
+- 현재: `ZoneDetailPage.renderRecentEvents(selected)` = 선택 섹션 1개 기준 placeholder("Phase 6 socket fan-out 시 연결"). §10.1 Phase 6 ✅ 완료 표기였으나 이 영역은 그 작업에 안 엮인 orphan.
+- **설계 (BK)**: 03-2 는 **Zone overview** 성격. *섹션 단위* 이벤트는 03-3 Section Detail 에 이미 있으므로 **여기서 섹션별 이벤트를 중복 노출하지 않음**. 우측 패널(Selected Section)이 03-3 진입 경로 역할. → 하단 영역은 **zone 단위 집계 overview** 로 재정의, 명칭 `Recent Section Events` → **`Recent Zone Events`**.
+- 데이터: backend `GET /inventory/events?zone_id=` (zone 스코프). backend 신규 없음. 03-3 events 렌더 패턴 재사용.
+- 규모: frontend ~0.5턴 (events api zone 필터 + 렌더 + i18n + ADR-033 event_type 매핑 §11.2 동선 겹침). **BK 오늘 처리 예정.**
+- **[이벤트 트리거] R-1 해소 시 → ⑥ F-008 카드 배치 재검토**: R-1(=`Recent Zone Events`, zone 집계)이 구현되면 zone-scope 통일로 "scope 혼선" 무효 → F-008 카드를 **2a(풀폭 스택) → Recent Zone Events 와 좌우 split** 전환 재검토. R-1 미구현 동안은 **2a 유지**(빈 placeholder 옆 배치 금지).
+
 ---
 
 ## 11. 🔴 즉시 결정·점검 1순위 (2026-05-17 승격)
@@ -435,4 +459,49 @@ backend 1번 호출/확인이면 끝 (BK + 1행위):
 - **영향 화면**: 03-3 Section Detail Recent Events 표 라벨
 - **상태**: §10.3 정밀검증서 `getEventLabel()` 구현 확인됨 → 블록의 🔴 에서 **"미세 점검"으로 격하**. `PLOTTER_*` i18n 키 존재 여부만 확인하면 종결 (누락 시 키 추가, ~0.3턴)
 - **트리거**: 03-3 snapshot 구현(B-1) 진입 시 Recent Events 표 손볼 때 함께 점검 (작업 동선 겹침)
+
+---
+
+## 12. 우선순위 재정립 + F-009 도식 합의 결과 (2026-05-17)
+
+### 12.1 F-009/F-011 도식 합의 결과 — 02-1 SKU List 실제 추가 = 2개뿐
+
+명세 7컬럼을 하나씩 따진 결론:
+
+| 명세 컬럼 | 결정 | 위치 / 사유 |
+|---|---|---|
+| 약품품목·현재재고 | 이미 있음 | 02-1 기존 |
+| **Standard Qty** | ✅ **02-1 추가 ①** | 현재재고 옆 `13/20`(현재/기준) 동반표기 |
+| **부족 문구**(backend §3.2 target_shortage) | ✅ **02-1 추가 ②** | `7 short` 보조 텍스트 |
+| 금월 소모량 | ❌ 02-1 X | → 02-2 SKU Detail (위치는 F-021 시계열 때 확정, 보류) |
+| 부족 수량 | ❌ 02-1 X | §2.53 — SkuDetail "below standard" 이미 구현 |
+| F-011 변화량 | ❌ 02-1 X | §2.50 — 03-3 Change 컬럼이 충족 |
+| Capacity 현황 | ❌ 별도컬럼 X | `capacity_rate(%)` 로 대체 |
+| 안전재고 raw | ❌ 02-1 X | 06 Alert Settings 이연 |
+
+→ **02-1 F-009 실제 작업 = Standard Qty 동반표기 + 부족 문구 2개.** 도식 합의 끝, 바로 구현 가능.
+
+### 12.2 우선순위 재정립
+
+```
+[가치 최우선] end-to-end 데모 — backend §3.0(device_api_note) 회신 의존
+              → 회신 전 진입 불가 = 대기 (frontend 0.5턴, ② socket→대시보드는 Phase6 완료)
+
+[지금 실행 1순위] 그룹 A (backend 무관, 새 브랜치 feature/fe-ui-supplement)
+  ① 02-1 F-009          ✅ 완료 (2026-05-17, Standard 동반 `2/20`. 부족문구는 Detail 중복→제외. build✓)
+  ② 03-3 §6.5           ✅ mock-first 완료 (2026-05-17, Section Info→Last Scan 패널. 실API=followup Q-2. BK dev 확인 대기)
+  ③ 02-2 F-014 수동보정   ✅ 완료 (2026-05-18, P2 헤더 [✎ 재고 보정] 버튼+모달. 감소전용·사유필수·FEFO. AdjustStockModal 신규. mock-first, 실API=POST /inventory/manual 정합. §2.52 RESOLVED, 증가정정 의도=followup Q-3. build✓)
+  ④ 03-3 §2.46 UNKNOWN  ✅ 완료 (2026-05-18, A·B·A+B 비교 → 인라인 ▲ recheck needed 채택: Last Scan 패널 Unidentified 값 옆, unknown>0 시만, 숫자 좌측·회색끼 글씨. 배너 X(중복)·고객은 "표기만" 요청이라 행동지침 아닌 가벼운 힌트. §2.46 RESOLVED. build✓)
+  ⑤ 04 F-004 격리/출고차단 ✅ 완료 (2026-05-18, expired row 옅은빨강 배경 + `출고 차단/Hold` 뱃지(연회색칩) + FEFO 뱃지 어두운회색 재색상 + Qty 좌정렬·열폭 정리. 파생 시각만(status==expired), 동작·데이터 무변경. build✓)
+  ⑥ F-008 ROI FEFO     ✅ 완료 (2026-05-18, 03-2 Zone Detail 풀폭 `Zone FEFO Compliance` 카드: 준수율%+위반N+위반목록 top5. zoneStore fefo 슬라이스, mock+실API `/expiry/fefo/by-zone` 정합. 배치=2a, 좌우 split = §10.4 R-1 트리거(BK 선호 강함). build✓. + Zone Detail 레이아웃 토대 70/30·API섹션그리드 동반)
+  ⑦ 07 F-017          ✅ 완료 (2026-05-18, 재확인 결과 "보류 아님". A+ Zone 접근 히트맵 = 07 Op Stats Zone Activity, 비율폭 색타일(폭·색강도 ∝ accessCount, 1D, backend 추가 불필요). Op Stats 하단 4카드 **고정 2×2 그리드**(KPI·ZoneActivity / Consumption·Events) → zone 선택 reflow 0. 단일 zone: KPI Trend `전체 기준` 태그 + Zone Activity 색타일자리 min-height 고정+안내(숨김 X). "Full Heatmap →" 링크 제거(가짜 약속 회피). 트리맵·2D 시간매트릭스 = pending §2.57 Post-MVP. 날짜필터=실API 유효·mock period무시(문서화·정상). build✓)
+
+진행 원칙: ①(합의 끝)부터 → 빠른 1건 완료로 흐름. ③④⑤⑥은 도식 합의(BK 결정) 선행. **그룹 A ①~⑦ 전부 완료(2026-05-18).**
+```
+
+### 12.3 backend 회신 대기 (frontend 차단 아님 — 추적만)
+
+- `device_api_note §3.0` — 웹 수동 스캔 트리거 (end-to-end 데모 병목)
+- `pending §2.55` — 실 배포 scope 단일 = backend customer/region seed 필요 (frontend 정상)
+- `pending §2.54` — master pull 후 backend event_type/snapshot schema 재확인
 

@@ -19,6 +19,7 @@ import {
   fetchZoneOverview,
   fetchZoneSections,
   fetchZoneSectionDetail,
+  fetchZoneFefo,
 } from '../api/zoneApi.js';
 
 const initialState = {
@@ -43,12 +44,20 @@ const initialState = {
     error:      null,
     receivedAt: null,
   },
+  fefo: {
+    zoneId:     null,
+    data:       null,
+    isLoading:  false,
+    error:      null,
+    receivedAt: null,
+  },
 };
 
 const inner = createStore({
   overview:      { ...initialState.overview },
   sections:      { ...initialState.sections },
   sectionDetail: { ...initialState.sectionDetail },
+  fefo:          { ...initialState.fefo },
 });
 
 // ─── 03-1 Zone Overview ───────────────────────────────────
@@ -126,11 +135,36 @@ function clearSelectedSection() {
   inner.setState({ sectionDetail: { ...initialState.sectionDetail } });
 }
 
+// ─── 03-2 Zone Detail — F-008 구역별 FEFO 준수율 ─────────
+async function fetchFefo(zoneId) {
+  if (!zoneId) return;
+  inner.setState({
+    fefo: { ...initialState.fefo, zoneId, isLoading: true },
+  });
+  try {
+    const res = await fetchZoneFefo(zoneId);
+    inner.setState({
+      fefo: {
+        zoneId,
+        data:       res.data,
+        isLoading:  false,
+        error:      null,
+        receivedAt: res.receivedAt,
+      },
+    });
+  } catch (err) {
+    inner.setState({
+      fefo: { ...inner.getState().fefo, isLoading: false, error: err },
+    });
+  }
+}
+
 function reset() {
   inner.setState({
     overview:      { ...initialState.overview },
     sections:      { ...initialState.sections },
     sectionDetail: { ...initialState.sectionDetail },
+    fefo:          { ...initialState.fefo },
   });
 }
 
@@ -141,5 +175,6 @@ export const zoneStore = {
   fetchSections,
   selectSection,
   clearSelectedSection,
+  fetchFefo,
   reset,
 };

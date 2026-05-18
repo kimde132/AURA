@@ -470,6 +470,48 @@ export function mockRegisterInbound(payload) {
   });
 }
 
+// ─── POST /inventory/manual ─────────────────────────────
+// 02-2 Adjust Stock Modal submit — backend `inventory.py:203` 정합 (F-014 수동 보정).
+//   payload: { sku_id, section_id, adjusted_qty, reason }
+//   backend 제약 (inventory_service.py:491 manual_adjust 정합):
+//     · (site_id, section_id, sku_id) batch 문서 없으면 거절
+//     · delta>0(증가)면 거절 — 증가는 /inventory/inbound (감소 전용)
+//   성공 시 SKU_MASTER current_qty를 보정 절대값으로 갱신(감소). batch FEFO 차감은
+//   backend 책임이라 mock은 총량만 반영(sibling inbound mock과 동일 정책).
+//   Recent Events는 mockInventoryEvents가 current_qty 기준 synthetic 재생성.
+export function mockAdjustStock(payload) {
+  const skuId       = payload?.sku_id;
+  const sectionId   = payload?.section_id;
+  const adjustedQty = Number(payload?.adjusted_qty);
+  const reason      = payload?.reason;
+
+  if (!skuId || sectionId == null || !Number.isFinite(adjustedQty)
+      || adjustedQty < 0 || !Number.isInteger(adjustedQty) || !reason) {
+    return { success: false, data: null, message: 'Invalid adjust payload.' };
+  }
+
+  const target = SKU_MASTER.find((r) => r.sku_id === skuId && r.section_id === sectionId);
+  if (!target) {
+    return { success: false, data: null, message: '해당 섹션·SKU 배치 정보를 찾을 수 없습니다.' };
+  }
+
+  const before = target.current_qty;
+  if (adjustedQty - before > 0) {
+    return { success: false, data: null, message: '수량 증가는 /inventory/inbound로 등록하세요.' };
+  }
+
+  target.current_qty = adjustedQty;
+  target.last_updated_at = new Date().toISOString();
+
+  return envelope({
+    event_id:    `evt_manual_${Math.random().toString(36).slice(2, 14)}`,
+    before_qty:  before,
+    after_qty:   adjustedQty,
+    adjusted_by: 'mock-user',
+    created_at:  new Date().toISOString(),
+  });
+}
+
 // ─── POST /refill-requests ──────────────────────────────
 // 02-3 Refill Request Modal submit — backend §3.4 후순위, mock으로 시작
 //   payload: { items: [{ sku_id, requested_qty }, ...], reason?: string }

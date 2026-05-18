@@ -185,6 +185,44 @@ function classifyStock(currentQty, standardQty) {
   return 'overstock';
 }
 
+// ─── /expiry/fefo/by-zone (F-008 구역별 FEFO 준수율) ────
+// backend get_fefo_by_zone 정합:
+//   { zone_id, compliance_rate, violation_count, violations:[{event_id,sku_name,section_id,created_at}] }
+const FEFO_BY_ZONE = {
+  'zone-A': {
+    compliance_rate: 96.4,
+    violations: [
+      { event_id: 'evt-fefo-a1', sku_name: 'Aspirin 500mg',     section_id: 1, mins_ago: 95 },
+      { event_id: 'evt-fefo-a2', sku_name: 'Ibuprofen 200mg',   section_id: 2, mins_ago: 1320 },
+      { event_id: 'evt-fefo-a3', sku_name: 'Paracetamol 500mg', section_id: 2, mins_ago: 2660 },
+    ],
+  },
+  'zone-B': {
+    compliance_rate: 98.9,
+    violations: [
+      { event_id: 'evt-fefo-b1', sku_name: 'Amoxicillin 250mg', section_id: 5, mins_ago: 230 },
+    ],
+  },
+  'zone-C': { compliance_rate: 100, violations: [] },
+};
+
+export function mockZoneFefo(zoneId) {
+  const cfg = FEFO_BY_ZONE[zoneId] ?? { compliance_rate: 100, violations: [] };
+  const now = Date.now();
+  const violations = cfg.violations.map((v) => ({
+    event_id:   v.event_id,
+    sku_name:   v.sku_name,
+    section_id: v.section_id,
+    created_at: new Date(now - v.mins_ago * 60000).toISOString(),
+  }));
+  return envelope({
+    zone_id:         zoneId,
+    compliance_rate: cfg.compliance_rate,
+    violation_count: violations.length,
+    violations,
+  });
+}
+
 // ─── /inventory/zones/{zone_id}/sections ───────────────
 //   응답 wrapper: backend는 `items` 사용 (다른 inventory endpoint와 정합)
 export function mockZoneSections(zoneId) {
@@ -243,6 +281,12 @@ export function mockZoneSectionDetail(zoneId, sectionId) {
     open_alert_count: openAlertCountMap[sectionId] ?? 0,
     warehouse_name: 'Warehouse 1',
     last_updated_at: '2026-05-15T14:20:00+09:00',
+    // §6.5 SSAFY §22-1 section scan 요약 (mock-first; 실 API 경로 = backend_followup_queue Q-2)
+    section_total_quantity: 36,
+    identified_quantity:    34,
+    unknown_quantity:       2,
+    delta_vs_prev_scan:     -3,
+    last_scan_at:           '2026-05-15T14:20:00+09:00',
     recent_events: SECTION_EVENTS[sectionId] ?? [],
     related_alerts: SECTION_ALERTS[sectionId] ?? [],
   });

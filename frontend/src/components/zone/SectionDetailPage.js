@@ -158,6 +158,7 @@ function renderBody(zoneId, sectionId, detail, selectedSkuIds) {
         <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
         ${escapeHtml(t('sectionDetail.backToZone'))}
       </a>
+      <span class="section-detail-updated text-muted small">${escapeHtml(t('header.updated'))} ${escapeHtml(lastUpdated)}</span>
     </header>
 
     <article class="section-detail-hero">
@@ -167,7 +168,7 @@ function renderBody(zoneId, sectionId, detail, selectedSkuIds) {
           ${renderStatusBadge(detail.stockStatus)}
         </div>
         <div class="section-detail-meta-line">
-          ${escapeHtml(zoneName)} · ${skus.length} ${escapeHtml(t('sectionDetail.meta.skus'))} · ${escapeHtml(tf('sectionDetail.meta.updated', { time: lastUpdated }))}
+          ${escapeHtml(zoneName)} · ${skus.length} ${escapeHtml(t('sectionDetail.meta.skus'))}
         </div>
       </div>
 
@@ -219,9 +220,9 @@ function renderBody(zoneId, sectionId, detail, selectedSkuIds) {
       <aside class="section-detail-side-col">
         <article class="section-detail-card">
           <header class="section-detail-card-header">
-            <h2>${escapeHtml(t('sectionDetail.info.title'))}</h2>
+            <h2>${escapeHtml(t('sectionDetail.lastScan.title'))}</h2>
           </header>
-          ${renderInfo(detail, zoneName, sectionName, lastUpdated)}
+          ${renderInfo(detail)}
         </article>
 
         <article class="section-detail-card section-detail-related-alerts">
@@ -291,24 +292,36 @@ function renderSkuRow(sku, selectedSkuIds) {
   `;
 }
 
-function renderInfo(detail, zoneName, sectionName, lastUpdated) {
+// §6.5 SSAFY §22-1 section 요약 — Warehouse/Zone/Section(상단 breadcrumb·hero 중복)·
+//   lastUpdated 제거하고 "Last Scan" 4값+scan 시각으로 대체 (BK 2026-05-17 결정).
+//   데이터 = mock-first. 실 API 경로는 backend_followup_queue Q-2.
+function renderInfo(detail) {
+  const n = (v) => (v ?? 0).toLocaleString();
+  const delta = detail.deltaVsPrevScan ?? 0;
+  const scanAt = (detail.lastScanAt ?? '').replace('T', ' ').slice(0, 16) || '—';
   return `
     <dl class="section-detail-info-list">
       <div>
-        <dt>${escapeHtml(t('sectionDetail.info.warehouse'))}</dt>
-        <dd>${escapeHtml(detail.warehouseName ?? 'Warehouse 1')}</dd>
+        <dt>${escapeHtml(t('sectionDetail.lastScan.detected'))}</dt>
+        <dd>${n(detail.sectionTotalQuantity)}</dd>
       </div>
       <div>
-        <dt>${escapeHtml(t('sectionDetail.info.zone'))}</dt>
-        <dd>${escapeHtml(zoneName)}</dd>
+        <dt>${escapeHtml(t('sectionDetail.lastScan.identified'))}</dt>
+        <dd>${n(detail.identifiedQuantity)}</dd>
       </div>
       <div>
-        <dt>${escapeHtml(t('sectionDetail.info.section'))}</dt>
-        <dd>${escapeHtml(sectionName)}</dd>
+        <dt>${escapeHtml(t('sectionDetail.lastScan.unknown'))}</dt>
+        <dd>${(detail.unknownQuantity ?? 0) > 0
+          ? `<span class="section-detail-unknown-flag">▲ ${escapeHtml(t('sectionDetail.unknownFlag'))}</span> `
+          : ''}${n(detail.unknownQuantity)}</dd>
       </div>
       <div>
-        <dt>${escapeHtml(t('sectionDetail.info.lastUpdated'))}</dt>
-        <dd>${escapeHtml(lastUpdated)}</dd>
+        <dt>${escapeHtml(t('sectionDetail.lastScan.deltaVsPrev'))}</dt>
+        <dd>${delta > 0 ? '+' : ''}${n(delta)}</dd>
+      </div>
+      <div>
+        <dt>${escapeHtml(t('sectionDetail.lastScan.scanAt'))}</dt>
+        <dd>${escapeHtml(scanAt)}</dd>
       </div>
     </dl>
   `;
@@ -326,7 +339,7 @@ function renderRelatedAlerts(alerts, zoneId, sectionId) {
         </div>
       `).join('')}
     </div>
-    <a href="#/alerts?sectionId=${encodeURIComponent(sectionId)}&zoneId=${encodeURIComponent(zoneId)}" class="section-detail-alert-link">
+    <a href="#/alerts?section_id=${encodeURIComponent(sectionId)}&zone_id=${encodeURIComponent(zoneId)}" class="section-detail-alert-link">
       ${escapeHtml(t('sectionDetail.relatedAlerts.viewAll'))}
       <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
     </a>

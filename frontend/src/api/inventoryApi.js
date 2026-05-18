@@ -25,6 +25,7 @@ import {
   mockInventoryEvents,
   mockCreateRefillRequest,
   mockRegisterInbound,
+  mockAdjustStock,
   mockZones,
   mockSectionsByZone,
 } from '../mocks/inventoryMock.js';
@@ -109,6 +110,21 @@ export function registerInbound(payload) {
     return fromMock(env);
   }
   return http.post('/inventory/inbound', payload);
+}
+
+// ─── POST /inventory/manual (02-2 Adjust Stock Modal — F-014 수동 보정) ─
+//   backend `inventory.py:203` 정합. payload: { sku_id, section_id, adjusted_qty, reason }
+//   backend 제약: delta>0(증가) 거절(증가는 /inventory/inbound) · batch 문서 없으면 거절.
+//   감소분 batch 차감은 backend FEFO(유통기한 임박순) 책임. 실패 시 message surface.
+export function adjustStock(payload) {
+  if (USE_MOCK) {
+    const env = mockAdjustStock(payload);
+    if (!env.success) {
+      return Promise.reject({ body: { message: env.message }, message: env.message });
+    }
+    return fromMock(env);
+  }
+  return http.post('/inventory/manual', payload);
 }
 
 // ─── GET /inventory/zones (New Inbound Modal helper) ─────
