@@ -199,6 +199,10 @@ def _detect_barcodes_from_image(image_data: bytes, img) -> list:
         else:
             log.debug("라벨 crop 바코드 판독 실패 (region=%s)", region.bbox)
 
+    if not all_results:
+        log.warning("라벨 crop 전체 판독 실패 — 전체 이미지 바코드 탐지 fallback")
+        return barcode_detector.detect(image_data)
+
     return all_results
 
 
