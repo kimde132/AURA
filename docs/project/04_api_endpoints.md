@@ -141,6 +141,20 @@ POST /events/access → 인원 감지 이벤트 수신 (클라우드 백엔드 r
                       (ZONE_EXIT는 DCA relay 내부 변환 전용 — 외부 직접 전송 안 함)
 ```
 
+## 수동 스캔 트리거 (ADR-039)
+```
+POST /scans         → 운영자 수동 스캔 트리거
+                      JWT 필수. role ∈ {operation_admin, site_admin}.
+                      site_admin은 JWT zone_id가 대상 section.zone_id와 일치해야 함.
+                      요청: {section_id}
+                      처리: BE가 scan_id 생성 → DCA POST /scan-queue 호출
+                            (scan_id 외부 주입, trigger_source="manual")
+                      응답: 202 Accepted {scan_id, section_id, status:"accepted"}
+                      Socket.io: scan_state 이벤트 발화 (status="accepted")
+```
+
+> 진행 단계는 Socket.io `scan_state` 채널로 실시간 전파: accepted → moving → scanning → analyzing → finished / error
+
 ## 관리자
 ```
 GET/POST   /admin/users
@@ -159,6 +173,12 @@ PATCH      /admin/capacity-settings
 ```
 POST /internal/scan/result            → 스캔 결과 수신
 POST /internal/scan/item-update       → 스캔 항목 업데이트
+POST /internal/scan/state             → DCA가 스캔 진행 단계 push (ADR-039)
+                                         요청: {scan_id, section_id, status, plotter_id?, zone_id?,
+                                                trigger_source?, current_action?, error_message?, ts?}
+                                         처리: scan_sessions.status_history[] push + 최신 status 갱신
+                                              → Socket.io scan_state 이벤트 emit
+                                         무인증 (/internal/* 정책 일관)
 POST /internal/ai/settings-sync       → AI 서버 calibration body 수신 → MongoDB calibrations 저장 (ADR-034 B안)
                                          요청: {site_id, camera_id, calibration: {plotters, sections, camera_resolution}}
                                          응답: {timezone, delay_sec, section_mappings: [{section_code, section_id, section_no}]}
@@ -179,11 +199,16 @@ POST /event/access  → PLOTTER_ENTER | PLOTTER_EXIT 이벤트 수신
                       PLOTTER_ENTER → relay 생략 (person_count 캐시 갱신 전용)
                       응답: 202 Accepted (fire-and-forget)
 
-POST /scan-queue    → 탐색할 section 목록 전달 (ADR-031, fire-and-forget)
-                      요청: {sections: int[], plotter_id: str}
+POST /scan-queue    → 탐색할 section 목록 전달 (ADR-031/039)
+                      요청: {sections: int[], plotter_id: str, zone_id?: str,
+                             scan_id?: int, trigger_source?: "access"|"manual"}
+                      scan_id/trigger_source는 BE 수동 트리거 시 외부 주입.
+                      미지정 시 DCA가 자체 생성(scan_id) / "access" 기본값.
+                      응답: 202 Accepted {scan_id, status, sections, plotter_id, trigger_source}
+                      진행 단계 push: BE POST /api/v1/internal/scan/state (5단계)
 ```
 
-### 기업 분석 서버 전용
+### 외부 클라이언트 수동 제어 (대시보드 / 캘리브레이션)
 ```
 POST /set-position  → 기준점 이동 (ADR-031)
                       요청: {position_type: HOME|SECTION|CUSTOM, section_id: int, section_no: int}
@@ -194,6 +219,7 @@ POST /move          → 현재 위치 기준 미세 이동 (큐 게이팅 적용
                       FRONT/BACK(Z축)은 큐 미경유 즉시 실행
 ```
 > `/analyze/overview`, `/analyze/retry` 엔드포인트 폐기 (ADR-039). DCA가 SSS를 직접 호출하는 방향으로 전환, SSS→DCA proxy 불필요.
+> 위 엔드포인트들은 자동 스캔 루프에서 사용하지 않으며, 프론트 대시보드 수동 제어 / 미래 SSS 주도 전환 시 사용한다.
 
 ### 내부 디버그 / 관리자
 ```
@@ -205,7 +231,7 @@ GET  /get-position → 현재 XY 위치 조회
 > `/move-z` 엔드포인트 폐기. Z축 이동은 `/move` direction=FRONT/BACK으로 통합 (ADR-039).  
 > `/z-home` HTTP 엔드포인트 없음. z_home은 /stop 및 /shot-image 내부에서 자동 호출.
 
-### Section 관리 (SSS 전용, ADR-031)
+### Section 관리 (외부 클라이언트용, ADR-031)
 ```
 GET    /sections              → 전체 Section 목록
 GET    /sections/{section_id} → 단건 Section 조회

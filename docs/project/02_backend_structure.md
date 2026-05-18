@@ -8,7 +8,7 @@ backend/app/
   api/v1/          → 라우터 (엔드포인트)
     auth.py, dashboard.py, inventory.py, expiry.py
     analytics.py, alerts.py, monitoring.py, admin.py
-    events.py, internal.py, scope.py, router.py
+    events.py, internal.py, scans.py, scope.py, router.py
   services/        → 비즈니스 로직
     interfaces/    → ABC 인터페이스 (11개)
   repositories/    → DB 접근
@@ -144,8 +144,11 @@ onpremise/embedded/device_control_api/app/
 |-----------|---------|------|
 | POST /internal/scan/result | 초기 | DCA → 클라우드 스캔 결과 전송 |
 | POST /internal/scan/item-update | 초기 | 스캔 아이템 개별 수정 |
+| POST /internal/scan/state | ADR-039 | DCA → BE 스캔 진행 단계 push (accepted/moving/scanning/analyzing/finished/error) + Socket.io `scan_state` emit |
 | POST /internal/ai/settings-sync | ADR-034 | AI 서버 calibration push + timezone/section_mappings 반환 |
+| GET  /internal/sections/{section_id} | ADR-047 | DCA section 좌표 조회 (외 by-no, by-mapping, CRUD 7종) |
 | POST /events/access | ADR-029 | DCA relay 수신 (ZONE_EXIT 이벤트 저장 + Socket.io emit) |
+| POST /scans | ADR-039 | 운영자 수동 스캔 트리거 (JWT 필수). BE가 scan_id 생성 → DCA `/scan-queue` 호출 |
 
 ## nginx 설정
 ```nginx
