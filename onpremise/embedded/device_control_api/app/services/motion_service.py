@@ -1,15 +1,13 @@
-"""인원 감지 이벤트 처리 + 기업 분석 forward (ADR-029).
+"""인원 감지 이벤트 처리 + DCA 주도 스캔 루프 지원 (ADR-029, ADR-039).
 
 handle_event           — AI 서버(고정 카메라) 이벤트 수신, person_count 캐시 갱신.
                          ZONE_EXIT + count==0 시 대기 큐 재개.
-execute_analyze_overview — /analyze/overview 처리:
-                           기업이 보낸 이미지 → SSS forward → next_action 확인.
+execute_analyze_overview — DCA가 Jetson으로 촬영한 이미지 → SSS /analyze/overview → next_action 반환.
                            SECTION_FINISH 또는 next_action 없음 → 집계 후 클라우드 전송.
-execute_analyze_retry  — /analyze/retry 처리:
-                           기업이 보낸 이미지 → SSS forward → 아이템 저장.
+execute_analyze_retry  — DCA가 보관 중인 기존 이미지(재촬영 없음) → SSS /analyze/retry → 아이템 저장.
                            SECTION_FINISH → 집계 후 클라우드 전송.
 
-스캔 루프 주체는 기업 분석 서버이며 SSAFY는 루프에 개입하지 않는다.
+스캔 루프 주체는 DCA(scan_queue.py)이며 SSS는 이미지를 받아 next_action만 반환한다 (stateless).
 """
 from __future__ import annotations
 
@@ -30,17 +28,6 @@ from app.services.queue_service import QueueService
 from app.services.section_service import SectionService
 
 log = logging.getLogger(__name__)
-
-_ACTION_TO_DIR: dict[str, str] = {
-    "MOVE_RIGHT": "+x",
-    "MOVE_LEFT":  "-x",
-    "MOVE_UP":    "+y",
-    "MOVE_DOWN":  "-y",
-    "NEXT_AREA":  "+x",
-    # MVP 미사용 — 한 Section이 overview 1장에 들어오는 환경 기준
-    "MOVE_RIGHT_SECTION": "+x",
-    "MOVE_UP_SECTION":    "+y",
-}
 
 _EXIT_EVENTS = frozenset({"ZONE_EXIT", "PLOTTER_EXIT"})
 _FINISH_ACTIONS = frozenset({"SECTION_FINISH", "", None})
@@ -98,10 +85,10 @@ class MotionService:
         camera_id: Optional[str] = None,
         calibration_id: Optional[str] = None,
     ) -> AnalysisResponse:
-        """기업이 보낸 이미지 + 컨텍스트 → SSS analyze_overview → next_action 처리.
+        """DCA가 촬영한 이미지 + 컨텍스트 → SSS analyze_overview → next_action 처리.
 
         SECTION_FINISH 또는 next_action 없음 → scan_items 집계 후 클라우드 전송.
-        그 외 next_action → SSS 응답 그대로 반환 (기업이 후속 /move 등을 직접 호출).
+        그 외 next_action → SSS 응답 반환 (scan_queue 루프가 후속 이동/재촬영 수행).
         """
         scan_id_str = str(scan_id)
         effective_zone_id = zone_id or self.settings.ZONE_ID
@@ -149,7 +136,7 @@ class MotionService:
         overview_y_mm: Optional[float] = None,
         overview_z_mm: Optional[float] = None,
     ) -> AnalysisResponse:
-        """기업이 보낸 이미지 + 컨텍스트 → SSS analyze_retry → 아이템 저장.
+        """기존 overview 이미지(재촬영 없음) → SSS analyze_retry → 아이템 저장.
 
         SECTION_FINISH → scan_items 집계 후 클라우드 전송.
         """
