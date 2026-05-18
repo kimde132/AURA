@@ -27,6 +27,7 @@ import {
   mockZoneSections,
   mockZoneSectionDetail,
   mockEventSnapshots,
+  mockZoneFefo,
 } from '../mocks/zoneMock.js';
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
@@ -104,4 +105,12 @@ export async function fetchZoneSectionDetail(zoneId, sectionId) {
 export function fetchEventSnapshots(eventId) {
   if (USE_MOCK) return fromMock(mockEventSnapshots(eventId));
   return http.get(`/inventory/events/${encodeURIComponent(eventId)}/snapshots`);
+}
+
+// ─── GET /expiry/fefo/by-zone (03-2 Zone Detail F-008 구역별 FEFO 준수율) ─
+// backend get_fefo_by_zone 정합:
+//   { zone_id, compliance_rate, violation_count, violations:[{event_id,sku_name,section_id,created_at}] }
+export function fetchZoneFefo(zoneId) {
+  if (USE_MOCK) return fromMock(mockZoneFefo(zoneId));
+  return http.get('/expiry/fefo/by-zone', { zone_id: zoneId });
 }

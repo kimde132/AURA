@@ -70,9 +70,11 @@ export default function AlertListPage() {
   let sortBy    = 'severity'; // default: severity 우선 (페이지당 critical 위로)
   let order     = 'desc';
   let page      = 1;
-  // 02-2 SKU Detail "View alerts on this SKU" 진입 시 #/alerts?sku_id=X 수신.
-  //   mount 1회 파싱 (hashchange 미구독 — 단발 진입). backend /alerts?sku_id= 지원 (alerts_repo.py:25).
+  // 진입 필터 — 02-2 SKU Detail → #/alerts?sku_id= / 03-3 Section Detail Related Alerts → #/alerts?sectionId=&zoneId=
+  //   mount 1회 파싱 (단발 진입). backend find_alerts 가 sku_id/section_id/zone_id 직접 지원 (alerts_repo.py:25-27).
   let skuId     = null;
+  let sectionId = null;
+  let zoneId    = null;
   let debounceTimer = null;
 
   let unsubStore    = null;
@@ -100,7 +102,9 @@ export default function AlertListPage() {
     // scope filter
     const scopeZone = scopeStore.getState().zoneId;
     if (scopeZone) q.zone_id = scopeZone;
-    // SKU Detail 진입 필터 (sku_id) — backend find_alerts 가 직접 지원
+    // 진입 필터 (backend find_alerts 직접 지원). URL zone 은 scope 보다 우선(명시 진입).
+    if (zoneId) q.zone_id = zoneId;
+    if (sectionId) q.section_id = sectionId;
     if (skuId) q.sku_id = skuId;
     return q;
   }
@@ -119,7 +123,10 @@ export default function AlertListPage() {
     mount() {
       // #/alerts?sku_id=X 진입 시 해당 SKU로 필터 (SkuDetail "View alerts on this SKU")
       const qs = window.location.hash.split('?')[1];
-      skuId = new URLSearchParams(qs || '').get('sku_id') || null;
+      const qp = new URLSearchParams(qs || '');
+      skuId     = qp.get('sku_id') || null;
+      sectionId = qp.get('sectionId') || qp.get('section_id') || null;
+      zoneId    = qp.get('zoneId') || qp.get('zone_id') || null;
 
       mountAlertDetailModal();
       unsubStore = alertsStore.subscribe(rerender);

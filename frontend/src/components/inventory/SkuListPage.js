@@ -450,7 +450,7 @@ function renderRow(row, selectedIds) {
       </td>
       <td><a href="${detailHref}" class="sku-list-link">${escapeHtml(row.skuId)}</a></td>
       <td><a href="${detailHref}" class="sku-list-link fw-semibold">${escapeHtml(row.displayName)}</a></td>
-      <td class="text-end">${(row.currentQty ?? 0).toLocaleString()}</td>
+      <td class="text-end">${(row.currentQty ?? 0).toLocaleString()}${row.standardQty ? ` / ${row.standardQty.toLocaleString()}` : ''}</td>
       <td class="text-end">${capacityPct}%</td>
       <td class="text-muted small">${escapeHtml(row.zoneName)} / ${escapeHtml(row.sectionName)}</td>
       <td><span class="badge ${badgeClass}">${escapeHtml(statusLabel)}</span></td>

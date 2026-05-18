@@ -1662,8 +1662,37 @@ code, pre {
 }
 
 .sku-detail-refill {
-  padding: 0.5rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.9rem;
   font-weight: 700;
+  line-height: 1;
+}
+
+/* 보정 = 보조 액션. Refill(주 액션)보다 작은 아이콘 전용 버튼 */
+.sku-detail-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.sku-detail-adjust {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-height: 34px;
+  padding: 0.35rem 0.6rem;
+  font-size: 0.85rem;
+  line-height: 1;
+  border-color: #d8dbe0;
+  color: var(--aura-text-muted);
+}
+.sku-detail-adjust .material-symbols-outlined { font-size: 1.05rem !important; }
+.sku-detail-adjust:hover {
+  color: var(--aura-text);
+  background: #f1f3f5;
 }
 
 /* Body grid */
@@ -2277,6 +2306,135 @@ code, pre {
   font-weight: 500;
 }
 .new-inbound-success-meta dd {
+  margin: 0;
+  color: var(--aura-text);
+}
+
+/* ─── 02-2 Adjust Stock Modal (F-014 수동 보정) ──────────── */
+.adjust-stock-modal { border-radius: 14px; }
+
+.adjust-stock-header {
+  align-items: flex-start;
+  padding-bottom: 0.5rem;
+  border-bottom: none;
+}
+
+.adjust-stock-subtitle {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--aura-text-muted);
+}
+
+.adjust-stock-sku {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  color: var(--aura-text);
+}
+.adjust-stock-sku code {
+  padding: 0.1rem 0.4rem;
+  border-radius: 6px;
+  background: #f1f3f5;
+  color: var(--aura-red, #dc3545);
+  font-size: 0.82rem;
+}
+
+.adjust-stock-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.adjust-stock-field { display: flex; flex-direction: column; gap: 0.3rem; }
+
+.adjust-stock-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--aura-text-muted);
+  margin: 0;
+}
+
+.adjust-stock-readonly {
+  padding: 0.6rem 0.85rem;
+  background: #f8f9fa;
+  border: 1px solid #eceef1;
+  border-radius: 8px;
+  font-size: 0.95rem;
+  color: var(--aura-text);
+}
+.adjust-stock-readonly strong {
+  font-size: 1.35rem;
+  font-weight: 800;
+  margin-right: 0.15rem;
+}
+
+.adjust-stock-field.has-error .form-control { border-color: #dc3545; }
+
+.adjust-stock-error {
+  font-size: 0.75rem;
+  color: #dc3545;
+}
+
+.adjust-stock-note {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  margin-top: 0.25rem;
+}
+.adjust-stock-note .material-symbols-outlined { font-size: 1.05rem !important; }
+.adjust-stock-note-info {
+  background: #eef4ff;
+  color: #1f4f9c;
+}
+.adjust-stock-note-info .material-symbols-outlined { color: #2f6fd0; }
+.adjust-stock-note-warning {
+  background: #fff4d6;
+  color: #8a5a00;
+}
+.adjust-stock-note-warning .material-symbols-outlined { color: #b88300; }
+
+.adjust-stock-footer {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.5rem;
+  border-top: 1px solid #eceef1;
+  padding-top: 0.85rem;
+}
+
+.adjust-stock-success {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+}
+.adjust-stock-success-icon {
+  font-size: 2.5rem !important;
+  color: #22c55e;
+  flex-shrink: 0;
+}
+.adjust-stock-success-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--aura-text);
+  margin: 0 0 0.25rem;
+}
+.adjust-stock-success-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+}
+.adjust-stock-success-meta dt {
+  color: var(--aura-text-muted);
+  font-weight: 500;
+}
+.adjust-stock-success-meta dd {
   margin: 0;
   color: var(--aura-text);
 }
@@ -3428,10 +3586,25 @@ code, pre {
 .validity-list-row { cursor: pointer; }
 .validity-list-row:hover { background: #fafbfc; }
 
+/* F-004 — expired = 격리/출고 차단: 옅은 빨강 row + 전용 뱃지 (긴급 "치워라" 시각) */
+.validity-row-hold { background: #fdeaea; }
+.validity-row-hold:hover { background: #fbdcdc; }
+.validity-hold-badge {
+  background: #e9ecef;
+  color: #c0392b;
+}
+/* FEFO 위반 = 어두운 회색 solid 칩(Hold 연회색과 확연히 구분, 흰 글씨로 가독) */
+.validity-fefo-badge {
+  background: #495057;
+  color: #fff;
+}
+
 .validity-col-expiry { width: 8.5rem; }
 .validity-col-batch  { width: 8rem; }
 .validity-col-qty    { width: 6rem; }
 .validity-col-status { width: 9rem; }
+.validity-col-product  { width: 16rem; }
+.validity-col-location { width: 11rem; }
 
 .validity-cell-expiry { font-weight: 600; }
 .validity-cell-d-day {
@@ -3771,12 +3944,14 @@ code, pre {
 }
 
 /* Bottom row */
-.op-stats-bottom-row {
+/* F-017 BK안 — 하단 4카드 고정 2×2 (셀 고정 → zone 선택해도 reflow 0) */
+.op-stats-grid-2x2 {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  grid-template-columns: 1fr 1fr;
   gap: 1rem;
 }
-@media (max-width: 960px) { .op-stats-bottom-row { grid-template-columns: 1fr; } }
+.op-stats-grid-2x2 > * { min-width: 0; }
+@media (max-width: 960px) { .op-stats-grid-2x2 { grid-template-columns: 1fr; } }
 
 /* Phase 5.6: SKU Consumption CSS 막대 → Chart.js bar로 교체. .op-stats-consumption-{row,rank,body,name,bar*,units} 제거. */
 .op-stats-consumption-chart-wrap {
@@ -3799,6 +3974,78 @@ code, pre {
   font-weight: 600;
 }
 .op-stats-zone-activity-link:hover { text-decoration: underline; }
+
+/* F-017 A+ Zone 접근 히트맵 (비율폭 색타일) */
+.op-stats-zone-heat {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 0.5rem;
+}
+.op-stats-zone-heat-tile {
+  flex-basis: 0;
+  min-width: 64px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 0.6rem 0.55rem;
+  border-radius: 6px;
+  color: #5a3a12;
+  overflow: hidden;
+}
+.op-stats-zone-heat-tile.is-dark { color: #fff; }
+.op-stats-zone-heat-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.op-stats-zone-heat-val {
+  font-size: 0.95rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.op-stats-zone-heat-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.85rem;
+}
+.op-stats-zone-heat-legend-bar {
+  width: 70px;
+  height: 8px;
+  border-radius: 4px;
+  display: inline-block;
+  background: linear-gradient(90deg, rgba(217,72,15,0.15), rgba(217,72,15,0.95));
+}
+
+/* 단일 zone 시 색타일 자리 고정(min-height) → 타일↔안내 교체돼도 표 안 밀림 */
+.op-stats-zone-heat-wrap {
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.op-stats-zone-heat-single {
+  color: var(--aura-text-muted);
+  font-size: 0.85rem;
+  text-align: center;
+  padding: 0.5rem 0.75rem;
+}
+
+/* KPI Trend 단일 zone 시 '전체 기준' 태그 (조금 크게 — 마이크로 X) */
+.op-stats-kpi-sitewide {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #4b5563;
+  font-size: 0.78rem;
+  font-weight: 600;
+  vertical-align: middle;
+}
 
 .op-stats-zone-table {
   width: 100%;
@@ -4057,14 +4304,11 @@ code, pre {
 
 .zone-detail-body {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 30%, 420px);
   gap: 1rem;
 }
-.zone-detail-body.with-panel {
-  grid-template-columns: minmax(0, 1fr) 320px;
-}
 @media (max-width: 1100px) {
-  .zone-detail-body.with-panel { grid-template-columns: 1fr; }
+  .zone-detail-body { grid-template-columns: 1fr; }
 }
 .zone-detail-main {
   display: flex;
@@ -4111,8 +4355,76 @@ code, pre {
 
 .zone-detail-grid {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 0.85rem;
 }
+
+/* 우측 패널 미선택 예약 공간 (레이아웃 흔들림 방지) */
+.section-panel-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 220px;
+  color: var(--aura-text-muted);
+}
+.section-panel-empty-inner { padding: 1.5rem 1rem; }
+.section-panel-empty-icon {
+  font-size: 2rem !important;
+  opacity: 0.5;
+}
+.section-panel-empty-title {
+  margin-top: 0.5rem;
+  font-weight: 700;
+  color: var(--aura-text);
+}
+.section-panel-empty-body {
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+}
+
+/* F-008 구역별 FEFO 준수율 카드 (풀폭 2a) */
+.zone-detail-fefo-summary {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.25rem 0 0.5rem;
+}
+.zone-detail-fefo-rate {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 800;
+  font-size: 2.1rem;
+  line-height: 1;
+}
+.zone-detail-fefo-rate.is-good { color: #198754; }
+.zone-detail-fefo-rate.is-warn { color: #b88300; }
+.zone-detail-fefo-rate.is-bad  { color: var(--aura-dhl-red, #d40511); }
+.zone-detail-fefo-rate-unit {
+  font-size: 1rem;
+  font-weight: 700;
+  margin-left: 0.1rem;
+}
+.zone-detail-fefo-vcount { align-self: center; }
+.zone-detail-fefo-list {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border-top: 1px solid #f1f3f5;
+}
+.zone-detail-fefo-row {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr auto;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid #f1f3f5;
+  font-size: 0.85rem;
+}
+.zone-detail-fefo-row:last-child { border-bottom: none; }
+.zone-detail-fefo-time { font-variant-numeric: tabular-nums; color: var(--aura-text-muted); }
+.zone-detail-fefo-sku  { font-weight: 600; }
+.zone-detail-fefo-sec  { font-size: 0.8rem; }
 
 /* Section tile */
 /* Phase 5.7: hidden pending alert overlay (scopeStatusStore roll-up).
@@ -4458,6 +4770,15 @@ code, pre {
   margin: 0;
   font-weight: 800;
   text-align: right;
+}
+
+/* §2.46 — UNKNOWN>0 시 Unidentified 값 옆 인라인 ▲ 재확인 필요 (작은 보조 텍스트) */
+.section-detail-unknown-flag {
+  margin-right: 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #4b5563;
+  white-space: nowrap;
 }
 
 .section-detail-alert-title {

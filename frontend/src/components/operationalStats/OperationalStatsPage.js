@@ -188,7 +188,7 @@ function render(state, ctx) {
       ? renderError(error)
       : isLoading && !data
         ? renderLoading()
-        : data ? renderBody(data, receivedAt) : ''}
+        : data ? renderBody(data, receivedAt, ctx.zoneFilter !== 'all') : ''}
   `;
 }
 
@@ -233,7 +233,7 @@ function renderError(err) {
   `;
 }
 
-function renderBody(data, receivedAt) {
+function renderBody(data, receivedAt, zoneScoped) {
   return `
     <div class="op-stats-top-row">
       <div class="op-stats-signals-col">
@@ -246,14 +246,12 @@ function renderBody(data, receivedAt) {
       </div>
     </div>
 
-    ${renderKpiTrendCard(data.kpi)}
-
-    <div class="op-stats-bottom-row">
-      ${renderSkuConsumption(data.consumption)}
+    <div class="op-stats-grid-2x2">
+      ${renderKpiTrendCard(data.kpi, zoneScoped)}
       ${renderZoneActivity(data.zoneAccess)}
+      ${renderSkuConsumption(data.consumption)}
+      ${renderRecentEvents(data.events)}
     </div>
-
-    ${renderRecentEvents(data.events)}
 
     ${receivedAt ? `<div class="op-stats-footer text-muted small">${escapeHtml(t('header.updated'))} ${formatHM(receivedAt)}</div>` : ''}
   `;
@@ -355,12 +353,12 @@ function renderInventoryAccuracyCard(stats) {
 //   raw 표 → Chart.js line chart 교체.
 //   2 series: inventoryAccuracy / fefoCompliance (모두 0~1 → %)
 //   데이터는 기존 응답 (`kpi.days[]`) 그대로 사용 — backend 변동 없음.
-function renderKpiTrendCard(kpi) {
+function renderKpiTrendCard(kpi, zoneScoped) {
   const days = kpi?.days ?? [];
   return `
     <article class="op-stats-card op-stats-kpi-trend">
       <header class="op-stats-kpi-trend-header">
-        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('opStats.kpi.title'))} <span class="text-muted small fw-normal">${escapeHtml(t('opStats.kpi.subtitle'))}</span></h2>
+        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('opStats.kpi.title'))} <span class="text-muted small fw-normal">${escapeHtml(t('opStats.kpi.subtitle'))}</span>${zoneScoped ? ` <span class="op-stats-kpi-sitewide">${escapeHtml(t('opStats.kpi.siteWide'))}</span>` : ''}</h2>
         <div class="op-stats-kpi-trend-legend">
           <span class="op-stats-legend-dot op-stats-legend-accuracy"></span> ${escapeHtml(t('opStats.kpi.legend.accuracy'))}
           <span class="op-stats-legend-dot op-stats-legend-fefo ms-3"></span> ${escapeHtml(t('opStats.kpi.legend.fefo'))}
@@ -533,6 +531,35 @@ function getConsumptionColorHover() {
 }
 
 // ─── Zone Activity (CONFIRMED → Confirm Rate derive) ───
+// F-017 A+ — Zone별 접근 빈도 히트맵: 폭 ∝ accessCount, 색강도 ∝ accessCount.
+//   1D(zone별 총계)로 "네모+색=양" 충족. 트리맵/2D 시간매트릭스는 pending §2.57.
+function renderZoneHeatStrip(items) {
+  const max = Math.max(...items.map((z) => z.accessCount ?? 0), 1);
+  return `
+    <div class="op-stats-zone-heat">
+      ${items.map((z) => {
+        const v = z.accessCount ?? 0;
+        const ratio = v / max;
+        const bg = `rgba(217,72,15,${(0.15 + 0.8 * ratio).toFixed(3)})`;
+        const dark = ratio > 0.55;
+        return `
+          <div class="op-stats-zone-heat-tile${dark ? ' is-dark' : ''}"
+               style="flex-grow:${v || 1};background:${bg};"
+               title="${escapeHtml(z.zoneName ?? z.zoneId ?? '')} · ${v.toLocaleString()}">
+            <span class="op-stats-zone-heat-name">${escapeHtml(z.zoneName ?? z.zoneId ?? '')}</span>
+            <span class="op-stats-zone-heat-val">${v.toLocaleString()}</span>
+          </div>`;
+      }).join('')}
+    </div>
+    <div class="op-stats-zone-heat-legend small text-muted">
+      <span>${escapeHtml(t('opStats.zone.heatLabel'))}</span>
+      <span>${escapeHtml(t('opStats.zone.heatLow'))}</span>
+      <span class="op-stats-zone-heat-legend-bar" aria-hidden="true"></span>
+      <span>${escapeHtml(t('opStats.zone.heatHigh'))}</span>
+    </div>
+  `;
+}
+
 function renderZoneActivity(zoneAccess) {
   const items = zoneAccess?.items ?? [];
 
@@ -540,11 +567,15 @@ function renderZoneActivity(zoneAccess) {
     <article class="op-stats-card op-stats-zone-activity">
       <header class="op-stats-zone-activity-header">
         <h2 class="h6 fw-bold mb-0">${escapeHtml(t('opStats.zone.title'))}</h2>
-        <a href="#/zone" class="op-stats-zone-activity-link">${escapeHtml(t('opStats.zone.heatmap'))}</a>
       </header>
       ${items.length === 0
         ? `<div class="text-muted small">${escapeHtml(t('opStats.noData'))}</div>`
         : `
+          <div class="op-stats-zone-heat-wrap">
+            ${items.length >= 2
+              ? renderZoneHeatStrip(items)
+              : `<div class="op-stats-zone-heat-single">${escapeHtml(t('opStats.zone.heatSingleZone'))}</div>`}
+          </div>
           <table class="op-stats-zone-table">
             <thead>
               <tr>

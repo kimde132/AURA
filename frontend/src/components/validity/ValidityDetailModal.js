@@ -144,7 +144,7 @@ function renderContent(b) {
     <div class="modal-body validity-modal-body">
       <div class="validity-modal-badges">
         <span class="badge ${badge}">${escapeHtml(statusLabel)}</span>
-        ${b.fefoViolation ? `<span class="badge bg-danger">${escapeHtml(t('validityDetail.fefoBadge'))}</span>` : ''}
+        ${b.fefoViolation ? `<span class="badge validity-fefo-badge">${escapeHtml(t('validityDetail.fefoBadge'))}</span>` : ''}
         <span class="text-muted small ms-2">${escapeHtml(statusDesc)}</span>
       </div>
 

@@ -32,7 +32,6 @@ import { appStore } from '../../store/appStore.js';
 import { scopeStatusStore } from '../../store/scopeStatusStore.js';
 import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { t, tf } from '../../core/i18n/index.js';
-import { getSectionLayout } from '../../constants/sectionLayout.js';
 
 const ROOT_ID = 'zone-detail-root';
 
@@ -82,10 +81,12 @@ export default function ZoneDetailPage({ params } = {}) {
       // Phase 6: inventory_update 수신 시 sections + scope 카운트 refetch
       unsubSocket = subscribeInventoryRefetch(() => {
         zoneStore.fetchSections(zoneId);
+        zoneStore.fetchFefo(zoneId);
         scopeStatusStore.refresh();
       });
       render(zoneId);
       zoneStore.fetchSections(zoneId);
+      zoneStore.fetchFefo(zoneId);
       scopeStatusStore.refresh();
 
       const root = document.getElementById(ROOT_ID);
@@ -125,7 +126,7 @@ function render(zoneId) {
   const root = document.getElementById(ROOT_ID);
   if (!root) return;
 
-  const { sections, sectionDetail } = zoneStore.getState();
+  const { sections, sectionDetail, fefo } = zoneStore.getState();
   const selected = sectionDetail.sectionId ? sectionDetail.data : null;
 
   root.innerHTML = `
@@ -143,12 +144,15 @@ function render(zoneId) {
       </span>
     </header>
 
-    <div class="zone-detail-body ${selected ? 'with-panel' : ''}">
+    <div class="zone-detail-body">
       <div class="zone-detail-main">
         ${renderSectionLayout(zoneId, sections, sectionDetail.sectionId)}
+        ${renderFefoCard(fefo)}
         ${renderRecentEvents(selected)}
       </div>
-      ${selected ? renderSectionPanel(zoneId, selected, sectionDetail.isLoading) : ''}
+      ${selected
+        ? renderSectionPanel(zoneId, selected, sectionDetail.isLoading)
+        : renderSectionPanelEmpty()}
     </div>
   `;
 }
@@ -176,9 +180,6 @@ function renderSectionLayout(zoneId, sectionsSlice, selectedSectionId) {
     `;
   }
 
-  const layout = getSectionLayout(zoneId);
-  const itemMap = new Map(items.map((s) => [s.sectionId, s]));
-
   return `
     <article class="zone-detail-card">
       <header class="zone-detail-card-header">
@@ -190,18 +191,11 @@ function renderSectionLayout(zoneId, sectionsSlice, selectedSectionId) {
         </div>
       </header>
 
-      <div class="zone-detail-grid" style="grid-template-columns: repeat(${layout.cols}, minmax(0, 1fr));">
-        ${layout.sections.map((slot) => {
-          const s = itemMap.get(slot.section_id);
-          if (!s) return `
-            <div class="section-tile section-tile-empty">
-              <div class="section-tile-name">${escapeHtml(slot.section_id)}</div>
-              <div class="section-tile-meta text-muted small">${escapeHtml(t('zoneDetail.section.noData'))}</div>
-            </div>
-          `;
-          return renderSectionTile(s, selectedSectionId === s.sectionId);
-        }).join('')}
-      </div>
+      ${items.length === 0
+        ? `<div class="text-muted small">${escapeHtml(t('zoneDetail.sections.empty'))}</div>`
+        : `<div class="zone-detail-grid">
+            ${items.map((s) => renderSectionTile(s, selectedSectionId === s.sectionId)).join('')}
+          </div>`}
     </article>
   `;
 }
@@ -295,6 +289,76 @@ function renderSectionPanel(zoneId, detail, isLoading) {
 
       ${isLoading ? `<div class="text-muted small mt-2">${escapeHtml(t('zoneDetail.panel.refreshing'))}</div>` : ''}
     </aside>
+  `;
+}
+
+// ─── Selected Section panel — 미선택 시 예약 공간(빈 상태) ──
+//   우측 30%를 상시 점유해 섹션 선택/해제 시 레이아웃이 흔들리지 않게 함.
+function renderSectionPanelEmpty() {
+  return `
+    <aside class="section-panel section-panel-empty">
+      <div class="section-panel-empty-inner">
+        <span class="material-symbols-outlined section-panel-empty-icon" aria-hidden="true">ads_click</span>
+        <div class="section-panel-empty-title">${escapeHtml(t('zoneDetail.panel.emptyTitle'))}</div>
+        <div class="section-panel-empty-body">${escapeHtml(t('zoneDetail.panel.emptyBody'))}</div>
+      </div>
+    </aside>
+  `;
+}
+
+// ─── F-008 구역별 FEFO 준수율 (풀폭, 2a) ───────────────
+//   backend /expiry/fefo/by-zone. 위반 목록 top 5 (카드 내부 스크롤 없음 — 통일성).
+function renderFefoCard(fefo) {
+  const { data, isLoading, error } = fefo;
+  if (isLoading && !data) {
+    return `
+      <article class="zone-detail-card zone-detail-loading">
+        <div class="spinner-border text-warning" role="status"></div>
+        <span class="ms-2 text-muted">${escapeHtml(t('zoneDetail.fefo.loading'))}</span>
+      </article>`;
+  }
+  if (error) {
+    return `
+      <article class="zone-detail-card">
+        <h2 class="h6 fw-bold mb-2">${escapeHtml(t('zoneDetail.fefo.title'))}</h2>
+        <div class="text-muted small">${escapeHtml(t('zoneDetail.fefo.loadError'))}</div>
+      </article>`;
+  }
+  if (!data) return '';
+
+  const rate = data.complianceRate ?? 0;
+  const vcount = data.violationCount ?? 0;
+  const violations = (data.violations ?? []).slice(0, 5);
+  const rateCls = rate >= 99 ? 'is-good' : (rate >= 95 ? 'is-warn' : 'is-bad');
+
+  return `
+    <article class="zone-detail-card zone-detail-fefo">
+      <header class="zone-detail-card-header">
+        <h2 class="h6 fw-bold mb-0">${escapeHtml(t('zoneDetail.fefo.title'))}</h2>
+        <span class="text-muted small">${escapeHtml(t('zoneDetail.fefo.window'))}</span>
+      </header>
+
+      <div class="zone-detail-fefo-summary">
+        <div>
+          <div class="zone-detail-fefo-rate ${rateCls}">${rate}<span class="zone-detail-fefo-rate-unit">%</span></div>
+          <div class="small text-muted">${escapeHtml(t('zoneDetail.fefo.rateLabel'))}</div>
+        </div>
+        <span class="badge ${vcount > 0 ? 'bg-danger' : 'bg-success'} zone-detail-fefo-vcount">
+          ${escapeHtml(tf('zoneDetail.fefo.violationCount', { n: vcount }))}
+        </span>
+      </div>
+
+      ${vcount === 0
+        ? `<div class="text-muted small mt-2">${escapeHtml(t('zoneDetail.fefo.none'))}</div>`
+        : `<ul class="zone-detail-fefo-list">
+            ${violations.map((v) => `
+              <li class="zone-detail-fefo-row">
+                <span class="zone-detail-fefo-time">${escapeHtml((v.createdAt ?? '').replace('T', ' ').slice(0, 16) || '—')}</span>
+                <span class="zone-detail-fefo-sku">${escapeHtml(v.skuName ?? '')}</span>
+                <span class="zone-detail-fefo-sec text-muted">${escapeHtml(tf('zoneDetail.fefo.section', { n: v.sectionId ?? '—' }))}</span>
+              </li>`).join('')}
+          </ul>`}
+    </article>
   `;
 }
 

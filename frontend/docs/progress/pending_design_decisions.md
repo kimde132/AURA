@@ -590,27 +590,6 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 
 **결정 트리거**: 운영 흐름 분석 / 사용자 인터뷰 후 결정.
 
-### 2.46 SSAFY §2-3 UNKNOWN 수량 표시 (2026-05-16 등록)
-
-**배경**: SSAFY 연동 §2-3 재고 계산 검산식:
-```
-section_total_quantity = identified_quantity + unknown_quantity
-SKU-A + SKU-B + SKU-C + UNKNOWN = section_total_quantity
-```
-SSAFY §22.2 대시보드 예시에서도 UNKNOWN을 별도 row로 표시.
-
-**현재 상태**:
-- backend는 `inventory_snapshots.unknown_quantity` 집계 완료 (internal_service.py `unknown` 카운트)
-- frontend 03-3 Section Detail SKU 표에 UNKNOWN row 자리 없음
-- 02-1 SKU List는 SKU 마스터 기반이라 UNKNOWN 자리 없음 (구조적)
-
-**검토 후보**:
-- (A) 03-3 SKU 표 마지막에 `UNKNOWN` row 추가 (sku_id 없음, qty만)
-- (B) 별도 banner: "이 section에 SKU 미식별 N개 → 카메라 재촬영 권장"
-- (C) 01 Dashboard Stock Watchlist에 site-wide `total_unknown_qty` 카드 추가
-
-**결정 트리거**: 03-3 Section Detail 작업 진입 시. **이번 2일 작업 영역**.
-
 ### 2.47 SSAFY §17 Retry / 실패 항목 운영자 표시 (2026-05-16 등록)
 
 **배경**: SSAFY §17 FRONT/BACK 재촬영, §23 우선순위 5번. `read_success=false` 또는 retry_count 누적 항목을 운영자가 확인.
@@ -912,6 +891,23 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 
 **재진입 트리거**: work_plan 그룹 A 에서 02-2 SKU Detail 작업 진입 시 본 §2.52 의 backend 방향대로 구현.
 
+---
+
+**[2026-05-18 backend 코드 재검증 + 구현 완료 — RESOLVED]**
+
+진입 시 `inventory_service.py:491 manual_adjust` + `models/inventory.py:220` 직접 확인. 위 "backend 구현 방향" 기술 중 **정정 4건**:
+
+| 항목 | §2.52 최초 기술(부정확) | backend 실제(검증) |
+|---|---|---|
+| body | `{sku_id, adjusted_qty, reason}` | **`section_id` 필수 추가** → `{sku_id, section_id, adjusted_qty, reason}` (`ManualAdjustRequest`) |
+| 증감 | 절대값(증감 무관) | **감소 전용.** `delta>0` 이면 거절("수량 증가는 /inventory/inbound로"). 증가는 inbound 경로 |
+| batch | 명시 없음 | 감소분을 **batch FEFO(`sorted(expiry_date)` 임박순) 자동 차감**. 사용자는 batch 미선택 |
+| 이벤트 | `manual_correction` | 실제 `event_type:"picking"` + `detected_by=user`(JWT) + `reason`. F-019는 detected_by/reason 으로 수동 구분 ([§2.54](#) 정합) |
+
+**결정 확정 4건**(BK 2026-05-18): ① 위치 = **P2**(SKU Detail 헤더 Refill 옆 `[✎ 재고 보정]` 보조 버튼, 헤더 숫자/% 불변) ② 입력 = **절대값·감소 전용**(현재 초과 시 inline 차단 + New Inbound 유도) ③ 사유 = **필수** ④ mock = **current_qty 보정 절대값으로 감소 mutate**(sibling inbound mock 동일 정책, events는 mockInventoryEvents synthetic 재생성). 증가 정정 UX 의도는 `backend_followup_queue.md Q-3` 로 질문 등록(5-A, 동작 무관).
+
+**구현 산출물**: `AdjustStockModal.js`(신규) · `inventoryApi.adjustStock` · `mockAdjustStock` · `SkuDetailPage` 헤더 버튼/배선 · i18n `skuDetail.adjust.*`(ko/en). build✓ (2026-05-18). 실 API = `POST /inventory/manual` 그대로 정합(mock 토글만 교체).
+
 ### 2.53 부족 수량 동적 기준 표시 — 재검토 아이디어 (현행 유지, 2026-05-17 등록)
 
 > ⚠️ **결론: 현행 유지 (A안). 본 항목은 "이런 아이디어가 있었다" 재검토용 기록일 뿐, MVP 변경 없음.**
@@ -950,6 +946,54 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 **현 진행 정책**: 재확인 전이라도 frontend snapshot 구현은 **현 조사 기준으로 진행**. master pull 후 차이 발견 시 zoneMock/zoneApi **5~10줄 패치로 흡수** (mock-first 패턴, Phase 3 schema mismatch 흡수 방식과 동일).
 
 **재진입 트리거**: BK 가 master pull(backend 머지 2회 흡수) 후 본 항목 대조.
+
+### 2.55 실 배포 TopBar scope 단일 표시 — backend customer/region seed·응답 필요 (2026-05-17 등록)
+
+> 📌 **frontend 버그 아님. backend 데이터 사안.** backend 요청용 추적.
+
+**현상**: 실 배포(`k14s302.p.ssafy.io`, `VITE_USE_MOCK=false`) 로그인 시 TopBar breadcrumb 이 `DHL > Singapore > site-001` **단일**로 뜸. mock(dev)은 `DHL > Singapore > Warehouse 1 > Zone A` 4단계.
+
+**원인** (코드 확인):
+- `backend/app/services/auth_service.py:113` `"customer_ids": [customer_id] if customer_id else None` / `:115` region_ids — **user 에 `customer_id`/`region_id` 값이 있어야 응답에 담김. 없으면 `null`**.
+- 실 배포 DB user/site 에 customer_id·region_id 가 **seed 안 된 것으로 추정** → `/auth/me` 가 `customer_ids: null` 반환.
+- `frontend/src/components/common/Layout/TopBar.js:93` `accessScope.customerIds == null` → `Site {siteId}` 단일 라벨 (audit §2.4 임시 분기).
+
+**책임 / 액션**:
+- **frontend 정상.** backend 가 customer/region 채워 응답하면 `TopBar.js:108-111 tryPush` 가 자동으로 4단계 그림 — **frontend 코드 수정 불요.** mock 4단계는 `MOCK_SCOPE_BY_ROLE` dev 전용 임의값(실 모드에 섞으면 안 됨).
+- **backend 담당자 작업**: ① 실 DB user/site 에 `customer_id`·`region_id` seed ② `/auth/me` access_scope 에 `customer_ids`/`region_ids` 채워 응답.
+- **frontend(BK) 할 일**: 본 항목으로 backend 에 요청·추적. 코드 변경 없음.
+
+**연결**: `agreements/backend_api_audit_findings.md §2.4`(/auth/me scope) — "backend 정상 응답 시 TopBar 임시 분기 제거" 와 동일 라인. §2.54(master pull 후 backend 재확인)와 함께 실 배포 데이터 검증 묶음.
+
+**우선순위**: 데모/시연 시 상단 breadcrumb 에 노출되나 **frontend 차단은 아님**(site 단일이라도 화면 동작). backend seed 사안.
+
+**재진입 트리거**: backend 가 customer/region seed + `/auth/me` 응답 확인 후 → frontend TopBar audit §2.4 임시 분기 제거(1줄).
+
+### 2.56 07 Operational Stats 페이지 과밀 → 분할 (Post-MVP, 2026-05-18 등록)
+
+> 📌 **기록만. 지금 실행 안 함 (마감 리스크).** BK 2026-05-18 관찰.
+
+**현상**: 07 Operational Stats 한 페이지에 Operational Signals + KPI Trend + SKU Consumption + Zone Activity + Recent Operational Events 를 모두 담아 정보 과밀. 스크롤 길고 한 화면 응집도 낮음.
+
+**아이디어 (Post-MVP)**: 탭 또는 하위 페이지로 분할 후보 — (a) KPI/Trend (b) Consumption/Frequency (c) Zone Activity/Heatmap (d) Operational Events. 분할 기준·네비게이션(탭 vs 라우트)·scope depth 메타(`routes.js`)는 진입 시 결정.
+
+**왜 지금 안 함**: 페이지 분할 = 라우팅·레이아웃·scope meta 동시 손대는 큰 리팩터. 마감(2026-05-21) 대비 위험 대비 효용 낮음. 현 단일 페이지도 동작은 정상.
+
+**재진입 트리거**: Post-MVP 또는 발표 후 정리 sprint. F-017(Zone Activity 시각화)은 본 분할과 무관하게 현 페이지에서 선처리.
+
+### 2.57 F-017 Zone 히트맵 고도화 후보 — 트리맵 / 2D 시간매트릭스 (Post-MVP, 2026-05-18 등록)
+
+> 📌 **기록만. MVP는 A+(비율폭 색타일)로 선처리.** "시간 남으면 고려" — BK 2026-05-18. BK 선호 강함(라이브러리 트리맵 하고 싶어함).
+
+**MVP 확정(별건)**: 07 Op Stats Zone Activity = **A+ (비율폭 색타일 히트맵)** — 타일 폭 ∝ accessCount, 색강도 ∝ accessCount. 표 유지. 1D, backend 추가 불필요, 알고리즘/의존성 0. (이번 작업으로 구현)
+
+**고도화 후보 (Post-MVP, 둘 다 기록)**:
+1. **B 트리맵 (라이브러리 기반)** — 면적 비례 squarified treemap. BK가 가장 원하는 형태(캡처: salesperson treemap). 비용: squarified 알고리즘 ~80줄 직접 or D3/treemap 라이브러리 의존성(현 바닐라 JS 코드베이스에 차트 라이브러리 전례 0). zone N 작을 땐 면적매력 ↓. 마감 리스크로 보류.
+2. **2D 시간 매트릭스 히트맵** — 축 = 시간버킷(시간대/요일/날짜) × Zone, 칸 색 = 접근수. "어느 zone이 *언제* 붐비나" 패턴. **backend 의존**: 현 `/analytics/zone-access`는 zone별 총계 1D만 반환 → backend 가 zone×시간버킷 집계 endpoint/응답을 줘야 가능. = backend 신규 요청 선행 필요.
+
+**왜 지금 안 함**: 1=구현 무게·의존성·마감 리스크 / 2=backend 데이터 갭(없는 차원). A+가 MVP "히트맵" 요구를 1D 네모+색으로 충족하므로 마감 우선.
+
+**재진입 트리거**: 발표 후 여유 시 — (1) 트리맵 라이브러리 도입 검토 / (2) backend 시간버킷 집계 합의되면 2D 매트릭스. F-017 MVP 자체는 A+로 종결 처리.
 
 ---
 
@@ -1320,6 +1364,14 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] Validity row 상세는 MVP에서 view-only modal. 유통기한/Batch 수정 기능은 MVP에 포함하지 않고 Post-MVP 후보로 둔다.
 - [x] OCR/snapshot/read method는 목록 컬럼이 아니라 상세 모달에서만 표시한다.
 - [x] FEFO는 04와 03에서 역할을 분리한다. 04는 Batch 만료 위험과 FEFO 우선 출고 대상/위반 신호를 보여주고, 03 Section Detail은 위치/행동 이벤트/snapshot 기반으로 실제 원인을 확인하는 화면으로 둔다.
+
+### 3.46 SSAFY §2-3 UNKNOWN 수량 표시 (2026-05-18 확정)
+
+- [x] 후보 A(03-3 SKU 표 `UNKNOWN` row) / B(재촬영 권장 banner) / C(Dashboard `total_unknown_qty` 카드) 모두 비채택 → **인라인 마커 채택**
+- [x] 채택안: 03-3 §6.5 Last Scan 패널 `Unidentified` 값 좌측 인라인 `▲ recheck needed` (`unknownQuantity>0`일 때만, 회색끼 작은 글씨, 우측정렬 컬럼 유지)
+- [x] 근거: Last Scan 패널이 이미 `Unidentified` 노출 → 고객 SSAFY §2-3 "역산되게 표기만" 요구 충족. A=숫자 중복+비-SKU 행 오염 / B=고객 미요청 행동지침 over-interpret / C=다른 페이지(범위 밖)
+- [x] 파생 표시만·동작 무변경·build✓ (2026-05-18). 재스캔 큐 약속 없음 (pending §2.45/ADR-029 미해결·Post-MVP)
+- 반영 위치: checklist §6.3 / 용어표 line 32 / §6 갭표 / SectionDetailPage Last Scan 패널
 
 ## 4. 문서 반영 위치 (요약 표)
 

@@ -19,7 +19,7 @@
 import { skuDetailStore } from '../../store/skuDetailStore.js';
 import { appStore } from '../../store/appStore.js';
 import { t, tf } from '../../core/i18n/index.js';
-import { createRefillRequest } from '../../api/inventoryApi.js';
+import { createRefillRequest, adjustStock } from '../../api/inventoryApi.js';
 import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { stockStatusBadgeClass } from '../../utils/statusDisplay.js';
 import { createChartCanvas } from '../common/ChartCanvas.js';
@@ -29,6 +29,11 @@ import {
   unmountRefillModal,
   openRefillModal,
 } from './RefillRequestModal.js';
+import {
+  mountAdjustStockModal,
+  unmountAdjustStockModal,
+  openAdjustStockModal,
+} from './AdjustStockModal.js';
 
 const ROOT_ID = 'sku-detail-root';
 const TREND_CHART_ID = 'sku-detail-trend-chart';
@@ -78,6 +83,18 @@ export default function SkuDetailPage({ params } = {}) {
         onSubmit: (payload) => createRefillRequest(payload),
       });
 
+      // Adjust Stock modal — F-014 수동 보정. 성공 시 detail/trend/batches/events refetch
+      mountAdjustStockModal({
+        onSubmit: async (payload) => {
+          const result = await adjustStock(payload);
+          skuDetailStore.fetchDetail(skuId);
+          skuDetailStore.fetchTrend(skuId, skuDetailStore.getState().trend?.period || '7d');
+          skuDetailStore.fetchBatches(skuId);
+          skuDetailStore.fetchEvents(skuId, 10);
+          return result;
+        },
+      });
+
       const root = document.getElementById(ROOT_ID);
       clickHandler = (e) => {
         // Request Refill — 02-3 modal 진입 (단일 SKU)
@@ -93,6 +110,21 @@ export default function SkuDetailPage({ params } = {}) {
             uom:           detail.uom,
             locationLabel: detail.locationLabel || `${detail.zoneName} / ${detail.sectionName}`,
           }]);
+          return;
+        }
+
+        // Adjust Stock — F-014 수동 보정 modal 진입 (감소 전용)
+        const adjustBtn = e.target.closest('[data-action="adjust"]');
+        if (adjustBtn) {
+          const detail = skuDetailStore.getState().data?.detail;
+          if (!detail) return;
+          openAdjustStockModal({
+            skuId:       detail.skuId,
+            sectionId:   detail.sectionId,
+            displayName: detail.displayName,
+            currentQty:  detail.currentQty,
+            uom:         detail.uom,
+          });
           return;
         }
 
@@ -133,6 +165,7 @@ export default function SkuDetailPage({ params } = {}) {
       if (root && clickHandler) root.removeEventListener('click', clickHandler);
       clickHandler = null;
       unmountRefillModal();
+      unmountAdjustStockModal();
       skuDetailStore.reset();
     },
   };
@@ -230,9 +263,17 @@ function renderHero(detail) {
             ${(detail.currentQty ?? 0).toLocaleString()} / ${(detail.standardQty ?? 0).toLocaleString()} ${escapeHtml(detail.uom ?? '')}
           </span>
         </div>
-        <button type="button" class="btn btn-warning sku-detail-refill" data-action="refill" ${isOverstock ? 'disabled' : ''}>
-          ${escapeHtml(t('skuDetail.refill'))}
-        </button>
+        <div class="sku-detail-hero-actions">
+          <button type="button" class="btn btn-warning sku-detail-refill" data-action="refill" ${isOverstock ? 'disabled' : ''}>
+            ${escapeHtml(t('skuDetail.refill'))}
+          </button>
+          <button type="button" class="btn btn-outline-secondary sku-detail-adjust" data-action="adjust"
+                  title="${escapeHtml(t('skuDetail.adjust.button'))}"
+                  aria-label="${escapeHtml(t('skuDetail.adjust.button'))}">
+            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+            ${escapeHtml(t('skuDetail.adjust.btnShort'))}
+          </button>
+        </div>
       </div>
     </header>
   `;

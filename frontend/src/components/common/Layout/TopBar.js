@@ -307,6 +307,7 @@ function render() {
 // URL 패턴별 zone 추출 위치:
 //   #/zone/detail?id=zone-A          → param 'id'
 //   #/zone/section?zone=zone-A&id=1  → param 'zone'
+//   #/alerts?...&zone_id=zone-A       → param 'zone_id' (백엔드 필터 규약, backend_alerts_request.md §3.1)
 //   그 외 (SkuList 등)                → param 'zone' (TopBar dropdown 으로 push)
 function getZoneFromURL() {
   const hash = window.location.hash;
@@ -315,7 +316,7 @@ function getZoneFromURL() {
   const params = new URLSearchParams(queryStr);
   const candidate = path.includes('/zone/detail')
     ? params.get('id')
-    : params.get('zone');
+    : (params.get('zone') || params.get('zone_id'));
   return candidate && /^zone-/.test(candidate) ? candidate : null;
 }
 
