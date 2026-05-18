@@ -304,6 +304,35 @@
    → _extract_gtin(): GS1-128 AI(01) GTIN 14자리 추출
    → _extract_expiry(): AI(17) YYMMDD → YYYY-MM-DD, DD=00 월말일 변환
    → SSS expiry_date=null 시 바코드에서 자동 추출 (SSS 값 우선)
+
+✅ DCA API 정리 (2026-05-18)
+   → /move: direction +z/-z 추가, Z축 분기 (move_z 직접 호출, 큐 우회)
+   → /move-z: [DEPRECATED] 표기, /move 사용 권장
+   → /debug/action 신설 (HW팀 임베디드 디버깅 전용)
+     지원 액션: goto_sec/goto_xy/snap/z_home/homing/stop/get_position/move_z/set_home
+     알 수 없는 action → 400 반환
+   → Swagger 태그 정리: motion/scan-queue → scan 통합, debug 태그 추가
+
+✅ batch 유통기한별 단위 확정 + MongoDB 풍부 저장 (2026-05-18)
+   → batch 단위: (section_id, sku_id, expiry_date) 확정 (ADR-044)
+     같은 expiry_date → qty 합산 / 다른 expiry_date → 별도 batch
+     입고 시점은 inventory_events로만 추적
+     expiry_date=null 허용 (GS1-128 아닌 바코드 대응)
+   → scan_qty_map: expiry_date 버킷 기반으로 재설계
+   → _reconcile_section: expiry_date별 qty 교체/신규INSERT/qty=0 이력보존
+   → delta=0이어도 expiry_date 분포 변화 시 replace_batches 실행
+   → scan_items MongoDB 풍부 저장 (_store_item 확장):
+     visual_row/col_index, row/col_index, center_x/y_ratio
+     label_bbox, barcode_bbox, is_clipped_*, needs_retry
+     ocr_text, column_reason, save_reason 추가
+   → scan_sessions MongoDB 풍부 저장 (_handle_section_finish 확장):
+     confirmed/pending/retry_total/skipped count
+     visual_column_summary, visual_row_summary, frame_window 추가
+
+✅ MongoDB → MySQL 동기화 Post-MVP 확정 (2026-05-18)
+   → E2E 안정화 이후 붙이는 것으로 확정 (ADR-045)
+   → changestream.py 현행 유지
+   → MySQL scan_logs 테이블 신규 추가는 Post-MVP
 ```
 
 ## 진행 중
@@ -709,6 +738,12 @@
    → scan_sessions.is_initial_scan BOOLEAN DEFAULT FALSE (MongoDB 스키마 변경)
    → MySQL 직접 ALTER 또는 재배포 필요
 
+⬜ E2E 테스트 — SSS next_action 분기 실제 플로터 이동 검증 (2026-05-18)
+   → MOVE_UP_SECTION 140mm 실제 이동 후 재촬영 확인 필요
+   → confirmed_items DB 저장 확인
+   → batches expiry_date별 집계 확인
+   → Socket.io → 프론트 대시보드 갱신 확인
+
 ⬜ [테스트] 전체 E2E 테스트 (label 부착 후)
    → AI 영상 → DCA → Jetson → SSS → 백엔드 → 프론트 대시보드 갱신
    → 기업 SSS 연동 상태에서 진행 (기업 label 수령 선행 필요)
@@ -846,4 +881,10 @@
    → 이후 drain 시 action_fn은 실행되나 SSS에 응답 전달 불가
    → 현재는 SSS 측 충분한 타임아웃 설정으로 회피 중
    → Post-MVP: drain 전 fut.cancelled() 확인 또는 asyncio.wait_for() 래핑 검토
+
+⬜ MongoDB → MySQL scan_logs 동기화 (Post-MVP)
+   → Change Stream → MySQL scan_logs 테이블 동기화
+   → changestream.py 핸들러 추가
+   → MySQL scan_logs 테이블 신규 설계 필요
+   → E2E 안정화 이후 진행
 ```

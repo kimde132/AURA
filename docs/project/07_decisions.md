@@ -26,7 +26,7 @@
 | 010 | Socket.io | WebSocket 대비 Room/재연결 장점 |
 | 011 | API 설계 결정 | meta 거부, is_stock_low 거부, 언어 A안 |
 | 012 | 알림 스케줄러 | SKU별 임계값 + site별 timezone |
-| 013 | FEFO 위반 감지 정책 | 피킹 위반 현황 존재 여부만 감지, 보충은 준수 가정 → ADR-041에서도 FEFO 감지 유지 확인 |
+| 013 | FEFO 위반 감지 정책 | 피킹 위반 현황 존재 여부만 감지, 보충은 준수 가정 → ADR-041에서도 FEFO 감지 유지 확인 → ADR-044에서 expiry_date별 batch 단위 확정으로 FEFO 기준 강화 |
 | 014 | Device Control API 딜레이 정책 | Section 단위 타이머, 기본 5초, 재진입 시 HOME 복귀 |
 | 015 | 플로터-Section N:M 매핑 | plotters + plotter_sections 테이블, Rack 미도입 |
 | 016 | Device Control API 설계 | 엔드포인트 분리, Mock 레이어 |
@@ -57,6 +57,8 @@
 | 041 | 재고 관리 기준값 방식 전환 | depth delta 방식 폐기, 스캔 절대값 기반으로 전환. scan_qty vs before_qty(batches.total_qty) → delta → picking/replenishment 이벤트 발생. FEFO 감지(ADR-013) 유지. ADR-025 한 층 진열이 전제 조건 |
 | 042 | 초기 스캔 정책 — last_scanned_at 기준 | sections.last_scanned_at IS NULL → 초기 스캔 판정. 초기 스캔: batches 초기화만, inventory_events 미생성(INBOUND 폭발 방지). 이후 스캔부터 delta 이벤트 발생 |
 | 043 | GS1-128 바코드 파싱 정책 | _extract_gtin(): AI(01) GTIN 14자리 추출. _extract_expiry(): AI(17) YYMMDD → YYYY-MM-DD, DD=00 → 월말일 변환. SSS expiry_date 우선, null 시 바코드에서 자동 추출 |
+| 044 | batch 단위 유통기한별 확정 | batch = (section_id, sku_id, expiry_date) 단위. 입고 시점은 스캔으로 알 수 없어 기준 불가. GS1-128 AI(17) 파싱으로 유통기한 항상 확보 가능(ADR-043 연계). 같은 expiry_date → qty 합산. 다른 expiry_date → 별도 batch. expiry_date=null 허용(GS1-128 아닌 바코드 대응). 입고 시점은 inventory_events로만 추적. 수동 입고(POST /inventory/inbound)는 lot 번호까지 기록 가능. ADR-013 FEFO 감지 유지(expiry_date별 batch가 FEFO 기준). ADR-043 GS1-128 파싱의 논리적 완성 |
+| 045 | MongoDB → MySQL 동기화 Post-MVP 확정 | E2E 안정화 이전에는 MongoDB 풍부 저장에 집중. Change Stream → MySQL scan_logs 동기화는 E2E 안정화 이후 진행. 현재 changestream.py 핸들러 추가 보류. scan_items/scan_sessions에 SSS 응답 원본 필드 전부 보존(풍부 저장 우선). ADR-008 MongoDB Replica Set Change Stream 인프라 활용 예정 |
 
 ---
 
