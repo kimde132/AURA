@@ -269,6 +269,41 @@
 
 ✅ MYSQL_URL ROOT_PASSWORD → MYSQL_PASSWORD 수정 (2026-05-17)
    → .env MYSQL_URL 연결 문자열 환경변수명 수정
+
+✅ SSS_MODE enterprise/gpu 환경변수 전환 (2026-05-18)
+   → config.py SSS_MODE: str = "gpu" 추가
+   → real/analysis_server_real.py _SSS_MODE_URLS + resolve_sss_url()
+   → core/deps.py resolve_sss_url() 호출로 URL 선택
+   → .env.example SSS_MODE=gpu 추가
+
+✅ AnalysisResponse 기업 SSS 응답 구조 반영 (2026-05-18)
+   → AnalysisItem: slot_id(무시), visual_row/col_index, column_reason, label_bbox, barcode_bbox 추가
+   → AnalysisResponse: 카운트 4개, 시각화 요약 4개 추가
+   → section_id int|str 자동 변환 validator
+
+✅ scan_queue/motion_service 버그 3개 수정 (2026-05-18)
+   → MOVE_UP_SECTION/MOVE_RIGHT_SECTION _XY_ACTIONS 누락 추가
+   → goto_sec/goto_xy 후 sleep 1s → 5s (이동 중 snap 방지)
+   → pending/retry_items _store_item 저장 누락 수정
+   → scan_queue snap 후 z_home 미호출 수정
+
+✅ 재고 관리 로직 전면 재설계 — 스캔 절대값 기반 전환 (2026-05-18)
+   → get_sku_by_barcode 추가 (barcode 컬럼 조회)
+   → process_scan_result: SKU별 수량 집계 후 delta로 이벤트 발생
+   → _reconcile_section: scan_qty vs before_qty → picking/replenishment
+   → 미등록 barcode reason="unregistered_barcode" 구분
+   → data.sql: sku_code 내부ID(SKU-001), barcode EAN-13 추가
+   → .env.example: MQTT_PLOTTER_ID plotter-001, CAMERA_ID camera-001 정합
+
+✅ 초기 스캔 안전화 + 미등록 바코드 임시 SKU 생성 + GS1-128 파싱 (2026-05-18)
+   → sections.last_scanned_at DATETIME NULL 추가 (NULL=초기 스캔)
+   → 초기 스캔: batches 초기화만, inventory_events 미생성
+   → scan_sessions.is_initial_scan BOOLEAN 추가
+   → skus.is_temp BOOLEAN DEFAULT FALSE 추가
+   → 미등록 바코드: create_temp_sku (sku_id="tmp-{barcode}", INSERT IGNORE 멱등)
+   → _extract_gtin(): GS1-128 AI(01) GTIN 14자리 추출
+   → _extract_expiry(): AI(17) YYMMDD → YYYY-MM-DD, DD=00 월말일 변환
+   → SSS expiry_date=null 시 바코드에서 자동 추출 (SSS 값 우선)
 ```
 
 ## 진행 중
@@ -667,6 +702,12 @@
    → SSS_MODE 환경변수로 기업/자체 전환 (ADR-039):
      SSS_MODE=enterprise → SSS_BASE_URL=http://paymentinapp.iptime.org:9000
      SSS_MODE=local → SSS_BASE_URL=http://52.78.20.134:9000
+
+⬜ DDL 변경사항 DB 직접 반영 필요 (2026-05-18)
+   → sections.last_scanned_at DATETIME NULL
+   → skus.is_temp BOOLEAN DEFAULT FALSE
+   → scan_sessions.is_initial_scan BOOLEAN DEFAULT FALSE (MongoDB 스키마 변경)
+   → MySQL 직접 ALTER 또는 재배포 필요
 
 ⬜ [테스트] 전체 E2E 테스트 (label 부착 후)
    → AI 영상 → DCA → Jetson → SSS → 백엔드 → 프론트 대시보드 갱신

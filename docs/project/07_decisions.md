@@ -3,6 +3,13 @@
 > ADR 상세는 `docs/adr/` 개별 파일 참조.
 > 이 문서는 ADR 목록 오버뷰 + 전 팀 공유 수치 정책만 유지.
 
+## ADR 번복/수정 관계
+
+| 원본 ADR | 번복/수정 ADR | 관계 |
+|---|---|---|
+| ADR-013 | ADR-041 | 재고 절대값 전환(ADR-041) 후에도 FEFO 피킹 위반 감지 로직 유지 |
+| ADR-025 | ADR-041 | 한 층 진열 정책(ADR-025)이 절대값 전환의 전제 조건 |
+
 ## ADR 목록
 
 | # | 제목 | 결정 |
@@ -19,7 +26,7 @@
 | 010 | Socket.io | WebSocket 대비 Room/재연결 장점 |
 | 011 | API 설계 결정 | meta 거부, is_stock_low 거부, 언어 A안 |
 | 012 | 알림 스케줄러 | SKU별 임계값 + site별 timezone |
-| 013 | FEFO 위반 감지 정책 | 피킹 위반 현황 존재 여부만 감지, 보충은 준수 가정 |
+| 013 | FEFO 위반 감지 정책 | 피킹 위반 현황 존재 여부만 감지, 보충은 준수 가정 → ADR-041에서도 FEFO 감지 유지 확인 |
 | 014 | Device Control API 딜레이 정책 | Section 단위 타이머, 기본 5초, 재진입 시 HOME 복귀 |
 | 015 | 플로터-Section N:M 매핑 | plotters + plotter_sections 테이블, Rack 미도입 |
 | 016 | Device Control API 설계 | 엔드포인트 분리, Mock 레이어 |
@@ -31,7 +38,7 @@
 | 022 | MQTT Real 연동 구조 | paho+Future 브리지, T_ID(uuid4) 매칭, 타임아웃, MQTT 인증(s302/1) |
 | 023 | Frontend 빌드 구조 전환 | multi-stage Dockerfile, Jenkins docker build |
 | 024 | 분석 서버 응답 처리 파이프라인 | analyze_overview/retry 분리, Mock 우선, ScanRepositoryMemory |
-| 025 | 선반 진열 정책 및 재고 계산 방식 확정 | MVP 한 층 진열, 바코드/OCR 역할 재정의, DDL 사전 확장 |
+| 025 | 선반 진열 정책 및 재고 계산 방식 확정 | MVP 한 층 진열, 바코드/OCR 역할 재정의, DDL 사전 확장 → ADR-041 재고 절대값 전환의 전제 |
 | 026 | 온프레미스 통신 아키텍처 확정 | AI 서버 단일 창구(DCA), relay 게이트웨이 |
 | 027 | AI 서버 ↔ Device Control API 연동 구조 확정 | /event/access, plotter_id 매핑, settings-sync |
 | 028 | Section ID 정수형 PK + section_name 분리 | INT AUTO_INCREMENT PK, section_name/no 분리 |
@@ -47,6 +54,9 @@
 | 038 | GPU EC2 분석 서버 독립 배포 | analysis 서버를 메인 EC2 docker-compose에서 분리, GPU EC2(52.78.20.134, t3.medium, ap-northeast-2) 독립 배포. pyzbar+OpenCV는 GPU 불필요, 추후 딥러닝 모델 탑재 시 g4dn.xlarge 전환 가능 |
 | 039 | SSS 이중화 전략 (enterprise/local 모드) | SSS_MODE 환경변수로 기업 SSS / 자체 SSS 전환. 기업 SSS 블로커 시 자체 GPU EC2 SSS로 개발 계속 가능. 현재: SSS_MODE=local (GPU EC2). 운영: SSS_MODE=enterprise (기업 서버) |
 | 040 | MySQL aura 유저 생성 방식 | init SQL + Jenkins Setup MySQL User 스테이지 이중 방어. docker-compose MYSQL_USER 환경변수는 볼륨 재초기화 시에만 적용되므로, init SQL(신규 배포 자동) + Jenkins(기존 배포 매 빌드 멱등 실행)로 보완 |
+| 041 | 재고 관리 기준값 방식 전환 | depth delta 방식 폐기, 스캔 절대값 기반으로 전환. scan_qty vs before_qty(batches.total_qty) → delta → picking/replenishment 이벤트 발생. FEFO 감지(ADR-013) 유지. ADR-025 한 층 진열이 전제 조건 |
+| 042 | 초기 스캔 정책 — last_scanned_at 기준 | sections.last_scanned_at IS NULL → 초기 스캔 판정. 초기 스캔: batches 초기화만, inventory_events 미생성(INBOUND 폭발 방지). 이후 스캔부터 delta 이벤트 발생 |
+| 043 | GS1-128 바코드 파싱 정책 | _extract_gtin(): AI(01) GTIN 14자리 추출. _extract_expiry(): AI(17) YYMMDD → YYYY-MM-DD, DD=00 → 월말일 변환. SSS expiry_date 우선, null 시 바코드에서 자동 추출 |
 
 ---
 
