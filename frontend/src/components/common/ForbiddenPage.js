@@ -12,15 +12,16 @@ function html(user) {
     ? `${escapeHtml(t('error.forbidden.currentRole'))} <code>${escapeHtml(user.role ?? '')}</code>`
     : escapeHtml(t('error.forbidden.pleaseLogin'));
   return `
-    <section id="${ROOT_ID}" class="container py-5 text-center">
-      <h1 class="display-4 fw-bold text-danger mb-3">403</h1>
-      <h2 class="h4 mb-3">${escapeHtml(t('error.forbidden.title'))}</h2>
-      <p class="text-muted mb-4">
-        ${escapeHtml(t('error.forbidden.description'))}
-        ${roleLine}
-      </p>
-      <a href="#/dashboard" class="btn btn-primary">${escapeHtml(t('error.forbidden.go'))}</a>
-      <a href="#/login" class="btn btn-link">${escapeHtml(t('error.forbidden.loginAs'))}</a>
+    <section id="${ROOT_ID}" class="container py-5 text-center" style="max-width:540px;">
+      <span class="material-symbols-outlined" style="font-size:3rem;color:#9ca3af;" aria-hidden="true">lock</span>
+      <h1 class="h3 fw-bold mt-3 mb-2">${escapeHtml(t('error.forbidden.title'))}</h1>
+      <p class="text-muted mb-1">${escapeHtml(t('error.forbidden.description'))}</p>
+      <p class="text-muted small mb-4">${roleLine}</p>
+      <div class="mb-4">
+        <a href="#/dashboard" class="btn btn-primary">${escapeHtml(t('error.forbidden.go'))}</a>
+        <a href="#/login" class="btn btn-link">${escapeHtml(t('error.forbidden.loginAs'))}</a>
+      </div>
+      <p class="text-muted small mb-0" style="opacity:.55;">${escapeHtml(t('error.forbidden.code'))}: 403</p>
     </section>
   `;
 }

@@ -103,4 +103,13 @@
 - **출처/추적**: agreement §1·§2·§3 · [pending §2.45](../../progress/pending_design_decisions.md) · 결정 C-3 (BK 2026-05-19)
 - **우선순위**: 낮음 — 차단 아님, 부담 주지 않는 일정 핑.
 
+---
+
+## Q-8. `POST /api/v1/scans` 인가 role 상수 레거시 — 현 4역할 전원 403 (Q-7 동반 처리)
+
+- **발견 (frontend 역할 게이팅 #1 audit, 2026-05-19)**: backend `app/api/v1/scans.py` `_MANUAL_TRIGGER_ROLES = {"operation_admin","site_admin"}` = **현 JWT role 코드와 불일치**. 현 role(`models/admin.py`) = `super_admin / ops_manager / field_manager / ai_monitor` → 매핑 부재로 **수동 스캔 트리거가 4역할 전원 403**.
+- **frontend 측**: 인가는 backend 책임 — 프론트 코드로 못 고침. 현재 scanApi `SCAN_API_BACKEND_READY=false` → mock 반환이라 **지금은 라이브 무해**(데모 정상). **ship 시점(가드 true)에만** 전원 차단으로 드러남.
+- **요청**: `_MANUAL_TRIGGER_ROLES` 를 현행 role 코드로 교정 (정책상 허용 role, 예: `ops_manager`/`super_admin` 등). **Q-7(같은 endpoint 배포 시점)과 묶어 처리** 권장.
+- **출처/추적**: #1 audit (bk_agent §73.17) · Q-7 · scanApi ship-time 노트(§73.15/16). **우선순위 낮음 · ship-time** (mock 가드로 현재 무해, frontend 차단 아님).
+
 ## (이후 항목 여기 누적)

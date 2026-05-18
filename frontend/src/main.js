@@ -20,6 +20,8 @@ import { authStore } from './store/authStore.js';
 import { alertsStore } from './store/alertsStore.js';
 import { initSocket, disconnectSocket } from './core/socket.js';
 import { mountToastContainer } from './components/common/Toast.js';
+import { mountPermissionNoticeContainer } from './components/common/PermissionNotice.js';
+import { setUnauthorizedHandler } from './core/http.js';
 import { renderAppShell } from './components/common/Layout/AppShell.js';
 
 /**
@@ -78,6 +80,14 @@ async function boot() {
 
   // 4.5. Toast 컨테이너 마운트 (Phase 6 transient notification 컨테이너)
   mountToastContainer();
+
+  // 4.55. #2 — 권한 안내 스낵바 컨테이너 + 401 인터셉터 핸들러 배선
+  //   http.js 는 authStore/router 직접 import 불가(순환) → 여기서 주입.
+  mountPermissionNoticeContainer();
+  setUnauthorizedHandler(() => {
+    authStore.logout();
+    router.navigate('/session-expired');
+  });
 
   // 4.6. Mock 모드 dev helper — window.__socketMock으로 console 접근
   //   실 모드(VITE_USE_MOCK=false)에서는 socketMock 모듈을 import 안 함 (번들 절약)
