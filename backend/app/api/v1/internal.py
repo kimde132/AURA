@@ -5,9 +5,10 @@ Device Control API / AI 서버 전용. 외부 클라이언트 접근 금지.
 """
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import datetime, timezone as dt_tz
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -16,6 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_mongo_db, get_mysql_session
+from app.core.socketio import sio
 from app.models.common import SuccessResponse
 from app.models.internal import ScanResultRequest
 from app.repositories.alerts_repo import AlertsRepository
@@ -24,6 +26,7 @@ from app.repositories.scan_repo import ScanRepository
 from app.services.internal_service import InternalService
 from app.services.s3_service import get_s3_service
 
+log = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -276,6 +279,75 @@ async def delete_section(
     if result.rowcount == 0:
         raise HTTPException(status_code=404, detail=f"section_id={section_id} not found")
     await session.commit()
+
+
+# ---------- DCA → BE 스캔 진행 상태 push (ADR-039) ----------
+
+
+class ScanStateRequest(BaseModel):
+    scan_id: int
+    section_id: int
+    status: str  # accepted | moving | scanning | analyzing | finished | error
+    plotter_id: Optional[str] = None
+    zone_id: Optional[str] = None
+    trigger_source: Optional[str] = None  # manual | access
+    current_action: Optional[str] = None
+    error_message: Optional[str] = None
+    ts: Optional[datetime] = None
+
+
+@router.post("/scan/state", response_model=SuccessResponse)
+async def post_scan_state(
+    payload: ScanStateRequest,
+    db: AsyncIOMotorDatabase = Depends(get_mongo_db),
+):
+    """DCA가 단계별로 push하는 scan 진행 상태 수신.
+
+    - scan_sessions doc의 status_history[]에 push + 최신 status 갱신
+    - Socket.io scan_state 이벤트 emit (사이트별 room 분기는 추후 도입)
+    """
+    now = payload.ts or datetime.now(dt_tz.utc)
+    entry = {
+        "status": payload.status,
+        "ts": now,
+    }
+    if payload.current_action:
+        entry["current_action"] = payload.current_action
+    if payload.error_message:
+        entry["error_message"] = payload.error_message
+
+    session_fields: dict[str, Any] = {
+        "status": payload.status,
+        "section_id": payload.section_id,
+        "updated_at": now,
+    }
+    if payload.plotter_id:
+        session_fields["plotter_id"] = payload.plotter_id
+    if payload.zone_id:
+        session_fields["zone_id"] = payload.zone_id
+    if payload.trigger_source:
+        session_fields["trigger_source"] = payload.trigger_source
+
+    repo = ScanRepository(db)
+    await repo.push_scan_state(payload.scan_id, entry, session_fields)
+
+    emit_payload = {
+        "scan_id": payload.scan_id,
+        "section_id": payload.section_id,
+        "plotter_id": payload.plotter_id,
+        "zone_id": payload.zone_id,
+        "status": payload.status,
+        "trigger_source": payload.trigger_source,
+        "current_action": payload.current_action,
+        "error_message": payload.error_message,
+        "ts": now.isoformat(),
+    }
+    try:
+        await sio.emit("scan_state", emit_payload)
+    except Exception:
+        log.exception("scan_state Socket.io emit 실패 scan_id=%s", payload.scan_id)
+
+    return SuccessResponse(data={"scan_id": payload.scan_id, "status": payload.status})
 
 
 @router.post("/ai/settings-sync", response_model=SuccessResponse)

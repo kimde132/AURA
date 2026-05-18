@@ -27,6 +27,11 @@ class ScanRepositoryInterface(ABC):
         self, scan_id: int, projection: dict[str, Any] | None = None
     ) -> dict[str, Any] | None: ...
 
+    @abstractmethod
+    async def push_scan_state(
+        self, scan_id: int, entry: dict[str, Any], session_fields: dict[str, Any]
+    ) -> None: ...
+
     # ===== scan_items =====
 
     @abstractmethod

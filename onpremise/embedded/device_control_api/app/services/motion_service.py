@@ -378,3 +378,44 @@ class MotionService:
                 )
             except Exception:
                 log.exception("failed to send scan result to %s", url)
+
+    async def send_scan_state(
+        self,
+        scan_id: int,
+        section_id: int,
+        status: str,
+        plotter_id: str | None = None,
+        zone_id: str | None = None,
+        trigger_source: str | None = None,
+        current_action: str | None = None,
+        error_message: str | None = None,
+    ) -> None:
+        """DCA 스캔 진행 상태를 BE에 push (fire-and-forget).
+
+        BE는 scan_sessions doc upsert + Change Stream → Socket.io scan_state emit.
+        실패해도 스캔 루프는 계속 진행.
+        """
+        url = f"{self.settings.BACKEND_URL}/api/v1/internal/scan/state"
+        payload: dict[str, Any] = {
+            "scan_id": scan_id,
+            "section_id": section_id,
+            "status": status,
+            "ts": datetime.now(timezone.utc).isoformat(),
+        }
+        if plotter_id is not None:
+            payload["plotter_id"] = plotter_id
+        if zone_id is not None:
+            payload["zone_id"] = zone_id
+        if trigger_source is not None:
+            payload["trigger_source"] = trigger_source
+        if current_action is not None:
+            payload["current_action"] = current_action
+        if error_message is not None:
+            payload["error_message"] = error_message
+
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            try:
+                resp = await client.post(url, json=payload)
+                log.debug("scan_state push status=%s -> %s", status, resp.status_code)
+            except Exception:
+                log.warning("scan_state push failed (fire-and-forget): %s", status)
