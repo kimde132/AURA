@@ -875,39 +875,6 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 
 **재진입 트리거**: §2.2 백엔드 답장 / §2.5 검증 완료 / §2.8 합동 검증 완료 시 각각 종결 처리.
 
-### 2.52 F-014 수동 재고 보정 — frontend 진입 결정 (2026-05-17 등록)
-
-**배경**: F-014 "수동 재고 보정" 은 팀 기능명세 **MVP** 기능 (checklist line 92/179). AI 오인식 / baseline 차이 발생 시 운영자가 SKU 수량을 직접 수정. 고객 SSAFY *문서* 엔 "재고 수동 보정" 명시 없음(문서의 "보정"은 전부 장비/카메라 calibration) — 단 **고객 구두**로 "3·6개월 전수조사" 운영 전제 (권위 ① 구두, checklist line 81 "전수조사로 baseline 확보 가정" 반영). 전수조사로 baseline 잡고 이후 차이를 보정하는 흐름이라 **운영상 필수**. backend 구현 완료, **frontend UI 미진입** (입고 F-014 입고는 2026-05-16 완료, 보정만 남음).
-
-**backend 구현 방향** (코드 확인 — 읽기만):
-- `POST /inventory/manual` ([inventory.py:203](../../../backend/app/api/v1/inventory.py#L203)) — `status 201 Created`
-- body `ManualAdjustRequest` ([models/inventory.py:220](../../../backend/app/models/inventory.py#L220)): `{ sku_id, adjusted_qty(보정 후 절대 수량), reason }`. `adjusted_by` 는 JWT 토큰(`user["sub"]`)에서 자동.
-- service `inventory_service.py:491 manual_adjust(...)` — 응답 `ManualAdjustResponse`(`adjusted_by` 등). 이력은 `manual_correction` 이벤트로 F-019 기록.
-- → frontend 가 만들 것: **버튼 + 모달** (현재 수량 표시 + 새 수량 입력 + 사유 입력 → `POST /inventory/manual`). NewInboundModal 의 mock+실API 양방향·400 분기 패턴 재사용 가능 → 비교적 빠름 (BK 추정과 일치).
-
-**진입 위치**: layout §02-2 명세 = "02-2 SKU Detail 수동 보정 입력" (checklist line 179). work_plan_mvp_remaining.md 그룹 A Day1 "02-2 SKU Detail F-014 수동 보정 UI" 와 동일 항목.
-
-**결정**: **수동 보정 frontend 진입 = 진행 방향 확정** (BK 2026-05-17 지시). 구체 시점은 work_plan 그룹 A 진행 순서에 따름. 진입 시 결정 필요: ① 버튼 위치(02-2 SKU Detail 본문 vs Validity Summary 옆 vs 02-1 행 액션) ② 모달 필드(새 수량 절대값 입력 vs 증감 입력 — backend 는 `adjusted_qty` 절대값) ③ 사유 입력 필수/선택 (backend `reason: str` 필수) ④ mock 처리(SKU_MASTER current_qty mutate).
-
-**재진입 트리거**: work_plan 그룹 A 에서 02-2 SKU Detail 작업 진입 시 본 §2.52 의 backend 방향대로 구현.
-
----
-
-**[2026-05-18 backend 코드 재검증 + 구현 완료 — RESOLVED]**
-
-진입 시 `inventory_service.py:491 manual_adjust` + `models/inventory.py:220` 직접 확인. 위 "backend 구현 방향" 기술 중 **정정 4건**:
-
-| 항목 | §2.52 최초 기술(부정확) | backend 실제(검증) |
-|---|---|---|
-| body | `{sku_id, adjusted_qty, reason}` | **`section_id` 필수 추가** → `{sku_id, section_id, adjusted_qty, reason}` (`ManualAdjustRequest`) |
-| 증감 | 절대값(증감 무관) | **감소 전용.** `delta>0` 이면 거절("수량 증가는 /inventory/inbound로"). 증가는 inbound 경로 |
-| batch | 명시 없음 | 감소분을 **batch FEFO(`sorted(expiry_date)` 임박순) 자동 차감**. 사용자는 batch 미선택 |
-| 이벤트 | `manual_correction` | 실제 `event_type:"picking"` + `detected_by=user`(JWT) + `reason`. F-019는 detected_by/reason 으로 수동 구분 ([§2.54](#) 정합) |
-
-**결정 확정 4건**(BK 2026-05-18): ① 위치 = **P2**(SKU Detail 헤더 Refill 옆 `[✎ 재고 보정]` 보조 버튼, 헤더 숫자/% 불변) ② 입력 = **절대값·감소 전용**(현재 초과 시 inline 차단 + New Inbound 유도) ③ 사유 = **필수** ④ mock = **current_qty 보정 절대값으로 감소 mutate**(sibling inbound mock 동일 정책, events는 mockInventoryEvents synthetic 재생성). 증가 정정 UX 의도는 `backend_followup_queue.md Q-3` 로 질문 등록(5-A, 동작 무관).
-
-**구현 산출물**: `AdjustStockModal.js`(신규) · `inventoryApi.adjustStock` · `mockAdjustStock` · `SkuDetailPage` 헤더 버튼/배선 · i18n `skuDetail.adjust.*`(ko/en). build✓ (2026-05-18). 실 API = `POST /inventory/manual` 그대로 정합(mock 토글만 교체).
-
 ### 2.53 부족 수량 동적 기준 표시 — 재검토 아이디어 (현행 유지, 2026-05-17 등록)
 
 > ⚠️ **결론: 현행 유지 (A안). 본 항목은 "이런 아이디어가 있었다" 재검토용 기록일 뿐, MVP 변경 없음.**
@@ -994,6 +961,27 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 **왜 지금 안 함**: 1=구현 무게·의존성·마감 리스크 / 2=backend 데이터 갭(없는 차원). A+가 MVP "히트맵" 요구를 1D 네모+색으로 충족하므로 마감 우선.
 
 **재진입 트리거**: 발표 후 여유 시 — (1) 트리맵 라이브러리 도입 검토 / (2) backend 시간버킷 집계 합의되면 2D 매트릭스. F-017 MVP 자체는 A+로 종결 처리.
+
+### 2.58 07 Op Stats Zone Activity — Avg Dwell(체류시간) 컬럼 제거 (2026-05-18 결정·반영)
+
+> ✅ **결정·반영 완료. backend 요청 안 함(구 B-3 frontend 측 종결).**
+
+**결정**: Op Stats Zone Activity 표에서 `Avg Dwell`(평균 체류) 컬럼 **제거**. 관련 i18n 키(`opStats.zone.col.avgDwell` ko/en)·`formatDwell` 헬퍼 동반 제거.
+
+**사유 (스펙 권위 기반)**:
+- **고객 SSAFY 연동 문서에 체류시간 요구 0건**(전수 grep). F-017 고객측 핵심 = 접근 **빈도**.
+- 팀 frontend 명세(page_layout §1094 / page_feature_outline §517 / page_data_requirements §627)에 "avg dwell time 표기"가 있으나 **팀 2차 설계**(고객 계약 아님) → 본 제거는 그 팀 명세 대비 **의도적 제외**.
+- backend `zone_access_events.dwell_time_sec` 미구현(구 B-3). frontend 미사용 구두 합의(BK↔backend).
+- 0/`—` 컬럼 잔존 = "왜 항상 비지?" 혼선 → 안 쓸 거면 표에서도 제거가 정직.
+
+**B-3 영향**: 본 제거로 frontend dwell 의존 소멸 → **구 B-3(dwell_time_sec 저장 정책)은 frontend 측 종결**. backend dwell 요청·followup 큐 등록 **안 함**(BK 보류). backend 자체 정책 여부와 frontend 무관.
+
+**발전 방향 (Post-MVP 후보 — 기록만, 지금 실행/요청 안 함)**:
+- [ ] zone 체류시간(dwell) 분석 재도입: backend `dwell_time_sec` 저장 시(EXIT−ENTER) → Zone Activity 체류시간 또는 "혼잡 시간대 분석"
+- [ ] §2.57 2D 시간매트릭스와 묶어 "zone × 시간 × 체류" 운영 인사이트로 발전
+- [ ] 계산 자체는 backend가 ENTER/EXIT 이벤트로 산출 가능(기술 불가 아님 — MVP 가치/우선순위로 보류)
+
+**재진입 트리거**: Post-MVP 운영 분석 고도화 + backend dwell 정책 결정 시.
 
 ---
 
@@ -1372,6 +1360,13 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] 근거: Last Scan 패널이 이미 `Unidentified` 노출 → 고객 SSAFY §2-3 "역산되게 표기만" 요구 충족. A=숫자 중복+비-SKU 행 오염 / B=고객 미요청 행동지침 over-interpret / C=다른 페이지(범위 밖)
 - [x] 파생 표시만·동작 무변경·build✓ (2026-05-18). 재스캔 큐 약속 없음 (pending §2.45/ADR-029 미해결·Post-MVP)
 - 반영 위치: checklist §6.3 / 용어표 line 32 / §6 갭표 / SectionDetailPage Last Scan 패널
+
+### 3.52 F-014 수동 재고 보정 — frontend 진입 (2026-05-18 확정·구현)
+
+- [x] backend 실제(정정): body `{sku_id, section_id, adjusted_qty, reason}` · 감소 전용(delta>0 거절, 증가는 /inventory/inbound) · 감소분 batch FEFO 자동 차감 · event `picking`+`detected_by=user`(JWT)+`reason`
+- [x] 결정: ① 위치=P2(SKU Detail 헤더 Refill 옆 `[✎ 재고 보정]` 보조버튼, 헤더 수치 불변) ② 입력=절대값·감소 전용(현재 초과 시 inline 차단+New Inbound 유도) ③ 사유 필수 ④ mock=current_qty 감소 mutate, events synthetic 재생성
+- [x] 산출물: AdjustStockModal.js(신규)·inventoryApi.adjustStock(`POST /inventory/manual`)·mockAdjustStock·SkuDetailPage 배선·i18n `skuDetail.adjust.*`. build✓ (2026-05-18, 코드 실재 확인)
+- 증가 정정 UX 의도 = backend_followup_queue.md Q-3 (동작 무관). 반영: checklist line 179/258/259
 
 ## 4. 문서 반영 위치 (요약 표)
 

@@ -235,7 +235,6 @@ export default {
   'opStats.zone.col.zone':        'Zone',
   'opStats.zone.col.access':      'Access Count',
   'opStats.zone.col.confirmRate': 'Confirm Rate',
-  'opStats.zone.col.avgDwell':    'Avg Dwell',
   'opStats.zone.heatLabel':       'Access',
   'opStats.zone.heatLow':         'Low',
   'opStats.zone.heatHigh':        'High',

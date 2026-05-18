@@ -582,7 +582,6 @@ function renderZoneActivity(zoneAccess) {
                 <th>${escapeHtml(t('opStats.zone.col.zone'))}</th>
                 <th class="text-end">${escapeHtml(t('opStats.zone.col.access'))}</th>
                 <th class="text-end">${escapeHtml(t('opStats.zone.col.confirmRate'))}</th>
-                <th class="text-end">${escapeHtml(t('opStats.zone.col.avgDwell'))}</th>
               </tr>
             </thead>
             <tbody>
@@ -590,14 +589,12 @@ function renderZoneActivity(zoneAccess) {
                 const access = z.accessCount ?? 0;
                 const confirmed = z.confirmedCount ?? 0;
                 const rate = access > 0 ? (confirmed / access * 100) : 0;
-                const dwell = formatDwell(z.avgDwellTimeSec ?? 0);
                 const rateCls = rate >= 95 ? 'is-good' : rate >= 80 ? 'is-watch' : 'is-bad';
                 return `
                   <tr>
                     <td>${escapeHtml(z.zoneName ?? z.zoneId)}</td>
                     <td class="text-end">${access.toLocaleString()}</td>
                     <td class="text-end op-stats-confirm-rate ${rateCls}">${rate.toFixed(1)}%</td>
-                    <td class="text-end">${dwell}</td>
                   </tr>
                 `;
               }).join('')}
@@ -639,14 +636,6 @@ function eventTypeLabel(evType) {
 }
 
 // ─── helpers ────────────────────────────────────────────
-function formatDwell(sec) {
-  if (sec == null) return '—';
-  if (sec < 60) return `${sec}s`;
-  const m = Math.floor(sec / 60);
-  const s = sec % 60;
-  return s === 0 ? `${m}m` : `${m}m ${s}s`;
-}
-
 function formatHM(ms) {
   if (!ms) return '—';
   const d = new Date(ms);

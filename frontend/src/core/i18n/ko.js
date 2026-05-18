@@ -360,7 +360,6 @@ export default {
   'opStats.zone.col.zone':        'Zone',
   'opStats.zone.col.access':      '접근 횟수',
   'opStats.zone.col.confirmRate': '확인율',
-  'opStats.zone.col.avgDwell':    '평균 체류',
   'opStats.zone.heatLabel':       '접근량',
   'opStats.zone.heatLow':         '한산',
   'opStats.zone.heatHigh':        '붐빔',

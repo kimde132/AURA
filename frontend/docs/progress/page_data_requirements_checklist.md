@@ -176,7 +176,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | F-011 | 재고 변화 시각화 (전후 수량) | 운영, 현장 | MVP | 03-3 Section Detail (02-1 행별 보류 §2.50) | page_layout §7-8, pending §2.50 | 부분 반영 | 02-1 행별 변화량 컬럼 **보류 (pending §2.50, 2026-05-17)** — 고객 SSAFY §22-2 엔 변화량 없음(§22-1 은 section 요약). 고객 요구는 03-3 충족: 이벤트별 ±N (Recent Events Change ✅) + scan 요약 (§6.5 KPI, `scan_sessions.delta_qty` 백엔드 존재). "page_layout §7-8" 출처표기는 02-1 영역에 변화량 명세 없음(정정) |
 | F-012 | 재고 변화 이력 조회 (최대 3개월) | 운영, 현장 | MVP | 02-2 SKU Detail Stock Trend chart | backend `/inventory/stock/{sku_id}/trend` (`06_pending_tasks` ✅) | 반영 | 일/주/월 단위 필터, 발주 비교 평가 지표. Phase 5.4 frontend 진입 완료 (2026-05-15) |
 | F-013 | 재고 부족 경고 알림 (안전 재고 기준) | 운영, 현장 | MVP | 05 Alert List (`stock_warning`/`stock_critical`/`out_of_stock`/`stock_overstock`), 01 Dashboard Stock Watchlist | metric_definitions §6, ADR-019 | 반영 | backend alert_jobs.py가 6단계 stockStatus → 4종 alert_type 매핑 (`alert_jobs.py:281-285`) |
-| F-014 (보정) | 수동 재고 보정 | 운영, 현장 | **MVP** | 02-2 SKU Detail 수동 보정 입력 | backend `POST /inventory/manual` (`inventory.py:203`) | 부분 반영 | 보정 UI 입력란 + 감사 이력 표기 (`eventType: manual_correction`, F-019 연계). 단일 SKU 보정 backend 구현 완료, frontend UI 미진입 |
+| F-014 (보정) | 수동 재고 보정 | 운영, 현장 | **MVP** | 02-2 SKU Detail 헤더 `[✎ 재고 보정]` → AdjustStockModal | backend `POST /inventory/manual` (`inventory.py:203`) | **반영 (2026-05-18, §3.52)** | AdjustStockModal (절대값·감소 전용·사유 필수·감소분 FEFO 자동차감). 이력 = `event_type:picking`+`detected_by=user`(JWT)+`reason` (F-019 연계). 증가 정정은 New Inbound 경로 |
 | F-014 (입고) | 신규 입고 등록 | 운영, 현장 | **MVP 완료** | 02-1 SKU List 상단 `New Inbound` 버튼 → 02-4 New Inbound Modal | NewInboundModal.js, layout §02-4, pending §2.41 | **반영 (2026-05-16)** | 단일 SKU 입력 form (SKU/Zone/Section/Expiry/Qty + 3-카드 preview). backend `POST /inventory/inbound` 정합. 기존 (site_id, section_id, sku_id) batch 문서 없으면 400 분기 메시지 (`pending §2.42`). 다중 SKU 일괄 입고는 Post-MVP |
 
 ### 3.3 운영 인텔리전스 (F-015 ~ F-024) — MVP 6 + Post-MVP 4
@@ -255,8 +255,8 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | NF-013 | Role 기반 기능 접근 제어 | role_based_ia, 10 User Management | 반영 | 메뉴 표시 + API 권한 동기화 |
 | NF-014 | 구역 권한 제한 | role_based_ia, 10-4 Permission Assignment | 반영 | 현장 관리자 1개 창고 이하 제한 |
 | NF-015 | 비밀번호 최초 강제 변경 | 09 Account Profile | 제외 | MVP에서는 임시 비밀번호 로그인 후 강제 변경 화면으로 이동하지 않음. 사용자가 필요 시 09 Account Profile에서 직접 변경 |
-| NF-016 | AI 오인식 수동 보정 가능 | 02-2 SKU Detail F-014 | 부분 반영 | 보정 UI + 감사 이력 표시 |
-| NF-017 | 수동 보정 이력 자동 인식과 구분 | 03-3 Section Events, F-019 | 부분 반영 | `detected_by: manual` 분기 (internal_service.py event document) |
+| NF-016 | AI 오인식 수동 보정 가능 | 02-2 SKU Detail F-014 | **반영 (2026-05-18)** | AdjustStockModal (감소 전용·사유 필수) |
+| NF-017 | 수동 보정 이력 자동 인식과 구분 | 03-3 Section Events, F-019 | **반영 (2026-05-18)** | 수동 = `detected_by=user`(JWT)+`reason`, 자동 = `detected_by=system` |
 | NF-018 | 이벤트 로그 검색 (카테고리/기간/키워드) | 05 Alert List, 08 AI Console System Logs | 부분 반영 | MongoDB 텍스트 인덱스 기반. Elasticsearch는 Post-MVP |
 
 ## 5. 신규/확장 항목 (이번 명세에서 새로 등장한 사항)
