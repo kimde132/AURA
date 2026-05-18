@@ -52,7 +52,7 @@
 | 036 | 분석 서버 retry 이동 로직 + Z축 정책 확정 | bbox 중심 동적 이동량 (X:4.062px/mm, Y:4.026px/mm), overview Z=30mm, close-up Z=0mm, XY범위 425×610mm, 안정화 2초 |
 | 037 | DCA 큐 게이팅 범위 + MQTT 타임아웃 정책 확정 | /set-position 큐 게이팅 추가 (/move와 동일 정책). goto_sec/goto_xy 60s 등 액션별 개별 타임아웃 도입 (기존 단일 10s 폐기) |
 | 038 | GPU EC2 분석 서버 독립 배포 | [레거시] enterprise SSS 연동 완료로 폐기. feature/sss-local-mode 브랜치에 보존. → ADR-039로 대체. 분석 서버: GPU EC2(52.78.20.134, t3.medium, ap-northeast-2), pyzbar+OpenCV 기반. |
-| 039 | SSS 연동 전략 | 기업 SSS(paymentinapp.iptime.org:9000) 단일 사용. SSS_MODE 환경변수 제거, SSS_BASE_URL 직접 설정. local 모드(GPU EC2)는 feature/sss-local-mode 브랜치에 보존. 루프 주체: /scan-queue → DCA가 goto_sec 이동, 이후 SSS가 /shot-image, /move, /analyze/overview 역호출로 루프 주도. SECTION_FINISH → DCA가 백엔드 전송. |
+| 039 | SSS 연동 전략 | local/enterprise 모두 DCA 주도 루프 (URL만 다름). 기업 SSS 불안정 → GPU EC2 자체 SSS(52.78.20.134:9000) 실질 운영. SSS_MODE=local\|enterprise 환경변수로 전환. 루프: /scan-queue → DCA goto_sec → snap → z_home → analyze/overview forward → next_action 분기 (SECTION_FINISH/MOVE_*/RETRY). SSS_BASE_URL 직접 지정 시 SSS_MODE 무시. |
 | 040 | MySQL aura 유저 생성 방식 | init SQL + Jenkins Setup MySQL User 스테이지 이중 방어. docker-compose MYSQL_USER 환경변수는 볼륨 재초기화 시에만 적용되므로, init SQL(신규 배포 자동) + Jenkins(기존 배포 매 빌드 멱등 실행)로 보완 |
 | 041 | 재고 관리 기준값 방식 전환 | depth delta 방식 폐기, 스캔 절대값 기반으로 전환. scan_qty vs before_qty(batches.total_qty) → delta → picking/replenishment 이벤트 발생. FEFO 감지(ADR-013) 유지. ADR-025 한 층 진열이 전제 조건 |
 | 042 | 초기 스캔 정책 — last_scanned_at 기준 | sections.last_scanned_at IS NULL → 초기 스캔 판정. 초기 스캔: batches 초기화만, inventory_events 미생성(INBOUND 폭발 방지). 이후 스캔부터 delta 이벤트 발생 |
