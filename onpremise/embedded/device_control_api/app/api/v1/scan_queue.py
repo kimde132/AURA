@@ -29,13 +29,18 @@ router = APIRouter(tags=["scan-queue"])
 
 _FINISH_ACTIONS = frozenset({"SECTION_FINISH", "", None})
 _Z_ACTIONS = frozenset({"MOVE_FRONT", "MOVE_BACK"})
-_XY_ACTIONS = frozenset({"MOVE_RIGHT", "MOVE_LEFT", "MOVE_UP", "MOVE_DOWN", "NEXT_AREA"})
+_XY_ACTIONS = frozenset({
+    "MOVE_RIGHT", "MOVE_LEFT", "MOVE_UP", "MOVE_DOWN", "NEXT_AREA",
+    "MOVE_UP_SECTION", "MOVE_RIGHT_SECTION",
+})
 _XY_DIR: dict[str, str] = {
-    "MOVE_RIGHT": "+x",
-    "MOVE_LEFT":  "-x",
-    "MOVE_UP":    "+y",
-    "MOVE_DOWN":  "-y",
-    "NEXT_AREA":  "+x",
+    "MOVE_RIGHT":         "+x",
+    "MOVE_LEFT":          "-x",
+    "MOVE_UP":            "+y",
+    "MOVE_DOWN":          "-y",
+    "NEXT_AREA":          "+x",
+    "MOVE_UP_SECTION":    "+y",
+    "MOVE_RIGHT_SECTION": "+x",
 }
 _MAX_OVERVIEW_FRAMES = 10
 _MAX_RETRY_PER_ITEM = 3
@@ -56,13 +61,17 @@ async def _scan_section(
 ) -> None:
     log.info("[scan_section] start section_id=%d scan_id=%d", section_id, scan_id)
     await jetson.set_position(str(section_id))
-    await asyncio.sleep(1.0)
+    await asyncio.sleep(5.0)  # 물리 이동 완료 후 진동 안정화 대기 — HW팀 실측 후 조정 가능
 
     frame_id = 0
     retry_counts: dict[int, int] = {}
 
     for _ in range(_MAX_OVERVIEW_FRAMES):
         image = await jetson.shot_image()
+        try:
+            await jetson.z_home()
+        except Exception as exc:
+            log.error("[scan_section] z_home failed after snap section_id=%d: %s", section_id, exc)
         log.info("[scan_section] overview section_id=%d frame_id=%d", section_id, frame_id)
 
         response = await motion_svc.execute_analyze_overview(
@@ -100,6 +109,10 @@ async def _scan_section(
                     section_id, target_id, rc,
                 )
                 retry_image = await jetson.shot_image()
+                try:
+                    await jetson.z_home()
+                except Exception as exc:
+                    log.error("[scan_section] z_home failed after retry snap item_id=%d: %s", target_id, exc)
                 await motion_svc.execute_analyze_retry(
                     image_data=retry_image,
                     scan_id=scan_id,
@@ -115,7 +128,7 @@ async def _scan_section(
             dist = int(response.next_action_mm or 200)
             log.info("[scan_section] XY move dir=%s dist=%dmm", direction, dist)
             await jetson.move(direction, dist)
-            await asyncio.sleep(1.0)
+            await asyncio.sleep(5.0)  # 물리 이동 완료 후 진동 안정화 대기 — HW팀 실측 후 조정 가능
             continue
 
         log.warning("[scan_section] unknown action=%s — section 종료", action)

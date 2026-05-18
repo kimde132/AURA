@@ -248,8 +248,15 @@ class MotionService:
         if is_v2:
             for item in response.confirmed_items:
                 await self._store_item(scan_id, section_id, item, retry_count=0)
-            for item in response.skipped_items:
-                log.debug("[section=%d] SKIPPED item_id=%d", section_id, item.item_id)
+            for item in response.pending_items:
+                await self._store_item(scan_id, section_id, item, retry_count=0)
+            for item in response.retry_items:
+                await self._store_item(scan_id, section_id, item, retry_count=0)
+            if response.skipped_items:
+                log.warning(
+                    "[section=%d] SKIPPED %d items — 저장 생략",
+                    section_id, len(response.skipped_items),
+                )
         else:
             for item in response.items:
                 await self._store_item(scan_id, section_id, item, retry_count=0)
