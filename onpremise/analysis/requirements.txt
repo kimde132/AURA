@@ -4,6 +4,7 @@ pydantic
 pydantic-settings
 python-multipart
 pyzbar
+zxingcpp>=1.4.0
 opencv-python-headless
 numpy
 httpx
