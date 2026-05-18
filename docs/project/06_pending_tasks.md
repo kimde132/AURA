@@ -333,6 +333,13 @@
    → E2E 안정화 이후 붙이는 것으로 확정 (ADR-045)
    → changestream.py 현행 유지
    → MySQL scan_logs 테이블 신규 추가는 Post-MVP
+
+✅ SSS local 모드 레거시 처리 (2026-05-18)
+   → feature/sss-local-mode 브랜치 분리 + origin push
+   → onpremise/analysis/README.md 레거시 내용 작성
+   → SSS_MODE 환경변수 제거, SSS_BASE_URL 단일화 (기업 SSS)
+   → scan_queue.py: DCA 자체 루프 제거, goto_sec 후 SSS 역호출 대기로 단순화
+   → ADR-038 레거시 표기, ADR-039 enterprise 단일 전략으로 업데이트
 ```
 
 ## 진행 중
@@ -719,18 +726,11 @@
    → settings-sync MongoDB calibrations 저장 명시
    → Section CRUD, /stop, /move-z 추가 반영 완료
 
-⬜ [SSS] 기업 분석 서버 연동 테스트 (외부 블로커, 2026-05-17)
+⬜ [SSS] 기업 분석 서버 연동 테스트 (외부 블로커)
    → 기업 측 label 양식 수령 후 제품에 부착 필요
-   → SSS_BASE_URL을 기업 서버(http://paymentinapp.iptime.org:9000)로 전환
-   → detected_item_count > 0 확인 (현재 0 반환 중)
-   → 임시: SSS_MODE=local, GPU EC2 자체 SSS 사용 중 (ADR-039)
+   → SSS_BASE_URL=http://paymentinapp.iptime.org:9000 고정 (SSS_MODE 제거됨)
+   → detected_item_count > 0 확인 필요
 
-⬜ [SSS] GPU EC2 분석 서버 고도화 (라벨 탐지 방식 전환)
-   → YOLO 기반 라벨 영역 탐지 추가 (기업 SSS 동일 방식)
-   → 라벨 탐지 → 바코드 판독 2단계 파이프라인
-   → SSS_MODE 환경변수로 기업/자체 전환 (ADR-039):
-     SSS_MODE=enterprise → SSS_BASE_URL=http://paymentinapp.iptime.org:9000
-     SSS_MODE=local → SSS_BASE_URL=http://52.78.20.134:9000
 
 ⬜ DDL 변경사항 DB 직접 반영 필요 (2026-05-18)
    → sections.last_scanned_at DATETIME NULL
@@ -848,10 +848,10 @@
 
 ### 현재 블로커
 ```
-🔴 기업 SSS label 탐지 이슈
-   → SSAFY 촬영 이미지에서 label 영역 인식 불가
-   → 기업 측 label 양식 수령 대기 중
-   → 임시: SSS_MODE=local (GPU EC2 52.78.20.134:9000) 사용 중
+⬜ 기업 SSS DCA URL 전달 (내일)
+   → SSS가 /shot-image, /move, /analyze/overview 역호출 가능하도록
+   → DCA Swagger: http://k14s302.p.ssafy.io:8001/docs
+   → 전달 후 SECTION_FINISH / RETRY / MOVE_* 역호출 루프 E2E 테스트
 ```
 
 ## 기술 부채

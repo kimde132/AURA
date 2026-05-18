@@ -34,10 +34,9 @@ class Settings(BaseSettings):
     # 고정 카메라 장치 식별자 — /events/access relay 시 camera_id 필드에 사용
     CAMERA_ID: str = "fixed-camera-01"
 
-    # 기업 분석 서버 (SSS) — Mock/Real 토글 및 Base URL
+    # 기업 분석 서버 (SSS) — Mock/Real 토글 및 Base URL (ADR-039)
     ANALYSIS_MOCK_MODE: bool = True
-    SSS_MODE: str = "gpu"              # "enterprise" | "gpu" (analysis_server_real.py URL 자동 선택)
-    SSS_BASE_URL: str = "http://paymentinapp.iptime.org:9000"  # SSS_MODE 미매칭 시 폴백
+    SSS_BASE_URL: str = "http://paymentinapp.iptime.org:9000"
 
     # ADR-014 딜레이 정책
     DELAY_SECONDS: float = 5.0
