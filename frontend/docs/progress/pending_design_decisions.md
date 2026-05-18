@@ -462,7 +462,7 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - **검증**: 고객 SSAFY §8 (line 418 "section 영역 드래그 + 현재 장비 좌표 저장", line 432 "section 드래그 설정")은 **고객 요청 맞음**. 단 고객이 *카메라-드래그 전제는 본인 오해라며 철회*. backend `image_roi` = **MVP 제외 확정**(`06_pending_tasks:517`). 좌표 `x_mm/y_mm/z_mm` = HW 실측 전 NULL(`06_pending_tasks:207/789`). section = `02_data.sql` admin seed 로 이미 동작.
 - **결정**: 드래그 캔버스 아닌 **좌표/식별자 폼**으로 **mock-first 풀구현**(가짜 아님 — 실 폼·검증·흐름, 데이터만 mock). `SectionRegisterModal.js` 신규 + `zoneApi.createSection` + `mockCreateSection`. 진입 = 03-2 Zone Detail 헤더 `+ 섹션 등록` 버튼, **OPS_MANAGER·SUPER_ADMIN 게이트**(섹션=인프라 셋업). 필드: zone(고정)·section_name·section_no(필수) / section_code(미지정 시 S-{no})·x/y/z_mm·camera_id(선택, HW 실측 전 비움). build✓.
 - **즉시연결 준비**: backend 회신 시 `zoneApi.createSection` 의 `http.post` 한 줄만 실 endpoint·계약으로 — UI/검증/계약 변경 0. (계약: `{zone_id, section_name, section_no, section_code?, x_mm?, y_mm?, z_mm?, camera_id?}`)
-- **backend 요청**: followup 큐 **미등록**(BK 결정 — 큐 안 둠). BK 가 backend 에 직접 구현 요청 전달.
+- **backend 요청**: `backend_followup_queue.md` **Q-6 등록**(2026-05-19, BK 결정 — 큐에 적음). 협의 톤 — 필수 구현 아님 + endpoint·계약 확정 + **"원안의 *드래그 시점 현재 장비좌표 자동 저장*"을 현 구현은 좌표 수동입력으로 대체**한 갭을 명시해 backend에 더 나은 방식 의견 요청.
 - **잔여 트리거**: backend section 등록 endpoint/계약 회신 시 실 연결(코드 1줄). HW 실측 완료 시 좌표 실값.
 
 ### 2.45 SSAFY §6 Scan 수동 트리거 (2026-05-16 등록)
@@ -1190,7 +1190,8 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 ### 3.38 10 User Management Password Reset 큐 처리 (2026-05-19 확정·구현)
 
 - [x] 결정 ① = **B** (User Detail 우측 패널 — backend 글로벌 큐 endpoint + client-side user_id 필터) + User List 행 pending 배지 보완
-- [x] 결정 ② = **C** (임시비번 발급 후 자동 완료마킹 chain + 실패 시 수동 'Mark Completed' 안전망)
+- [x] 결정 ② = **A** (임시비번 발급 후 자동 완료마킹 chain. 실패 시 알림 + 큐 잔존 → [재설정] 재시도). ※ 초기 ②C(수동 'Mark Completed' 안전망 버튼)였으나 BK UI 피드백(2026-05-19) "군더더기" → 수동 버튼·핸들러·i18n 제거, ②A 단순화
+- [x] UI 정제(2026-05-19): List 행 pending 배지 = 작은 회색 점(0.5em·#9ca3af·이름과 7px 간격) / 패널 = [재설정] 단일 버튼
 - [x] backend 이미 완비: `GET /admin/users/password-reset-requests` · `PATCH …/{request_id}`(409/404 가드) · `POST /admin/users/{id}/reset-password`. user별 endpoint 없음 → 글로벌 큐 필터 패턴
 - [x] 구현: usersApi `completePasswordResetRequest`(PATCH 신규) · usersStore `resetQueue` 슬라이스+`fetchResetQueue`+`completeResetRequest`+selectUser 필터 연결(null 고정 해제) · UserListPage mount fetchResetQueue / reset-password 자동 chain+수동 핸들러 / renderResetStrip 요청시각+완료버튼 / userRow pending 배지 · i18n ko/en. build✓ (2026-05-19)
 - 성격 = 로직 변경 아닌 "dormant stub → backend 실 큐 연결". post_mvp_backlog #7 해소

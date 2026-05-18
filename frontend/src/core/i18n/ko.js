@@ -296,7 +296,6 @@ export default {
   'users.detail.actions.enable':     '계정 활성화',
   'users.detail.resetRequested':     '비밀번호 재설정이 요청되었습니다',
   'users.detail.resetBtn':           '재설정',
-  'users.detail.resetMarkComplete':  '완료 처리',
   'users.resetFailed':               '비밀번호 재설정 실패: {message}',
   'users.resetMarkFailed':           '완료 마킹 실패: {message}',
   'users.zoneAccess.notAvailable':   '{role} 계정은 zone 권한 모델을 사용하지 않습니다.',

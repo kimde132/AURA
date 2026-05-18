@@ -172,7 +172,7 @@ export default function UserListPage() {
               username:          res?.data?.username,
               temporaryPassword: res?.data?.temporaryPassword,
             });
-            // §2.38 ②C: 임시비번 발급 후 자동 완료 마킹 (실패 시 수동 버튼 안전망)
+            // §2.38 ②A: 임시비번 발급 후 자동 완료 마킹 (실패 시 알림 — 큐 잔존, 재시도 가능)
             if (pending?.requestId) {
               try {
                 await usersStore.completeResetRequest(pending.requestId);
@@ -183,19 +183,6 @@ export default function UserListPage() {
             await usersStore.refreshSelected();
           } catch (err) {
             window.alert(tf('users.resetFailed', { message: err?.message ?? t('common.error') }));
-          }
-          return;
-        }
-
-        // §2.38 ②C 수동 안전망 — 자동 마킹 실패 시 운영자 수동 완료
-        const markResetBtn = e.target.closest('[data-action="reset-mark-complete"]');
-        if (markResetBtn) {
-          const requestId = markResetBtn.dataset.requestId;
-          if (!requestId) return;
-          try {
-            await usersStore.completeResetRequest(requestId);
-          } catch (err) {
-            window.alert(tf('users.resetMarkFailed', { message: err?.message ?? t('common.error') }));
           }
           return;
         }
@@ -434,7 +421,7 @@ function userRow(u, isSelected, pendingResets) {
   const statusLabel = u.isActive ? t('users.row.active') : t('users.row.disabled');
   const roleLabel   = t('users.roleFilter.' + u.role) || u.role;
   const resetDot = pendingResets > 0
-    ? ` <span class="user-mgmt-reset-dot" title="${escapeHtml(t('users.row.pendingReset'))}">●</span>`
+    ? `<span class="user-mgmt-reset-dot" title="${escapeHtml(t('users.row.pendingReset'))}" style="margin-left:7px;font-size:0.5em;color:#9ca3af;vertical-align:middle;">●</span>`
     : '';
   return `
     <tr class="user-mgmt-row ${isSelected ? 'is-selected' : ''}"
@@ -526,9 +513,11 @@ function renderResetStrip(items) {
   return `
     <div class="user-mgmt-reset-strip">
       <span class="material-symbols-outlined">lock_reset</span>
-      <span class="flex-grow-1">${escapeHtml(t('users.detail.resetRequested'))}${reqAt ? ` · ${escapeHtml(reqAt)}` : ''}</span>
+      <span class="flex-grow-1">
+        <span style="display:block;">${escapeHtml(t('users.detail.resetRequested'))}</span>
+        ${reqAt ? `<span style="display:block;font-size:0.85em;color:#6b7280;">${escapeHtml(reqAt)}</span>` : ''}
+      </span>
       <button type="button" class="btn btn-sm btn-warning" data-action="reset-password">${escapeHtml(t('users.detail.resetBtn'))}</button>
-      ${pending?.requestId ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-action="reset-mark-complete" data-request-id="${escapeHtml(pending.requestId)}">${escapeHtml(t('users.detail.resetMarkComplete'))}</button>` : ''}
     </div>
   `;
 }

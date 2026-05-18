@@ -156,7 +156,6 @@ export default {
   'users.detail.actions.enable':     'Enable User',
   'users.detail.resetRequested':     'Password reset requested',
   'users.detail.resetBtn':           'Reset',
-  'users.detail.resetMarkComplete':  'Mark Completed',
   'users.resetFailed':               'Password reset failed: {message}',
   'users.resetMarkFailed':           'Mark completed failed: {message}',
   'users.zoneAccess.notAvailable':   '{role} accounts do not use the zone permission model.',
