@@ -34,6 +34,13 @@ import { operationalStatsStore } from '../../store/operationalStatsStore.js';
 import { appStore } from '../../store/appStore.js';
 import { t, tf } from '../../core/i18n/index.js';
 import { createChartCanvas } from '../common/ChartCanvas.js';
+import { listRefillRequests } from '../../api/inventoryApi.js';
+import {
+  mountRefillRequestsModal,
+  unmountRefillRequestsModal,
+  openRefillRequestsModal,
+} from './RefillRequestsModal.js';
+import { scopeStore } from '../../store/scopeStore.js';
 
 const ROOT_ID = 'operational-stats-root';
 const KPI_TREND_CHART_ID   = 'op-stats-kpi-trend-chart';
@@ -43,12 +50,11 @@ const PERIOD_VALUES = ['today', '7d', '30d', 'month'];
 
 export default function OperationalStatsPage() {
   let period = 'today';
-  let zoneFilter = 'all';
 
   let unsubStore    = null;
   let unsubApp      = null;
+  let unsubScope    = null;
   let clickHandler  = null;
-  let changeHandler = null;
 
   // Chart instance들 — rerender 시 destroy → 새 canvas mount 사이클 (Dashboard 5.2 패턴 동일)
   let kpiTrendChart    = null;
@@ -56,7 +62,9 @@ export default function OperationalStatsPage() {
 
   function buildParams() {
     const q = { period };
-    if (zoneFilter !== 'all') q.zone_id = zoneFilter;
+    // zone scope = TopBar scopeStore 단일 소스 (SkuList/Validity/AlertList 동일 패턴)
+    const scopeZone = scopeStore.getState().zoneId;
+    if (scopeZone) q.zone_id = scopeZone;
     return q;
   }
 
@@ -70,7 +78,7 @@ export default function OperationalStatsPage() {
     consumptionChart?.destroy();
     kpiTrendChart = consumptionChart = null;
 
-    render(operationalStatsStore.getState(), { period, zoneFilter });
+    render(operationalStatsStore.getState(), { period });
 
     mountKpiTrendChart();
     mountConsumptionChart();
@@ -133,22 +141,16 @@ export default function OperationalStatsPage() {
         }
         const refillBtn = e.target.closest('[data-action="refill-requests"]');
         if (refillBtn) {
-          window.alert(t('opStats.alerts.refillNotReady'));
+          openRefillRequestsModal();
           return;
         }
       };
       root?.addEventListener('click', clickHandler);
 
-      changeHandler = (e) => {
-        const zoneSel = e.target.closest('[data-action="zone-filter"]');
-        if (zoneSel) {
-          zoneFilter = zoneSel.value;
-          refetch();
-          return;
-        }
-      };
-      root?.addEventListener('change', changeHandler);
+      // zone scope 변경(TopBar) 시 자동 refetch — 페이지 내부 zone 드롭다운 제거, scopeStore 단일화 (pending §2.37/§2.26)
+      unsubScope = scopeStore.subscribe(() => refetch());
 
+      mountRefillRequestsModal({ onFetch: listRefillRequests });
       refetch();
     },
 
@@ -161,8 +163,10 @@ export default function OperationalStatsPage() {
       unsubStore = unsubApp = null;
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler)  root.removeEventListener('click',  clickHandler);
-      if (root && changeHandler) root.removeEventListener('change', changeHandler);
-      clickHandler = changeHandler = null;
+      clickHandler = null;
+      unsubScope?.();
+      unsubScope = null;
+      unmountRefillRequestsModal();
       operationalStatsStore.reset();
     },
   };
@@ -174,13 +178,13 @@ function render(state, ctx) {
   if (!root) return;
 
   const { isLoading, error, data, receivedAt } = state;
+  const zoneScoped = !!scopeStore.getState().zoneId;
 
   root.innerHTML = `
     <header class="op-stats-header">
       <h1 class="h3 fw-bold mb-0">${escapeHtml(t('opStats.title'))}</h1>
       <div class="op-stats-controls">
         ${renderPeriodSelector(ctx.period)}
-        ${renderZoneFilter(ctx.zoneFilter, data?.zoneAccess?.items ?? [])}
       </div>
     </header>
 
@@ -188,7 +192,7 @@ function render(state, ctx) {
       ? renderError(error)
       : isLoading && !data
         ? renderLoading()
-        : data ? renderBody(data, receivedAt, ctx.zoneFilter !== 'all') : ''}
+        : data ? renderBody(data, receivedAt, zoneScoped) : ''}
   `;
 }
 
@@ -200,18 +204,6 @@ function renderPeriodSelector(period) {
                 data-action="period" data-period="${value}">${escapeHtml(t('opStats.period.' + value))}</button>
       `).join('')}
     </div>
-  `;
-}
-
-function renderZoneFilter(value, zones) {
-  const allLabel = t('opStats.zoneFilter.all');
-  return `
-    <select data-action="zone-filter" class="form-select op-stats-zone-filter" aria-label="${escapeHtml(t('opStats.zoneAria'))}">
-      <option value="all" ${value === 'all' ? 'selected' : ''}>${escapeHtml(allLabel)}</option>
-      ${zones.map((z) => `
-        <option value="${escapeHtml(z.zoneId)}" ${z.zoneId === value ? 'selected' : ''}>${escapeHtml(z.zoneName)}</option>
-      `).join('')}
-    </select>
   `;
 }
 

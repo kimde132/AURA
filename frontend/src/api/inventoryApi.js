@@ -24,6 +24,7 @@ import {
   mockInventoryBatches,
   mockInventoryEvents,
   mockCreateRefillRequest,
+  mockListRefillRequests,
   mockRegisterInbound,
   mockAdjustStock,
   mockZones,
@@ -88,14 +89,27 @@ export function fetchInventoryEvents(skuId, limit = 10) {
   return http.get('/inventory/events', { sku_id: skuId, limit });
 }
 
-// ─── POST /refill-requests ──────────────────────────────
-//   backend §3.4 후순위 — mock으로 시작. 실 API endpoint는 회신 후 확정.
+// ─── POST /inventory/refill-requests ────────────────────
+//   backend `inventory.py:177` 정합 (router prefix `/inventory`).
 //   payload: { items: [{ sku_id, requested_qty }], reason?: string }
 export function createRefillRequest(payload) {
   if (USE_MOCK) {
     return fromMock(mockCreateRefillRequest(payload));
   }
-  return http.post('/refill-requests', payload);
+  return http.post('/inventory/refill-requests', payload);
+}
+
+// ─── GET /inventory/refill-requests (07 Operational Stats — Field Requests inbox) ─
+//   backend `inventory.py:198` 정합 (router prefix `/inventory`).
+//   query: status(콤마 다중), page, limit. site_id 는 JWT 자동 스코프.
+//   응답: { items:[{request_id, sku_id, display_name, requested_qty, reason, status,
+//          requested_by, requested_at, handled_by, handled_at}], total_count }
+//   결정 근거: pending_design_decisions.md §2.15 (backend 구현됨 → 실데이터 연동)
+export function listRefillRequests(params = {}) {
+  if (USE_MOCK) {
+    return fromMock(mockListRefillRequests(params));
+  }
+  return http.get('/inventory/refill-requests', params);
 }
 
 // ─── POST /inventory/inbound (Phase 2 — New Inbound Modal) ─

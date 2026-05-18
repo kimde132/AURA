@@ -39,22 +39,6 @@
 - [ ] Dashboard 01-1 Field Manager / 01-2 Ops Manager를 별도 화면으로 분기할지, 같은 화면 + Scope만 차이로 처리할지 (현재 카탈로그상 분기되어 있음, 실 와이어프레임 시 결정)
 - [ ] 슈퍼 어드민의 `View as Operator` 도입 시점과 진입점 (Post-MVP 후보)
 
-### 2.2 Heading / 현재 위치 표시
-
-- [ ] 좌측 navbar의 active 상태만으로 현재 위치를 충분히 알 수 있는지 확인
-- [ ] 화면 제목과 메뉴 active 표시가 중복되는 페이지 정리
-
-권장 방향:
-
-- 메뉴 위치는 좌측 navbar active 상태로 표시합니다.
-- 상단 노란색 영역에는 서비스/페이지 Heading을 반복하지 않고, `DHL > Singapore > Warehouse 1 > Zone A` 같은 Scope 선택 정보와 우측 유틸리티만 둡니다.
-- 본문에는 `Zone Status Overview`, `SKU List`, `Alert List`처럼 해당 화면의 업무 목적을 나타내는 굵은 검은색 페이지명을 둡니다.
-- 화면 제목은 메뉴명을 그대로 반복하기보다 사용자가 현재 수행하는 작업을 구체적으로 설명합니다.
-
-### 2.3 메뉴 표기명 잔여
-
-- [ ] `Operational Stats`의 한국어/영어 표기 확정 (현재 영어 유지 후보)
-
 ### 2.9 Capacity / Standard Qty — 잔여
 
 > Capacity 의미·라벨·Dashboard 카드 표시값 등 7개 항목은 §3.9 / §3.19에 통합됨.
@@ -139,6 +123,8 @@
 - [ ] **Zone route guard** — TopBar selected zone이 `All Zones`이면 03-1 Zone Overview, 특정 Zone이면 03-2 Zone Detail로 이동. Section 선택 시 03-3 Section Detail
 
 → Phase 3 Dashboard mock 구현 시 scopeStore가 첫 시점 사용처. 그때 정식 도입.
+
+**2026-05-18 진행 노트**: zone 레벨 scopeStore 는 **이미 배선·운영 중** (TopBar `setZone`/`subscribe` + URL 동기화). 소비 페이지 = SkuList / Validity / AlertList / **OperationalStats(§2.37·§3.37 로 흡수 — BK "07 내부 zone 드롭다운 제거, 상단바 통일" 지시)**. 잔여 = customer/region/warehouse 레벨 + 계층 의존성(warehouse→zone 동적) + URL/localStorage 정식화 → 여전히 Phase 3+ 본작업.
 
 ### 2.25 V1 잔재 정리 (capture.cjs / test_theme.cjs / src-v1) — Post-MVP 클린업
 
@@ -231,21 +217,6 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - [ ] picking/placing 같은 일반 이벤트가 Alert로 승격되는 예외 조건
 - [ ] 재고 이벤트의 정확도와 신뢰도 표시 여부
 - [ ] Inventory Detail 또는 Section Detail에서 이벤트 타임라인을 어디까지 보여줄지
-
-### 2.14 Alert 상세 정책 — 잔여
-
-> 상태 전환 / `cancelled` 사용 기준은 §3.14로 통합.
-
-- [ ] 현장 재고 관리자와 재고 운영 관리자의 Alert 처리 권한을 동일하게 둘지
-- [ ] Alert 상세에서 snapshot을 필수로 보여줄지
-- [ ] 처리 메모, 담당자, 처리 시간 필드가 필요한지
-
-### 2.15 Refill / Request MVP 범위 — 잔여
-
-> Request Refill 정책 / 발주 필드 후보는 §3.15·§3.20으로 통합. MVP 발주 API 연동 없음 (Post-MVP).
-
-- [ ] 운영 관리자의 Field Requests를 1차 구현에서 실제 데이터로 둘지, 화면 placeholder로 둘지
-- [ ] 선택박스 기반 다중 요청과 단일 SKU 요청을 모두 지원할지
 
 ### 2.16 v2 문서 동기화 잔여
 
@@ -390,28 +361,6 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 - F-005 FEFO 준수율 도넛 / F-018 종합 운영 통계 (꺾은선·Bar·도넛) / F-036 OCR 분포 히스토그램 / F-037 Detection 정확도 — Chart.js로 가능
 - F-017 히트맵 — Chart.js matrix 플러그인 검증 필요. 안 되면 D3.js 또는 ECharts 도입 결정
 
-### 2.33 02-1 SKU List Status 필터 — 6단계 vs 그룹화 (현재 6단계 유지, 결정 보류)
-
-**현재 구현 (2026-05-11)**: 6단계 stockStatus enum을 그대로 dropdown으로 노출 (`All / Out of stock / Critical / Warning / Watch / Normal / Above standard`). layout_outline §02-1과 metric_definitions §5 정합.
-
-**옵션**:
-
-- **(A) 6단계 그대로** (현재) — backend enum 1:1, 정밀 표현
-- **(B) 의미 그룹화** — 예시: `All / Needs attention(out_of_stock+critical+warning) / Watch / Normal / Overstock` → 5개
-- **(C) 다중 선택 chip** — chip toggle로 자유 조합, "All" 처리 정책 필요
-
-**결정 분기점**:
-
-1. 운영자 실 사용 패턴 (`watch` / `normal` 단독 필터 사용 빈도)
-2. Dashboard Watchlist와의 역할 분리/중복
-3. SKU Detail 페이지의 정밀 상태 표시 충분성
-
-**참고**: Zone Detail은 이미 `Critical / Warning / Normal` 3색상 시각 언어 사용 — SKU List 그룹화 시 일관성 ↑
-
-**관련 항목**:
-- `metric_definitions.md` §5 — 6단계 임계값 정의
-- `backend_inventory_agreements.md §3.2` — ADR-018
-
 ### 2.34 super_admin 권한 정의 — IA 정의 (SaaS 시스템 관리자) 유지 (2026-05-12)
 
 **결정**: super_admin = "시스템 관리자(회사/사용자/권한 관리만)". 운영 데이터(dashboard / inventory / alerts) 접근 X = SaaS 표준 정합. 명명 변경 보류 — backend / IA / docs 영향 범위 큼.
@@ -451,31 +400,6 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 - LoginPage wireframe ↔ backend 불일치: wireframe은 Email 라벨이지만 backend `/auth/login`은 username 필드 (실제 로그인 키)
 - username 영구 식별자 정책 (backend `UpdateUserRequest`에 username 필드 없음)
 - `backend_account_agreements §3.4` display_name 컬럼 추가
-
-### 2.37 TopBar Scope Breadcrumb — 페이지별 depth 정책 (2026-05-12)
-
-**배경**: 기존 가정 "TopBar scope breadcrumb은 모든 페이지 동일 depth"는 페이지별 backend API scope 단위 차이 (10 User Management = `site_id` 기반) 때문에 깨짐. 페이지별 `routes.js scopeLevels` 메타로 분기.
-
-**현재 적용**:
-
-| 페이지 | `scopeLevels` | 사유 |
-|---|---|---|
-| 10 User Management | `['customer']` | `/admin/users`는 `site_id` 기반 |
-| 11 Company Management | `['customer']` | 회사 자체 관리 |
-| 그 외 (Dashboard / SKU / Zone / Validity / Alerts) | (메타 없음 → 모두 허용) | zone 단위 API |
-
-**후속 검토**:
-
-| 페이지 | 분기 |
-|---|---|
-| 07 Operational Stats | `/analytics/*` warehouse vs zone depth 결정 |
-| 09 Account Profile | `/auth/me`는 scope 무의미 — `scopeLevels: []` (hide) vs 그대로 표시? |
-
-**현재 영향**: fetch 영향 X (TopBar는 디스플레이만). Phase 3+ scopeStore 승격 시 페이지별 store query 트리거 흐름 설계.
-
-**구현 위치**:
-- `frontend/src/constants/routes.js` — `scopeLevels: ['customer']` 메타
-- `frontend/src/components/common/Layout/TopBar.js` — `getAllowedScopeLevels()` + hashchange listener
 
 ### 2.39 02-2 SKU Detail Stock Trend chart — backend 구현 확인 완료, 진입 가능 (2026-05-15)
 
@@ -538,14 +462,6 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 
 **결정 트리거**: DB seed 완료 후 `VITE_USE_MOCK=false` 검증 turn 진입 시.
 
-### 2.42 03-3 Section Detail Recent Events snapshot 미리보기 — ✅ 회신 도착·시나리오 A 확정 (2026-05-16 등록, 2026-05-17 해소)
-
-> ✅ **RESOLVED (2026-05-17)** — backend 회신 도착. **시나리오 A 확정·구현·배포(2026-05-16)**. 합의 단일 진실 = [agreements/backend_snapshot_agreements.md](../architecture/api_feedback/agreements/backend_snapshot_agreements.md) §2 (request+response 합본). pending 추적 종료, frontend 구현은 work_plan 그룹 B-1.
-
-**합의 결과**: `GET /inventory/events/{event_id}/snapshots` (JWT, presigned URL 1h). `detected_by` 항상(스캔 `"system"`/수동 user) · `scan_id` 스캔 이벤트만(수동 null). 수동 이벤트는 `snapshots:[]` 안전 응답. **`scan_id==null` → eye 버튼 disabled (필수)**.
-
-**frontend 구현 (work_plan B-1)**: ① `zoneApi.fetchEventSnapshots(eventId)` ② zoneMock `scan_id`·`detected_by`·snapshot ③ SectionDetailPage Recent Events eye 버튼(scan_id null disabled) ④ snapshot 미리보기 모달 신규(lazy fetch) ⑤ (선택) detected_by 자동/수동 구분. 상세 = agreement §2.3.
-
 ### 2.43 section 표시 라벨 정책 — ADR-030 후속 (2026-05-16 등록)
 
 **배경**: backend가 ADR-030에서 4개 식별자 신설 (`section_id` INT / `section_no` INT / `section_name` "Section A1" / `section_code` "S-1"). 현재 frontend는 `sectionName`만 사용 중.
@@ -605,104 +521,6 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 - Grafana 위임으로 충분하다면 MVP 제외
 
 **결정 트리거**: 운영자 인터뷰 또는 Grafana 위임 검증 후 결정.
-
-### 2.48 `GET /inventory/events?section_id=` 실 API 동작 불일치 — Frontend section_id type 정합 (2026-05-16 등록)
-
-> ✅ **RESOLVED (2026-05-17, bk_agent_working.md §70.1.D)** — A) `zoneApi.js` `toIntOrRaw` helper + B) mock 6파일 INT 일괄 변환 + URL/dataset Number 안전망 5곳 모두 적용, commit `7dab5ae`. 본 항목은 §3 이력 흡수 대상 (work_plan §8 마감 후 흡수 타이밍에 §3 으로 이동). 그때까지 §2 에 추적용으로 잔존.
-
-**배경**: BK 가 실 API 모드 검증 중 `/inventory/events?section_id=...` 호출이 동작 안 함을 발견. 처음 [backend_zone_request.md §3.4](../architecture/api_feedback/agreements/backend_zone_request.md) 에 요청해 ✅ 적용 완료로 표기됐고, BK 가 다시 details로 강조해서 재요청했지만 여전히 ✅ 완료 표기. backend 코드 검증해보니 실제로는 **backend 4-layer 모두 정상 반영**되어 있었고, **frontend 측 type mismatch** 가 진짜 원인이었음.
-
-**Backend 코드 검증 결과 (정상)**:
-- API: [inventory.py:140](../../../backend/app/api/v1/inventory.py#L140) — `section_id: int | None = None` 받음
-- Service: [inventory_service.py:229](../../../backend/app/services/inventory_service.py#L229) — section_id 전달
-- Repository: [inventory_repo.py:107, 131](../../../backend/app/repositories/inventory_repo.py) — find / count 둘 다 받음
-- Filter builder: [inventory_repo.py:542-543](../../../backend/app/repositories/inventory_repo.py#L542) — `if section_id: f["section_id"] = section_id` 진짜 filter 적용
-
-**Frontend 측 진짜 원인**:
-
-ADR-028로 backend section_id를 INT로 통일했지만 frontend mock 데이터는 모두 `'sec-A1'`, `'sec-A2'` 같은 string 형태 그대로. 실 API 모드에서 string을 backend로 보내면:
-- FastAPI 자동 변환 실패 → 422 Unprocessable Entity
-- 또는 filter 무시 → 전체 zone events 반환 (의도와 다름)
-
-**현재 frontend → backend 로 section_id 보내는 호출 위치 (grep 결과)**:
-
-| # | 위치 | 헬퍼 적용 | 상태 |
-|---|---|---|---|
-| 1 | [zoneApi.js:68](../../src/api/zoneApi.js#L68) `http.get('/inventory/events', { section_id: sectionId, limit: 5 })` | ❌ 미적용 | **확정 type mismatch — 즉시 차단 원인** |
-| 2 | [NewInboundModal.js:304](../../src/components/inventory/NewInboundModal.js#L304) `section_id: parseSectionId(_state.sectionId)` | ✓ 부분 적용 | mock 모드 string fallback / 실 API 모드 여전히 NaN→raw 가능 |
-
-**잠재적 케이스 (현재 호출 없지만 enable 시 동일 문제)**:
-- validityApi: `/expiry/batches?section_id=`
-- alertsApi: `/alerts?section_id=`
-- inventoryApi: `/inventory/stock?section_id=`, `/inventory/batches?section_id=`
-
-**Mock 데이터 자체 문제**:
-- [inventoryMock.js](../../src/mocks/inventoryMock.js) — section_id = `'sec-A1'` 등 (12 SKU)
-- [alertsMock.js](../../src/mocks/alertsMock.js) — section_id = `'sec-A1'` 등 (10 alerts)
-- [dashboardMock.js](../../src/mocks/dashboardMock.js) — 동일
-
-**검증 방법**:
-
-```
-A. Swagger 직접 테스트
-   GET /inventory/events?section_id=1
-   → 응답 비어 있는지 / 정상인지 확인 (backend 자체 동작 검증)
-
-B. 네트워크 탭에서 frontend 실제 query 확인
-   - ?section_id=sec-A1  → string으로 보내고 있음 (type mismatch)
-   - ?section_id=1       → 정상
-   - section_id 자체 없음 → 다른 원인
-```
-
-**해결 방안 3개**:
-
-| 옵션 | 작업량 | 효과 | 상태 |
-|---|---|---|---|
-| **A. zoneApi.js:68 에 toIntOrRaw 헬퍼 적용** | 1줄 | 즉시 차단 해소 — Section Detail Recent Events | **✅ 적용 완료 (2026-05-16)** |
-| **B. Mock 데이터 일괄 INT 변환 + URL params 변환 안전망** | 30~60분 | 실 API 모드 검증 일관성 + 잠재 케이스 모두 해소 | **✅ 적용 완료 (2026-05-16)** |
-| **C. Backend type 완화 (`int | str`)** | backend 작업 | 가장 깔끔하지만 backend 의존. ADR-028 결정 뒤집기 | ❌ 권장 안 함 |
-
-**A 적용 결과** ([zoneApi.js:34-40](../../src/api/zoneApi.js)):
-- 모듈 상단에 `toIntOrRaw(v)` 헬퍼 추가 — Number 변환 시도 후 NaN이면 raw fallback
-- `fetchZoneSectionDetail` 의 `/inventory/events?section_id=` 호출에 헬퍼 적용
-- mock 모드: `'sec-A1'` → NaN → raw string fallback (mock 동작 그대로)
-- 실 API 모드 + Mock 데이터 INT 변환 후 (B 완료): `1` → `Number(1)` → INT 정상 전달
-
-**B 작업 결과** (2026-05-16 적용 완료):
-
-매핑 규칙:
-```
-sec-A1 → 1     sec-A2 → 2     sec-A3 → 3     sec-A4 → 4
-sec-B1 → 5     sec-B2 → 6     sec-B3 → 7
-sec-C1 → 8     sec-C2 → 9     sec-C3 → 10
-```
-
-변경 파일 (6개):
-- `mocks/inventoryMock.js` — SKU_MASTER 12 SKU section_id 변환
-- `mocks/alertsMock.js` — ALERT_MASTER 10 alerts section_id 변환
-- `mocks/dashboardMock.js` — top items / watchlist section_id 변환
-- `mocks/zoneMock.js` — SECTION_MASTER 10 sections + SECTION_SKUS/EVENTS/ALERTS key 변환
-- `mocks/validityMock.js` — 12 batches section_id 변환
-- `constants/sectionLayout.js` — section 좌표 config 10개 변환
-
-URL params / dataset → INT 안전망 (defense in depth):
-- `mocks/zoneMock.js` `mockZoneSectionDetail` 진입 시 `sectionId = Number(sectionId)`
-- `mocks/inventoryMock.js` `mockInventoryStock` filter 시 `Number(params.section_id)`
-- `api/zoneApi.js` `fetchZoneSectionDetail` 진입 시 `toIntOrRaw(sectionId)`
-- `components/zone/SectionDetailPage.js` URL `params.id` → Number 변환
-- `components/zone/ZoneDetailPage.js` `tile.dataset.sectionId` → Number 변환
-
-검증:
-- ✅ Build 통과 (2.28s, 0 errors)
-- ⏳ dev 서버 시각 검증 (BK 가 다음 turn 시점에 dev 서버에서 페이지 진입 확인)
-- ⏳ 실 API 모드 검증 (배포 site 또는 로컬 `VITE_USE_MOCK=false`)
-
-**Jenkins / 배포 영향**:
-- Jenkinsfile `--build-arg VITE_USE_MOCK=false` 로 master 빌드 → 배포 site `k14s302.p.ssafy.io` 는 항상 실 API 모드
-- 즉 master 머지 후 배포된 site에서 §2.48 type mismatch + 다른 backend 차단 이슈 그대로 노출
-- 로컬 `npm run dev` 는 mock 모드로 동작 — BK 가 작업 중 보는 화면과 배포 site 동작 다름 (이 점 인지 필요)
-
-**결정 트리거**: A 적용으로 단기 차단 해소. B 는 실 API 모드 검증 진입 시 (`VITE_USE_MOCK=false` 로 로컬 테스트 또는 배포 site 검증).
 
 ### 2.49 Multi-warehouse 도입 — Post-MVP backend 협의 (2026-05-17 등록)
 
@@ -1023,6 +841,7 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 - [x] 노란색 상단 영역의 Heading은 제거
 - [x] breadcrumb는 데이터 Scope 표시와 선택용으로만 사용 (예: `DHL > Singapore > Warehouse 1 > Zone A`)
 - [x] 화면 제목은 노란색 상단 영역 아래 본문 첫 영역에서 굵은 검은색 텍스트로 표시
+- [x] (2026-05-18, §2.2 해소) 권장안 채택 확정 — 현 구현 검증 결과 이미 일치(TopBar=breadcrumb+util only·페이지 제목 미렌더 / 본문 자체 `<h1>` / navbar active). 코드 0. 본문 제목이 메뉴명과 동일 글자인 미세 카피 개선은 `post_mvp_backlog #12`
 
 ### 3.3 메뉴 표기명
 
@@ -1032,6 +851,7 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 - [x] `Expiry Tracking` 대신 `Validity Tracking`으로 최종 명칭 확정
 - [x] 메뉴명은 `Alerts`로 통일하고, 하위 화면은 `Alert List`, `Alert Settings`로 구분
 - [x] V1의 `AI / System Performance` + `System Logs` + `Hardware Telemetry` + `Motion / Detection Monitoring` + `Failure Review`는 v2의 단일 페이지 `AI Monitoring Console`(5 패널 통합)로 합침
+- [x] (2026-05-18, §2.3 해소) 한/영 표기 정책 확정 — **메뉴 nav = 한·영 양쪽 제공**. ko.js 에 nav 13키 신설(`대시보드`/`재고`/`SKU 목록`/`Zone 상세`/`유통기한 추적`/`알림`/`알림 목록`/`알림 설정`/`운영 통계`/`사용자 관리`/`회사 관리`/`AI 모니터링 콘솔`/`계정 프로필`), en.js 기존 유지. 페이지 본문 타이틀은 기존대로 로컬라이즈됨. i18n only·로직 0·build✓
 
 ### 3.4 SKU / Batch / Slot 데이터 구조
 
@@ -1235,11 +1055,15 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 
 - [x] 상태 전환 규칙: `pending` → `in_process` → `completed`. 잘못 생성 / 처리 불필요 시 `cancelled`
 - [x] `cancelled` 사용 기준: 오탐 / 중복 / 이미 다른 요청으로 처리 중 / 운영자 조치 불필요 판정
+- [x] (2026-05-18, §2.14 해소) 현 MVP 정책 확정 — ① 현장=운영 처리 권한 동일(backend `PATCH /alerts/{id}` role 무구분) ② Alert 상세 snapshot 미표시(backend `AlertItem` 에 이미지 필드 없음; §2.42 snapshot=scan event 전용이라 alert 무관 — 종속 해소) ③ status 전이만(처리 메모/담당자/시간 필드 backend 부재). 코드 0
+- [x] ②③ 확장(alert↔snapshot 링크 / 처리 감사 필드)은 backend `AlertItem`·`AlertStatusUpdateRequest` 확장 선행 → `post_mvp_backlog #13`
 
 ### 3.15 Refill / Request MVP 범위 (확정분)
 
 - [x] `Request Refill` = MVP 현장 요청 큐/Field Request 후보. `Generate Restock Ticket` / Operational Stats `발주하기`는 Post-MVP placeholder
 - [x] Post-MVP 발주 API 연동 시 요청 필드 후보: `orderRequestId`, `skuId`, `requestedQty`, `reason`, `requestedBy`, `requestedAt`, `approvalStatus`, `externalOrderId`, `apiStatus`
+- [x] (2026-05-18, §2.15 해소) 07 Operational Stats `Refill Requests` 사이드카드 = **실데이터 연동**. backend `GET /inventory/refill-requests`(`inventory.py:198`) 이미 구현됨 → `RefillRequestsModal`(읽기전용 목록·status 필터) 신규 + `listRefillRequests` + mock. `createRefillRequest` POST 경로도 `/inventory/refill-requests` 로 정합 수정. build✓
+- [x] (2026-05-18) 다중/단일 Request 지원 = §3.22 에서 기확정 (같은 modal 처리) — §2.15 잔여 아님. `assignee`별 분배·처리 액션은 `post_mvp_backlog #11`
 
 ### 3.17.1 Pending 문서 자체 정합성 (2026-05-07 audit, 2026-05-13 cleanup 완료)
 
@@ -1367,6 +1191,34 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] 결정: ① 위치=P2(SKU Detail 헤더 Refill 옆 `[✎ 재고 보정]` 보조버튼, 헤더 수치 불변) ② 입력=절대값·감소 전용(현재 초과 시 inline 차단+New Inbound 유도) ③ 사유 필수 ④ mock=current_qty 감소 mutate, events synthetic 재생성
 - [x] 산출물: AdjustStockModal.js(신규)·inventoryApi.adjustStock(`POST /inventory/manual`)·mockAdjustStock·SkuDetailPage 배선·i18n `skuDetail.adjust.*`. build✓ (2026-05-18, 코드 실재 확인)
 - 증가 정정 UX 의도 = backend_followup_queue.md Q-3 (동작 무관). 반영: checklist line 179/258/259
+
+### 3.48 `GET /inventory/events?section_id=` 실 API type 정합 (2026-05-17 확정)
+
+- [x] 진짜 원인 = frontend type mismatch (ADR-028 backend INT 통일 ↔ mock string `sec-A1`). backend 4-layer 는 정상이었음
+- [x] A: `zoneApi.js` `toIntOrRaw` 헬퍼 + B: mock 6파일 INT 일괄 변환(`sec-A1`→`1` …) + URL/dataset Number 안전망 5곳. commit `7dab5ae`
+- [x] C(backend `int|str` 완화)는 ADR-028 뒤집기라 비채택. build✓ (2026-05-18 코드 실재 재확인: 헬퍼 존재·mock 문자열 0건)
+- 상세 = bk_agent_working.md §70.1.D
+
+### 3.42 03-3 Section Detail snapshot 미리보기 (2026-05-17 확정·구현 완료)
+
+- [x] backend 회신·시나리오 A 확정·배포(2026-05-16). 단일 진실 = agreements/backend_snapshot_agreements.md §2
+- [x] API `GET /inventory/events/{event_id}/snapshots` (JWT, presigned 1h). `detected_by`(스캔 system/수동 user)·`scan_id`(스캔만, 수동 null). `scan_id==null`→eye disabled. 수동 이벤트 `snapshots:[]`
+- [x] frontend 구현 완료(2026-05-18 코드 실재 확인): `zoneApi.fetchEventSnapshots` · `SnapshotModal.js`(신규) · SectionDetailPage eye 버튼(scan_id null disabled)
+- 상세 = agreement §2.3 / work_plan B-1
+
+### 3.33 02-1 SKU List Status 필터 — 6단계 유지 (2026-05-18 확정)
+
+- [x] 옵션 A(6단계 enum 1:1) 확정 — 현 구현 유지(`SkuListPage.STATUS_OPTION_VALUES` 7값 incl 'all'). backend enum·metric §5 정합. 코드 0
+- [x] B(의미 그룹화 5개)/C(다중선택 chip)는 운영자 실사용 패턴 근거 필요 → Post-MVP 아이디어 보존
+- 재진입 트리거: 운영자 사용 데이터 확보 시. 근거: metric_definitions §5 / backend_inventory_agreements §3.2(ADR-018)
+
+### 3.37 TopBar Scope Breadcrumb depth + 07 zone 통일 (2026-05-18 확정·구현)
+
+- [x] 09 Account Profile: `routes.js scopeLevels: []` → breadcrumb "All scopes"(개인 프로필 scope 무의미). TopBar `getAllowedScopeLevels` 정합
+- [x] 07 Operational Stats: 페이지 내부 zone 드롭다운 **제거** → TopBar `scopeStore` 단일화 (BK 2026-05-18 "상단바로 통일" 지시). `buildParams` 가 `scopeStore.getState().zoneId` 읽음 + `scopeStore.subscribe→refetch`. SkuList/Validity/AlertList 동일 패턴(4번째 소비처)
+- [x] orphan 정리: `renderZoneFilter` fn + i18n `opStats.zoneFilter.all`/`opStats.zoneAria`(ko/en) 제거. build✓
+- 정정: §2.37 본문 "TopBar 디스플레이만" 은 stale — zone 레벨 scopeStore 이미 배선. 10/11=`['customer']` 유지
+- 후속: customer/region/warehouse 레벨 정식 승격 = §2.26 (Phase 3+)
 
 ## 4. 문서 반영 위치 (요약 표)
 

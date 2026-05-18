@@ -526,3 +526,58 @@ export function mockCreateRefillRequest(payload) {
     status: 'pending',
   });
 }
+
+// ─── GET /inventory/refill-requests (07 Field Requests inbox) ─
+//   backend RefillRequestItem schema 정합 (models/inventory.py:256)
+//   { request_id, sku_id, display_name, requested_qty, reason, status,
+//     requested_by, requested_at, handled_by, handled_at }
+const REFILL_REQUESTS = [
+  {
+    request_id: 'rr-1007', sku_id: 'sku-004', display_name: 'Amoxicillin 250mg',
+    requested_qty: 18, reason: '안전재고 미만 — 처방 빈도 높음', status: 'pending',
+    requested_by: 'field.kim', requested_at: '2026-05-18T08:12:00Z',
+    handled_by: null, handled_at: null,
+  },
+  {
+    request_id: 'rr-1006', sku_id: 'sku-002', display_name: 'Tylenol 500mg',
+    requested_qty: 30, reason: '재고 소진 임박', status: 'pending',
+    requested_by: 'field.lee', requested_at: '2026-05-18T07:45:00Z',
+    handled_by: null, handled_at: null,
+  },
+  {
+    request_id: 'rr-1005', sku_id: 'sku-012', display_name: 'Simvastatin 40mg',
+    requested_qty: 12, reason: 'baseline 차이 보정 후 보충', status: 'pending',
+    requested_by: 'field.kim', requested_at: '2026-05-17T16:30:00Z',
+    handled_by: null, handled_at: null,
+  },
+  {
+    request_id: 'rr-1004', sku_id: 'sku-007', display_name: 'Omeprazole 20mg',
+    requested_qty: 24, reason: '주간 소비 급증', status: 'handled',
+    requested_by: 'field.lee', requested_at: '2026-05-16T10:05:00Z',
+    handled_by: 'ops.park', handled_at: '2026-05-16T14:20:00Z',
+  },
+  {
+    request_id: 'rr-1003', sku_id: 'sku-001', display_name: 'Aspirin 500mg',
+    requested_qty: 40, reason: '정기 보충', status: 'handled',
+    requested_by: 'field.kim', requested_at: '2026-05-15T09:00:00Z',
+    handled_by: 'ops.park', handled_at: '2026-05-15T11:40:00Z',
+  },
+];
+
+export function mockListRefillRequests(params = {}) {
+  const statusRaw = params?.status;
+  const statuses = statusRaw
+    ? String(statusRaw).split(',').map((s) => s.trim()).filter(Boolean)
+    : null;
+  const page  = Math.max(1, Number(params?.page)  || 1);
+  const limit = Math.min(100, Math.max(1, Number(params?.limit) || 20));
+
+  const filtered = statuses
+    ? REFILL_REQUESTS.filter((r) => statuses.includes(r.status))
+    : REFILL_REQUESTS.slice();
+
+  const start = (page - 1) * limit;
+  const items = filtered.slice(start, start + limit);
+
+  return envelope({ items, total_count: filtered.length });
+}
