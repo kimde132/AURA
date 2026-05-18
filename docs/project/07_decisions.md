@@ -60,6 +60,7 @@
 | 044 | batch 단위 유통기한별 확정 | batch = (section_id, sku_id, expiry_date) 단위. 입고 시점은 스캔으로 알 수 없어 기준 불가. GS1-128 AI(17) 파싱으로 유통기한 항상 확보 가능(ADR-043 연계). 같은 expiry_date → qty 합산. 다른 expiry_date → 별도 batch. expiry_date=null 허용(GS1-128 아닌 바코드 대응). 입고 시점은 inventory_events로만 추적. 수동 입고(POST /inventory/inbound)는 lot 번호까지 기록 가능. ADR-013 FEFO 감지 유지(expiry_date별 batch가 FEFO 기준). ADR-043 GS1-128 파싱의 논리적 완성 |
 | 045 | MongoDB → MySQL 동기화 Post-MVP 확정 | E2E 안정화 이전에는 MongoDB 풍부 저장에 집중. Change Stream → MySQL scan_logs 동기화는 E2E 안정화 이후 진행. 현재 changestream.py 핸들러 추가 보류. scan_items/scan_sessions에 SSS 응답 원본 필드 전부 보존(풍부 저장 우선). ADR-008 MongoDB Replica Set Change Stream 인프라 활용 예정 |
 | 046 | Mock 모드 제어 방식 확정 | ANALYSIS_MOCK_MODE 환경변수 대신 런타임 전환으로 변경. /mock-control 웹 페이지에서 Mock ON/OFF + 시나리오 선택. 시나리오 6개: 즉시 성공/RETRY/MOVE_UP_SECTION/MOVE_FRONT+RETRY/일부 PENDING/전량 실패. scan_id별 call_count로 시나리오 단계 제어. 메모리 기반 → DCA 재시작 시 Mock OFF. mock_state.py(상태), scenarios.py(응답), mock_control.py(API). |
+| 047 | DCA DB 의존성 제거 — BE REST API + asyncio 변수 전환 | DCA의 MySQL(section 좌표 조회) 및 Redis(person_count 캐시) 직접 접근 폐기. section 조회: section_repo_mysql.py → section_repo_http.py 교체, BE GET /internal/sections/{section_id} 호출. person_count: Redis 키 → asyncio 변수(단일 프로세스이므로 충분). 근거: DB 포트(3306/6379) 인터넷 노출 제거(보안), aiomysql/redis 드라이버 완전 제거, 스키마 변경이 BE에만 격리. BE가 DCA Redis 키를 읽지 않음을 확인(jwt:blacklist/expiry_status/stock_status만 사용). |
 
 ---
 

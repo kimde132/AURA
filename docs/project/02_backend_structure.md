@@ -80,23 +80,24 @@ onpremise/embedded/device_control_api/app/
 
   api/v1/
     motion.py      → POST /event/access (AI 서버 이벤트 수신 + 클라우드 relay)
-    plotter.py     → POST /stop, POST /move, POST /move-z,
+    plotter.py     → POST /stop, POST /move,
                       POST /set-position, GET /get-position, POST /shot-image
                       ※ /set-position: {position_type, section_id: int, section_no: int}
-    analyze.py     → POST /analyze/overview, POST /analyze/retry
-                      (기업 AI서버 → DCA → SSS forward; multipart/form-data)
+                      ※ /move: direction=LEFT|RIGHT|UP|DOWN|FRONT|BACK (enterprise 매핑 포함)
+                      ※ /move-z 폐기 — /move FRONT/BACK으로 통합 (ADR-039)
     scan_queue.py  → POST /scan-queue (AI 서버 스캔 구역 큐 등록, ADR-031)
     sections.py    → Section CRUD 5개 엔드포인트 (JWT 인증, JWT_SECRET 없으면 스킵)
     internal.py    → POST /internal/snap (Jetson JPEG 수신, T_ID Future resolve)
     router.py
+    ※ analyze.py 삭제 — ADR-039 DCA 주도 루프 전환으로 SSS→DCA proxy 불필요
 
   services/
     motion_service.py   → handle_event (person_count 캐시 갱신, ZONE_EXIT 시 큐 재개)
                            + execute_analyze_overview / execute_analyze_retry
                            (기업 AI서버 요청 SSS forward → SECTION_FINISH 집계 → 클라우드 전송)
                            ※ _run_scan 루프 제거됨. 스캔 루프 주체는 기업 AI 서버.
-    queue_service.py    → Redis person_count 캐시 + asyncio.Queue 인원 대기 큐
-                           (Mock 모드 시 in-memory dict 사용)
+    queue_service.py    → person_count asyncio 변수 + asyncio.Queue 인원 대기 큐
+                           (ADR-047: Redis person_count 캐시 제거 예정 → asyncio 변수로 통합)
     plotter_service.py  → Jetson 제어 위임 (stop/move/move_z/set_position/get_position/shot_image)
     section_service.py  → Section CRUD 비즈니스 로직
 
@@ -111,7 +112,7 @@ onpremise/embedded/device_control_api/app/
     interfaces/
       section_repo_interface.py
       scan_repo_interface.py
-    section_repo_mysql.py   → aiomysql pool 기반 CRUD
+    section_repo_mysql.py   → aiomysql pool 기반 CRUD (ADR-047: section_repo_http.py로 교체 예정)
     scan_repo_memory.py     → in-memory 스캔 세션 (재시작 시 초기화)
 
   models/
@@ -130,9 +131,11 @@ onpremise/embedded/device_control_api/app/
     site_config_mock.py
 
   core/
-    config.py   → MQTT 브로커/인증, SSS URL, Mock 모드, MySQL, Redis, JWT 설정
-    deps.py     → 서비스 빌드/주입 (build_services: aiomysql pool, QueueService,
+    config.py   → MQTT 브로커/인증, SSS URL, Mock 모드, JWT 설정
+                   (ADR-047: MySQL/Redis 설정 제거 예정 → BE_BASE_URL 추가)
+    deps.py     → 서비스 빌드/주입 (build_services: QueueService,
                    MotionService, PlotterService, SectionService)
+                   (ADR-047: aiomysql pool 제거 예정)
 ```
 
 ### internal.py 엔드포인트 상세 (클라우드 백엔드)

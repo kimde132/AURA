@@ -1,9 +1,10 @@
-"""Device Control API 진입점 (ADR-029).
+"""Device Control API 진입점 (ADR-029 / ADR-039 / ADR-047).
 
 POST /event/access  — AI 서버 인원 감지 이벤트 수신 (PLOTTER_ENTER / PLOTTER_EXIT)
-POST /shot-image    — 기업 분석 서버 촬영 요청 (인원 캐시 기준 즉시 실행 또는 큐 대기)
-POST /move          — 기업 분석 서버 이동 요청 (동일 정책)
-POST /set-position  — 기준점 이동
+POST /scan-queue    — AI 서버 스캔 트리거 → DCA 주도 루프 (ADR-039)
+POST /shot-image    — 외부 클라이언트(대시보드) 수동 촬영 (인원 캐시 기준 즉시 실행 또는 큐 대기)
+POST /move          — 외부 클라이언트(대시보드) 수동 이동
+POST /set-position  — 외부 클라이언트(대시보드) 기준점 이동 (HOME / SECTION / CUSTOM)
 """
 from __future__ import annotations
 

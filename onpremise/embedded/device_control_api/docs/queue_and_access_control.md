@@ -1,7 +1,7 @@
 # 인원 감지 기반 플로터 동작 제어 — 큐 메커니즘 설명서
 
 > 대상 독자: DCA 신규 기여자, AI팀 연동 담당자
-> 최종 업데이트: 2026-05-16
+> 최종 업데이트: 2026-05-19 (ADR-047 반영: Redis 제거, asyncio in-memory 단일화)
 
 ---
 
@@ -17,23 +17,25 @@ DCA는 플로터를 제어하는 서버입니다. 플로터가 동작 중에 사
 ## 2. 전체 구조
 
 ```
-[AI 서버]                 [DCA]                        [Jetson/플로터]
-  │                        │
-  │  POST /event/access     │
-  │  PLOTTER_ENTER ──────►  │  person_count += N
-  │                        │  (Redis 캐시)
-  │                        │
-[SSS]                      │
-  │  POST /set-position     │
-  │  POST /move        ──►  │  person_count > 0?
-  │  POST /shot-image       │  ├─ YES → asyncio.Queue 대기
-  │                        │  └─ NO  → 즉시 MQTT 발행 ──────────► [Jetson]
-  │                        │
-[AI 서버]                  │
-  │  POST /event/access     │
-  │  PLOTTER_EXIT ───────►  │  person_count = 0
-  │                        │  → 큐 drain (순차 실행) ────────────► [Jetson]
+[AI 서버]                       [DCA]                        [Jetson/플로터]
+  │                              │
+  │  POST /event/access           │
+  │  PLOTTER_ENTER ──────────►   │  person_count += N
+  │                              │  (asyncio in-memory dict)
+  │                              │
+[대시보드(FE) / 외부 클라이언트] │
+  │  POST /set-position           │
+  │  POST /move        ──────►   │  person_count > 0?
+  │  POST /shot-image             │  ├─ YES → asyncio.Queue 대기
+  │                              │  └─ NO  → 즉시 MQTT 발행 ──────────► [Jetson]
+  │                              │
+[AI 서버]                        │
+  │  POST /event/access           │
+  │  PLOTTER_EXIT ──────────►    │  person_count = 0
+  │                              │  → 큐 drain (순차 실행) ────────────► [Jetson]
 ```
+
+> DCA 주도 스캔 루프(`POST /scan-queue`)는 동일한 큐 게이팅을 거치지만 별도 경로다(ADR-039 참고).
 
 **핵심 원칙**: 플로터가 물리적으로 이동하는 명령은 사람이 없을 때만 실행됩니다.
 
@@ -43,22 +45,24 @@ DCA는 플로터를 제어하는 서버입니다. 플로터가 동작 중에 사
 
 ### 저장소
 
-- **Redis**: 운영 환경. 키: `person_count:{plotter_id}` (예: `person_count:plotter-1`)
-- **메모리 dict**: Mock 모드(`DEVICE_MOCK_MODE=true`) 또는 Redis 연결 실패 시 fallback
+- **asyncio in-memory dict**: `QueueService._counts: dict[plotter_id, int]` (ADR-047)
+- DCA가 단일 프로세스이므로 외부 캐시(Redis 등)를 두지 않습니다.
+- 프로세스 재시작 시 캐시는 초기화됩니다.
 
 ### 관련 코드
 
 ```
 app/services/queue_service.py
-  get_person_count(plotter_id)  → Redis GET → int 변환 (None이면 0)
-  set_person_count(plotter_id, count)  → Redis SET
+  get_person_count(plotter_id)  → self._counts.get(plotter_id, 0)
+  set_person_count(plotter_id, count)  → self._counts[plotter_id] = count
 ```
 
 ### 주의사항
 
-- DCA 시작 시 Redis에 아무 값도 없으면 `get_person_count()`는 **0**을 반환합니다.
+- DCA 시작 직후에는 캐시가 비어있어 `get_person_count()`는 **0**을 반환합니다.
 - 즉 AI팀이 연동 전에는 person_count가 항상 0 → 모든 요청이 즉시 실행됩니다.
 - AI팀 연동 후 처음으로 `PLOTTER_ENTER`가 수신되면 그때부터 큐 게이팅이 활성화됩니다.
+- DCA 재시작 시 캐시가 사라지므로 AI 서버가 현재 상태를 다시 전송해야 큐가 정확해집니다.
 
 ---
 
@@ -83,11 +87,11 @@ DCA 처리:
 ```
 motion_service.handle_event()
   └─ queue_service.set_person_count("plotter-1", 1)
-     → Redis: person_count:plotter-1 = "1"
+     → _counts["plotter-1"] = 1
   (drain_queue 호출 안 함 — ENTER는 큐 재개 안 함)
 ```
 
-이후 SSS로부터 `/move`, `/set-position`, `/shot-image` 요청이 오면 큐에 쌓입니다.
+이후 외부 클라이언트(대시보드 등)로부터 `/move`, `/set-position`, `/shot-image` 요청이 오면 큐에 쌓입니다.
 
 ### 4-2. PLOTTER_EXIT (사람이 선반 앞에서 나감)
 
@@ -106,15 +110,15 @@ DCA 처리:
 ```
 motion_service.handle_event()
   └─ queue_service.set_person_count("plotter-1", 0)
-     → Redis: person_count:plotter-1 = "0"
+     → _counts["plotter-1"] = 0
   └─ (current_count == 0) → queue_service.drain_queue("plotter-1")
      → 큐에 쌓인 요청을 순서대로 실행
-     → 각 요청의 HTTP 응답이 비로소 SSS에 반환됨
+     → 각 요청의 HTTP 응답이 비로소 호출자(대시보드 등)에게 반환됨
 ```
 
 ### 4-3. current_person_count 값 의미
 
-DCA는 `current_person_count` 값을 **그대로** Redis에 씁니다. 증감 계산은 AI 서버가 담당합니다.
+DCA는 `current_person_count` 값을 **그대로** in-memory dict에 씁니다. 증감 계산은 AI 서버가 담당합니다.
 
 | current_person_count | DCA 동작 |
 |---------------------|---------|
@@ -209,7 +213,7 @@ EXIT (count=1) → person_count = 1 → drain 안 함
 
 drain이 실행 중인 상태에서 새 ENTER 이벤트가 오면:
 
-1. ENTER 처리: `person_count = N` (Redis)
+1. ENTER 처리: `person_count = N` (in-memory dict)
 2. drain: 다음 항목 실행 전 person_count 재확인 → N > 0 → 현재 항목 큐에 복원 후 중단
 3. 다음 EXIT 이벤트가 올 때 drain 재개
 
@@ -236,7 +240,7 @@ if await get_person_count(plotter_id) == 0:
 
 | 항목 | Mock 모드 (`DEVICE_MOCK_MODE=true`) | Real 모드 |
 |------|-------------------------------------|---------|
-| Redis | 메모리 dict (`_mem_counts`) | Redis 서버 |
+| person_count 캐시 | asyncio dict (`_counts`) | 동일 (ADR-047: 외부 캐시 없음) |
 | MQTT 발행 | `MqttPublisherMock` (로그만 기록) | `MqttPublisherReal` (Mosquitto 브로커) |
 | Jetson 응답 | `JetsonClientMock` (즉시 가짜 응답) | `JetsonClientReal` (MQTT plotter/res 대기) |
 | 큐 동작 | 동일 (`asyncio.Queue` 동일하게 작동) | 동일 |
@@ -330,33 +334,36 @@ cat .env | grep MQTT_PLOTTER_ID
 
 | 파일 | 역할 |
 |------|------|
-| `app/services/queue_service.py` | person_count 캐시 + asyncio.Queue 관리 |
+| `app/services/queue_service.py` | person_count 캐시(asyncio dict) + asyncio.Queue 관리 |
 | `app/services/motion_service.py` | `handle_event()` — ENTER/EXIT 처리, drain 트리거 |
 | `app/api/v1/motion.py` | `POST /event/access` 핸들러 |
 | `app/api/v1/plotter.py` | `/move`, `/set-position`, `/shot-image` — enqueue_or_execute 경유 |
-| `app/core/config.py` | `MQTT_PLOTTER_ID`, `REDIS_HOST`, `REDIS_PORT` 설정 |
+| `app/api/v1/scan_queue.py` | `POST /scan-queue` — DCA 주도 스캔 루프 (ADR-039) |
+| `app/core/config.py` | `MQTT_PLOTTER_ID` 등 설정 |
 
 ---
 
 ## 10. 자주 묻는 질문
 
 **Q. AI팀 연동 전에도 DCA가 동작하나요?**
-네. Redis에 person_count 값이 없으면 0으로 간주하여 모든 요청이 즉시 실행됩니다.
+네. in-memory dict에 값이 없으면 0으로 간주하여 모든 요청이 즉시 실행됩니다.
 
-**Q. SSS 요청이 얼마나 오래 대기할 수 있나요?**
+**Q. 외부 클라이언트(대시보드 등) 요청이 얼마나 오래 대기할 수 있나요?**
 asyncio.Queue 자체에 타임아웃은 없습니다. PLOTTER_EXIT가 올 때까지 대기합니다.
-SSS 쪽에서 HTTP 타임아웃을 설정했다면 그 시간이 지나면 연결이 끊깁니다.
+호출 측에서 HTTP 타임아웃을 설정했다면 그 시간이 지나면 연결이 끊깁니다.
 
 **Q. PLOTTER_EXIT 없이 DCA가 재시작되면 큐는 어떻게 되나요?**
-재시작 시 asyncio.Queue는 초기화됩니다. Redis의 person_count 값은 유지됩니다.
-따라서 재시작 후 AI팀이 현재 person_count를 담은 이벤트를 다시 전송해야 정확한 상태가 됩니다.
+재시작 시 asyncio.Queue와 person_count 캐시(in-memory dict) 모두 초기화됩니다.
+따라서 재시작 후 AI 서버가 현재 person_count를 담은 이벤트를 다시 전송해야 정확한 상태가 됩니다.
 
-**Q. SSS HTTP 요청이 큐 대기 중 타임아웃 나면 어떻게 되나요?**
-SSS 연결이 끊기면 Future가 resolve되지 않은 채 남습니다. 이후 drain 시 `action_fn` 실행은 되지만 응답을 받을 곳이 없습니다. SSS 측 HTTP 타임아웃 설정을 충분히 길게 잡거나, 추후 Future orphan 처리 로직 추가가 필요합니다.
+**Q. HTTP 요청이 큐 대기 중 타임아웃 나면 어떻게 되나요?**
+호출자 연결이 끊겨도 Future는 resolve되지 않은 채 남습니다. 이후 drain 시 `action_fn` 실행은 되지만 응답을 받을 곳이 없습니다. 호출 측 HTTP 타임아웃 설정을 충분히 길게 잡거나, 추후 Future orphan 처리 로직 추가가 필요합니다.
 
 **Q. 큐 게이팅 없이 테스트하고 싶으면요?**
-Redis의 person_count를 0으로 강제 리셋하면 됩니다.
+PLOTTER_EXIT count=0 이벤트를 전송하면 됩니다.
 ```bash
-redis-cli SET person_count:plotter-1 0
+curl -X POST http://localhost:8001/event/access \
+  -H "Content-Type: application/json" \
+  -d '{"event_type":"PLOTTER_EXIT","camera_id":"camera-001","plotter_id":"plotter-1","current_person_count":0,"timestamp":"2026-05-19T10:00:00+09:00"}'
 ```
-또는 Mock 모드(`DEVICE_MOCK_MODE=true`)에서는 PLOTTER_EXIT count=0을 전송하면 됩니다.
+또는 DCA를 재시작해 캐시를 비우는 방법도 가능합니다.

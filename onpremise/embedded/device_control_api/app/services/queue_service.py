@@ -1,13 +1,11 @@
-"""인원 캐시 + 요청 큐 서비스 (ADR-029).
+"""인원 캐시 + 요청 큐 서비스 (ADR-029, ADR-047).
 
-Redis에 plotter_id별 person_count를 캐시하고,
+plotter_id별 person_count를 asyncio 변수로 관리한다.
 person_count > 0일 때 /shot-image · /move 요청을 asyncio.Queue에 대기시킨다.
 ZONE_EXIT + count==0 수신 시 큐를 순차 드레인하여 HTTP 응답을 반환한다.
 
 큐 항목은 (action_fn: Callable[[], Coroutine], asyncio.Future) 튜플로 저장하여
 어떤 작업이든 callable 형태로 등록 가능하다.
-
-Mock 모드(DEVICE_MOCK_MODE=true)에서는 Redis 대신 메모리 dict를 사용한다.
 """
 from __future__ import annotations
 
@@ -22,42 +20,17 @@ T = TypeVar("T")
 
 
 class QueueService:
-    def __init__(self, mock_mode: bool = False) -> None:
-        self._mock_mode = mock_mode
+    def __init__(self) -> None:
         self._queues: dict[str, asyncio.Queue] = {}
-        self._redis: Any = None
-        self._mem_counts: dict[str, int] = {}
+        self._counts: dict[str, int] = {}
 
-    async def connect(self, host: str, port: int) -> None:
-        if self._mock_mode:
-            log.info("QueueService: mock mode, Redis 연결 생략 (in-memory 사용)")
-            return
-        try:
-            import redis.asyncio as aioredis
-            self._redis = aioredis.Redis(host=host, port=port, decode_responses=True)
-            await self._redis.ping()
-            log.info("QueueService: Redis 연결 완료 %s:%d", host, port)
-        except Exception as exc:
-            log.warning("QueueService: Redis 연결 실패 — in-memory fallback: %s", exc)
-            self._redis = None
-
-    async def disconnect(self) -> None:
-        if self._redis is not None:
-            await self._redis.aclose()
-
-    # ── person_count 캐시 ─────────────────────────────────────────────────
+    # ── person_count ──────────────────────────────────────────────────────
 
     async def get_person_count(self, plotter_id: str) -> int:
-        if self._redis is not None:
-            val = await self._redis.get(f"person_count:{plotter_id}")
-            return int(val) if val is not None else 0
-        return self._mem_counts.get(plotter_id, 0)
+        return self._counts.get(plotter_id, 0)
 
     async def set_person_count(self, plotter_id: str, count: int) -> None:
-        if self._redis is not None:
-            await self._redis.set(f"person_count:{plotter_id}", count)
-        else:
-            self._mem_counts[plotter_id] = count
+        self._counts[plotter_id] = count
         log.debug("person_count[%s] = %d", plotter_id, count)
 
     # ── 요청 큐 ──────────────────────────────────────────────────────────
@@ -103,10 +76,10 @@ class QueueService:
             if fut.done():
                 continue
 
-            # 아이템 실행 전 person_count 재확인: drain 중 PLOTTER_ENTER가 오면 즉시 중단
+            # 드레인 중 PLOTTER_ENTER가 오면 즉시 중단
             count = await self.get_person_count(plotter_id)
             if count > 0:
-                await queue.put((action_fn, fut))  # 꺼낸 아이템 복원, 다음 EXIT 때 재개
+                await queue.put((action_fn, fut))
                 log.info(
                     "drain_queue 중단: person_count=%d plotter=%s — 다음 EXIT 때 재개",
                     count, plotter_id,

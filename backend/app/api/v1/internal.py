@@ -9,7 +9,7 @@ import uuid
 from datetime import datetime, timezone as dt_tz
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -112,6 +112,170 @@ async def upload_scan_image(
         captured_at=captured_at,
     )
     return SuccessResponse(data={"scan_id": scan_id, "s3_key": key})
+
+
+# ---------- DCA 전용 Section 조회 / CRUD (ADR-047) ----------
+
+_SEC_COLS = (
+    "section_id, section_name, section_no, zone_id, plotter_id,"
+    " x_mm, y_mm, z_mm, camera_id, created_at, updated_at"
+)
+
+
+def _sec_row(row: Any) -> dict:
+    return {
+        "section_id": row["section_id"],
+        "section_name": row["section_name"],
+        "section_no": row["section_no"],
+        "zone_id": row["zone_id"],
+        "plotter_id": row["plotter_id"],
+        "x_mm": float(row["x_mm"]) if row["x_mm"] is not None else None,
+        "y_mm": float(row["y_mm"]) if row["y_mm"] is not None else None,
+        "z_mm": float(row["z_mm"]) if row["z_mm"] is not None else None,
+        "camera_id": row["camera_id"],
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+@router.get("/sections/by-no")
+async def get_section_by_no(
+    section_no: int,
+    plotter_id: str,
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    row = (await session.execute(
+        text(f"SELECT {_SEC_COLS} FROM sections WHERE section_no = :no AND plotter_id = :pid"),
+        {"no": section_no, "pid": plotter_id},
+    )).mappings().first()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"section_no={section_no} plotter_id={plotter_id} not found")
+    return _sec_row(row)
+
+
+@router.get("/sections/by-mapping")
+async def get_section_by_mapping(
+    camera_id: str,
+    plotter_id: str,
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    s_cols = ", ".join(f"s.{c.strip()}" for c in _SEC_COLS.split(","))
+    row = (await session.execute(
+        text(
+            f"SELECT {s_cols}"
+            " FROM sections s"
+            " JOIN camera_roi_mappings crm ON crm.section_id = s.section_id"
+            " WHERE crm.camera_id = :cam AND s.plotter_id = :pid LIMIT 1"
+        ),
+        {"cam": camera_id, "pid": plotter_id},
+    )).mappings().first()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"mapping not found camera_id={camera_id} plotter_id={plotter_id}")
+    return _sec_row(row)
+
+
+@router.get("/sections/{section_id}")
+async def get_section_by_id(
+    section_id: int,
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    row = (await session.execute(
+        text(f"SELECT {_SEC_COLS} FROM sections WHERE section_id = :id"),
+        {"id": section_id},
+    )).mappings().first()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"section_id={section_id} not found")
+    return _sec_row(row)
+
+
+@router.get("/sections")
+async def list_sections(
+    zone_id: str | None = None,
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    if zone_id:
+        rows = (await session.execute(
+            text(f"SELECT {_SEC_COLS} FROM sections WHERE zone_id = :zid ORDER BY section_no"),
+            {"zid": zone_id},
+        )).mappings().all()
+    else:
+        rows = (await session.execute(
+            text(f"SELECT {_SEC_COLS} FROM sections ORDER BY zone_id, section_no"),
+        )).mappings().all()
+    return [_sec_row(r) for r in rows]
+
+
+@router.post("/sections", status_code=status.HTTP_201_CREATED)
+async def create_section(
+    payload: dict,
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    await session.execute(
+        text(
+            "INSERT INTO sections (section_name, section_no, zone_id, plotter_id, x_mm, y_mm, z_mm, camera_id)"
+            " VALUES (:section_name, :section_no, :zone_id, :plotter_id, :x_mm, :y_mm, :z_mm, :camera_id)"
+        ),
+        {
+            "section_name": payload["section_name"],
+            "section_no": payload["section_no"],
+            "zone_id": payload["zone_id"],
+            "plotter_id": payload.get("plotter_id"),
+            "x_mm": payload.get("x_mm"),
+            "y_mm": payload.get("y_mm"),
+            "z_mm": payload.get("z_mm"),
+            "camera_id": payload.get("camera_id"),
+        },
+    )
+    await session.commit()
+    row = (await session.execute(
+        text(f"SELECT {_SEC_COLS} FROM sections WHERE section_id = LAST_INSERT_ID()"),
+    )).mappings().first()
+    return _sec_row(row)
+
+
+@router.put("/sections/{section_id}")
+async def update_section(
+    section_id: int,
+    payload: dict,
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    if not payload:
+        row = (await session.execute(
+            text(f"SELECT {_SEC_COLS} FROM sections WHERE section_id = :id"),
+            {"id": section_id},
+        )).mappings().first()
+        if not row:
+            raise HTTPException(status_code=404, detail=f"section_id={section_id} not found")
+        return _sec_row(row)
+
+    set_clause = ", ".join(f"{k} = :{k}" for k in payload)
+    payload["_id"] = section_id
+    result = await session.execute(
+        text(f"UPDATE sections SET {set_clause} WHERE section_id = :_id"),
+        payload,
+    )
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail=f"section_id={section_id} not found")
+    await session.commit()
+    row = (await session.execute(
+        text(f"SELECT {_SEC_COLS} FROM sections WHERE section_id = :id"),
+        {"id": section_id},
+    )).mappings().first()
+    return _sec_row(row)
+
+
+@router.delete("/sections/{section_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_section(
+    section_id: int,
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    result = await session.execute(
+        text("DELETE FROM sections WHERE section_id = :id"),
+        {"id": section_id},
+    )
+    if result.rowcount == 0:
+        raise HTTPException(status_code=404, detail=f"section_id={section_id} not found")
+    await session.commit()
 
 
 @router.post("/ai/settings-sync", response_model=SuccessResponse)

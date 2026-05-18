@@ -1,8 +1,11 @@
-"""기업 분석 서버 호출용 플로터 제어 엔드포인트 (ADR-029 / ADR-031).
+"""외부 클라이언트용 수동 플로터 제어 엔드포인트 (ADR-029 / ADR-031).
+
+호출 주체: 프론트 대시보드(현재) / 기업 SSS(미래 SSS 주도 전환 시).
+DCA 주도 스캔 루프(scan_queue.py)와는 별도 경로 — 캘리브레이션 / 수동 운영 / 테스트용.
 
 POST /shot-image   — 인원 캐시 확인 후 즉시 촬영 또는 큐 대기, JPEG 바이너리 반환
-POST /move         — 이동 (enterprise 방향: LEFT/RIGHT/UP/DOWN/FRONT/BACK 또는 +x/-x/+y/-y)
-POST /set-position — 기준점 이동 (HOME | SECTION | CUSTOM) — 기업 analysis server 전용
+POST /move         — 이동 (LEFT/RIGHT/UP/DOWN/FRONT/BACK 또는 MQTT 방향 +x/-x/+y/-y/+z/-z)
+POST /set-position — 기준점 이동 (HOME | SECTION | CUSTOM)
 GET  /get-position — 현재 위치 조회
 POST /stop         — 즉시 정지 + HOME
 """
