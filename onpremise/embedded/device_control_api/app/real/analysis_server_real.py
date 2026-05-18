@@ -1,7 +1,9 @@
 """Section Scan Server (SSS) Real 클라이언트.
 
-Base URL: http://paymentinapp.iptime.org:9000
-인증: 없음
+SSS_MODE 기반 URL 자동 선택 (resolve_sss_url):
+  enterprise → http://paymentinapp.iptime.org:9000 (기업 SSS)
+  gpu        → http://52.78.20.134:9000            (GPU EC2 자체 구현)
+  기타       → SSS_BASE_URL 폴백
 
 analyze_overview → POST {base_url}/analyze/overview  (multipart/form-data)
 analyze_retry    → POST {base_url}/analyze/retry     (multipart/form-data)
@@ -25,6 +27,18 @@ log = logging.getLogger(__name__)
 _OVERVIEW_PATH = "/analyze/overview"
 _RETRY_PATH = "/analyze/retry"
 _HTTP_TIMEOUT = 60.0
+
+_SSS_MODE_URLS: dict[str, str] = {
+    "enterprise": "http://paymentinapp.iptime.org:9000",
+    "gpu": "http://52.78.20.134:9000",
+}
+
+
+def resolve_sss_url(sss_mode: str, sss_base_url: str) -> str:
+    """SSS_MODE 기반 URL 반환. 알 수 없는 모드면 SSS_BASE_URL 폴백."""
+    url = _SSS_MODE_URLS.get(sss_mode, sss_base_url)
+    log.info("SSS URL resolved SSS_MODE=%s url=%s", sss_mode, url)
+    return url
 
 
 class AnalysisServerReal(AnalysisServerInterface):

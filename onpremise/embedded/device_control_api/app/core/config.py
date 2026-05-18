@@ -36,7 +36,8 @@ class Settings(BaseSettings):
 
     # 기업 분석 서버 (SSS) — Mock/Real 토글 및 Base URL
     ANALYSIS_MOCK_MODE: bool = True
-    SSS_BASE_URL: str = "http://paymentinapp.iptime.org:9000"
+    SSS_MODE: str = "gpu"              # "enterprise" | "gpu" (analysis_server_real.py URL 자동 선택)
+    SSS_BASE_URL: str = "http://paymentinapp.iptime.org:9000"  # SSS_MODE 미매칭 시 폴백
 
     # ADR-014 딜레이 정책
     DELAY_SECONDS: float = 5.0

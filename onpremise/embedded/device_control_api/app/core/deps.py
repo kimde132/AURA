@@ -47,12 +47,10 @@ async def build_services(settings: Settings) -> dict[str, Any]:
         from app.mock.analysis_server_mock import AnalysisServerMock
         analysis = AnalysisServerMock()
     else:
-        log.info(
-            "ANALYSIS_MOCK_MODE=false — AnalysisServerReal 사용 SSS_BASE_URL=%s",
-            settings.SSS_BASE_URL,
-        )
-        from app.real.analysis_server_real import AnalysisServerReal
-        analysis = AnalysisServerReal(settings.SSS_BASE_URL)
+        from app.real.analysis_server_real import AnalysisServerReal, resolve_sss_url
+        sss_url = resolve_sss_url(settings.SSS_MODE, settings.SSS_BASE_URL)
+        log.info("ANALYSIS_MOCK_MODE=false — AnalysisServerReal SSS_MODE=%s url=%s", settings.SSS_MODE, sss_url)
+        analysis = AnalysisServerReal(sss_url)
 
     if settings.DEVICE_MOCK_MODE:
         from app.mock.jetson_client_mock import JetsonClientMock
