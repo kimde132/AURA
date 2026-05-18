@@ -34,9 +34,9 @@ graph LR
     Mosquitto <-->|"plotter/cmd, plotter/res"| Jetson
     Jetson -->|"POST /internal/snap"| DCA
 
-    %% DCA ↔ 기업 SSS
-    DCA -->|"POST /analyze/overview 외"| SSS
-    SSS -->|"역호출 API 3종"| DCA
+    %% DCA → 기업 SSS (DCA 주도, 역호출 없음)
+    DCA -->|"POST /analyze/overview, /retry"| SSS
+    SSS -->|"next_action 응답"| DCA
 
     %% DCA → 클라우드 백엔드
     DCA -->|"POST /internal/scan/result 외"| BE
@@ -75,5 +75,8 @@ graph LR
 
 | SSS_MODE | 스캔 루프 주체 | SSS 엔드포인트 |
 |---|---|---|
-| `enterprise` | 기업 SSS | `http://paymentinapp.iptime.org:9000` |
-| `local` (현재) | DCA (`/scan-queue`) | `http://52.78.20.134:9000` (GPU EC2) |
+| `enterprise` (현재) | DCA (`/scan-queue`) | `http://paymentinapp.iptime.org:9000` |
+| `local` (레거시) | DCA (`/scan-queue`) | `http://52.78.20.134:9000` (GPU EC2, 자체 SSS 삭제됨) |
+
+> 두 모드 모두 DCA 주도 루프. SSS는 이미지 분석 + next_action 반환만 담당 (역호출 없음).  
+> Mock 전환: `/mock-control` 페이지에서 런타임 ON/OFF (ADR-046).

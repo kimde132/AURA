@@ -1,7 +1,8 @@
 # 스캔 E2E 시퀀스 다이어그램
 
-> **모드 전제**: enterprise 모드 (기업 SSS 주도 루프)  
-> DCA URL 전달 후 기업 SSS가 /shot-image, /move, /analyze/overview 역호출로 루프를 주도한다.
+> **모드 전제**: DCA 주도 루프 (ADR-039)  
+> DCA가 snap/analyze/overview를 직접 호출하고 next_action에 따라 이동·재시도를 처리한다.  
+> 기업 SSS(paymentinapp.iptime.org:9000)는 이미지 분석 + next_action 반환만 담당.
 
 ```mermaid
 sequenceDiagram
@@ -16,7 +17,7 @@ sequenceDiagram
         Note over AI,DCA: 재고 변화 감지
         AI->>DCA: POST /scan-queue {sections:[1]}
         AI->>DCA: POST /event/access {PLOTTER_ENTER}
-        Note over DCA: person_count 증가, PLOTTER_ENTER relay 없음
+        Note over DCA: person_count 증가
     end
 
     rect rgb(30, 60, 30)
@@ -27,27 +28,25 @@ sequenceDiagram
     end
 
     rect rgb(60, 30, 30)
-        Note over DCA,Jetson: DCA 첫 섹션 이동 (Mosquitto MQTT 경유)
+        Note over DCA,Jetson: DCA 섹션 이동
         DCA->>Jetson: MQTT goto_sec {num:"1"}
         Jetson-->>DCA: MQTT {bool:true} 이동 완료
         Note over DCA: asyncio.sleep(5.0) 안정화
     end
 
     rect rgb(20, 45, 70)
-        Note over DCA,SSS: 이후 루프: 기업 SSS 주도 (역호출)
-
-        SSS->>DCA: POST /shot-image
+        Note over DCA,Jetson: snap 1회 (섹션 도착 후 정지 상태)
         DCA->>Jetson: MQTT snap {}
-        Jetson-->>DCA: MQTT {image_name}
         Jetson->>DCA: POST /internal/snap (JPEG)
         DCA->>Jetson: MQTT z_home {}
         Jetson-->>DCA: MQTT {bool:true}
         Note over DCA: asyncio.sleep(2.0) Z 안정화
-        DCA-->>SSS: JPEG 반환
+    end
 
-        SSS->>DCA: POST /analyze/overview (image)
-        SSS->>SSS: 라벨 감지 + 바코드 판독
-        DCA-->>SSS: {next_action, confirmed/pending/retry_items}
+    rect rgb(40, 40, 60)
+        Note over DCA,SSS: analyze/overview → next_action 루프
+        DCA->>SSS: POST /analyze/overview (image)
+        SSS-->>DCA: {next_action, confirmed/pending/retry_items}
     end
 
     alt SECTION_FINISH
@@ -58,23 +57,29 @@ sequenceDiagram
         Note over BE: MongoDB Change Stream → Socket.io 트리거
         BE->>FE: Socket.io emit inventory_update
 
-    else MOVE_UP_SECTION or MOVE_RIGHT_SECTION (이동 필요)
-        SSS->>DCA: POST /move {direction, distance}
-        DCA->>Jetson: MQTT goto_xy 또는 move_z (Mosquitto MQTT 경유)
-        Jetson-->>DCA: MQTT 완료
-        DCA-->>SSS: {success:true}
-        Note over SSS: 재촬영 루프 계속
-
-    else RETRY
-        SSS->>DCA: POST /shot-image (재촬영)
-        DCA->>Jetson: MQTT snap (Mosquitto MQTT 경유)
+    else MOVE_FRONT / MOVE_BACK (Z축 이동)
+        Note over DCA: execute_analyze_overview 내부에서 move_z 처리
+        DCA->>Jetson: MQTT move_z
+        Jetson-->>DCA: MQTT {bool:true}
+        DCA->>Jetson: MQTT snap {} (재촬영)
         Jetson->>DCA: POST /internal/snap (JPEG)
-        DCA-->>SSS: JPEG 반환
-        SSS->>DCA: POST /analyze/retry {target_item_id}
-        DCA-->>SSS: {next_action}
-    end
+        DCA->>SSS: POST /analyze/overview (새 이미지)
+        SSS-->>DCA: {next_action}
 
-    rect rgb(60, 40, 20)
-        Note over DCA,SSS: DCA URL 전달 방법<br/>DCA Swagger: http://k14s302.p.ssafy.io:8001/docs<br/>전달 후 SSS 역호출 루프 활성화
+    else MOVE_UP_SECTION / MOVE_RIGHT_SECTION (XY 이동)
+        DCA->>Jetson: MQTT move {direction, dist_mm}
+        Jetson-->>DCA: MQTT {bool:true}
+        Note over DCA: asyncio.sleep(5.0) 안정화
+        DCA->>Jetson: MQTT snap {} (재촬영)
+        Jetson->>DCA: POST /internal/snap (JPEG)
+        DCA->>SSS: POST /analyze/overview (새 이미지)
+        SSS-->>DCA: {next_action}
+
+    else RETRY (기존 이미지 재사용, snap 없음)
+        loop retry_target_ids 순회
+            DCA->>SSS: POST /analyze/retry {target_item_id, retry_count} (기존 JPEG)
+            SSS-->>DCA: {next_action}
+        end
+        Note over DCA: SECTION_FINISH 또는 MAX_RETRY → 종료
     end
 ```
