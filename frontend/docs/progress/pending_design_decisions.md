@@ -303,25 +303,6 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 
 각 Phase 진입 시 [api_connection_plan §7](architecture/api_connection_plan.md) 페이지 매트릭스와 함께 본 §2.27 재검토.
 
-### 2.19 차트 라이브러리 합의 (02 명세 ↔ frontend 결정 갈등)
-
-`docs/02_시스템_아키텍처.md` §4와 frontend 결정이 일치하지 않습니다.
-
-| 출처 | 차트 라이브러리 | 근거 |
-|---|---|---|
-| `docs/02_시스템_아키텍처.md` §4 | **D3.js** | "고객사 요구사항" |
-| `frontend/docs/architecture/architecture_plan.md` §15, `frontend/docs/architecture/chart_strategy.md` §4 | **Chart.js 단일 (MVP)** | 멘토 권장, 70KB로 충분, MVP 일정 압박, D3.js는 Post-MVP에서 heatmap/Sunburst 같은 비표준 시각화 필요 시 재검토 |
-
-- [ ] **02 명세를 Chart.js로 갱신**할지 (멘토 권장 + MVP 일정 우선 채택), 아니면 **02 명세 D3.js를 따라 frontend가 D3.js 도입**할지 — 양측 합의
-- [ ] F-017 Zone별 접근 빈도 히트맵을 Chart.js의 matrix 차트 플러그인으로 구현 가능한지 검증
-- [ ] Post-MVP에서 D3.js 또는 ECharts 재검토 시점 (`architecture/chart_strategy.md` §4와 동기화)
-- [ ] 02 명세 검토자(고객사/멘토)에게 `architecture/chart_strategy.md` §6 "Blinking 뱃지 + scopeStatusStore" 패턴이 D3.js 트리 시각화의 MVP 대안임을 공유
-
-영향 범위 (현재 Chart.js로 가능 가정):
-
-- F-005 FEFO 준수율 도넛 / F-018 종합 운영 통계 (꺾은선·Bar·도넛) / F-036 OCR 분포 히스토그램 / F-037 Detection 정확도 — Chart.js로 가능
-- F-017 히트맵 — Chart.js matrix 플러그인 검증 필요. 안 되면 D3.js 또는 ECharts 도입 결정
-
 ### 2.34 super_admin 권한 정의 — IA 정의 (SaaS 시스템 관리자) 유지 (2026-05-12)
 
 **결정**: super_admin = "시스템 관리자(회사/사용자/권한 관리만)". 운영 데이터(dashboard / inventory / alerts) 접근 X = SaaS 표준 정합. 명명 변경 보류 — backend / IA / docs 영향 범위 큼.
@@ -362,36 +343,16 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - username 영구 식별자 정책 (backend `UpdateUserRequest`에 username 필드 없음)
 - `backend_account_agreements §3.4` display_name 컬럼 추가
 
-### 2.39 02-2 SKU Detail Stock Trend chart — backend 구현 확인 완료, 진입 가능 (2026-05-15)
+### 2.40 07 Operational Stats KPI Trend — 잔여 시각 polish (2026-05-15 등록, 2026-05-19 압축)
 
-**배경**: Phase 5 (Chart.js 도입) 진입 시점에 SKU Detail의 `renderTrendPlaceholder`를 정식 Chart.js line chart로 교체 예정. 데이터는 [backend_inventory_agreements.md §3.5](architecture/api_feedback/agreements/backend_inventory_agreements.md) `GET /inventory/stock/{sku_id}/trend` endpoint에 의존.
+**enum 부정합 = 해소 확인 (2026-05-19 · §3.40)**: 본 항목이 우려한 frontend `period(today/7d/30d/month)` ↔ backend enum(`daily/weekly/monthly`) 불일치는 `operationalStatsApi.js` 가 period → `start_date/end_date` 변환 + 유효 `period:'daily'` 전송으로 **이미 해소**(파일 "단일 책임" 명시, 코드 검증). backend 422/enum 충돌 없음. 차트 렌더·기간변경 refetch **동작함**.
 
-**2026-05-15 Agreement Audit 결과**:
-- ✅ backend가 endpoint를 정확히 구현해놓음: `backend/app/api/v1/inventory.py:56` (`GET /stock/{sku_id}/trend?period=7d|30d`)
-- agreements 표에서 ⏳로 남아있던 건 단순 update 누락 — `inventory.py:56`에 `period` query까지 합의 schema 그대로 구현됨
-- frontend 5.4 진입 시 **mock-only 아니라 실 API와 즉시 정합 가능**
+**잔여 = 시각 polish (MVP 비차단, frontend 후속)**:
+1. 기간별 X축 점 개수 정합 — 30d 선택 시 30점 그려지나 (backend KPI 스냅샷 days 거동 확인 필요)
+2. Today(1점) line chart 무의미 → 가드(차트 숨김/"기간 짧음" 안내) 검토
+3. 30점 라벨 가독성 (Chart.js auto-skip)
 
-**진입 조건 충족** — Phase 5.4 작업 가능 상태. mock 합성 + 실 API 양쪽 동작.
-
-**5.4 작업 분량**: 30~40분. Phase 5 Session A의 ChartCanvas 패턴 (5.2 Dashboard Top Movement) 재사용.
-
-**참고**: 응답 schema (`items: [{date, qty, inbound_qty, outbound_qty}]`)는 [backend_inventory_agreements.md §3.5](architecture/api_feedback/agreements/backend_inventory_agreements.md#L297) 참조. backend `models/inventory.py`에 별도 trend response model은 안 보이지만 service 단에서 dict 응답 가능.
-
-### 2.40 07 Operational Stats KPI Trend — 기간 필터 대응 재검토 (2026-05-15)
-
-**배경**: Phase 5.5에서 KPI Trend placeholder를 Chart.js line chart로 교체 완료. 다만 페이지 상단의 Period selector (Today / 7d / 30d / Month) 와 차트 X축이 항상 7일 고정으로 그려져 부정합.
-
-**현재 동작**:
-- Period 변경 시 backend `analyticsStore.fetchSummary` 다시 호출 → `kpi.days[]` 응답에 맞춰 차트 갱신은 됨
-- 단, period=30d 선택 시에도 차트는 backend가 반환한 7일치만 그림 (또는 30일치를 7개 점으로 압축 — backend 응답 schema 확인 필요)
-
-**검토 필요 항목**:
-1. backend `/analytics/summary` 응답이 period 별로 다른 길이의 `kpi.days[]`를 반환하는가? (7d → 7개 / 30d → 30개 / month → ~30개)
-2. Chart.js X축이 30개 점 표시 시 라벨 가독성 (auto-skip 정책)
-3. Today (1일) 선택 시 trend chart 자체가 의미 있는가? (1점 line chart는 시각 가치 0)
-4. 기간별 데이터 granularity 차이 (1d/7d = hourly? daily? / 30d/month = daily)
-
-**결정 트리거**: Phase 5 Session B 또는 Operational Stats 후속 개선 turn 진입 시.
+**재진입 트리거**: 발표 후 OpStats 개선 turn. enum 사실은 §3.40 으로 닫음 · 잔여 polish 는 본 §2.40 에 추적 보존(다음 PENDING 정리 시 재확인). **backend 떠넘김 아님** — frontend 자체 후속 polish.
 
 ### 2.41 02-4 New Inbound Modal — 실 API 연결 검증 시 참고 (2026-05-16)
 
@@ -505,6 +466,8 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - Grafana 위임으로 충분하다면 MVP 제외
 
 **결정 트리거**: 운영자 인터뷰 또는 Grafana 위임 검증 후 결정.
+
+**RESOLVED (2026-05-19, BK)**: 후보 C — **MVP 제외 → Post-MVP**. 사유: 고객 SSAFY retry=권장구조·비강제(연동 line 48)·SSAFY 현장측 구현대상(운영자 화면 요구 아님) / backend `agreement §4 §3.5` retry=DCA 내부 루프·FE 노출 후속분리(FE endpoint 없음) / Grafana 위임(§2.20) / 운영자 인터뷰 마감 내 불가. 최소 인지형(Section Detail Last Scan `unknown`+▲recheck-needed)은 MVP에 기존 구현. Post-MVP 인덱스: `post_mvp_backlog §1 #14`. 재검토 트리거: 운영자 인터뷰/Grafana 검증.
 
 ### 2.49 Multi-warehouse 도입 — Post-MVP backend 협의 (2026-05-17 등록)
 
@@ -1204,6 +1167,23 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] backend 이미 완비: `GET /admin/users/password-reset-requests` · `PATCH …/{request_id}`(409/404 가드) · `POST /admin/users/{id}/reset-password`. user별 endpoint 없음 → 글로벌 큐 필터 패턴
 - [x] 구현: usersApi `completePasswordResetRequest`(PATCH 신규) · usersStore `resetQueue` 슬라이스+`fetchResetQueue`+`completeResetRequest`+selectUser 필터 연결(null 고정 해제) · UserListPage mount fetchResetQueue / reset-password 자동 chain+수동 핸들러 / renderResetStrip 요청시각+완료버튼 / userRow pending 배지 · i18n ko/en. build✓ (2026-05-19)
 - 성격 = 로직 변경 아닌 "dormant stub → backend 실 큐 연결". post_mvp_backlog #7 해소
+
+### 3.39 02-2 SKU Detail Stock Trend chart (2026-05-19 구현 완료 확인)
+
+- [x] backend `GET /inventory/stock/{sku_id}/trend?period` 구현(`inventory.py:56`) + frontend Chart.js line chart 완료 — `SkuDetailPage` `createChartCanvas`·`TREND_CHART_ID`·`skuDetailStore.fetchTrend`·기간 토글(7d/30d), mock+실API 양쪽. Phase 5.4 완료
+- 코드로 확정(2026-05-19 검증). "진입 가능"이 아니라 이미 진입·완료 → pending 추적 종료. (`SkuDetailPage.js:13` "Phase 4 후반에 채움" 주석 stale·무해)
+
+### 3.40 07 Operational Stats KPI Trend — period↔enum 부정합 해소 확인 (2026-05-19)
+
+- [x] frontend `period(today/7d/30d/month)` ↔ backend `daily/weekly/monthly` enum 우려 = **비이슈**. `operationalStatsApi.js` 가 period → `start_date/end_date` 변환 + 유효 `period:'daily'` 전송("단일 책임" 명시, 코드 검증). backend 422/enum 충돌 없음
+- [x] 차트 렌더·기간변경 refetch 동작 확인. 잔여(X축 점수·Today 가드·라벨밀도·KPI 스냅샷 거동) = 시각 polish → **pending §2.40 에 추적 보존**(발표 후 트리거, frontend 후속). backend 요청 0
+
+### 3.19A 차트 라이브러리 — Chart.js 단일 확정 (2026-05-19, §2.19 종결)
+
+- [x] D3 vs Chart.js = **고객 구두 협의로 Chart.js 확정**(D3 무거움 — 권위 ① 고객 구두, 불일치 아닌 *합의된 결정*)
+- [x] 트리형 시각화 요구 = 알람 시 상위 zone layer 색칠 + 우상단 알림창 + Blinking 뱃지(`chart_strategy.md §6` "Blinking 뱃지+scopeStatusStore" 패턴)로 구현 — 원 목표(뱃지) 이상 커버. F-017 Zone Activity = A+ 색타일(work_plan §10.3)
+- [x] 전 차트 Chart.js 구현 완료 (2026-05-19 chart 스윕 검증: Dashboard·OpStats·SkuDetail). D3/ECharts Post-MVP 고도화 = `chart_strategy.md §4`·pending §2.57 단일 추적
+- **재확인 트리거 불요** — 고객 합의·구현 모두 완료. (`docs/02_시스템_아키텍처.md` D3 표기는 협의 이전 기준 — 현실=Chart.js 합의)
 
 ## 4. 문서 반영 위치 (요약 표)
 

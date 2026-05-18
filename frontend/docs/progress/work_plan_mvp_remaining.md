@@ -164,19 +164,21 @@ B-3:      backend 결정 대기. F-017 작업 진입 전 확인 필요
 - **에러 0 보장**: READY=false 동안 prod 도 무조건 mock + 호출 graceful catch(`error` 칩) → 미구현 endpoint 노출 에러 없음. backend ship 시 `SCAN_API_BACKEND_READY=true` + `scanStore.wireSocket()` 한 줄
 - **반영**: `pending §2.45` RESOLVED. §3.1~§3.6 후속 회차 분리(라이브뷰·Section CRUD 권한 등 = Q-6 연결, 미확정)
 
-### C-4. §2.47 SSAFY §17 Retry / 실패 항목 운영자 표시
+### C-4. §2.47 SSAFY §17 Retry / 실패 항목 운영자 표시 — ✅ RESOLVED (2026-05-19, MVP 제외 → Post-MVP)
 
-- **방안 검토**: 운영자(non-AI-monitoring)가 retry 큐를 봐야 하는지
-- 후보 A: 03-3 Section Detail에 "Failed Reads" 패널
-- 후보 B: 별도 페이지
-- 후보 C: Grafana 위임으로 충분 → MVP 제외
-- **다음 액션**: Grafana 위임 검증 또는 운영자 인터뷰
+- **결정**: 후보 C 채택 — MVP 제외, Post-MVP 재검토. **코드 0** (최소 인지형 = Section Detail Last Scan 패널 `unknown`+▲recheck-needed 기존 구현으로 충족).
+- **사유**: ① 고객 SSAFY retry=권장 구조·비강제(연동문서 line 48 "구현 범위·우선순위 조정 가능", retry는 SSAFY 현장장비측 구현 대상이지 운영자 화면 요구 아님) ② backend `agreement §4 §3.5` "retry=DCA 내부 루프, FE 노출 후속 회차 분리" → retry 큐 받을 FE endpoint 없음 ③ Grafana 위임(§2.20/§3.20)으로 AI모니터링 영역 커버 ④ 운영자 인터뷰 마감(05-21) 내 불가
+- **반영 문서**: `pending §2.47` RESOLVED · `post_mvp_backlog §1 #14`(Post-MVP 인덱스). 재검토 트리거 = 운영자 인터뷰 / Grafana 위임 검증
+- ~~방안 검토 / 후보 A·B·C~~ → 종결
 
-### C-5. F-022 abnormal_access (이상행동 알림)
+### C-5. F-022 abnormal_access (이상행동 알림) — ✅ RESOLVED (2026-05-19, mock-first 시연 구현)
 
-- **방안 검토**: backend가 발사 안 하는 상태 (Settings rule placeholder만 존재)
-- 후보 A: backend 발사 구현 요청 → frontend 알림 흐름 정합 (Phase 6 socket에 추가)
-- 후보 B: MVP 제외 → Settings UI에서 device_issue / abnormal_access 토글 hide
+- **결정**: 후보 A·B 폐기. **mock-first 데모 구현** 채택 (제외 X — 발표 임팩트 기능). 근거: alert 파이프(`/alerts`+`alert` socket)가 실배포·제네릭이라 abnormal_access는 별도 API/READY-가드 불필요 = *구조적으로 이미 연결*. 빠진 건 데이터 생산자(ML)뿐 → mock seed가 데모용으로 메움.
+- **FE 구현 완료**: `alertsMock.js` abnormal_access alert 2건 seed(critical/pending·warning/in_process, target에 `snapshot_url`/`event_id`/`detected_at`) · `AlertDetailModal.js` 스냅샷 이미지 블록(`targ.snapshotUrl` 있을 때만, 없으면 안전 숨김) + i18n `alertDetail.field.snapshot` + CSS. Settings/필터/API **무수정**(필터 `[]`→fallback이 이미 정상, 06 Settings 토글 기존 존재). build✓
+- **정직 표기**: 데모는 시뮬레이션 데이터 — "AI 비정상 접근 감지(로드맵)" 프레이밍. 실 기능인 척 X.
+- **실 연결 갭(Post-MVP, backend 신규 요청 0 — commitment 없는 ML이라 핑/요청 안 함)**: ① backend ML 이상행동 감지 활성화 ② 고정카메라 감지프레임 S3 이미지 파이프 — **B-1 `scan-images`(플로터 선반 스캔)와 별개 테마**. snapshot_url은 backend_alerts_agreements §C145 합의 스키마에 이미 포함 → 신규 요청 아님, ML 활성화 시 동반.
+- **반영 문서**: `post_mvp_backlog #2` 보강(실연결 = ML + 고정카메라 S3 별도). C-5 전용 pending §2.x 없음 → 결정 본문은 본 §C-5.
+- ~~방안 검토 / 후보 A·B~~ → 종결
 
 ### 그룹 C 요약
 

@@ -22,7 +22,7 @@
 | # | 항목 | 분류 | 출처 | 트리거 / 메모 |
 |---|---|---|---|---|
 | 1 | **account §3.2 password-reset-requests 임시 비밀번호 자동 발송 정책** | 🔵 Post-MVP | [backend_account_agreements §3.2](agreements/backend_account_agreements.md#L94) | backend endpoint는 적용 완료 (단순 기록). 자동 이메일 발송은 정책 미정 → Post-MVP에 정책 + 메일링 인프라 결정 후 도입 |
-| 2 | **alerts `abnormal_access` 알림 활성화** | 🔵 Post-MVP | [backend_alerts_agreements §C.142-148](agreements/backend_alerts_agreements.md), [기능명세 F-022](../../03_기능_명세.md) | alert schema는 정의됨, 활성화는 보류. 이상행동 감지 ML/CV 인프라 안정화 후 |
+| 2 | **alerts `abnormal_access` 알림 활성화** | 🔵 Post-MVP | [backend_alerts_agreements §C.142-148](agreements/backend_alerts_agreements.md), [기능명세 F-022](../../03_기능_명세.md), work_plan §C-5 | alert schema 정의됨, 활성화 보류. **2026-05-19 C-5: FE mock-first 시연 구현 완료**(alertsMock seed + 상세 스냅샷 블록). 실 연결 = ① backend ML 이상행동 감지 활성화 ② **고정카메라 감지프레임 S3 이미지 파이프** — B-1 `scan-images`(플로터 선반)와 **별개 테마**. snapshot_url은 §C145 합의 스키마에 이미 포함(신규 요청 아님, ML 활성화 시 동반). backend 신규 요청·핑 0(commitment 없는 ML) |
 | 3 | **dashboard `/scope/zones` 응답에 `section_count` 필드 추가** | Post-MVP | [backend_dashboard_agreements §1](agreements/backend_dashboard_agreements.md#L23) | Zone 카드에 section 수 표시 시 필요. 현재는 frontend가 별도 계산하거나 미표시 |
 | 4 | **inventory `shortage_qty` 명명 / 의미 layer 분리** (§3.2.1) | 이연 → 06 Alert Settings | [backend_inventory_agreements §3.2.1](agreements/backend_inventory_agreements.md#L200) | 현재 `MAX(0, safety_stock - current)` 공식 유지. 의미 정합 (Alert Settings의 standard_qty와 분리)는 Alert Settings 합의 시점에 재검토 |
 | 5 | **user_mgmt §3.4 흐름 A UI 흡수** (self-service reset 흐름) | 🔵 Post-MVP | [backend_user_management_agreements §3.4](agreements/backend_user_management_agreements.md#L181) | account §3.2 self-service 진입 시 같이. backend 추가 요청 3건 (list 배지, detail 메타, 자동 마킹 검증) 예정 |
@@ -34,6 +34,7 @@
 | 11 | **Refill Requests inbox `assignee` 필터 / 처리(handle) 액션** | 🔵 Post-MVP | [pending §3.15](../../pending_design_decisions.md), `backend inventory.py:198` | 2026-05-18 §2.15 해소로 07 OpStats 읽기전용 inbox 구현. backend `GET /inventory/refill-requests` 는 site-wide + `status` 만 (assignee 파라미터 없음). assignee별 분배 뷰 + 요청 처리 액션은 backend `assignee` 필터 / 처리 endpoint 합의 선행 후 Post-MVP |
 | 12 | **페이지 본문 제목 카피 — 메뉴명 단순 반복 → 구체적 업무 설명** | Post-MVP (polish) | [pending §3.2](../../pending_design_decisions.md) | §2.2 권장안의 soft 제안. 현 본문 `<h1>` 이 메뉴명과 동일 글자(`운영 통계`=`운영 통계`). 구조 권장안은 충족 — 페이지별 카피라이팅(주관적)이라 polish. 데모 비차단 |
 | 13 | **Alert 상세 — snapshot 링크 + 처리 감사 필드(handled_by/at/memo)** | 🔵 Post-MVP | [pending §3.14](../../pending_design_decisions.md), `backend app/models/alerts.py:16` | backend `AlertItem`=id/type/severity/title/message/target/status/created_at 만. 이미지·처리자·메모 없음, `PATCH /alerts/{id}`=status 만. alert↔scan event snapshot 링크(target 기반) + 처리 감사 필드는 backend 모델 확장 합의 선행 |
+| 14 | **Retry / 실패 항목 운영자 표시 (retry 큐 / Failed Reads 패널)** | 🔵 Post-MVP | [pending §2.47](../../pending_design_decisions.md), work_plan §C-4 | 2026-05-19 MVP 제외 결정(C-4). 사유: 고객 SSAFY retry=권장구조·비강제 / backend agreement §4 §3.5 retry=DCA 내부·FE 노출 후속분리(FE endpoint 없음) / Grafana 위임. 최소 인지형(Section Detail Last Scan `unknown`+▲recheck-needed)은 MVP 기존 구현. 재검토 트리거: 운영자 인터뷰 / Grafana 위임 검증 |
 
 ---
 
