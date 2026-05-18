@@ -104,8 +104,9 @@ class MotionService:
         그 외 next_action → SSS 응답 그대로 반환 (기업이 후속 /move 등을 직접 호출).
         """
         scan_id_str = str(scan_id)
+        effective_zone_id = zone_id or self.settings.ZONE_ID
         await self.scan_repo.create_scan_session(
-            scan_id_str, str(section_id), "", zone_id
+            scan_id_str, str(section_id), "", effective_zone_id
         )
 
         response = await self.analysis.analyze_overview(
@@ -127,7 +128,7 @@ class MotionService:
                 response.next_action, response.next_action_mm, z_mm, section_id
             )
         elif response.next_action in _FINISH_ACTIONS:
-            await self._handle_section_finish(scan_id_str, section_id, zone_id, response)
+            await self._handle_section_finish(scan_id_str, section_id, effective_zone_id, response)
 
         return response
 
@@ -153,6 +154,7 @@ class MotionService:
         SECTION_FINISH → scan_items 집계 후 클라우드 전송.
         """
         scan_id_str = str(scan_id)
+        effective_zone_id = zone_id or self.settings.ZONE_ID
 
         response = await self.analysis.analyze_retry(
             scan_id=scan_id_str,
@@ -178,7 +180,7 @@ class MotionService:
                 response.next_action, response.next_action_mm, z_mm, section_id
             )
         elif response.next_action in _FINISH_ACTIONS:
-            await self._handle_section_finish(scan_id_str, section_id, zone_id, response)
+            await self._handle_section_finish(scan_id_str, section_id, effective_zone_id, response)
 
         return response
 

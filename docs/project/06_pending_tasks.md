@@ -340,6 +340,11 @@
    → SSS_MODE 환경변수 제거, SSS_BASE_URL 단일화 (기업 SSS)
    → scan_queue.py: DCA 자체 루프 제거, goto_sec 후 SSS 역호출 대기로 단순화
    → ADR-038 레거시 표기, ADR-039 enterprise 단일 전략으로 업데이트
+✅ 플로우 검증 불일치 수정 (2026-05-18)
+   → ScanItem.quantity: int = 1 추가 (BE models/internal.py)
+   → DCA config.py ZONE_ID 환경변수 추가 (기본값 zone-A)
+   → .env.example ZONE_ID=zone-A 추가
+   → motion_service.py: zone_id 빈 문자열 시 settings.ZONE_ID fallback (overview/retry 양쪽)
 ```
 
 ## 진행 중
