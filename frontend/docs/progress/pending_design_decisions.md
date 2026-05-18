@@ -481,6 +481,15 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 
 **결정 트리거**: 운영 흐름 분석 / 사용자 인터뷰 후 결정.
 
+**[2026-05-19 RESOLVED — backend agreement 확정 (C-3)]**
+- 출처: `agreements/backend_device_api_agreements.md` (backend 강동휘 통보·합의, 2026-05-19).
+- **ADR-029 충돌 해소**: ADR-029 폐기 → **ADR-039 DCA 주도 스캔 루프**. 자동/수동 모두 동일 `/scan-queue` 게이트 → 양립 자연(충돌 없음). ADR-047 = DCA DB 의존 제거.
+- **확정 계약**: 수동 트리거 = **`POST /api/v1/scans { section_id }`**(JWT). 202 `{scan_id(BE생성), section_id, status}`. `trigger_source`=BE가 `"manual"` 강제(FE 미전송). 권한=운영/현장관리자(JWT zone_id == section.zone_id). plotter_id/zone_id=BE join 도출. 409 미사용. 옵션 A(클라우드 프록시) 단일 채택.
+- **진행 전파**: Socket.io **`scan_state`** 채널 신설(accepted/moving/scanning/analyzing/finished/error).
+- **FE 구현**(agreement §3): `src/api/scanApi.js`(POST /api/v1/scans) · `src/store/scanStore.js`(scan_state 상태머신) · Section Console 수동버튼+진행표시. mock-first 가능, prod는 backend ship 후·실패 graceful.
+- 후보 결론: A(수동 제거) 기각 / **B(03-3 Section Detail `Rescan Now` 버튼) 채택 방향** — 단 화면/스코프는 C-3 구현 시 확정.
+- §3.1~§3.6(라이브뷰·calibration·retry·Section CRUD 권한·데이터계약)은 **후속 회차 분리**(agreement §4).
+
 ### 2.47 SSAFY §17 Retry / 실패 항목 운영자 표시 (2026-05-16 등록)
 
 **배경**: SSAFY §17 FRONT/BACK 재촬영, §23 우선순위 5번. `read_success=false` 또는 retry_count 누적 항목을 운영자가 확인.

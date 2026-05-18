@@ -4729,6 +4729,59 @@ code, pre {
   font-size: 1.25rem !important;
 }
 
+/* C-3 수동 재스캔 — 칩·재스캔·보충요청 단일 행, 우측 고정 (칩 유무로 세로 리플로우 0) */
+.section-detail-hero-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+/* 칩 슬롯: 고정 폭 예약 → 칩 유무/상태와 무관하게 클러스터 총폭 불변(지표·버튼 0 이동) */
+.section-detail-scan-slot {
+  flex: 0 0 9.5rem;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  overflow: hidden;
+}
+.section-detail-rescan-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.8rem;
+  min-width: 10.5rem; /* idle/busy·KO/EN 최댓값 고정 → 상태 전환 시 폭 불변(레이아웃 0 이동) */
+  padding: 0.7rem 1rem;
+  border: 1px solid #d8dbe0;
+  border-radius: 0.35rem;
+  background: #fff;
+  color: var(--aura-text);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.section-detail-rescan-btn:hover { background: #f1f3f5; }
+.section-detail-rescan-btn:disabled { opacity: 0.6; cursor: progress; }
+.section-detail-rescan-btn .material-symbols-outlined { font-size: 1.2rem !important; }
+.section-detail-scan-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background: #eef2f7;
+  color: #4b5563;
+  white-space: nowrap;
+}
+.section-detail-scan-chip .spinner-border {
+  width: 0.8rem;
+  height: 0.8rem;
+  border-width: 0.14em;
+}
+.section-detail-scan-chip.is-finished { background: #e9f7ef; color: #1b6c3c; }
+.section-detail-scan-chip.is-error    { background: #fdeaea; color: #b02a37; }
+
 .section-detail-layout {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(280px, 0.95fr);

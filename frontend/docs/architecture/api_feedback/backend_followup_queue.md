@@ -91,5 +91,16 @@
 - **frontend 측**: 회신 무관하게 mock-first 로 동작·데모 가능. 회신 시 `zoneApi.createSection` 의 `http.post` 한 줄만 실 경로로 = UI/검증/계약 변경 0.
 - **출처/추적**: 고객 SSAFY §8 · [pending §2.44](../../progress/pending_design_decisions.md) · 결정 C-2 (BK 2026-05-19)
 - **우선순위**: 중 — **필수 구현 기능 아님**(고객도 드래그 철회, MVP=admin seed 로도 동작). frontend 차단 아님.
+- **[2026-05-19 갱신]** `agreements/backend_device_api_agreements.md §4` 에서 **§3.4 "Section CRUD 권한" = 후속 회차 분리**로 backend 가 명시 인지함(이번 device 회차 §3.0 scan 트리거만 확정). → 본 Q-6 = **backend 가 후속 회차 대상으로 인지된 상태, 계약 미확정 유지**. C-2 frontend mock-first 그대로 동작·데모 가능. 후속 device 회차 회신 시 endpoint·권한·계약 확정 → `zoneApi.createSection` http.post 1줄만 교체.
+
+## Q-7. (가벼운 확인) §3.0 scan 트리거 endpoint 배포 시점 — 결정 요청 아님
+
+> 새로 정해달라는 게 **아닙니다.** `agreements/backend_device_api_agreements.md §1·§2` 에서 이미 backend 가 확정해 주신 계약(`POST /api/v1/scans` + Socket.io `scan_state`)의 **구현/배포 시점만** 부담 없이 알고 싶은 가벼운 확인입니다.
+
+- **상태**: 계약 확정 완료(재논의 불필요). frontend 는 mock-first 로 이미 구현·동작 — 회신 없어도 데모 정상.
+- **확인하고 싶은 것 (한 줄)**: 위 endpoint·`scan_state` 가 MVP 데모(05-21) 전 배포될지 / 아니면 데모는 frontend mock 으로 가도 되는지 — **둘 중 무엇이든 frontend 는 차단 없음**, 일정만 참고하려는 것.
+- **frontend 측**: backend ship 시 `scanApi.js` `SCAN_API_BACKEND_READY = true` + `scanStore.wireSocket()` 2줄만 → 실 연결(UI 변경 0).
+- **출처/추적**: agreement §1·§2·§3 · [pending §2.45](../../progress/pending_design_decisions.md) · 결정 C-3 (BK 2026-05-19)
+- **우선순위**: 낮음 — 차단 아님, 부담 주지 않는 일정 핑.
 
 ## (이후 항목 여기 누적)

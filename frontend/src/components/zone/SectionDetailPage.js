@@ -20,6 +20,9 @@ import {
   unmountSnapshotModal,
   openSnapshotModal,
 } from './SnapshotModal.js';
+import { scanStore } from '../../store/scanStore.js';
+import { authStore } from '../../store/authStore.js';
+import { ROLE } from '../../constants/roles.js';
 
 const ROOT_ID = 'section-detail-root';
 
@@ -41,6 +44,7 @@ export default function SectionDetailPage({ params } = {}) {
   let unsubStore = null;
   let unsubApp = null;
   let unsubSocket = null;
+  let unsubScan = null;
   let clickHandler = null;
   let selectedSkuIds = new Set();
 
@@ -58,6 +62,7 @@ export default function SectionDetailPage({ params } = {}) {
       mountSnapshotModal();
       unsubStore = zoneStore.subscribe(() => render(zoneId, sectionId, selectedSkuIds));
       unsubApp = appStore.subscribe(() => render(zoneId, sectionId, selectedSkuIds));
+      unsubScan = scanStore.subscribe(() => render(zoneId, sectionId, selectedSkuIds)); // C-3 scan_state
       // Phase 6: inventory_update 수신 시 현재 section refetch (debounce)
       unsubSocket = subscribeInventoryRefetch(() => zoneStore.selectSection(zoneId, sectionId));
       render(zoneId, sectionId, selectedSkuIds);
@@ -101,6 +106,12 @@ export default function SectionDetailPage({ params } = {}) {
           return;
         }
 
+        const rescanBtn = e.target.closest('[data-action="section-rescan"]');
+        if (rescanBtn) {
+          scanStore.trigger(sectionId);
+          return;
+        }
+
         const snapBtn = e.target.closest('[data-action="view-snapshot"]');
         if (snapBtn) {
           const eid = snapBtn.dataset.eventId;
@@ -114,7 +125,9 @@ export default function SectionDetailPage({ params } = {}) {
       unsubStore?.();
       unsubApp?.();
       unsubSocket?.();
-      unsubStore = unsubApp = unsubSocket = null;
+      unsubScan?.();
+      unsubStore = unsubApp = unsubSocket = unsubScan = null;
+      scanStore.reset();
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler) root.removeEventListener('click', clickHandler);
       clickHandler = null;
@@ -147,6 +160,12 @@ function renderBody(zoneId, sectionId, detail, selectedSkuIds) {
   const eligible = getRefillEligibleSkus(skus);
   const selectedEligibleCount = eligible.filter((sku) => selectedSkuIds.has(sku.skuId)).length;
   const allEligibleSelected = eligible.length > 0 && selectedEligibleCount === eligible.length;
+  // C-3 수동 스캔 트리거 — 권한(FIELD·OPS·SUPER, zone 일치는 backend 강제) + scan_state
+  const scan = scanStore.getState();
+  const scanActive = scan.sectionId === sectionId && !!scan.status;
+  const scanBusy = scanActive && scan.status !== 'finished' && scan.status !== 'error';
+  const role = authStore.getState().user?.role;
+  const canRescan = [ROLE.FIELD_MANAGER, ROLE.OPS_MANAGER, ROLE.SUPER_ADMIN].includes(role);
   const shortage = Math.max((detail.standardQty ?? 0) - (detail.totalQty ?? 0), 0);
   const lastUpdated = detail.lastUpdatedAt ? formatHM(detail.lastUpdatedAt) : '14:20';
   const zoneName = detail.zoneName ?? zoneId;
@@ -190,15 +209,35 @@ function renderBody(zoneId, sectionId, detail, selectedSkuIds) {
         </div>
       </div>
 
-      <button
-        type="button"
-        class="section-detail-refill-btn"
-        data-action="section-refill"
-        ${selectedEligibleCount > 0 ? '' : 'disabled'}
-      >
-        <span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>
-        ${escapeHtml(t('sectionDetail.requestRefill'))}${selectedEligibleCount > 0 ? ` (${selectedEligibleCount})` : ''}
-      </button>
+      <div class="section-detail-hero-actions">
+        ${canRescan ? `
+          <span class="section-detail-scan-slot">
+            ${scanActive ? `
+              <span class="section-detail-scan-chip is-${escapeHtml(scan.status)}">
+                ${scanBusy ? '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>' : ''}
+                ${escapeHtml(t('sectionDetail.rescan.status.' + scan.status))}${scan.status === 'error' && scan.error ? ` — ${escapeHtml(scan.error)}` : ''}
+              </span>` : ''}
+          </span>` : ''}
+        ${canRescan ? `
+          <button
+            type="button"
+            class="section-detail-rescan-btn"
+            data-action="section-rescan"
+            ${scanBusy ? 'disabled' : ''}
+          >
+            <span class="material-symbols-outlined" aria-hidden="true">cameraswitch</span>
+            ${escapeHtml(scanBusy ? t('sectionDetail.rescan.running') : t('sectionDetail.rescan.button'))}
+          </button>` : ''}
+        <button
+          type="button"
+          class="section-detail-refill-btn"
+          data-action="section-refill"
+          ${selectedEligibleCount > 0 ? '' : 'disabled'}
+        >
+          <span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>
+          ${escapeHtml(t('sectionDetail.requestRefill'))}${selectedEligibleCount > 0 ? ` (${selectedEligibleCount})` : ''}
+        </button>
+      </div>
     </article>
 
     <div class="section-detail-layout">

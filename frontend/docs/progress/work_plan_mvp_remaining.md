@@ -157,12 +157,12 @@ B-3:      backend 결정 대기. F-017 작업 진입 전 확인 필요
 - **반영 문서**: `pending §2.44` RESOLVED. backend 요청 = `backend_followup_queue.md` **Q-6 등록**(협의 톤·필수아님·"현재좌표 자동저장" 갭 명시). 잔여: backend endpoint/계약 회신 시 실연결(코드 1줄)·HW 실측 시 좌표 실값
 - ~~방안 검토 / 후보 A·B·C~~ → 종결
 
-### C-3. §2.45 SSAFY §6 Scan 수동 트리거
+### C-3. §2.45 SSAFY §6 Scan 수동 트리거 — ✅ 완료 (2026-05-19, backend 확정 + FE mock-first 구현)
 
-- **방안 검토**: ADR-029 자동 흐름과 SSAFY §21.2 수동 흐름의 충돌 해결
-- 후보 A: 자동 흐름만 (수동 트리거 제거)
-- 후보 B: 03-3 Section Detail 상단 `Rescan Now` 버튼 추가
-- **다음 액션**: 운영 흐름 분석 / 사용자 인터뷰
+- **결정**: `agreements/backend_device_api_agreements.md` — ADR-029 폐기(→ADR-039 DCA 루프)로 충돌 해소. 수동 = **`POST /api/v1/scans {section_id}`** + Socket.io **`scan_state`** 채널. `trigger_source`=BE 강제. 옵션 A 단일.
+- **FE 구현 완료**: `scanApi.js`(triggerScan, **SCAN_API_BACKEND_READY 가드**) · `scanMock.js` · `scanStore.js`(scan_state — mock 단계 시뮬레이션 + READY 시 `subscribeSocket('scan_state')` dormant) · 03-3 Section Detail `Rescan Now` 버튼(Refill 옆, **FIELD·OPS·SUPER** 게이트) + scan_state 칩. i18n/CSS. build✓
+- **에러 0 보장**: READY=false 동안 prod 도 무조건 mock + 호출 graceful catch(`error` 칩) → 미구현 endpoint 노출 에러 없음. backend ship 시 `SCAN_API_BACKEND_READY=true` + `scanStore.wireSocket()` 한 줄
+- **반영**: `pending §2.45` RESOLVED. §3.1~§3.6 후속 회차 분리(라이브뷰·Section CRUD 권한 등 = Q-6 연결, 미확정)
 
 ### C-4. §2.47 SSAFY §17 Retry / 실패 항목 운영자 표시
 

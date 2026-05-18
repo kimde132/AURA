@@ -109,10 +109,15 @@ export function fetchEventSnapshots(eventId) {
 }
 
 // ─── POST section 등록 (C-2, mock-first) ────────────────
-// 고객 SSAFY §8 section 등록. 실 endpoint·계약은 backend 회신 시 확정(pending §2.44).
-//   현재 mock 분기만 동작 — backend 회신 시 http.post 한 줄만 실 경로로(UI 변경 0).
+// 고객 SSAFY §8 section 등록. 실 endpoint·계약 = backend 미확정
+//   (agreement §4 §3.4 후속 회차 분리, followup Q-6).
+// READY 가드: backend 가 endpoint 구현·계약 확정 전까지 prod(VITE_USE_MOCK=false)
+//   에서도 **무조건 mock** 반환 → 미구현 endpoint 호출 에러 0.
+//   backend ship 시 SECTION_CREATE_BACKEND_READY = true 한 줄만 → 실 연결(UI 변경 0).
+const SECTION_CREATE_BACKEND_READY = false;
+
 export function createSection(payload) {
-  if (USE_MOCK) {
+  if (USE_MOCK || !SECTION_CREATE_BACKEND_READY) {
     const env = mockCreateSection(payload);
     if (!env.success) {
       return Promise.reject({ body: { message: env.message }, message: env.message });
