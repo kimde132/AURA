@@ -345,12 +345,13 @@
    → DCA config.py ZONE_ID 환경변수 추가 (기본값 zone-A)
    → .env.example ZONE_ID=zone-A 추가
    → motion_service.py: zone_id 빈 문자열 시 settings.ZONE_ID fallback (overview/retry 양쪽)
-✅ 시스템 아키텍처 + E2E 시퀀스 다이어그램 (2026-05-18)
+✅ 시스템 아키텍처 + E2E 시퀀스 다이어그램 (2026-05-18, 2026-05-19 ADR-047 반영 갱신)
    → docs/diagrams/system_architecture.md: 전체 컴포넌트 관계도 (Mermaid flowchart)
      노드: DCA(:8001), Mosquitto-MQTT, Jetson+플로터, 기업SSS(:9000),
-           Redis-DCA용, 클라우드백엔드(:8000), Redis-BE용, 프론트대시보드
-   → docs/diagrams/scan_e2e_sequence.md: enterprise 모드 기준 E2E 시퀀스 (Mermaid sequenceDiagram)
-     참여자 6개: AI/DCA/Jetson/SSS/BE/FE, rect rgb() 블록 5개 + alt/else
+           클라우드백엔드(:8000), MongoDB/MySQL/Redis(BE 전용), 프론트대시보드
+     ※ ADR-047로 DCA→MySQL/Redis 직접 화살표 제거, DCA→BE /internal/sections 추가
+   → docs/diagrams/scan_e2e_sequence.md: DCA 주도 루프 기준 E2E 시퀀스 (Mermaid sequenceDiagram)
+     참여자 6개: AI/DCA/Jetson/SSS/BE/FE, `loop next_action ≠ SECTION_FINISH` 블록
    → docs/diagrams/README.md: Mermaid 뷰어 안내
    → docs/plan/README.md: 작업 지시 파일 워크플로우 안내
 ✅ z_home 후 asyncio.sleep(2.0) 추가 (2026-05-18)

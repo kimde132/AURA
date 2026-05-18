@@ -28,7 +28,7 @@ MQTT 통신 규약은 **mqtt_api.md** 참조.
 | Jetson | 플로터에 탑재된 제어 컴퓨터. MQTT로 DCA와 통신 |
 | section_id | 섹션 DB PK (AUTO_INCREMENT) |
 | section_no | MQTT `goto_sec` 명령에 전달되는 섹션 번호 |
-| person_count | DCA가 Redis에 캐싱하는 현재 감지 인원 수 |
+| person_count | DCA가 asyncio in-memory dict에 캐싱하는 현재 감지 인원 수 (ADR-047) |
 
 ---
 
