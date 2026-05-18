@@ -265,45 +265,6 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - Site 추가 등록 흐름 필요
 - 운영자가 admin tool로 zone/section 직접 등록하는 흐름 필요 (현재는 backend seed 데이터)
 
-### 2.38 10 User Management — Password Reset 큐 처리 흐름 (2026-05-14)
-
-**트리거**: 10-3 User Detail 또는 별도 큐 화면 구현 진입 시 본 항목 결정 필요.
-
-Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다르게 **명시 마킹 + 별도 큐 endpoint**로 신설:
-- `GET  /admin/users/password-reset-requests?status=pending&page&limit` — 큐 list
-- `PATCH /admin/users/password-reset-requests/{request_id}` — status='completed' 마킹 + `completed_at` / `completed_by` 기록 + 409 already_completed 가드
-
-이 변경에 따라 frontend 측 두 가지 결정 필요:
-
-#### 2.38.1 큐 노출 위치
-
-| 옵션 | 장점 | 단점 |
-|---|---|---|
-| **A**: 별도 큐 화면 신설 (예: `/users/reset-requests`) | 큐 list 전용 화면 — pending count chip, 정렬 / 필터 자유. 다중 reset request 가시성 ↑ | 화면 1개 추가 (layout outline §15에 미정의) / sidebar 메뉴 한 줄 추가 |
-| **B**: 10-3 User Detail 우측 패널에 "Pending Reset Request" 배지 + 액션 통합 | 동선 단축 — 사용자 단위로 처리 직관적 / 화면 신설 X | 큐 전체 가시성 ↓ — 사용자가 큐 list 화면 없이 검색 / 직접 진입으로만 처리. 다중 reset 한꺼번에 보기 불편 |
-| **C**: 둘 다 — 별도 큐 화면 + User Detail 배지 | 큐 list로 진입 / detail에서 즉시 처리 모두 가능 | UI 일관성 부담 / 동일 데이터 두 군데 노출 (stale 위험) |
-
-#### 2.38.2 자동 chain 마킹 vs 운영자 수동 마킹
-
-운영자가 `POST /admin/users/{user_id}/reset-password` 호출 후 큐 항목(`request_id`)을 어떻게 마킹할지:
-
-| 옵션 | 장점 | 단점 |
-|---|---|---|
-| **A**: Frontend가 reset-password 직후 자동으로 `PATCH .../password-reset-requests/{request_id}` chain 호출 | 운영자 추가 클릭 0 / UX 자연스러움 | 두 호출 분리라 두 번째 실패 시 reconcile 정책 필요 (재시도 / 사용자 알림) |
-| **B**: 운영자가 임시 비번 전달 완료 후 별도 "Mark as Completed" 액션 클릭 | 운영자 의도 명확 (실제 전달 완료 후 마킹) / 재시도 케이스에서 안전 | 운영자 클릭 2회 / 마킹 깜빡 위험 (큐가 'pending'에 쌓임) |
-| **C**: A를 기본 + B를 안전망 (자동 chain 실패 시 운영자가 수동 마킹 가능하도록 큐에 액션 노출) | UX + 안전망 양립 | 구현 부담 약간 ↑ |
-
-#### 영향 범위
-
-- 10-1 User List 또는 10-3 User Detail UI
-- 별도 큐 화면 신설 시 `routes.js` / `menu.js` 추가
-- `api/usersApi.js`에 `fetchPasswordResetRequests` / `completePasswordResetRequest` 추가
-- 큐 list가 user list와 분리되므로 store 분리 검토 (`usersStore` vs `resetRequestsStore`)
-
-#### 관련 문서
-
-- [backend_user_management_agreements.md §5.2 / §5.3](architecture/api_feedback/agreements/backend_user_management_agreements.md) — Backend 적용 패턴 + 정책 차이 비교
-
 ### 2.28 Password Reset Request 정책 — 임시 비밀번호 발급 / 전달 흐름 (Post-MVP)
 
 00-2 Password Reset Request Modal에서 사용자가 이메일 입력 → 운영자에게 전달 → 임시 비밀번호 발급 흐름. 다음 정책 미정 상태로 **Post-MVP 후순위**:
@@ -475,6 +436,13 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 
 **결정 트리거**: AI 또는 임베디드 팀에서 "표기 불일치 확인" 요청이 들어올 때. 또는 다국어 표기와 함께 통일 정책 검토 시.
 
+**[2026-05-18 RESOLVED — C-1, 결정 B 적용]**
+- **검증**: 고객 SSAFY 문서에 웹 라벨/section_code 요구 **0건**(grep) → 본 결정 권위 = 팀 ADR-030 단독(고객 강제 아님). backend frontend-API(`inventory_repo.find_sections*`)는 `section_code` 미노출(AI settings-sync `internal.py`에만) — ADR-030 "프론트=name+code" 대비 backend 미반영 확인.
+- **결정**: 프론트 **`section_name (section_code)` 병기**. section_code 미수신이라 **`S-${section_id}` 파생 폴백**(`sectionCode ?? 'S-'+id`) — ADR-030 DDL 기본값 `CONCAT('S-',section_id)`과 동일값이라 현 표시 정확. backend가 추후 응답에 넣으면 **프론트 수정 0으로 자동 정합**.
+- **적용 범위**: 03-3 SectionDetail hero 타이틀 / 03-2 ZoneDetail 섹션타일·선택패널·Recent Events selected. (alert 메시지/로그 = backend 텍스트 그대로 — 통일 안 함)
+- **backend 요청**: `backend_followup_queue.md Q-4` 등록(우선순위 낮음 — 파생값=기본값 일치라 무차단. backend가 section_code 커스텀 운영 시에만 필수).
+- **잔여 트리거**: backend가 section_code를 `S-{id}` 아닌 **커스텀**으로 운영 시 Q-4 노출 필수화(폴백이 자동 실필드 전환, 추가작업 0). 다국어 통일 시 라벨 포맷 재검토.
+
 ### 2.44 SSAFY §8 Section 드래그 설정 UI — Post-MVP 이연 (2026-05-16 등록)
 
 **배경**: SSAFY 연동 §8.1에 명시된 section 등록 권장 흐름 (카메라 이미지 위에서 영역 드래그 → x/y/z 좌표 + image_roi 저장).
@@ -489,6 +457,13 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 - MVP에서는 admin이 직접 SQL/Swagger로 채우는 가정. UI는 Post-MVP
 
 **결정 트리거**: Section 등록을 운영자가 직접 해야 하는 운영 요구 발생 시.
+
+**[2026-05-19 RESOLVED — C-2, mock-first 구현]**
+- **검증**: 고객 SSAFY §8 (line 418 "section 영역 드래그 + 현재 장비 좌표 저장", line 432 "section 드래그 설정")은 **고객 요청 맞음**. 단 고객이 *카메라-드래그 전제는 본인 오해라며 철회*. backend `image_roi` = **MVP 제외 확정**(`06_pending_tasks:517`). 좌표 `x_mm/y_mm/z_mm` = HW 실측 전 NULL(`06_pending_tasks:207/789`). section = `02_data.sql` admin seed 로 이미 동작.
+- **결정**: 드래그 캔버스 아닌 **좌표/식별자 폼**으로 **mock-first 풀구현**(가짜 아님 — 실 폼·검증·흐름, 데이터만 mock). `SectionRegisterModal.js` 신규 + `zoneApi.createSection` + `mockCreateSection`. 진입 = 03-2 Zone Detail 헤더 `+ 섹션 등록` 버튼, **OPS_MANAGER·SUPER_ADMIN 게이트**(섹션=인프라 셋업). 필드: zone(고정)·section_name·section_no(필수) / section_code(미지정 시 S-{no})·x/y/z_mm·camera_id(선택, HW 실측 전 비움). build✓.
+- **즉시연결 준비**: backend 회신 시 `zoneApi.createSection` 의 `http.post` 한 줄만 실 endpoint·계약으로 — UI/검증/계약 변경 0. (계약: `{zone_id, section_name, section_no, section_code?, x_mm?, y_mm?, z_mm?, camera_id?}`)
+- **backend 요청**: followup 큐 **미등록**(BK 결정 — 큐 안 둠). BK 가 backend 에 직접 구현 요청 전달.
+- **잔여 트리거**: backend section 등록 endpoint/계약 회신 시 실 연결(코드 1줄). HW 실측 완료 시 좌표 실값.
 
 ### 2.45 SSAFY §6 Scan 수동 트리거 (2026-05-16 등록)
 
@@ -687,7 +662,7 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 |---|---|---|
 | **§2.2** alerts status 콤마 묶음 | 백엔드 **미반영** (답장 없음). `alerts.py:26` 여전히 단일 `Literal`. | frontend 2회 호출 우회로 **종결 처리** (기능 영향 0). 백엔드 답장/여유 시 재확인 후보 — 지금은 우회 영구 가정 |
 | **§2.5** password_reset 500 | 백엔드 **코드/DDL ✅** (`admin.py:153/165` + `01_ddl.sql:370`). 단 **prod DB 런타임 반영 미검증** | 검증 주체: ① 1차 = 백엔드 (prod MySQL `SHOW TABLES LIKE 'password_reset_requests'` / `DESC users`) ② 2차 = frontend BK 가 실 API 모드(`VITE_USE_MOCK=false`)로 password reset 호출 → 500 재현 안 되는지. 검증 전까지 실 API 모드 graceful 유지 |
-| **§2.8** socket.io emit | 백엔드↔frontend **합동 검증 1회 남음** | BK 가 나중에 검증 (backend 컨테이너 `db.inventory_events.insertOne(...)` → frontend console emit 수신 확인). 통과 시 socket 파이프라인 활성화 종결 |
+| **§2.8** socket.io emit | **양측 코드 배선 검증 완료** (backend `changestream.py` emit + frontend `socket.js` 리스너). frontend 단독 런타임 검증 **불가**(코드 확인: `register_inbound:556` 선행 Mongo `batches` 요구 → admin Swagger 생성 불가 + 실배포 seed 0건) | **backend 핸드오프 = `backend_followup_queue.md Q-5`** (seed 환경서 `db.inventory_events.insertOne` 1줄 → emit 발화 확인). **현재 = backend 회신 대기 보류** (frontend 추가 조치 0). 회신 시 종결 |
 
 **문서 처리**: 반영 6건은 audit findings 에 "반영 상태" 표시 후 `agreements/` 로 이동 (파일 이동은 BK 수행). 미해결 3건(위 표)은 본 §2.51 로 추적 잔존.
 
@@ -716,21 +691,6 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 **재검토 가치 (Post-MVP)**: F-021 소비 패턴 예측(Post-MVP)과 묶으면 "재고 수준 + 예측 + 상황별 안내"로 스마트해질 여지. 그때 재검토.
 
 **재진입 트리거**: Post-MVP 단계 또는 F-021 시계열 예측 진입 시.
-
-### 2.54 backend event_type / snapshot 구현 — master pull 후 재확인 (2026-05-17 등록)
-
-> 📌 **추적 메모 — 지금 실행 안 함.** BK 가 나중에 master pull 한 뒤 본 항목 대조용.
-
-**배경**: 03-3 snapshot 구현 진입 시 backend `event_type` 을 코드 조사(`internal_service.py` / `inventory_service.py`). 현 조사 기준 = **`picking` / `replenishment` 2종** + 자동/수동은 `detected_by`("system"/user)·`scan_id`(스캔만)로 구분 (`count_change`/`manual` event_type 은 backend 에 없음 — mock 임의 명칭이었음). **단 backend 가 master 에 머지 2회 한 것을 아직 pull 안 한 상태**라 머지 2회로 바뀌었을 가능성 남음.
-
-**master pull 후 재확인 항목**:
-- inventory_events `event_type` 최신값 = `picking`/`replenishment` 2종 유지?
-- `GET /inventory/events/{event_id}/snapshots` 응답 schema(`presigned_url`/`file_size_kb`/`captured_at`) 변동 없나?
-- `detected_by`("system"/user) · `scan_id`(스캔만 값, 수동 null) 노출 그대로인가?
-
-**현 진행 정책**: 재확인 전이라도 frontend snapshot 구현은 **현 조사 기준으로 진행**. master pull 후 차이 발견 시 zoneMock/zoneApi **5~10줄 패치로 흡수** (mock-first 패턴, Phase 3 schema mismatch 흡수 방식과 동일).
-
-**재진입 트리거**: BK 가 master pull(backend 머지 2회 흡수) 후 본 항목 대조.
 
 ### 2.55 실 배포 TopBar scope 단일 표시 — backend customer/region seed·응답 필요 (2026-05-17 등록)
 
@@ -1219,6 +1179,21 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] orphan 정리: `renderZoneFilter` fn + i18n `opStats.zoneFilter.all`/`opStats.zoneAria`(ko/en) 제거. build✓
 - 정정: §2.37 본문 "TopBar 디스플레이만" 은 stale — zone 레벨 scopeStore 이미 배선. 10/11=`['customer']` 유지
 - 후속: customer/region/warehouse 레벨 정식 승격 = §2.26 (Phase 3+)
+
+### 3.54 backend event_type / snapshot 재확인 (2026-05-18 코드 확정)
+
+- [x] 현 작업트리 backend 코드 열람 결과 pending §2.54 조사기준과 **일치 (불일치 없음)** — master pull 대기 불필요, 코드로 확정
+- [x] event_type = `picking`/`replenishment` 2종 (`internal_service.py:277` `delta>0 ? replenishment : picking`, `inventory_service.py:527/589`). `manual` 은 `source` 필드(`inventory_service.py:576`)지 event_type 아님 → mock 임의명칭이던 `count_change`/`manual` event_type 은 backend 부재 확정
+- [x] snapshot endpoint `GET /inventory/events/{event_id}/snapshots` 존재(`inventory.py:138`). 응답 schema·`detected_by`·`scan_id` 는 §3.42(snapshot 합의)로 이미 구현·정합
+- 차후 backend 변경 시 zoneMock/zoneApi 5~10줄 흡수 정책 유지 (mock-first)
+
+### 3.38 10 User Management Password Reset 큐 처리 (2026-05-19 확정·구현)
+
+- [x] 결정 ① = **B** (User Detail 우측 패널 — backend 글로벌 큐 endpoint + client-side user_id 필터) + User List 행 pending 배지 보완
+- [x] 결정 ② = **C** (임시비번 발급 후 자동 완료마킹 chain + 실패 시 수동 'Mark Completed' 안전망)
+- [x] backend 이미 완비: `GET /admin/users/password-reset-requests` · `PATCH …/{request_id}`(409/404 가드) · `POST /admin/users/{id}/reset-password`. user별 endpoint 없음 → 글로벌 큐 필터 패턴
+- [x] 구현: usersApi `completePasswordResetRequest`(PATCH 신규) · usersStore `resetQueue` 슬라이스+`fetchResetQueue`+`completeResetRequest`+selectUser 필터 연결(null 고정 해제) · UserListPage mount fetchResetQueue / reset-password 자동 chain+수동 핸들러 / renderResetStrip 요청시각+완료버튼 / userRow pending 배지 · i18n ko/en. build✓ (2026-05-19)
+- 성격 = 로직 변경 아닌 "dormant stub → backend 실 큐 연결". post_mvp_backlog #7 해소
 
 ## 4. 문서 반영 위치 (요약 표)
 

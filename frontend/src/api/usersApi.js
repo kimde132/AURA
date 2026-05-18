@@ -72,6 +72,18 @@ export function fetchPasswordResetRequestQueue(params = {}) {
   return http.get('/admin/users/password-reset-requests', params);
 }
 
+// ─── PATCH /admin/users/password-reset-requests/{request_id} (완료 마킹) ─
+//   backend `admin.py:165` — status='completed' + completed_at/by, 404/409 가드.
+//   §2.38 결정: ②C 자동 chain + 수동 안전망. body 없음(path param만).
+export function completePasswordResetRequest(requestId) {
+  if (USE_MOCK) {
+    return Promise.resolve({
+      data: { requestId, status: 'completed' }, message: null, receivedAt: Date.now(),
+    });
+  }
+  return http.patch(`/admin/users/password-reset-requests/${encodeURIComponent(requestId)}`);
+}
+
 // ─── POST /admin/users ──────────────────────────────────
 //   payload: { username, email, role, site_id, zone_ids? }
 //   응답: { userId, username, temporaryPassword }

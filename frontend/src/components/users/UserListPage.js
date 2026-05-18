@@ -161,17 +161,41 @@ export default function UserListPage() {
         // Reset Password (detail panel 또는 reset strip)
         const resetBtn = e.target.closest('[data-action="reset-password"]');
         if (resetBtn) {
-          const userId = usersStore.getState().selected.userId;
+          const st = usersStore.getState();
+          const userId = st.selected.userId;
           if (!userId) return;
+          const pending = (st.selected.resetRequests?.items ?? [])
+            .find((r) => r.status === 'pending');
           try {
             const res = await resetUserPassword(userId);
             openTempPasswordModal({
               username:          res?.data?.username,
               temporaryPassword: res?.data?.temporaryPassword,
             });
+            // §2.38 ②C: 임시비번 발급 후 자동 완료 마킹 (실패 시 수동 버튼 안전망)
+            if (pending?.requestId) {
+              try {
+                await usersStore.completeResetRequest(pending.requestId);
+              } catch (markErr) {
+                window.alert(tf('users.resetMarkFailed', { message: markErr?.message ?? t('common.error') }));
+              }
+            }
             await usersStore.refreshSelected();
           } catch (err) {
             window.alert(tf('users.resetFailed', { message: err?.message ?? t('common.error') }));
+          }
+          return;
+        }
+
+        // §2.38 ②C 수동 안전망 — 자동 마킹 실패 시 운영자 수동 완료
+        const markResetBtn = e.target.closest('[data-action="reset-mark-complete"]');
+        if (markResetBtn) {
+          const requestId = markResetBtn.dataset.requestId;
+          if (!requestId) return;
+          try {
+            await usersStore.completeResetRequest(requestId);
+          } catch (err) {
+            window.alert(tf('users.resetMarkFailed', { message: err?.message ?? t('common.error') }));
           }
           return;
         }
@@ -251,6 +275,7 @@ export default function UserListPage() {
 
       // 초기 fetch
       usersStore.fetchList();
+      usersStore.fetchResetQueue();   // §2.38 전역 비번 재설정 큐
     },
 
     destroy() {
@@ -310,7 +335,7 @@ function render(state) {
               <div class="spinner-border text-warning" role="status"></div>
               <span class="ms-2 text-muted">${escapeHtml(t('users.loading'))}</span>
             </div>
-          ` : renderUserTable(list.items, selected.userId)}
+          ` : renderUserTable(list.items, selected.userId, state.resetQueue?.items ?? [])}
         </div>
       </div>
 
@@ -377,10 +402,16 @@ function renderToolbar(filters) {
 }
 
 // ─── User table ─────────────────────────────────────────
-function renderUserTable(items, selectedUserId) {
+function renderUserTable(items, selectedUserId, resetItems) {
   if (items.length === 0) {
     return `<div class="user-mgmt-empty text-muted text-center py-5">${escapeHtml(t('users.empty'))}</div>`;
   }
+  const pendingByUser = {};
+  (resetItems ?? []).forEach((r) => {
+    if (r.status === 'pending' && r.userId) {
+      pendingByUser[r.userId] = (pendingByUser[r.userId] ?? 0) + 1;
+    }
+  });
   return `
     <table class="user-mgmt-table">
       <thead>
@@ -391,17 +422,20 @@ function renderUserTable(items, selectedUserId) {
         </tr>
       </thead>
       <tbody>
-        ${items.map((u) => userRow(u, u.userId === selectedUserId)).join('')}
+        ${items.map((u) => userRow(u, u.userId === selectedUserId, pendingByUser[u.userId] ?? 0)).join('')}
       </tbody>
     </table>
   `;
 }
 
-function userRow(u, isSelected) {
+function userRow(u, isSelected, pendingResets) {
   const initials = (u.username ?? '?').slice(0, 2).toUpperCase();
   const statusCls = u.isActive ? 'is-active' : 'is-disabled';
   const statusLabel = u.isActive ? t('users.row.active') : t('users.row.disabled');
   const roleLabel   = t('users.roleFilter.' + u.role) || u.role;
+  const resetDot = pendingResets > 0
+    ? ` <span class="user-mgmt-reset-dot" title="${escapeHtml(t('users.row.pendingReset'))}">●</span>`
+    : '';
   return `
     <tr class="user-mgmt-row ${isSelected ? 'is-selected' : ''}"
         data-action="select-user" data-user-id="${escapeHtml(u.userId)}">
@@ -409,7 +443,7 @@ function userRow(u, isSelected) {
         <div class="user-mgmt-row-user">
           <span class="user-mgmt-avatar">${escapeHtml(initials)}</span>
           <div>
-            <div class="user-mgmt-row-name">${escapeHtml(u.username)}</div>
+            <div class="user-mgmt-row-name">${escapeHtml(u.username)}${resetDot}</div>
             <div class="user-mgmt-row-id">${escapeHtml(shortId(u.userId))}</div>
           </div>
         </div>
@@ -447,7 +481,7 @@ function renderDetailPanel(selected, listItems) {
   const statusLabel = user.isActive ? t('users.row.active') : t('users.row.disabled');
 
   return `
-    ${hasReset ? renderResetStrip() : ''}
+    ${hasReset ? renderResetStrip(selected.resetRequests?.items) : ''}
 
     <div class="user-mgmt-detail-head">
       <div class="user-mgmt-avatar-lg">${escapeHtml((user.username ?? '?').slice(0, 2).toUpperCase())}</div>
@@ -486,12 +520,15 @@ function renderDetailPanel(selected, listItems) {
   `;
 }
 
-function renderResetStrip() {
+function renderResetStrip(items) {
+  const pending = (items ?? []).find((r) => r.status === 'pending');
+  const reqAt = pending?.requestedAt ? formatDateTime(pending.requestedAt) : '';
   return `
     <div class="user-mgmt-reset-strip">
       <span class="material-symbols-outlined">lock_reset</span>
-      <span class="flex-grow-1">${escapeHtml(t('users.detail.resetRequested'))}</span>
+      <span class="flex-grow-1">${escapeHtml(t('users.detail.resetRequested'))}${reqAt ? ` · ${escapeHtml(reqAt)}` : ''}</span>
       <button type="button" class="btn btn-sm btn-warning" data-action="reset-password">${escapeHtml(t('users.detail.resetBtn'))}</button>
+      ${pending?.requestId ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-action="reset-mark-complete" data-request-id="${escapeHtml(pending.requestId)}">${escapeHtml(t('users.detail.resetMarkComplete'))}</button>` : ''}
     </div>
   `;
 }

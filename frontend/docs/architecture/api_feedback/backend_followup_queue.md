@@ -48,4 +48,31 @@
 - **출처/추적**: [pending §2.52](../../progress/pending_design_decisions.md) · 결정 5-A (BK 2026-05-18)
 - **우선순위**: 낮음(동작 영향 없음, 문구 정합용).
 
+---
+
+## Q-4. frontend section API 응답에 `section_code` 포함 (ADR-030 정합)
+
+- **배경**: ADR-030(확정)이 식별자 4종 분리 + **"프론트엔드 = `section_name` + `section_code` 표시"** 로 지정. 그러나 frontend용 쿼리(`inventory_repo.find_sections` / `find_sections_by_zone`)는 `section_id, section_name, zone_id, zone_name`만 SELECT → **`section_code` 미포함**(section_code는 `internal.py` AI settings-sync 에만 노출).
+- **요청**: `/inventory/zones/{zone_id}/sections`, `/inventory/zones/{zone_id}/sections/{section_id}` 응답에 `s.section_code` 추가 (SELECT 한 컬럼 + 응답 모델 필드).
+- **현재 frontend 처리(B)**: section_code 미수신이라 **`S-${section_id}` 파생**으로 `Sec-1 (S-1)` 표시 중. ADR-030 DDL 기본값(`CONCAT('S-', section_id)`)과 **동일값** → 화면 정상, 동작 차단 아님.
+- **frontend 영향**: 코드는 `sectionCode ?? 'S-'+id` 폴백 형태라 **backend가 응답에 넣어주면 프론트 수정 0으로 자동 정합**. 안 넣어줘도 현 파생값으로 정상.
+- **우선순위**: **낮음.** 파생값이 ADR-030 기본값과 일치하므로 동작상 무차단. 단 backend가 section_code 를 **커스텀 값으로 운영할 계획**이면 그땐 필수(파생값과 불일치 발생) → 노출 필요.
+- **출처/추적**: ADR-030 · [pending §2.43](../../progress/pending_design_decisions.md) · 결정 B (BK 2026-05-18)
+
+---
+
+## Q-5. socket.io 실시간 push 런타임 합동 검증 (양측 코드 검증 완료 — 1줄 확인만 요청)
+
+- **검증 완료(frontend)**: 양측 socket 코드 배선 확인 — backend `core/changestream.py`(`inventory_events`/`batches`/`alerts` watch → `sio.emit("inventory_update"|"alert", room=site_{site_id})`) + frontend `core/socket.js`(`subscribeSocket` 리스너, `auth:{site_id}` room join). **코드상 파이프라인 완결**.
+- **frontend 단독 런타임 검증 불가 사유**(코드로 확인):
+  - socket emit 은 컬렉션 쓰기(Change Stream)로만 발화. `register_inbound`(`inventory_service.py:556`)·`manual_adjust` 둘 다 **선행 Mongo `batches` 문서**(`get_batch_document`) 요구.
+  - admin Swagger(`POST /admin/skus`·`PATCH /admin/capacity-settings`)는 MySQL 만 — Mongo `batches` 생성 경로 아님. batches 생성 = `/internal/scan/result`(분석서버 모방) 또는 seed 스크립트뿐.
+  - 실 배포(`k14s302`) `GET /inventory/stock` = `items:[], total_count:0` → 트리거할 데이터 자체 없음.
+- **backend 요청 (1줄 · 즉시 변경 요구 아님)**: seed 된 환경에서 로그인 site 와 동일 `site_id` 로
+  `db.inventory_events.insertOne({ site_id:"<site>", event_type:"picking", zone_id:"<zone>", section_id:<int>, sku_id:"<sku>", before_qty:.., after_qty:.., delta_qty:.., created_at:ISODate() })`
+  → backend 콘솔/소켓에서 `inventory_update` emit 발화 1회 확인. alert 채널은 동일 코드 경로라 함께 검증된 것으로 간주.
+- **frontend 측**: 코드 변경 0. 회신(emit 발화 OK) 시 [pending §2.51](../../progress/pending_design_decisions.md) §2.8 종결.
+- **출처/추적**: pending §2.51 §2.8 · `agreements/backend_api_audit_findings.md §2.8`
+- **우선순위**: **낮음 · 데모 비차단.** dev mock 모드는 socketMock 으로 동작 + 코드 배선도 검증됨. 본 항목은 "실 배포 런타임 1회 확인"일 뿐 — **별도 seed 작업을 요구하는 게 아니라, 이미 seed/스크립트 보유 시 1줄 insert 로 끝나는 수준**의 확인 요청.
+
 ## (이후 항목 여기 누적)

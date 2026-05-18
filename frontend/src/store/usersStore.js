@@ -19,6 +19,8 @@ import { createStore } from '../core/createStore.js';
 import {
   fetchUsers,
   fetchUserPermissions,
+  fetchPasswordResetRequestQueue,
+  completePasswordResetRequest,
 } from '../api/usersApi.js';
 
 const initialState = {
@@ -40,9 +42,27 @@ const initialState = {
     role:   'all',
     status: 'all',
   },
+  // 전역 비밀번호 재설정 요청 큐 (§2.38 = backend 글로벌 endpoint, user별 없음)
+  resetQueue: {
+    items:     [],
+    isLoading: false,
+    error:     null,
+  },
 };
 
-const inner = createStore({ ...initialState, list: { ...initialState.list }, selected: { ...initialState.selected }, filters: { ...initialState.filters } });
+const inner = createStore({ ...initialState, list: { ...initialState.list }, selected: { ...initialState.selected }, filters: { ...initialState.filters }, resetQueue: { ...initialState.resetQueue } });
+
+// 전역 resetQueue 에서 특정 user 의 항목만 필터 (selected.resetRequests source)
+function selectedResetItems(userId) {
+  if (!userId) return [];
+  return (inner.getState().resetQueue.items ?? []).filter((r) => r.userId === userId);
+}
+
+function syncSelectedResetRequests() {
+  const sel = inner.getState().selected;
+  if (!sel.userId) return;
+  inner.setState({ selected: { ...sel, resetRequests: { items: selectedResetItems(sel.userId) } } });
+}
 
 // ─── List ────────────────────────────────────────────────
 async function fetchList(params = {}) {
@@ -82,16 +102,13 @@ async function selectUser(userId) {
     selected: {
       userId,
       permissions:   null,
-      resetRequests: null,
+      resetRequests: { items: selectedResetItems(userId) },
       isLoading:     true,
       error:         null,
     },
   });
-  // resetRequests: backend에 user별 endpoint가 없음 (글로벌 큐 endpoint
-  //   `GET /admin/users/password-reset-requests`만 존재). 통합 큐 화면을
-  //   별도로 구현하는 다음 라운드에서 글로벌 endpoint 호출 + client-side
-  //   user_id 필터 패턴으로 다시 연결 (pending §2.38 결정 후).
-  //   본 라운드는 user 단위 lazy 조회 제거 — selected.resetRequests = null 고정.
+  // resetRequests: backend는 글로벌 큐 endpoint만 운영(§2.38 = ①B).
+  //   전역 resetQueue(fetchResetQueue)에서 user_id 로 client-side 필터해 노출.
   const permResult = await fetchUserPermissions(userId).then(
     (value) => ({ status: 'fulfilled', value }),
     (reason) => ({ status: 'rejected', reason }),
@@ -100,11 +117,31 @@ async function selectUser(userId) {
     selected: {
       userId,
       permissions:   permResult.status === 'fulfilled' ? permResult.value.data : null,
-      resetRequests: null,
+      resetRequests: { items: selectedResetItems(userId) },
       isLoading:     false,
       error:         permResult.status === 'rejected' ? permResult.reason : null,
     },
   });
+}
+
+// ─── 비밀번호 재설정 요청 큐 (전역) ───────────────────────
+async function fetchResetQueue() {
+  const s = inner.getState();
+  inner.setState({ resetQueue: { ...s.resetQueue, isLoading: true, error: null } });
+  try {
+    const res = await fetchPasswordResetRequestQueue({ status: 'pending', limit: 100 });
+    inner.setState({ resetQueue: { items: res.data?.items ?? [], isLoading: false, error: null } });
+    syncSelectedResetRequests();
+  } catch (err) {
+    inner.setState({ resetQueue: { ...inner.getState().resetQueue, isLoading: false, error: err } });
+  }
+}
+
+// 완료 마킹 (§2.38 ②C). 호출측에서 에러 catch.
+async function completeResetRequest(requestId) {
+  if (!requestId) return;
+  await completePasswordResetRequest(requestId);
+  await fetchResetQueue();   // 큐 갱신 + selected 동기화
 }
 
 // Reset Password 등 작업 후 선택 user 새로고침
@@ -135,5 +172,7 @@ export const usersStore = {
   selectUser,
   refreshSelected,
   clearSelected,
+  fetchResetQueue,
+  completeResetRequest,
   reset,
 };
