@@ -112,4 +112,21 @@
 - **요청**: `_MANUAL_TRIGGER_ROLES` 를 현행 role 코드로 교정 (정책상 허용 role, 예: `ops_manager`/`super_admin` 등). **Q-7(같은 endpoint 배포 시점)과 묶어 처리** 권장.
 - **출처/추적**: #1 audit (bk_agent §73.17) · Q-7 · scanApi ship-time 노트(§73.15/16). **우선순위 낮음 · ship-time** (mock 가드로 현재 무해, frontend 차단 아님).
 
+---
+
+## Q-9. 11 Company Management — 향후(여유 시점) scope/company 도메인 의견 (진짜 Post-MVP · 우선순위 최하 · 지금 할 일 0)
+
+> 먼저 말씀드리면, **이건 지금 무엇도 부탁드리는 항목이 아닙니다.** 11 Company Management 는 `pending §2.29` 에서 이미 Post-MVP 로 합의된 화면이고, frontend 가 mock-first read-only 로 **이미 완성·동작**합니다(신규 backend 0건 — 개념상 기존 `/scope/zones`·`/admin/users` 재사용). 데모·마감과 **완전히 무관**합니다. 아래는 "나중에 multi-tenant 가 실제로 필요해지는 그날" 을 위해, 그때 backend 가 처음부터 고민 안 하셔도 되도록 frontend 가 미리 정리해 둔 메모일 뿐입니다. 읽고 "그때 가서 보죠" 하고 넘기셔도 전혀 문제 없습니다.
+
+- **배경**: site-001 단일 운영에선 company 도메인 가치가 낮아 11 은 Post-MVP 로 이연됨(`pending §2.29`). 현재 화면은 회사/시설 구조·배정 운영자를 **조회만** 합니다. 편집(회사 추가·시설 구조 편집)은 backend scope/company CRUD 가 없어 의도적으로 안내 토스트 처리(파괴 동작 0).
+- **언젠가 multi-tenant 가 필요해지면 (그때) 검토 부탁드릴 후보 — 지금 결정 X**:
+  - ① 조회 통합 endpoint `GET /companies/overview → { company, warehouses[], operators[] }` *또는* 기존 `/scope/zones`+`/admin/users` 조합 유지 — **backend 편한 쪽이면 됩니다** (frontend 는 어느 쪽이든 흡수 가능).
+  - ② 편집이 실제 필요해질 때만: company/warehouse/zone **등록·수정** (이게 신설 영역 — DDL/모델/endpoint). 그 시점에 `pending §2.29` 의 작업량 추정과 함께 정식 논의.
+- **multi-warehouse 표시 (`pending §2.49` 와 한 묶음)**: frontend 는 응답이 `warehouses[]`(각 warehouse 가 zones 소유) + `operator.scope[]`(warehouse 단위 그룹) 형태면 **창고 복수 표시를 이미 자동 처리하도록 만들어 뒀습니다**. 즉 multi-warehouse 를 backend 가 도입하실 때 응답을 그 형태로만 주시면 **frontend 표시 코드 수정 0**. (현재는 1 warehouse 단일 원소라 화면은 단순)
+- **frontend 측**: mock-first 로 완전 동작. backend 가 훗날 scope/company 도메인을 ship 하시면 `companyApi.js` 의 `COMPANY_API_BACKEND_READY` 한 줄 `true` + 편집 모달 추가만 하면 됨. 응답 형태만 위 ①/multi-warehouse 에 맞춰 주시면 조회 표시는 자동 정합.
+- **출처/추적**: [pending §2.29](../../progress/pending_design_decisions.md)(11 Post-MVP) · [pending §2.49](../../progress/pending_design_decisions.md)(multi-warehouse Post-MVP) · bk_agent §74
+- **우선순위**: **최하 · 데모/마감 완전 무관 · 지금 backend 액션 0.** multi-tenant 가 실제 사업 요구로 들어오는 시점에 ②부터 정식 논의 시작하면 되는, 그 전까지는 "인지만" 항목입니다.
+
+---
+
 ## (이후 항목 여기 누적)

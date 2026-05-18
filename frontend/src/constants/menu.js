@@ -50,8 +50,7 @@ export const MENU_BY_ROLE = Object.freeze({
     // routes.js의 DASHBOARD_ROLES_DEMO와 짝. demo 후 정책 결정(pending §2.30) 따라 함께 revert/유지.
     { type: 'item',  i18nKey: 'nav.dashboard',        path: '/dashboard',       icon: 'dashboard' },
     { type: 'item',  i18nKey: 'nav.users',            path: '/users',           icon: 'group' },
-    { type: 'item',  i18nKey: 'nav.companies',        path: '/companies',       icon: 'business',
-      subPaths: ['/companies/scopes', '/companies/operators'] },
+    { type: 'item',  i18nKey: 'nav.companies',        path: '/companies',       icon: 'business' },
   ],
 
   [ROLE.AI_MONITOR]: [
