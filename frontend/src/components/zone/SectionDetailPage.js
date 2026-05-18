@@ -151,6 +151,10 @@ function renderBody(zoneId, sectionId, detail, selectedSkuIds) {
   const lastUpdated = detail.lastUpdatedAt ? formatHM(detail.lastUpdatedAt) : '14:20';
   const zoneName = detail.zoneName ?? zoneId;
   const sectionName = detail.sectionName ?? sectionId;
+  // C-1(ADR-030): 이름 + 짧은 코드 병기. backend section_code 미수신 시 S-{id} 파생
+  //   (= ADR-030 DDL 기본값과 동일). backend 노출 시 sectionCode 자동 사용.
+  const sectionLabel = sectionName
+    + ' (' + (detail.sectionCode ?? ('S-' + sectionId)) + ')';
 
   return `
     <header class="section-detail-header">
@@ -164,7 +168,7 @@ function renderBody(zoneId, sectionId, detail, selectedSkuIds) {
     <article class="section-detail-hero">
       <div class="section-detail-hero-main">
         <div class="section-detail-title-row">
-          <h1 class="section-detail-title">${escapeHtml(sectionName)}</h1>
+          <h1 class="section-detail-title">${escapeHtml(sectionLabel)}</h1>
           ${renderStatusBadge(detail.stockStatus)}
         </div>
         <div class="section-detail-meta-line">

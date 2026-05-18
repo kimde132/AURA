@@ -27,10 +27,13 @@
 | 4 | **inventory `shortage_qty` 명명 / 의미 layer 분리** (§3.2.1) | 이연 → 06 Alert Settings | [backend_inventory_agreements §3.2.1](agreements/backend_inventory_agreements.md#L200) | 현재 `MAX(0, safety_stock - current)` 공식 유지. 의미 정합 (Alert Settings의 standard_qty와 분리)는 Alert Settings 합의 시점에 재검토 |
 | 5 | **user_mgmt §3.4 흐름 A UI 흡수** (self-service reset 흐름) | 🔵 Post-MVP | [backend_user_management_agreements §3.4](agreements/backend_user_management_agreements.md#L181) | account §3.2 self-service 진입 시 같이. backend 추가 요청 3건 (list 배지, detail 메타, 자동 마킹 검증) 예정 |
 | 6 | **11 Company Management 페이지 전체** | 🔵 Post-MVP 이연 | [pending §2.29](../../pending_design_decisions.md), [backend_user_management_agreements §1](agreements/backend_user_management_agreements.md#L22) | MVP 페이지 카탈로그에서 제외. SaaS 회사 관리 페이지 별도 인프라 작업 |
-| 7 | **user_mgmt §3.4 흐름 A 정책 차이** (자동 마킹 vs 명시 마킹) | 🟡 부분 적용 | [pending §2.38](../../pending_design_decisions.md), [backend_user_management_agreements §3.4·§5.2](agreements/backend_user_management_agreements.md) | backend는 frontend 원안 (자동 마킹) 대신 명시 마킹 + 별도 큐 endpoint로 신설. frontend 측 워크플로우 결정 필요 (사용자 list 배지 vs 큐 화면) |
+| 7 | **user_mgmt §3.4 흐름 A 정책 차이** (자동 마킹 vs 명시 마킹) | ✅ 해소 (2026-05-19) | [pending §3.38](../../pending_design_decisions.md) | §2.38 결정·구현 완료 — ①B(User Detail 패널 + 글로벌 큐 client 필터, List 배지) ②C(자동 마킹 chain + 수동 안전망). frontend 워크플로우 확정·연결 완료. backend endpoint 기존 완비 |
 | 8 | **alerts §3.2.D title/message 정책** | 하이브리드 | [backend_alerts_agreements §3.2.D / §5.1](agreements/backend_alerts_agreements.md) | 합의 wording은 옵션 2 (자유 텍스트 제거), backend 구현은 옵션 1 (자동 생성) + §3.2.C target denormalize 병행. 2026-05-15 frontend가 hybrid 채택 (현 상태 인정). 이후 i18n 강화 시 backend title/message 무시하고 alert_type+target 재구성 가능 |
 | 9 | **Mock i18n parity** — `inventoryMock.SKU_MASTER`의 `category` / `uom` 단일 언어 (현재 English) | Post-MVP (mock 한정) | [`src/mocks/inventoryMock.js`](../../src/mocks/inventoryMock.js) | backend는 `Accept-Language` 헤더로 `sku_name_en` vs `sku_name_ko` 분기 (`auth_service.py:88`). mock도 동일하게 lang에 따라 다른 필드 반환하도록 정리 필요. MVP는 영어 단일로 충분 (와이어프레임 정합) |
 | 10 | **`/inventory/events` 전용 페이지 (SKU별 전체 이벤트 history)** | Post-MVP | [`SkuDetailPage.js`](../../src/components/inventory/SkuDetailPage.js) | 02-2 SKU Detail의 "View All Events" 진입점 제거 (2026-05-15) — 별도 페이지 없음. 필요 시 별도 turn에 신설 (라우트 + 페이지 + 페이지네이션). 현재는 최근 10건만 표시 |
+| 11 | **Refill Requests inbox `assignee` 필터 / 처리(handle) 액션** | 🔵 Post-MVP | [pending §3.15](../../pending_design_decisions.md), `backend inventory.py:198` | 2026-05-18 §2.15 해소로 07 OpStats 읽기전용 inbox 구현. backend `GET /inventory/refill-requests` 는 site-wide + `status` 만 (assignee 파라미터 없음). assignee별 분배 뷰 + 요청 처리 액션은 backend `assignee` 필터 / 처리 endpoint 합의 선행 후 Post-MVP |
+| 12 | **페이지 본문 제목 카피 — 메뉴명 단순 반복 → 구체적 업무 설명** | Post-MVP (polish) | [pending §3.2](../../pending_design_decisions.md) | §2.2 권장안의 soft 제안. 현 본문 `<h1>` 이 메뉴명과 동일 글자(`운영 통계`=`운영 통계`). 구조 권장안은 충족 — 페이지별 카피라이팅(주관적)이라 polish. 데모 비차단 |
+| 13 | **Alert 상세 — snapshot 링크 + 처리 감사 필드(handled_by/at/memo)** | 🔵 Post-MVP | [pending §3.14](../../pending_design_decisions.md), `backend app/models/alerts.py:16` | backend `AlertItem`=id/type/severity/title/message/target/status/created_at 만. 이미지·처리자·메모 없음, `PATCH /alerts/{id}`=status 만. alert↔scan event snapshot 링크(target 기반) + 처리 감사 필드는 backend 모델 확장 합의 선행 |
 
 ---
 
@@ -73,3 +76,7 @@ agreement 표가 ✅ / ❌ / N/A로 명확히 끝난 항목은 본 문서에 들
 |---|---|---|
 | 2026-05-15 | 초안 작성 — Phase 5 audit 결과 기반 8 항목 식별. agreements 4 파일 / pending 2 항목 cross-link | Frontend (BK) |
 | 2026-05-15 | 실 API 차단 이슈 추가 — `GET /scope/zones` 500 원인: 백엔드 쿼리는 `sections.site_id`를 기대하지만 현 DDL은 `zones.site_id`를 통해 site를 유도하는 구조. | Frontend (BK) |
+| 2026-05-18 | §2.15 해소 — Refill Requests inbox 실데이터 구현 (07 OpStats). 항목 #11 추가 (assignee 필터 / 처리 액션 Post-MVP) | Frontend (BK) |
+| 2026-05-18 | §2.2 해소 — Heading 권장안 채택(현 구현 일치). 본문 제목 카피 개선 #12 추가 | Frontend (BK) |
+| 2026-05-18 | §2.14 해소 — Alert 상세 현 MVP 확정. snapshot 링크+처리 감사 #13 추가 | Frontend (BK) |
+| 2026-05-19 | §2.38 해소 — Password Reset 큐 ①B+②C 구현·연결. #7 ✅ 해소 처리 | Frontend (BK) |

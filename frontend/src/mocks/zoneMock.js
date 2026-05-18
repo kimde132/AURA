@@ -223,6 +223,36 @@ export function mockZoneFefo(zoneId) {
   });
 }
 
+// ─── POST section 등록 (C-2 mock-first) ─────────────────
+// 고객 SSAFY §8 section 등록. backend endpoint/계약 회신 시 zoneApi.createSection
+//   mock 분기만 실 호출로 교체(UI·계약 변경 0). pending §2.44 / work_plan §C-2.
+//   mock: SECTION_MASTER 에 추가 → 후속 mockZoneSections 가 grid 에 즉시 반영.
+export function mockCreateSection(payload) {
+  const zoneId = payload?.zone_id;
+  const name = (payload?.section_name ?? '').trim();
+  const no = Number(payload?.section_no);
+  if (!zoneId || !name || !Number.isFinite(no) || !Number.isInteger(no) || no < 0) {
+    return { success: false, data: null, message: 'Invalid section payload.' };
+  }
+  const nextId = Math.max(0, ...SECTION_MASTER.map((s) => s.section_id)) + 1;
+  const code = (payload?.section_code ?? '').trim() || `S-${no}`;
+  SECTION_MASTER.push({
+    zone_id: zoneId, section_id: nextId, section_name: name,
+    total_qty: 0, standard_qty: 0, sku_count: 0,
+  });
+  return envelope({
+    zone_id:      zoneId,
+    section_id:   nextId,
+    section_name: name,
+    section_no:   no,
+    section_code: code,
+    x_mm:         payload?.x_mm ?? null,
+    y_mm:         payload?.y_mm ?? null,
+    z_mm:         payload?.z_mm ?? null,
+    camera_id:    payload?.camera_id ?? null,
+  });
+}
+
 // ─── /inventory/zones/{zone_id}/sections ───────────────
 //   응답 wrapper: backend는 `items` 사용 (다른 inventory endpoint와 정합)
 export function mockZoneSections(zoneId) {

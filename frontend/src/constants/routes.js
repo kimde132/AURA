@@ -93,6 +93,7 @@ export const routes = {
   '/account': {
     component: () => import('../components/account/AccountProfilePage.js'),
     requiresAuth: true, requiresRoles: ['*'], requiresScope: null, layout: 'app',
+    scopeLevels: [],   // §2.37 — 개인 프로필은 scope 무의미 → breadcrumb 숨김(All scopes)
   },
 
   // ─── 10 User Management — ops_manager + super_admin ──

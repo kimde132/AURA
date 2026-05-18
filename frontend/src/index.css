@@ -4302,6 +4302,58 @@ code, pre {
 .zone-detail-breadcrumb .material-symbols-outlined { font-size: 1rem !important; }
 .zone-detail-updated { font-variant-numeric: tabular-nums; }
 
+/* C-2 섹션 등록 — 헤더 액션 + 모달 */
+.zone-detail-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.zone-detail-register-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+.zone-detail-register-btn .material-symbols-outlined { font-size: 1.05rem !important; }
+
+.section-register-modal { border-radius: 14px; }
+.section-register-header { align-items: flex-start; padding-bottom: 0.5rem; border-bottom: none; }
+.section-register-subtitle { margin: 0.15rem 0 0; font-size: 0.85rem; color: var(--aura-text-muted); }
+.section-register-zone { margin: 0 0 0.85rem; font-size: 0.9rem; color: var(--aura-text); }
+.section-register-zone code {
+  padding: 0.1rem 0.4rem; border-radius: 6px; background: #f1f3f5;
+  color: var(--aura-red, #dc3545); font-size: 0.82rem;
+}
+.section-register-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem 0.85rem;
+}
+.section-register-field { display: flex; flex-direction: column; gap: 0.3rem; }
+.section-register-label {
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em;
+  text-transform: uppercase; color: var(--aura-text-muted); margin: 0;
+}
+.section-register-field.has-error .form-control { border-color: #dc3545; }
+.section-register-error { font-size: 0.75rem; color: #dc3545; }
+.section-register-hint {
+  margin: 0.7rem 0 0; font-size: 0.78rem; color: var(--aura-text-muted);
+}
+.section-register-footer {
+  display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem;
+  border-top: 1px solid #eceef1; padding-top: 0.85rem;
+}
+.section-register-success { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.5rem 0; }
+.section-register-success-icon { font-size: 2.5rem !important; color: #22c55e; flex-shrink: 0; }
+.section-register-success-title { font-size: 1.1rem; font-weight: 700; color: var(--aura-text); margin: 0 0 0.25rem; }
+.section-register-success-meta {
+  display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem;
+  margin: 0.5rem 0 0; font-size: 0.85rem;
+}
+.section-register-success-meta dt { color: var(--aura-text-muted); font-weight: 500; }
+.section-register-success-meta dd { margin: 0; color: var(--aura-text); }
+@media (max-width: 640px) { .section-register-grid { grid-template-columns: 1fr; } }
+
 .zone-detail-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(280px, 30%, 420px);

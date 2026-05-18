@@ -39,22 +39,6 @@
 - [ ] Dashboard 01-1 Field Manager / 01-2 Ops Manager를 별도 화면으로 분기할지, 같은 화면 + Scope만 차이로 처리할지 (현재 카탈로그상 분기되어 있음, 실 와이어프레임 시 결정)
 - [ ] 슈퍼 어드민의 `View as Operator` 도입 시점과 진입점 (Post-MVP 후보)
 
-### 2.2 Heading / 현재 위치 표시
-
-- [ ] 좌측 navbar의 active 상태만으로 현재 위치를 충분히 알 수 있는지 확인
-- [ ] 화면 제목과 메뉴 active 표시가 중복되는 페이지 정리
-
-권장 방향:
-
-- 메뉴 위치는 좌측 navbar active 상태로 표시합니다.
-- 상단 노란색 영역에는 서비스/페이지 Heading을 반복하지 않고, `DHL > Singapore > Warehouse 1 > Zone A` 같은 Scope 선택 정보와 우측 유틸리티만 둡니다.
-- 본문에는 `Zone Status Overview`, `SKU List`, `Alert List`처럼 해당 화면의 업무 목적을 나타내는 굵은 검은색 페이지명을 둡니다.
-- 화면 제목은 메뉴명을 그대로 반복하기보다 사용자가 현재 수행하는 작업을 구체적으로 설명합니다.
-
-### 2.3 메뉴 표기명 잔여
-
-- [ ] `Operational Stats`의 한국어/영어 표기 확정 (현재 영어 유지 후보)
-
 ### 2.9 Capacity / Standard Qty — 잔여
 
 > Capacity 의미·라벨·Dashboard 카드 표시값 등 7개 항목은 §3.9 / §3.19에 통합됨.
@@ -139,6 +123,8 @@
 - [ ] **Zone route guard** — TopBar selected zone이 `All Zones`이면 03-1 Zone Overview, 특정 Zone이면 03-2 Zone Detail로 이동. Section 선택 시 03-3 Section Detail
 
 → Phase 3 Dashboard mock 구현 시 scopeStore가 첫 시점 사용처. 그때 정식 도입.
+
+**2026-05-18 진행 노트**: zone 레벨 scopeStore 는 **이미 배선·운영 중** (TopBar `setZone`/`subscribe` + URL 동기화). 소비 페이지 = SkuList / Validity / AlertList / **OperationalStats(§2.37·§3.37 로 흡수 — BK "07 내부 zone 드롭다운 제거, 상단바 통일" 지시)**. 잔여 = customer/region/warehouse 레벨 + 계층 의존성(warehouse→zone 동적) + URL/localStorage 정식화 → 여전히 Phase 3+ 본작업.
 
 ### 2.25 V1 잔재 정리 (capture.cjs / test_theme.cjs / src-v1) — Post-MVP 클린업
 
@@ -232,21 +218,6 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - [ ] 재고 이벤트의 정확도와 신뢰도 표시 여부
 - [ ] Inventory Detail 또는 Section Detail에서 이벤트 타임라인을 어디까지 보여줄지
 
-### 2.14 Alert 상세 정책 — 잔여
-
-> 상태 전환 / `cancelled` 사용 기준은 §3.14로 통합.
-
-- [ ] 현장 재고 관리자와 재고 운영 관리자의 Alert 처리 권한을 동일하게 둘지
-- [ ] Alert 상세에서 snapshot을 필수로 보여줄지
-- [ ] 처리 메모, 담당자, 처리 시간 필드가 필요한지
-
-### 2.15 Refill / Request MVP 범위 — 잔여
-
-> Request Refill 정책 / 발주 필드 후보는 §3.15·§3.20으로 통합. MVP 발주 API 연동 없음 (Post-MVP).
-
-- [ ] 운영 관리자의 Field Requests를 1차 구현에서 실제 데이터로 둘지, 화면 placeholder로 둘지
-- [ ] 선택박스 기반 다중 요청과 단일 SKU 요청을 모두 지원할지
-
 ### 2.16 v2 문서 동기화 잔여
 
 - [ ] `page_data_requirements.md` 필드명 백엔드 합의 후 최종 고정
@@ -293,45 +264,6 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - multi-tenant 필요 (예: DHL이 여러 회사 동시 운영)
 - Site 추가 등록 흐름 필요
 - 운영자가 admin tool로 zone/section 직접 등록하는 흐름 필요 (현재는 backend seed 데이터)
-
-### 2.38 10 User Management — Password Reset 큐 처리 흐름 (2026-05-14)
-
-**트리거**: 10-3 User Detail 또는 별도 큐 화면 구현 진입 시 본 항목 결정 필요.
-
-Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다르게 **명시 마킹 + 별도 큐 endpoint**로 신설:
-- `GET  /admin/users/password-reset-requests?status=pending&page&limit` — 큐 list
-- `PATCH /admin/users/password-reset-requests/{request_id}` — status='completed' 마킹 + `completed_at` / `completed_by` 기록 + 409 already_completed 가드
-
-이 변경에 따라 frontend 측 두 가지 결정 필요:
-
-#### 2.38.1 큐 노출 위치
-
-| 옵션 | 장점 | 단점 |
-|---|---|---|
-| **A**: 별도 큐 화면 신설 (예: `/users/reset-requests`) | 큐 list 전용 화면 — pending count chip, 정렬 / 필터 자유. 다중 reset request 가시성 ↑ | 화면 1개 추가 (layout outline §15에 미정의) / sidebar 메뉴 한 줄 추가 |
-| **B**: 10-3 User Detail 우측 패널에 "Pending Reset Request" 배지 + 액션 통합 | 동선 단축 — 사용자 단위로 처리 직관적 / 화면 신설 X | 큐 전체 가시성 ↓ — 사용자가 큐 list 화면 없이 검색 / 직접 진입으로만 처리. 다중 reset 한꺼번에 보기 불편 |
-| **C**: 둘 다 — 별도 큐 화면 + User Detail 배지 | 큐 list로 진입 / detail에서 즉시 처리 모두 가능 | UI 일관성 부담 / 동일 데이터 두 군데 노출 (stale 위험) |
-
-#### 2.38.2 자동 chain 마킹 vs 운영자 수동 마킹
-
-운영자가 `POST /admin/users/{user_id}/reset-password` 호출 후 큐 항목(`request_id`)을 어떻게 마킹할지:
-
-| 옵션 | 장점 | 단점 |
-|---|---|---|
-| **A**: Frontend가 reset-password 직후 자동으로 `PATCH .../password-reset-requests/{request_id}` chain 호출 | 운영자 추가 클릭 0 / UX 자연스러움 | 두 호출 분리라 두 번째 실패 시 reconcile 정책 필요 (재시도 / 사용자 알림) |
-| **B**: 운영자가 임시 비번 전달 완료 후 별도 "Mark as Completed" 액션 클릭 | 운영자 의도 명확 (실제 전달 완료 후 마킹) / 재시도 케이스에서 안전 | 운영자 클릭 2회 / 마킹 깜빡 위험 (큐가 'pending'에 쌓임) |
-| **C**: A를 기본 + B를 안전망 (자동 chain 실패 시 운영자가 수동 마킹 가능하도록 큐에 액션 노출) | UX + 안전망 양립 | 구현 부담 약간 ↑ |
-
-#### 영향 범위
-
-- 10-1 User List 또는 10-3 User Detail UI
-- 별도 큐 화면 신설 시 `routes.js` / `menu.js` 추가
-- `api/usersApi.js`에 `fetchPasswordResetRequests` / `completePasswordResetRequest` 추가
-- 큐 list가 user list와 분리되므로 store 분리 검토 (`usersStore` vs `resetRequestsStore`)
-
-#### 관련 문서
-
-- [backend_user_management_agreements.md §5.2 / §5.3](architecture/api_feedback/agreements/backend_user_management_agreements.md) — Backend 적용 패턴 + 정책 차이 비교
 
 ### 2.28 Password Reset Request 정책 — 임시 비밀번호 발급 / 전달 흐름 (Post-MVP)
 
@@ -390,28 +322,6 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 - F-005 FEFO 준수율 도넛 / F-018 종합 운영 통계 (꺾은선·Bar·도넛) / F-036 OCR 분포 히스토그램 / F-037 Detection 정확도 — Chart.js로 가능
 - F-017 히트맵 — Chart.js matrix 플러그인 검증 필요. 안 되면 D3.js 또는 ECharts 도입 결정
 
-### 2.33 02-1 SKU List Status 필터 — 6단계 vs 그룹화 (현재 6단계 유지, 결정 보류)
-
-**현재 구현 (2026-05-11)**: 6단계 stockStatus enum을 그대로 dropdown으로 노출 (`All / Out of stock / Critical / Warning / Watch / Normal / Above standard`). layout_outline §02-1과 metric_definitions §5 정합.
-
-**옵션**:
-
-- **(A) 6단계 그대로** (현재) — backend enum 1:1, 정밀 표현
-- **(B) 의미 그룹화** — 예시: `All / Needs attention(out_of_stock+critical+warning) / Watch / Normal / Overstock` → 5개
-- **(C) 다중 선택 chip** — chip toggle로 자유 조합, "All" 처리 정책 필요
-
-**결정 분기점**:
-
-1. 운영자 실 사용 패턴 (`watch` / `normal` 단독 필터 사용 빈도)
-2. Dashboard Watchlist와의 역할 분리/중복
-3. SKU Detail 페이지의 정밀 상태 표시 충분성
-
-**참고**: Zone Detail은 이미 `Critical / Warning / Normal` 3색상 시각 언어 사용 — SKU List 그룹화 시 일관성 ↑
-
-**관련 항목**:
-- `metric_definitions.md` §5 — 6단계 임계값 정의
-- `backend_inventory_agreements.md §3.2` — ADR-018
-
 ### 2.34 super_admin 권한 정의 — IA 정의 (SaaS 시스템 관리자) 유지 (2026-05-12)
 
 **결정**: super_admin = "시스템 관리자(회사/사용자/권한 관리만)". 운영 데이터(dashboard / inventory / alerts) 접근 X = SaaS 표준 정합. 명명 변경 보류 — backend / IA / docs 영향 범위 큼.
@@ -451,31 +361,6 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 - LoginPage wireframe ↔ backend 불일치: wireframe은 Email 라벨이지만 backend `/auth/login`은 username 필드 (실제 로그인 키)
 - username 영구 식별자 정책 (backend `UpdateUserRequest`에 username 필드 없음)
 - `backend_account_agreements §3.4` display_name 컬럼 추가
-
-### 2.37 TopBar Scope Breadcrumb — 페이지별 depth 정책 (2026-05-12)
-
-**배경**: 기존 가정 "TopBar scope breadcrumb은 모든 페이지 동일 depth"는 페이지별 backend API scope 단위 차이 (10 User Management = `site_id` 기반) 때문에 깨짐. 페이지별 `routes.js scopeLevels` 메타로 분기.
-
-**현재 적용**:
-
-| 페이지 | `scopeLevels` | 사유 |
-|---|---|---|
-| 10 User Management | `['customer']` | `/admin/users`는 `site_id` 기반 |
-| 11 Company Management | `['customer']` | 회사 자체 관리 |
-| 그 외 (Dashboard / SKU / Zone / Validity / Alerts) | (메타 없음 → 모두 허용) | zone 단위 API |
-
-**후속 검토**:
-
-| 페이지 | 분기 |
-|---|---|
-| 07 Operational Stats | `/analytics/*` warehouse vs zone depth 결정 |
-| 09 Account Profile | `/auth/me`는 scope 무의미 — `scopeLevels: []` (hide) vs 그대로 표시? |
-
-**현재 영향**: fetch 영향 X (TopBar는 디스플레이만). Phase 3+ scopeStore 승격 시 페이지별 store query 트리거 흐름 설계.
-
-**구현 위치**:
-- `frontend/src/constants/routes.js` — `scopeLevels: ['customer']` 메타
-- `frontend/src/components/common/Layout/TopBar.js` — `getAllowedScopeLevels()` + hashchange listener
 
 ### 2.39 02-2 SKU Detail Stock Trend chart — backend 구현 확인 완료, 진입 가능 (2026-05-15)
 
@@ -538,14 +423,6 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 
 **결정 트리거**: DB seed 완료 후 `VITE_USE_MOCK=false` 검증 turn 진입 시.
 
-### 2.42 03-3 Section Detail Recent Events snapshot 미리보기 — ✅ 회신 도착·시나리오 A 확정 (2026-05-16 등록, 2026-05-17 해소)
-
-> ✅ **RESOLVED (2026-05-17)** — backend 회신 도착. **시나리오 A 확정·구현·배포(2026-05-16)**. 합의 단일 진실 = [agreements/backend_snapshot_agreements.md](../architecture/api_feedback/agreements/backend_snapshot_agreements.md) §2 (request+response 합본). pending 추적 종료, frontend 구현은 work_plan 그룹 B-1.
-
-**합의 결과**: `GET /inventory/events/{event_id}/snapshots` (JWT, presigned URL 1h). `detected_by` 항상(스캔 `"system"`/수동 user) · `scan_id` 스캔 이벤트만(수동 null). 수동 이벤트는 `snapshots:[]` 안전 응답. **`scan_id==null` → eye 버튼 disabled (필수)**.
-
-**frontend 구현 (work_plan B-1)**: ① `zoneApi.fetchEventSnapshots(eventId)` ② zoneMock `scan_id`·`detected_by`·snapshot ③ SectionDetailPage Recent Events eye 버튼(scan_id null disabled) ④ snapshot 미리보기 모달 신규(lazy fetch) ⑤ (선택) detected_by 자동/수동 구분. 상세 = agreement §2.3.
-
 ### 2.43 section 표시 라벨 정책 — ADR-030 후속 (2026-05-16 등록)
 
 **배경**: backend가 ADR-030에서 4개 식별자 신설 (`section_id` INT / `section_no` INT / `section_name` "Section A1" / `section_code` "S-1"). 현재 frontend는 `sectionName`만 사용 중.
@@ -558,6 +435,13 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 - 짧은 코드(S-1)와 긴 이름(Section A1) 둘 다 표시할 위치 있는지
 
 **결정 트리거**: AI 또는 임베디드 팀에서 "표기 불일치 확인" 요청이 들어올 때. 또는 다국어 표기와 함께 통일 정책 검토 시.
+
+**[2026-05-18 RESOLVED — C-1, 결정 B 적용]**
+- **검증**: 고객 SSAFY 문서에 웹 라벨/section_code 요구 **0건**(grep) → 본 결정 권위 = 팀 ADR-030 단독(고객 강제 아님). backend frontend-API(`inventory_repo.find_sections*`)는 `section_code` 미노출(AI settings-sync `internal.py`에만) — ADR-030 "프론트=name+code" 대비 backend 미반영 확인.
+- **결정**: 프론트 **`section_name (section_code)` 병기**. section_code 미수신이라 **`S-${section_id}` 파생 폴백**(`sectionCode ?? 'S-'+id`) — ADR-030 DDL 기본값 `CONCAT('S-',section_id)`과 동일값이라 현 표시 정확. backend가 추후 응답에 넣으면 **프론트 수정 0으로 자동 정합**.
+- **적용 범위**: 03-3 SectionDetail hero 타이틀 / 03-2 ZoneDetail 섹션타일·선택패널·Recent Events selected. (alert 메시지/로그 = backend 텍스트 그대로 — 통일 안 함)
+- **backend 요청**: `backend_followup_queue.md Q-4` 등록(우선순위 낮음 — 파생값=기본값 일치라 무차단. backend가 section_code 커스텀 운영 시에만 필수).
+- **잔여 트리거**: backend가 section_code를 `S-{id}` 아닌 **커스텀**으로 운영 시 Q-4 노출 필수화(폴백이 자동 실필드 전환, 추가작업 0). 다국어 통일 시 라벨 포맷 재검토.
 
 ### 2.44 SSAFY §8 Section 드래그 설정 UI — Post-MVP 이연 (2026-05-16 등록)
 
@@ -573,6 +457,13 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 - MVP에서는 admin이 직접 SQL/Swagger로 채우는 가정. UI는 Post-MVP
 
 **결정 트리거**: Section 등록을 운영자가 직접 해야 하는 운영 요구 발생 시.
+
+**[2026-05-19 RESOLVED — C-2, mock-first 구현]**
+- **검증**: 고객 SSAFY §8 (line 418 "section 영역 드래그 + 현재 장비 좌표 저장", line 432 "section 드래그 설정")은 **고객 요청 맞음**. 단 고객이 *카메라-드래그 전제는 본인 오해라며 철회*. backend `image_roi` = **MVP 제외 확정**(`06_pending_tasks:517`). 좌표 `x_mm/y_mm/z_mm` = HW 실측 전 NULL(`06_pending_tasks:207/789`). section = `02_data.sql` admin seed 로 이미 동작.
+- **결정**: 드래그 캔버스 아닌 **좌표/식별자 폼**으로 **mock-first 풀구현**(가짜 아님 — 실 폼·검증·흐름, 데이터만 mock). `SectionRegisterModal.js` 신규 + `zoneApi.createSection` + `mockCreateSection`. 진입 = 03-2 Zone Detail 헤더 `+ 섹션 등록` 버튼, **OPS_MANAGER·SUPER_ADMIN 게이트**(섹션=인프라 셋업). 필드: zone(고정)·section_name·section_no(필수) / section_code(미지정 시 S-{no})·x/y/z_mm·camera_id(선택, HW 실측 전 비움). build✓.
+- **즉시연결 준비**: backend 회신 시 `zoneApi.createSection` 의 `http.post` 한 줄만 실 endpoint·계약으로 — UI/검증/계약 변경 0. (계약: `{zone_id, section_name, section_no, section_code?, x_mm?, y_mm?, z_mm?, camera_id?}`)
+- **backend 요청**: `backend_followup_queue.md` **Q-6 등록**(2026-05-19, BK 결정 — 큐에 적음). 협의 톤 — 필수 구현 아님 + endpoint·계약 확정 + **"원안의 *드래그 시점 현재 장비좌표 자동 저장*"을 현 구현은 좌표 수동입력으로 대체**한 갭을 명시해 backend에 더 나은 방식 의견 요청.
+- **잔여 트리거**: backend section 등록 endpoint/계약 회신 시 실 연결(코드 1줄). HW 실측 완료 시 좌표 실값.
 
 ### 2.45 SSAFY §6 Scan 수동 트리거 (2026-05-16 등록)
 
@@ -605,104 +496,6 @@ Backend (2026-05-14)가 §3.4 흐름 A를 frontend 원안(자동 마킹)과 다�
 - Grafana 위임으로 충분하다면 MVP 제외
 
 **결정 트리거**: 운영자 인터뷰 또는 Grafana 위임 검증 후 결정.
-
-### 2.48 `GET /inventory/events?section_id=` 실 API 동작 불일치 — Frontend section_id type 정합 (2026-05-16 등록)
-
-> ✅ **RESOLVED (2026-05-17, bk_agent_working.md §70.1.D)** — A) `zoneApi.js` `toIntOrRaw` helper + B) mock 6파일 INT 일괄 변환 + URL/dataset Number 안전망 5곳 모두 적용, commit `7dab5ae`. 본 항목은 §3 이력 흡수 대상 (work_plan §8 마감 후 흡수 타이밍에 §3 으로 이동). 그때까지 §2 에 추적용으로 잔존.
-
-**배경**: BK 가 실 API 모드 검증 중 `/inventory/events?section_id=...` 호출이 동작 안 함을 발견. 처음 [backend_zone_request.md §3.4](../architecture/api_feedback/agreements/backend_zone_request.md) 에 요청해 ✅ 적용 완료로 표기됐고, BK 가 다시 details로 강조해서 재요청했지만 여전히 ✅ 완료 표기. backend 코드 검증해보니 실제로는 **backend 4-layer 모두 정상 반영**되어 있었고, **frontend 측 type mismatch** 가 진짜 원인이었음.
-
-**Backend 코드 검증 결과 (정상)**:
-- API: [inventory.py:140](../../../backend/app/api/v1/inventory.py#L140) — `section_id: int | None = None` 받음
-- Service: [inventory_service.py:229](../../../backend/app/services/inventory_service.py#L229) — section_id 전달
-- Repository: [inventory_repo.py:107, 131](../../../backend/app/repositories/inventory_repo.py) — find / count 둘 다 받음
-- Filter builder: [inventory_repo.py:542-543](../../../backend/app/repositories/inventory_repo.py#L542) — `if section_id: f["section_id"] = section_id` 진짜 filter 적용
-
-**Frontend 측 진짜 원인**:
-
-ADR-028로 backend section_id를 INT로 통일했지만 frontend mock 데이터는 모두 `'sec-A1'`, `'sec-A2'` 같은 string 형태 그대로. 실 API 모드에서 string을 backend로 보내면:
-- FastAPI 자동 변환 실패 → 422 Unprocessable Entity
-- 또는 filter 무시 → 전체 zone events 반환 (의도와 다름)
-
-**현재 frontend → backend 로 section_id 보내는 호출 위치 (grep 결과)**:
-
-| # | 위치 | 헬퍼 적용 | 상태 |
-|---|---|---|---|
-| 1 | [zoneApi.js:68](../../src/api/zoneApi.js#L68) `http.get('/inventory/events', { section_id: sectionId, limit: 5 })` | ❌ 미적용 | **확정 type mismatch — 즉시 차단 원인** |
-| 2 | [NewInboundModal.js:304](../../src/components/inventory/NewInboundModal.js#L304) `section_id: parseSectionId(_state.sectionId)` | ✓ 부분 적용 | mock 모드 string fallback / 실 API 모드 여전히 NaN→raw 가능 |
-
-**잠재적 케이스 (현재 호출 없지만 enable 시 동일 문제)**:
-- validityApi: `/expiry/batches?section_id=`
-- alertsApi: `/alerts?section_id=`
-- inventoryApi: `/inventory/stock?section_id=`, `/inventory/batches?section_id=`
-
-**Mock 데이터 자체 문제**:
-- [inventoryMock.js](../../src/mocks/inventoryMock.js) — section_id = `'sec-A1'` 등 (12 SKU)
-- [alertsMock.js](../../src/mocks/alertsMock.js) — section_id = `'sec-A1'` 등 (10 alerts)
-- [dashboardMock.js](../../src/mocks/dashboardMock.js) — 동일
-
-**검증 방법**:
-
-```
-A. Swagger 직접 테스트
-   GET /inventory/events?section_id=1
-   → 응답 비어 있는지 / 정상인지 확인 (backend 자체 동작 검증)
-
-B. 네트워크 탭에서 frontend 실제 query 확인
-   - ?section_id=sec-A1  → string으로 보내고 있음 (type mismatch)
-   - ?section_id=1       → 정상
-   - section_id 자체 없음 → 다른 원인
-```
-
-**해결 방안 3개**:
-
-| 옵션 | 작업량 | 효과 | 상태 |
-|---|---|---|---|
-| **A. zoneApi.js:68 에 toIntOrRaw 헬퍼 적용** | 1줄 | 즉시 차단 해소 — Section Detail Recent Events | **✅ 적용 완료 (2026-05-16)** |
-| **B. Mock 데이터 일괄 INT 변환 + URL params 변환 안전망** | 30~60분 | 실 API 모드 검증 일관성 + 잠재 케이스 모두 해소 | **✅ 적용 완료 (2026-05-16)** |
-| **C. Backend type 완화 (`int | str`)** | backend 작업 | 가장 깔끔하지만 backend 의존. ADR-028 결정 뒤집기 | ❌ 권장 안 함 |
-
-**A 적용 결과** ([zoneApi.js:34-40](../../src/api/zoneApi.js)):
-- 모듈 상단에 `toIntOrRaw(v)` 헬퍼 추가 — Number 변환 시도 후 NaN이면 raw fallback
-- `fetchZoneSectionDetail` 의 `/inventory/events?section_id=` 호출에 헬퍼 적용
-- mock 모드: `'sec-A1'` → NaN → raw string fallback (mock 동작 그대로)
-- 실 API 모드 + Mock 데이터 INT 변환 후 (B 완료): `1` → `Number(1)` → INT 정상 전달
-
-**B 작업 결과** (2026-05-16 적용 완료):
-
-매핑 규칙:
-```
-sec-A1 → 1     sec-A2 → 2     sec-A3 → 3     sec-A4 → 4
-sec-B1 → 5     sec-B2 → 6     sec-B3 → 7
-sec-C1 → 8     sec-C2 → 9     sec-C3 → 10
-```
-
-변경 파일 (6개):
-- `mocks/inventoryMock.js` — SKU_MASTER 12 SKU section_id 변환
-- `mocks/alertsMock.js` — ALERT_MASTER 10 alerts section_id 변환
-- `mocks/dashboardMock.js` — top items / watchlist section_id 변환
-- `mocks/zoneMock.js` — SECTION_MASTER 10 sections + SECTION_SKUS/EVENTS/ALERTS key 변환
-- `mocks/validityMock.js` — 12 batches section_id 변환
-- `constants/sectionLayout.js` — section 좌표 config 10개 변환
-
-URL params / dataset → INT 안전망 (defense in depth):
-- `mocks/zoneMock.js` `mockZoneSectionDetail` 진입 시 `sectionId = Number(sectionId)`
-- `mocks/inventoryMock.js` `mockInventoryStock` filter 시 `Number(params.section_id)`
-- `api/zoneApi.js` `fetchZoneSectionDetail` 진입 시 `toIntOrRaw(sectionId)`
-- `components/zone/SectionDetailPage.js` URL `params.id` → Number 변환
-- `components/zone/ZoneDetailPage.js` `tile.dataset.sectionId` → Number 변환
-
-검증:
-- ✅ Build 통과 (2.28s, 0 errors)
-- ⏳ dev 서버 시각 검증 (BK 가 다음 turn 시점에 dev 서버에서 페이지 진입 확인)
-- ⏳ 실 API 모드 검증 (배포 site 또는 로컬 `VITE_USE_MOCK=false`)
-
-**Jenkins / 배포 영향**:
-- Jenkinsfile `--build-arg VITE_USE_MOCK=false` 로 master 빌드 → 배포 site `k14s302.p.ssafy.io` 는 항상 실 API 모드
-- 즉 master 머지 후 배포된 site에서 §2.48 type mismatch + 다른 backend 차단 이슈 그대로 노출
-- 로컬 `npm run dev` 는 mock 모드로 동작 — BK 가 작업 중 보는 화면과 배포 site 동작 다름 (이 점 인지 필요)
-
-**결정 트리거**: A 적용으로 단기 차단 해소. B 는 실 API 모드 검증 진입 시 (`VITE_USE_MOCK=false` 로 로컬 테스트 또는 배포 site 검증).
 
 ### 2.49 Multi-warehouse 도입 — Post-MVP backend 협의 (2026-05-17 등록)
 
@@ -869,44 +662,11 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 |---|---|---|
 | **§2.2** alerts status 콤마 묶음 | 백엔드 **미반영** (답장 없음). `alerts.py:26` 여전히 단일 `Literal`. | frontend 2회 호출 우회로 **종결 처리** (기능 영향 0). 백엔드 답장/여유 시 재확인 후보 — 지금은 우회 영구 가정 |
 | **§2.5** password_reset 500 | 백엔드 **코드/DDL ✅** (`admin.py:153/165` + `01_ddl.sql:370`). 단 **prod DB 런타임 반영 미검증** | 검증 주체: ① 1차 = 백엔드 (prod MySQL `SHOW TABLES LIKE 'password_reset_requests'` / `DESC users`) ② 2차 = frontend BK 가 실 API 모드(`VITE_USE_MOCK=false`)로 password reset 호출 → 500 재현 안 되는지. 검증 전까지 실 API 모드 graceful 유지 |
-| **§2.8** socket.io emit | 백엔드↔frontend **합동 검증 1회 남음** | BK 가 나중에 검증 (backend 컨테이너 `db.inventory_events.insertOne(...)` → frontend console emit 수신 확인). 통과 시 socket 파이프라인 활성화 종결 |
+| **§2.8** socket.io emit | **양측 코드 배선 검증 완료** (backend `changestream.py` emit + frontend `socket.js` 리스너). frontend 단독 런타임 검증 **불가**(코드 확인: `register_inbound:556` 선행 Mongo `batches` 요구 → admin Swagger 생성 불가 + 실배포 seed 0건) | **backend 핸드오프 = `backend_followup_queue.md Q-5`** (seed 환경서 `db.inventory_events.insertOne` 1줄 → emit 발화 확인). **현재 = backend 회신 대기 보류** (frontend 추가 조치 0). 회신 시 종결 |
 
 **문서 처리**: 반영 6건은 audit findings 에 "반영 상태" 표시 후 `agreements/` 로 이동 (파일 이동은 BK 수행). 미해결 3건(위 표)은 본 §2.51 로 추적 잔존.
 
 **재진입 트리거**: §2.2 백엔드 답장 / §2.5 검증 완료 / §2.8 합동 검증 완료 시 각각 종결 처리.
-
-### 2.52 F-014 수동 재고 보정 — frontend 진입 결정 (2026-05-17 등록)
-
-**배경**: F-014 "수동 재고 보정" 은 팀 기능명세 **MVP** 기능 (checklist line 92/179). AI 오인식 / baseline 차이 발생 시 운영자가 SKU 수량을 직접 수정. 고객 SSAFY *문서* 엔 "재고 수동 보정" 명시 없음(문서의 "보정"은 전부 장비/카메라 calibration) — 단 **고객 구두**로 "3·6개월 전수조사" 운영 전제 (권위 ① 구두, checklist line 81 "전수조사로 baseline 확보 가정" 반영). 전수조사로 baseline 잡고 이후 차이를 보정하는 흐름이라 **운영상 필수**. backend 구현 완료, **frontend UI 미진입** (입고 F-014 입고는 2026-05-16 완료, 보정만 남음).
-
-**backend 구현 방향** (코드 확인 — 읽기만):
-- `POST /inventory/manual` ([inventory.py:203](../../../backend/app/api/v1/inventory.py#L203)) — `status 201 Created`
-- body `ManualAdjustRequest` ([models/inventory.py:220](../../../backend/app/models/inventory.py#L220)): `{ sku_id, adjusted_qty(보정 후 절대 수량), reason }`. `adjusted_by` 는 JWT 토큰(`user["sub"]`)에서 자동.
-- service `inventory_service.py:491 manual_adjust(...)` — 응답 `ManualAdjustResponse`(`adjusted_by` 등). 이력은 `manual_correction` 이벤트로 F-019 기록.
-- → frontend 가 만들 것: **버튼 + 모달** (현재 수량 표시 + 새 수량 입력 + 사유 입력 → `POST /inventory/manual`). NewInboundModal 의 mock+실API 양방향·400 분기 패턴 재사용 가능 → 비교적 빠름 (BK 추정과 일치).
-
-**진입 위치**: layout §02-2 명세 = "02-2 SKU Detail 수동 보정 입력" (checklist line 179). work_plan_mvp_remaining.md 그룹 A Day1 "02-2 SKU Detail F-014 수동 보정 UI" 와 동일 항목.
-
-**결정**: **수동 보정 frontend 진입 = 진행 방향 확정** (BK 2026-05-17 지시). 구체 시점은 work_plan 그룹 A 진행 순서에 따름. 진입 시 결정 필요: ① 버튼 위치(02-2 SKU Detail 본문 vs Validity Summary 옆 vs 02-1 행 액션) ② 모달 필드(새 수량 절대값 입력 vs 증감 입력 — backend 는 `adjusted_qty` 절대값) ③ 사유 입력 필수/선택 (backend `reason: str` 필수) ④ mock 처리(SKU_MASTER current_qty mutate).
-
-**재진입 트리거**: work_plan 그룹 A 에서 02-2 SKU Detail 작업 진입 시 본 §2.52 의 backend 방향대로 구현.
-
----
-
-**[2026-05-18 backend 코드 재검증 + 구현 완료 — RESOLVED]**
-
-진입 시 `inventory_service.py:491 manual_adjust` + `models/inventory.py:220` 직접 확인. 위 "backend 구현 방향" 기술 중 **정정 4건**:
-
-| 항목 | §2.52 최초 기술(부정확) | backend 실제(검증) |
-|---|---|---|
-| body | `{sku_id, adjusted_qty, reason}` | **`section_id` 필수 추가** → `{sku_id, section_id, adjusted_qty, reason}` (`ManualAdjustRequest`) |
-| 증감 | 절대값(증감 무관) | **감소 전용.** `delta>0` 이면 거절("수량 증가는 /inventory/inbound로"). 증가는 inbound 경로 |
-| batch | 명시 없음 | 감소분을 **batch FEFO(`sorted(expiry_date)` 임박순) 자동 차감**. 사용자는 batch 미선택 |
-| 이벤트 | `manual_correction` | 실제 `event_type:"picking"` + `detected_by=user`(JWT) + `reason`. F-019는 detected_by/reason 으로 수동 구분 ([§2.54](#) 정합) |
-
-**결정 확정 4건**(BK 2026-05-18): ① 위치 = **P2**(SKU Detail 헤더 Refill 옆 `[✎ 재고 보정]` 보조 버튼, 헤더 숫자/% 불변) ② 입력 = **절대값·감소 전용**(현재 초과 시 inline 차단 + New Inbound 유도) ③ 사유 = **필수** ④ mock = **current_qty 보정 절대값으로 감소 mutate**(sibling inbound mock 동일 정책, events는 mockInventoryEvents synthetic 재생성). 증가 정정 UX 의도는 `backend_followup_queue.md Q-3` 로 질문 등록(5-A, 동작 무관).
-
-**구현 산출물**: `AdjustStockModal.js`(신규) · `inventoryApi.adjustStock` · `mockAdjustStock` · `SkuDetailPage` 헤더 버튼/배선 · i18n `skuDetail.adjust.*`(ko/en). build✓ (2026-05-18). 실 API = `POST /inventory/manual` 그대로 정합(mock 토글만 교체).
 
 ### 2.53 부족 수량 동적 기준 표시 — 재검토 아이디어 (현행 유지, 2026-05-17 등록)
 
@@ -931,21 +691,6 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 **재검토 가치 (Post-MVP)**: F-021 소비 패턴 예측(Post-MVP)과 묶으면 "재고 수준 + 예측 + 상황별 안내"로 스마트해질 여지. 그때 재검토.
 
 **재진입 트리거**: Post-MVP 단계 또는 F-021 시계열 예측 진입 시.
-
-### 2.54 backend event_type / snapshot 구현 — master pull 후 재확인 (2026-05-17 등록)
-
-> 📌 **추적 메모 — 지금 실행 안 함.** BK 가 나중에 master pull 한 뒤 본 항목 대조용.
-
-**배경**: 03-3 snapshot 구현 진입 시 backend `event_type` 을 코드 조사(`internal_service.py` / `inventory_service.py`). 현 조사 기준 = **`picking` / `replenishment` 2종** + 자동/수동은 `detected_by`("system"/user)·`scan_id`(스캔만)로 구분 (`count_change`/`manual` event_type 은 backend 에 없음 — mock 임의 명칭이었음). **단 backend 가 master 에 머지 2회 한 것을 아직 pull 안 한 상태**라 머지 2회로 바뀌었을 가능성 남음.
-
-**master pull 후 재확인 항목**:
-- inventory_events `event_type` 최신값 = `picking`/`replenishment` 2종 유지?
-- `GET /inventory/events/{event_id}/snapshots` 응답 schema(`presigned_url`/`file_size_kb`/`captured_at`) 변동 없나?
-- `detected_by`("system"/user) · `scan_id`(스캔만 값, 수동 null) 노출 그대로인가?
-
-**현 진행 정책**: 재확인 전이라도 frontend snapshot 구현은 **현 조사 기준으로 진행**. master pull 후 차이 발견 시 zoneMock/zoneApi **5~10줄 패치로 흡수** (mock-first 패턴, Phase 3 schema mismatch 흡수 방식과 동일).
-
-**재진입 트리거**: BK 가 master pull(backend 머지 2회 흡수) 후 본 항목 대조.
 
 ### 2.55 실 배포 TopBar scope 단일 표시 — backend customer/region seed·응답 필요 (2026-05-17 등록)
 
@@ -995,6 +740,27 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 
 **재진입 트리거**: 발표 후 여유 시 — (1) 트리맵 라이브러리 도입 검토 / (2) backend 시간버킷 집계 합의되면 2D 매트릭스. F-017 MVP 자체는 A+로 종결 처리.
 
+### 2.58 07 Op Stats Zone Activity — Avg Dwell(체류시간) 컬럼 제거 (2026-05-18 결정·반영)
+
+> ✅ **결정·반영 완료. backend 요청 안 함(구 B-3 frontend 측 종결).**
+
+**결정**: Op Stats Zone Activity 표에서 `Avg Dwell`(평균 체류) 컬럼 **제거**. 관련 i18n 키(`opStats.zone.col.avgDwell` ko/en)·`formatDwell` 헬퍼 동반 제거.
+
+**사유 (스펙 권위 기반)**:
+- **고객 SSAFY 연동 문서에 체류시간 요구 0건**(전수 grep). F-017 고객측 핵심 = 접근 **빈도**.
+- 팀 frontend 명세(page_layout §1094 / page_feature_outline §517 / page_data_requirements §627)에 "avg dwell time 표기"가 있으나 **팀 2차 설계**(고객 계약 아님) → 본 제거는 그 팀 명세 대비 **의도적 제외**.
+- backend `zone_access_events.dwell_time_sec` 미구현(구 B-3). frontend 미사용 구두 합의(BK↔backend).
+- 0/`—` 컬럼 잔존 = "왜 항상 비지?" 혼선 → 안 쓸 거면 표에서도 제거가 정직.
+
+**B-3 영향**: 본 제거로 frontend dwell 의존 소멸 → **구 B-3(dwell_time_sec 저장 정책)은 frontend 측 종결**. backend dwell 요청·followup 큐 등록 **안 함**(BK 보류). backend 자체 정책 여부와 frontend 무관.
+
+**발전 방향 (Post-MVP 후보 — 기록만, 지금 실행/요청 안 함)**:
+- [ ] zone 체류시간(dwell) 분석 재도입: backend `dwell_time_sec` 저장 시(EXIT−ENTER) → Zone Activity 체류시간 또는 "혼잡 시간대 분석"
+- [ ] §2.57 2D 시간매트릭스와 묶어 "zone × 시간 × 체류" 운영 인사이트로 발전
+- [ ] 계산 자체는 backend가 ENTER/EXIT 이벤트로 산출 가능(기술 불가 아님 — MVP 가치/우선순위로 보류)
+
+**재진입 트리거**: Post-MVP 운영 분석 고도화 + backend dwell 정책 결정 시.
+
 ---
 
 ## 3. 확정된 결정 사항 (이력)
@@ -1035,6 +801,7 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 - [x] 노란색 상단 영역의 Heading은 제거
 - [x] breadcrumb는 데이터 Scope 표시와 선택용으로만 사용 (예: `DHL > Singapore > Warehouse 1 > Zone A`)
 - [x] 화면 제목은 노란색 상단 영역 아래 본문 첫 영역에서 굵은 검은색 텍스트로 표시
+- [x] (2026-05-18, §2.2 해소) 권장안 채택 확정 — 현 구현 검증 결과 이미 일치(TopBar=breadcrumb+util only·페이지 제목 미렌더 / 본문 자체 `<h1>` / navbar active). 코드 0. 본문 제목이 메뉴명과 동일 글자인 미세 카피 개선은 `post_mvp_backlog #12`
 
 ### 3.3 메뉴 표기명
 
@@ -1044,6 +811,7 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 - [x] `Expiry Tracking` 대신 `Validity Tracking`으로 최종 명칭 확정
 - [x] 메뉴명은 `Alerts`로 통일하고, 하위 화면은 `Alert List`, `Alert Settings`로 구분
 - [x] V1의 `AI / System Performance` + `System Logs` + `Hardware Telemetry` + `Motion / Detection Monitoring` + `Failure Review`는 v2의 단일 페이지 `AI Monitoring Console`(5 패널 통합)로 합침
+- [x] (2026-05-18, §2.3 해소) 한/영 표기 정책 확정 — **메뉴 nav = 한·영 양쪽 제공**. ko.js 에 nav 13키 신설(`대시보드`/`재고`/`SKU 목록`/`Zone 상세`/`유통기한 추적`/`알림`/`알림 목록`/`알림 설정`/`운영 통계`/`사용자 관리`/`회사 관리`/`AI 모니터링 콘솔`/`계정 프로필`), en.js 기존 유지. 페이지 본문 타이틀은 기존대로 로컬라이즈됨. i18n only·로직 0·build✓
 
 ### 3.4 SKU / Batch / Slot 데이터 구조
 
@@ -1247,11 +1015,15 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 
 - [x] 상태 전환 규칙: `pending` → `in_process` → `completed`. 잘못 생성 / 처리 불필요 시 `cancelled`
 - [x] `cancelled` 사용 기준: 오탐 / 중복 / 이미 다른 요청으로 처리 중 / 운영자 조치 불필요 판정
+- [x] (2026-05-18, §2.14 해소) 현 MVP 정책 확정 — ① 현장=운영 처리 권한 동일(backend `PATCH /alerts/{id}` role 무구분) ② Alert 상세 snapshot 미표시(backend `AlertItem` 에 이미지 필드 없음; §2.42 snapshot=scan event 전용이라 alert 무관 — 종속 해소) ③ status 전이만(처리 메모/담당자/시간 필드 backend 부재). 코드 0
+- [x] ②③ 확장(alert↔snapshot 링크 / 처리 감사 필드)은 backend `AlertItem`·`AlertStatusUpdateRequest` 확장 선행 → `post_mvp_backlog #13`
 
 ### 3.15 Refill / Request MVP 범위 (확정분)
 
 - [x] `Request Refill` = MVP 현장 요청 큐/Field Request 후보. `Generate Restock Ticket` / Operational Stats `발주하기`는 Post-MVP placeholder
 - [x] Post-MVP 발주 API 연동 시 요청 필드 후보: `orderRequestId`, `skuId`, `requestedQty`, `reason`, `requestedBy`, `requestedAt`, `approvalStatus`, `externalOrderId`, `apiStatus`
+- [x] (2026-05-18, §2.15 해소) 07 Operational Stats `Refill Requests` 사이드카드 = **실데이터 연동**. backend `GET /inventory/refill-requests`(`inventory.py:198`) 이미 구현됨 → `RefillRequestsModal`(읽기전용 목록·status 필터) 신규 + `listRefillRequests` + mock. `createRefillRequest` POST 경로도 `/inventory/refill-requests` 로 정합 수정. build✓
+- [x] (2026-05-18) 다중/단일 Request 지원 = §3.22 에서 기확정 (같은 modal 처리) — §2.15 잔여 아님. `assignee`별 분배·처리 액션은 `post_mvp_backlog #11`
 
 ### 3.17.1 Pending 문서 자체 정합성 (2026-05-07 audit, 2026-05-13 cleanup 완료)
 
@@ -1372,6 +1144,57 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] 근거: Last Scan 패널이 이미 `Unidentified` 노출 → 고객 SSAFY §2-3 "역산되게 표기만" 요구 충족. A=숫자 중복+비-SKU 행 오염 / B=고객 미요청 행동지침 over-interpret / C=다른 페이지(범위 밖)
 - [x] 파생 표시만·동작 무변경·build✓ (2026-05-18). 재스캔 큐 약속 없음 (pending §2.45/ADR-029 미해결·Post-MVP)
 - 반영 위치: checklist §6.3 / 용어표 line 32 / §6 갭표 / SectionDetailPage Last Scan 패널
+
+### 3.52 F-014 수동 재고 보정 — frontend 진입 (2026-05-18 확정·구현)
+
+- [x] backend 실제(정정): body `{sku_id, section_id, adjusted_qty, reason}` · 감소 전용(delta>0 거절, 증가는 /inventory/inbound) · 감소분 batch FEFO 자동 차감 · event `picking`+`detected_by=user`(JWT)+`reason`
+- [x] 결정: ① 위치=P2(SKU Detail 헤더 Refill 옆 `[✎ 재고 보정]` 보조버튼, 헤더 수치 불변) ② 입력=절대값·감소 전용(현재 초과 시 inline 차단+New Inbound 유도) ③ 사유 필수 ④ mock=current_qty 감소 mutate, events synthetic 재생성
+- [x] 산출물: AdjustStockModal.js(신규)·inventoryApi.adjustStock(`POST /inventory/manual`)·mockAdjustStock·SkuDetailPage 배선·i18n `skuDetail.adjust.*`. build✓ (2026-05-18, 코드 실재 확인)
+- 증가 정정 UX 의도 = backend_followup_queue.md Q-3 (동작 무관). 반영: checklist line 179/258/259
+
+### 3.48 `GET /inventory/events?section_id=` 실 API type 정합 (2026-05-17 확정)
+
+- [x] 진짜 원인 = frontend type mismatch (ADR-028 backend INT 통일 ↔ mock string `sec-A1`). backend 4-layer 는 정상이었음
+- [x] A: `zoneApi.js` `toIntOrRaw` 헬퍼 + B: mock 6파일 INT 일괄 변환(`sec-A1`→`1` …) + URL/dataset Number 안전망 5곳. commit `7dab5ae`
+- [x] C(backend `int|str` 완화)는 ADR-028 뒤집기라 비채택. build✓ (2026-05-18 코드 실재 재확인: 헬퍼 존재·mock 문자열 0건)
+- 상세 = bk_agent_working.md §70.1.D
+
+### 3.42 03-3 Section Detail snapshot 미리보기 (2026-05-17 확정·구현 완료)
+
+- [x] backend 회신·시나리오 A 확정·배포(2026-05-16). 단일 진실 = agreements/backend_snapshot_agreements.md §2
+- [x] API `GET /inventory/events/{event_id}/snapshots` (JWT, presigned 1h). `detected_by`(스캔 system/수동 user)·`scan_id`(스캔만, 수동 null). `scan_id==null`→eye disabled. 수동 이벤트 `snapshots:[]`
+- [x] frontend 구현 완료(2026-05-18 코드 실재 확인): `zoneApi.fetchEventSnapshots` · `SnapshotModal.js`(신규) · SectionDetailPage eye 버튼(scan_id null disabled)
+- 상세 = agreement §2.3 / work_plan B-1
+
+### 3.33 02-1 SKU List Status 필터 — 6단계 유지 (2026-05-18 확정)
+
+- [x] 옵션 A(6단계 enum 1:1) 확정 — 현 구현 유지(`SkuListPage.STATUS_OPTION_VALUES` 7값 incl 'all'). backend enum·metric §5 정합. 코드 0
+- [x] B(의미 그룹화 5개)/C(다중선택 chip)는 운영자 실사용 패턴 근거 필요 → Post-MVP 아이디어 보존
+- 재진입 트리거: 운영자 사용 데이터 확보 시. 근거: metric_definitions §5 / backend_inventory_agreements §3.2(ADR-018)
+
+### 3.37 TopBar Scope Breadcrumb depth + 07 zone 통일 (2026-05-18 확정·구현)
+
+- [x] 09 Account Profile: `routes.js scopeLevels: []` → breadcrumb "All scopes"(개인 프로필 scope 무의미). TopBar `getAllowedScopeLevels` 정합
+- [x] 07 Operational Stats: 페이지 내부 zone 드롭다운 **제거** → TopBar `scopeStore` 단일화 (BK 2026-05-18 "상단바로 통일" 지시). `buildParams` 가 `scopeStore.getState().zoneId` 읽음 + `scopeStore.subscribe→refetch`. SkuList/Validity/AlertList 동일 패턴(4번째 소비처)
+- [x] orphan 정리: `renderZoneFilter` fn + i18n `opStats.zoneFilter.all`/`opStats.zoneAria`(ko/en) 제거. build✓
+- 정정: §2.37 본문 "TopBar 디스플레이만" 은 stale — zone 레벨 scopeStore 이미 배선. 10/11=`['customer']` 유지
+- 후속: customer/region/warehouse 레벨 정식 승격 = §2.26 (Phase 3+)
+
+### 3.54 backend event_type / snapshot 재확인 (2026-05-18 코드 확정)
+
+- [x] 현 작업트리 backend 코드 열람 결과 pending §2.54 조사기준과 **일치 (불일치 없음)** — master pull 대기 불필요, 코드로 확정
+- [x] event_type = `picking`/`replenishment` 2종 (`internal_service.py:277` `delta>0 ? replenishment : picking`, `inventory_service.py:527/589`). `manual` 은 `source` 필드(`inventory_service.py:576`)지 event_type 아님 → mock 임의명칭이던 `count_change`/`manual` event_type 은 backend 부재 확정
+- [x] snapshot endpoint `GET /inventory/events/{event_id}/snapshots` 존재(`inventory.py:138`). 응답 schema·`detected_by`·`scan_id` 는 §3.42(snapshot 합의)로 이미 구현·정합
+- 차후 backend 변경 시 zoneMock/zoneApi 5~10줄 흡수 정책 유지 (mock-first)
+
+### 3.38 10 User Management Password Reset 큐 처리 (2026-05-19 확정·구현)
+
+- [x] 결정 ① = **B** (User Detail 우측 패널 — backend 글로벌 큐 endpoint + client-side user_id 필터) + User List 행 pending 배지 보완
+- [x] 결정 ② = **A** (임시비번 발급 후 자동 완료마킹 chain. 실패 시 알림 + 큐 잔존 → [재설정] 재시도). ※ 초기 ②C(수동 'Mark Completed' 안전망 버튼)였으나 BK UI 피드백(2026-05-19) "군더더기" → 수동 버튼·핸들러·i18n 제거, ②A 단순화
+- [x] UI 정제(2026-05-19): List 행 pending 배지 = 작은 회색 점(0.5em·#9ca3af·이름과 7px 간격) / 패널 = [재설정] 단일 버튼
+- [x] backend 이미 완비: `GET /admin/users/password-reset-requests` · `PATCH …/{request_id}`(409/404 가드) · `POST /admin/users/{id}/reset-password`. user별 endpoint 없음 → 글로벌 큐 필터 패턴
+- [x] 구현: usersApi `completePasswordResetRequest`(PATCH 신규) · usersStore `resetQueue` 슬라이스+`fetchResetQueue`+`completeResetRequest`+selectUser 필터 연결(null 고정 해제) · UserListPage mount fetchResetQueue / reset-password 자동 chain+수동 핸들러 / renderResetStrip 요청시각+완료버튼 / userRow pending 배지 · i18n ko/en. build✓ (2026-05-19)
+- 성격 = 로직 변경 아닌 "dormant stub → backend 실 큐 연결". post_mvp_backlog #7 해소
 
 ## 4. 문서 반영 위치 (요약 표)
 

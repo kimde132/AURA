@@ -80,7 +80,7 @@ Section.capacity_rate = sum(current_qty) / sum(standard_qty)
 
 MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상태**에서 시작한다고 가정합니다. 이 가정 위에서 시스템은 baseline에서의 **변화량(입고/출고)** 파악을 우선 목표로 합니다.
 
-> **2026-05-16 갱신**: F-014 입고 등록은 02-1 SKU List 상단 `신규 입고` 버튼에서 [02-4 New Inbound Modal](../src/components/inventory/NewInboundModal.js) 로 진입하는 MVP 형태로 구현 완료. backend `POST /inventory/inbound` ([backend/app/api/v1/inventory.py:222](../../backend/app/api/v1/inventory.py#L222)) 정합. 단, 기존 SKU·Section 매핑이 있는 경우만 허용 (최초 입고는 backend batch 초기화 필요 — `pending §2.42` 참조).
+> **2026-05-16 갱신**: F-014 입고 등록은 02-1 SKU List 상단 `신규 입고` 버튼에서 [02-4 New Inbound Modal](../src/components/inventory/NewInboundModal.js) 로 진입하는 MVP 형태로 구현 완료. backend `POST /inventory/inbound` ([backend/app/api/v1/inventory.py:222](../../backend/app/api/v1/inventory.py#L222)) 정합. 단, 기존 SKU·Section 매핑이 있는 경우만 허용 (최초 입고는 backend batch 초기화 필요 — `pending §2.41` 참조).
 
 | 항목 | MVP 가정 / 처리 방식 |
 |---|---|
@@ -88,7 +88,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | 변화량 파악 | **MVP의 핵심 목표** — 카메라 + 분석 서버로 입출고 자동 감지하여 baseline 대비 변화 추적 |
 | Capacity (적정 보유 수량) | 관리자가 SKU별 설정 (가상 데이터 가능) |
 | 안전 재고 | 관리자가 SKU별 설정 |
-| 신규 입고 등록 (F-014 입고 부분) | **MVP 완료 (2026-05-16)** — NewInboundModal 단일 SKU 입고. payload: `{sku_id, section_id, expiry_date, qty}`. mock + 실 API 양방향 연결. 기존 (site_id, section_id, sku_id) batch 문서 없으면 400 (`pending §2.42`) |
+| 신규 입고 등록 (F-014 입고 부분) | **MVP 완료 (2026-05-16)** — NewInboundModal 단일 SKU 입고. payload: `{sku_id, section_id, expiry_date, qty}`. mock + 실 API 양방향 연결. 기존 (site_id, section_id, sku_id) batch 문서 없으면 400 (`pending §2.41`) |
 | 수동 재고 보정 (F-014 보정 부분) | **MVP**. AI 오인식 / baseline 차이 발생 시 SKU 수량을 직접 수정. 이력은 F-019에 기록 |
 | 전수조사 주기 | 3개월(시스템 도입 환경 기준 6개월에서 단축 효과 측정) |
 
@@ -176,8 +176,8 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | F-011 | 재고 변화 시각화 (전후 수량) | 운영, 현장 | MVP | 03-3 Section Detail (02-1 행별 보류 §2.50) | page_layout §7-8, pending §2.50 | 부분 반영 | 02-1 행별 변화량 컬럼 **보류 (pending §2.50, 2026-05-17)** — 고객 SSAFY §22-2 엔 변화량 없음(§22-1 은 section 요약). 고객 요구는 03-3 충족: 이벤트별 ±N (Recent Events Change ✅) + scan 요약 (§6.5 KPI, `scan_sessions.delta_qty` 백엔드 존재). "page_layout §7-8" 출처표기는 02-1 영역에 변화량 명세 없음(정정) |
 | F-012 | 재고 변화 이력 조회 (최대 3개월) | 운영, 현장 | MVP | 02-2 SKU Detail Stock Trend chart | backend `/inventory/stock/{sku_id}/trend` (`06_pending_tasks` ✅) | 반영 | 일/주/월 단위 필터, 발주 비교 평가 지표. Phase 5.4 frontend 진입 완료 (2026-05-15) |
 | F-013 | 재고 부족 경고 알림 (안전 재고 기준) | 운영, 현장 | MVP | 05 Alert List (`stock_warning`/`stock_critical`/`out_of_stock`/`stock_overstock`), 01 Dashboard Stock Watchlist | metric_definitions §6, ADR-019 | 반영 | backend alert_jobs.py가 6단계 stockStatus → 4종 alert_type 매핑 (`alert_jobs.py:281-285`) |
-| F-014 (보정) | 수동 재고 보정 | 운영, 현장 | **MVP** | 02-2 SKU Detail 수동 보정 입력 | backend `POST /inventory/manual` (`inventory.py:203`) | 부분 반영 | 보정 UI 입력란 + 감사 이력 표기 (`eventType: manual_correction`, F-019 연계). 단일 SKU 보정 backend 구현 완료, frontend UI 미진입 |
-| F-014 (입고) | 신규 입고 등록 | 운영, 현장 | **MVP 완료** | 02-1 SKU List 상단 `New Inbound` 버튼 → 02-4 New Inbound Modal | NewInboundModal.js, layout §02-4, pending §2.41 | **반영 (2026-05-16)** | 단일 SKU 입력 form (SKU/Zone/Section/Expiry/Qty + 3-카드 preview). backend `POST /inventory/inbound` 정합. 기존 (site_id, section_id, sku_id) batch 문서 없으면 400 분기 메시지 (`pending §2.42`). 다중 SKU 일괄 입고는 Post-MVP |
+| F-014 (보정) | 수동 재고 보정 | 운영, 현장 | **MVP** | 02-2 SKU Detail 헤더 `[✎ 재고 보정]` → AdjustStockModal | backend `POST /inventory/manual` (`inventory.py:203`) | **반영 (2026-05-18, §3.52)** | AdjustStockModal (절대값·감소 전용·사유 필수·감소분 FEFO 자동차감). 이력 = `event_type:picking`+`detected_by=user`(JWT)+`reason` (F-019 연계). 증가 정정은 New Inbound 경로 |
+| F-014 (입고) | 신규 입고 등록 | 운영, 현장 | **MVP 완료** | 02-1 SKU List 상단 `New Inbound` 버튼 → 02-4 New Inbound Modal | NewInboundModal.js, layout §02-4, pending §2.41 | **반영 (2026-05-16)** | 단일 SKU 입력 form (SKU/Zone/Section/Expiry/Qty + 3-카드 preview). backend `POST /inventory/inbound` 정합. 기존 (site_id, section_id, sku_id) batch 문서 없으면 400 분기 메시지 (`pending §2.41`). 다중 SKU 일괄 입고는 Post-MVP |
 
 ### 3.3 운영 인텔리전스 (F-015 ~ F-024) — MVP 6 + Post-MVP 4
 
@@ -255,8 +255,8 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | NF-013 | Role 기반 기능 접근 제어 | role_based_ia, 10 User Management | 반영 | 메뉴 표시 + API 권한 동기화 |
 | NF-014 | 구역 권한 제한 | role_based_ia, 10-4 Permission Assignment | 반영 | 현장 관리자 1개 창고 이하 제한 |
 | NF-015 | 비밀번호 최초 강제 변경 | 09 Account Profile | 제외 | MVP에서는 임시 비밀번호 로그인 후 강제 변경 화면으로 이동하지 않음. 사용자가 필요 시 09 Account Profile에서 직접 변경 |
-| NF-016 | AI 오인식 수동 보정 가능 | 02-2 SKU Detail F-014 | 부분 반영 | 보정 UI + 감사 이력 표시 |
-| NF-017 | 수동 보정 이력 자동 인식과 구분 | 03-3 Section Events, F-019 | 부분 반영 | `detected_by: manual` 분기 (internal_service.py event document) |
+| NF-016 | AI 오인식 수동 보정 가능 | 02-2 SKU Detail F-014 | **반영 (2026-05-18)** | AdjustStockModal (감소 전용·사유 필수) |
+| NF-017 | 수동 보정 이력 자동 인식과 구분 | 03-3 Section Events, F-019 | **반영 (2026-05-18)** | 수동 = `detected_by=user`(JWT)+`reason`, 자동 = `detected_by=system` |
 | NF-018 | 이벤트 로그 검색 (카테고리/기간/키워드) | 05 Alert List, 08 AI Console System Logs | 부분 반영 | MongoDB 텍스트 인덱스 기반. Elasticsearch는 Post-MVP |
 
 ## 5. 신규/확장 항목 (이번 명세에서 새로 등장한 사항)
@@ -309,7 +309,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | Backend 제약 | 기존 `(site_id, section_id, sku_id)` batch 문서 없으면 400. frontend가 한국어 시그니처 메시지 감지 → i18n `newInbound.error.noBatchDoc` 분기 |
 | Post-MVP | 다중 SKU 일괄 입고, barcode 스캐너 / 모바일 연동, 승인 흐름, 별도 페이지 vs 모달 패턴 재결정 |
 
-| 잔여 결정 (`pending §2.41 / §2.42`) |
+| 잔여 결정 (`pending §2.41`) |
 |---|
 | 실 API 검증 — DB seed 완료 후 `VITE_USE_MOCK=false` 검증 turn 진입 |
 | 400 분기 메시지 backend 변경 시 frontend 시그니처 동기화 (또는 backend error code 필드 추가 협의) |
@@ -595,8 +595,8 @@ SKU 식별 실패: 2개
 ## 8. 다음 작업
 
 1. **Phase 6 socket fan-out 진입** (현재 진행 중) — backend Change Stream + Socket.io 완료, frontend Step B 인프라 코딩 진입 대기 (toast UX 강도 P1/P2/P3 결정 후)
-2. `pending_design_decisions.md` 신규 §2.42 ~ §2.47 등록:
-   - §2.42 New Inbound Modal 실 API 연결 검증 (이미 등록)
+2. `pending_design_decisions.md` 신규 §2.41·§2.43 ~ §2.47 등록:
+   - §2.41 New Inbound Modal 실 API 연결 검증 (이미 등록)
    - §2.43 section_no / section_name / section_code 화면 표시 라벨 정책 (ADR-030 후속)
    - §2.44 SSAFY §8 Section 드래그 설정 UI — Post-MVP 이연
    - §2.45 SSAFY §6 Scan 수동 트리거 — 필요성 확인 후 결정

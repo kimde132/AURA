@@ -66,10 +66,41 @@ export function fetchUserPermissions(userId) {
 //   query: status (default 'pending'), page, limit
 export function fetchPasswordResetRequestQueue(params = {}) {
   if (USE_MOCK) {
-    // mock은 user별 응답을 그대로 변환 (다음 라운드에 mock 구조 정비 후 교체).
-    return Promise.resolve({ data: { items: [], totalCount: 0 }, message: null, receivedAt: Date.now() });
+    // §2.38 데모용 — 실제 mock user(user-001/user-005)와 매칭해 dev 에서
+    //   List 행 배지 + User Detail 패널이 보이도록 샘플 pending 제공.
+    //   (mock은 정적이라 완료 마킹이 영구 반영 안 됨 — 실 API 는 persist)
+    const ALL = [
+      {
+        requestId: 'prr-001', userId: 'user-001',
+        usernameOrEmail: 'hana.lee@aura.logistics', displayName: 'Hana Lee',
+        status: 'pending', requestedAt: '2026-05-19T01:20:00Z',
+        completedAt: null, completedBy: null,
+      },
+      {
+        requestId: 'prr-002', userId: 'user-005',
+        usernameOrEmail: 'ji.park@aura.logistics', displayName: 'Ji Park',
+        status: 'pending', requestedAt: '2026-05-18T22:05:00Z',
+        completedAt: null, completedBy: null,
+      },
+    ];
+    const items = params?.status
+      ? ALL.filter((r) => r.status === params.status)
+      : ALL;
+    return Promise.resolve({ data: { items, totalCount: items.length }, message: null, receivedAt: Date.now() });
   }
   return http.get('/admin/users/password-reset-requests', params);
+}
+
+// ─── PATCH /admin/users/password-reset-requests/{request_id} (완료 마킹) ─
+//   backend `admin.py:165` — status='completed' + completed_at/by, 404/409 가드.
+//   §2.38 결정: ②C 자동 chain + 수동 안전망. body 없음(path param만).
+export function completePasswordResetRequest(requestId) {
+  if (USE_MOCK) {
+    return Promise.resolve({
+      data: { requestId, status: 'completed' }, message: null, receivedAt: Date.now(),
+    });
+  }
+  return http.patch(`/admin/users/password-reset-requests/${encodeURIComponent(requestId)}`);
 }
 
 // ─── POST /admin/users ──────────────────────────────────

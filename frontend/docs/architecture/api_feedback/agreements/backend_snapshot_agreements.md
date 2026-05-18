@@ -69,7 +69,9 @@
 
 ### 2.3 Frontend 액션 (work_plan 그룹 B-1)
 
-현 상태: 03-3 SectionDetailPage 에 eye/snapshot UI **자체가 없음** (미구현). zoneApi 는 `/inventory/events` 만 호출. zoneMock recentEvents 에 `scan_id`/`detected_by` 없음.
+**[2026-05-18 구현 완료]** §2 frontend 액션 1~4 전부 구현·MR 머지됨. 아래 표·체크리스트는 당시 계획이며 현재는 완료 상태(§3 체크리스트 갱신 참조).
+
+~~현 상태: 03-3 SectionDetailPage 에 eye/snapshot UI **자체가 없음** (미구현). zoneApi 는 `/inventory/events` 만 호출. zoneMock recentEvents 에 `scan_id`/`detected_by` 없음.~~ ← stale (구현 전 기술)
 
 | # | 작업 | 비고 |
 |---|---|---|
@@ -85,11 +87,13 @@
 
 ## 3. 합의 후 frontend TODO 체크리스트
 
-- [ ] (§1) 실 API 모드 `/scope/zones`·`/auth/me` 정상 검증 → `TopBar.js:89-98` 임시 분기 제거 검토
-- [ ] (§2) `zoneApi.fetchEventSnapshots(eventId)` + zoneMock `scan_id`/`detected_by`/snapshot
-- [ ] (§2) SectionDetailPage Recent Events eye 버튼 (`scan_id==null` disabled)
-- [ ] (§2) snapshot 미리보기 모달 신규 (lazy fetch + 빈 배열 안전)
-- [ ] (§2, 선택) `detected_by` 자동/수동 구분 표시
+- [ ] (§1) 실 API 모드 `/scope/zones`·`/auth/me` 정상 검증 → `TopBar.js:89-98` 임시 분기 제거 검토 *(실 API 검증 사안 — `pending §2.55` 와 묶임, 미완 유지)*
+- [x] (§2) `zoneApi.fetchEventSnapshots(eventId)` + zoneMock `scan_id`/`detected_by`/snapshot — **완료**
+- [x] (§2) SectionDetailPage Recent Events eye 버튼 (`scan_id==null` → 버튼 미표시 = 수동 간접신호) — **완료**
+- [x] (§2) snapshot 미리보기 모달 신규 (`SnapshotModal.js`, lazy fetch + 빈 배열 안전) — **완료**
+- [x] (§2, 선택) `detected_by` 자동/수동 명시 표시 — **C(생략) 결정** (work_plan §B-1.1): scan_id null→eye 미표시가 이미 "수동" 간접신호라 별도 라벨 불요. 미구현 확정
+
+> **B-1 종결 (2026-05-18)**: §2 eye/snapshot = 구현 완료. detected_by 명시표시 = C 생략 확정. §1 실API 검증만 별도 잔여(`pending §2.55`). 본 합의의 frontend 작업 부분 클로즈.
 
 ---
 
@@ -105,3 +109,4 @@
 | 2026-05-16 | 원본 요청 (scope/zones 500 + snapshot 시나리오 협의) | Frontend (BK) |
 | 2026-05-17 | 원본 회신 (§1 ✅수정 / §2 ✅시나리오 A 구현 / §2.x ✅확인) | Backend (강동휘) |
 | 2026-05-17 | request+response 합본 → agreement 단일화. frontend 액션(work_plan B-1) 도출. "milestone" → 내용 기반 재명명 | Frontend (BK) |
+| 2026-05-18 | §2 eye/snapshot 구현 완료 반영(§2.3 stale 정정 + §3 체크리스트 [x]). detected_by = C(생략) 확정. B-1 frontend 부분 클로즈 | Frontend (BK) |

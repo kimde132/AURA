@@ -32,6 +32,14 @@ import { appStore } from '../../store/appStore.js';
 import { scopeStatusStore } from '../../store/scopeStatusStore.js';
 import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { t, tf } from '../../core/i18n/index.js';
+import { authStore } from '../../store/authStore.js';
+import { ROLE } from '../../constants/roles.js';
+import { createSection } from '../../api/zoneApi.js';
+import {
+  mountSectionRegisterModal,
+  unmountSectionRegisterModal,
+  openSectionRegisterModal,
+} from './SectionRegisterModal.js';
 
 const ROOT_ID = 'zone-detail-root';
 
@@ -89,6 +97,15 @@ export default function ZoneDetailPage({ params } = {}) {
       zoneStore.fetchFefo(zoneId);
       scopeStatusStore.refresh();
 
+      // C-2 섹션 등록 모달 — 성공 시 sections refetch (mock-first, backend 회신 시 실 endpoint)
+      mountSectionRegisterModal({
+        onSubmit: async (payload) => {
+          const res = await createSection(payload);
+          zoneStore.fetchSections(zoneId);
+          return res;
+        },
+      });
+
       const root = document.getElementById(ROOT_ID);
       clickHandler = (e) => {
         const tile = e.target.closest('[data-action="select-section"]');
@@ -104,6 +121,11 @@ export default function ZoneDetailPage({ params } = {}) {
           zoneStore.clearSelectedSection();
           return;
         }
+        const reg = e.target.closest('[data-action="register-section"]');
+        if (reg) {
+          openSectionRegisterModal({ zoneId });
+          return;
+        }
       };
       root?.addEventListener('click', clickHandler);
     },
@@ -117,6 +139,7 @@ export default function ZoneDetailPage({ params } = {}) {
       const root = document.getElementById(ROOT_ID);
       if (root && clickHandler) root.removeEventListener('click', clickHandler);
       clickHandler = null;
+      unmountSectionRegisterModal();
       zoneStore.reset();
     },
   };
@@ -128,6 +151,9 @@ function render(zoneId) {
 
   const { sections, sectionDetail, fefo } = zoneStore.getState();
   const selected = sectionDetail.sectionId ? sectionDetail.data : null;
+  // C-2: 섹션 등록 = 인프라 셋업 → OPS_MANAGER·SUPER_ADMIN 만 버튼 노출
+  const role = authStore.getState().user?.role;
+  const canRegister = role === ROLE.OPS_MANAGER || role === ROLE.SUPER_ADMIN;
 
   root.innerHTML = `
     <header class="zone-detail-header">
@@ -139,9 +165,16 @@ function render(zoneId) {
         </nav>
         <h1 class="h3 fw-bold mb-0">${escapeHtml(t('zoneDetail.title'))}</h1>
       </div>
-      <span class="zone-detail-updated text-muted small">
-        ${sections.receivedAt ? `${escapeHtml(t('header.updated'))} ${formatHM(sections.receivedAt)}` : ''}
-      </span>
+      <div class="zone-detail-header-actions">
+        ${canRegister ? `
+          <button type="button" class="btn btn-outline-secondary btn-sm zone-detail-register-btn" data-action="register-section">
+            <span class="material-symbols-outlined" aria-hidden="true">add</span>
+            ${escapeHtml(t('zoneDetail.registerSection.button'))}
+          </button>` : ''}
+        <span class="zone-detail-updated text-muted small">
+          ${sections.receivedAt ? `${escapeHtml(t('header.updated'))} ${formatHM(sections.receivedAt)}` : ''}
+        </span>
+      </div>
     </header>
 
     <div class="zone-detail-body">
@@ -214,7 +247,7 @@ function renderSectionTile(s, isSelected) {
             class="section-tile ${tileCls} ${isSelected ? 'is-selected' : ''}${overlayCls}"
             data-action="select-section"
             data-section-id="${escapeHtml(s.sectionId)}">
-      <div class="section-tile-name">${escapeHtml(s.sectionName ?? s.sectionId)}</div>
+      <div class="section-tile-name">${escapeHtml((s.sectionName ?? s.sectionId) + ' (' + (s.sectionCode ?? ('S-' + s.sectionId)) + ')')}</div>
       <div class="section-tile-qty">${(s.totalQty ?? 0).toLocaleString()} ${escapeHtml(t('zoneDetail.section.units'))}</div>
       <div class="section-tile-meta">
         ${skuCount} ${escapeHtml(skuLabel)}
@@ -241,7 +274,7 @@ function renderSectionPanel(zoneId, detail, isLoading) {
       <header class="section-panel-header">
         <div>
           <div class="section-panel-eyebrow">${escapeHtml(t('zoneDetail.panel.eyebrow'))}</div>
-          <h2 class="section-panel-title">${escapeHtml(detail.sectionName ?? detail.sectionId)}</h2>
+          <h2 class="section-panel-title">${escapeHtml((detail.sectionName ?? detail.sectionId) + ' (' + (detail.sectionCode ?? ('S-' + detail.sectionId)) + ')')}</h2>
         </div>
         <button type="button" class="btn-close" data-action="panel-close" aria-label="${escapeHtml(t('zoneDetail.panel.close'))}"></button>
       </header>
@@ -370,7 +403,7 @@ function renderRecentEvents(detail) {
         <h2 class="h6 fw-bold mb-0">${escapeHtml(t('zoneDetail.events.title'))}</h2>
         <span class="text-muted small">
           ${detail
-            ? escapeHtml(tf('zoneDetail.events.selected', { name: detail.sectionName ?? detail.sectionId }))
+            ? escapeHtml(tf('zoneDetail.events.selected', { name: (detail.sectionName ?? detail.sectionId) + ' (' + (detail.sectionCode ?? ('S-' + detail.sectionId)) + ')' }))
             : escapeHtml(t('zoneDetail.events.selectFirst'))}
         </span>
       </header>

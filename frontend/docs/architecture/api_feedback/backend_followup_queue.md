@@ -48,4 +48,48 @@
 - **출처/추적**: [pending §2.52](../../progress/pending_design_decisions.md) · 결정 5-A (BK 2026-05-18)
 - **우선순위**: 낮음(동작 영향 없음, 문구 정합용).
 
+---
+
+## Q-4. frontend section API 응답에 `section_code` 포함 (ADR-030 정합)
+
+- **배경**: ADR-030(확정)이 식별자 4종 분리 + **"프론트엔드 = `section_name` + `section_code` 표시"** 로 지정. 그러나 frontend용 쿼리(`inventory_repo.find_sections` / `find_sections_by_zone`)는 `section_id, section_name, zone_id, zone_name`만 SELECT → **`section_code` 미포함**(section_code는 `internal.py` AI settings-sync 에만 노출).
+- **요청**: `/inventory/zones/{zone_id}/sections`, `/inventory/zones/{zone_id}/sections/{section_id}` 응답에 `s.section_code` 추가 (SELECT 한 컬럼 + 응답 모델 필드).
+- **현재 frontend 처리(B)**: section_code 미수신이라 **`S-${section_id}` 파생**으로 `Sec-1 (S-1)` 표시 중. ADR-030 DDL 기본값(`CONCAT('S-', section_id)`)과 **동일값** → 화면 정상, 동작 차단 아님.
+- **frontend 영향**: 코드는 `sectionCode ?? 'S-'+id` 폴백 형태라 **backend가 응답에 넣어주면 프론트 수정 0으로 자동 정합**. 안 넣어줘도 현 파생값으로 정상.
+- **우선순위**: **낮음.** 파생값이 ADR-030 기본값과 일치하므로 동작상 무차단. 단 backend가 section_code 를 **커스텀 값으로 운영할 계획**이면 그땐 필수(파생값과 불일치 발생) → 노출 필요.
+- **출처/추적**: ADR-030 · [pending §2.43](../../progress/pending_design_decisions.md) · 결정 B (BK 2026-05-18)
+
+---
+
+## Q-5. socket.io 실시간 push 런타임 합동 검증 (양측 코드 검증 완료 — 1줄 확인만 요청)
+
+- **검증 완료(frontend)**: 양측 socket 코드 배선 확인 — backend `core/changestream.py`(`inventory_events`/`batches`/`alerts` watch → `sio.emit("inventory_update"|"alert", room=site_{site_id})`) + frontend `core/socket.js`(`subscribeSocket` 리스너, `auth:{site_id}` room join). **코드상 파이프라인 완결**.
+- **frontend 단독 런타임 검증 불가 사유**(코드로 확인):
+  - socket emit 은 컬렉션 쓰기(Change Stream)로만 발화. `register_inbound`(`inventory_service.py:556`)·`manual_adjust` 둘 다 **선행 Mongo `batches` 문서**(`get_batch_document`) 요구.
+  - admin Swagger(`POST /admin/skus`·`PATCH /admin/capacity-settings`)는 MySQL 만 — Mongo `batches` 생성 경로 아님. batches 생성 = `/internal/scan/result`(분석서버 모방) 또는 seed 스크립트뿐.
+  - 실 배포(`k14s302`) `GET /inventory/stock` = `items:[], total_count:0` → 트리거할 데이터 자체 없음.
+- **backend 요청 (1줄 · 즉시 변경 요구 아님)**: seed 된 환경에서 로그인 site 와 동일 `site_id` 로
+  `db.inventory_events.insertOne({ site_id:"<site>", event_type:"picking", zone_id:"<zone>", section_id:<int>, sku_id:"<sku>", before_qty:.., after_qty:.., delta_qty:.., created_at:ISODate() })`
+  → backend 콘솔/소켓에서 `inventory_update` emit 발화 1회 확인. alert 채널은 동일 코드 경로라 함께 검증된 것으로 간주.
+- **frontend 측**: 코드 변경 0. 회신(emit 발화 OK) 시 [pending §2.51](../../progress/pending_design_decisions.md) §2.8 종결.
+- **출처/추적**: pending §2.51 §2.8 · `agreements/backend_api_audit_findings.md §2.8`
+- **우선순위**: **낮음 · 데모 비차단.** dev mock 모드는 socketMock 으로 동작 + 코드 배선도 검증됨. 본 항목은 "실 배포 런타임 1회 확인"일 뿐 — **별도 seed 작업을 요구하는 게 아니라, 이미 seed/스크립트 보유 시 1줄 insert 로 끝나는 수준**의 확인 요청.
+
+---
+
+## Q-6. Section 등록 endpoint·계약 + "현재 장비좌표 자동 저장" 가능 여부 (협의 — 필수 구현 아님)
+
+> 이 항목은 "이렇게 해주세요" 요구가 아니라, **고객 SSAFY §8 의 section 등록을 frontend가 현 가능 범위로 mock-first 구현했는데, 실 연결 endpoint·계약 + 더 나은 방식**에 대한 backend 의견 요청입니다.
+
+- **배경 (고객 요청 + 그 변경)**: SSAFY §8 (line 418 "section 영역 드래그 후 **현재 장비 좌표와 함께 저장**", line 432 "section 드래그 설정") = 고객 요청. 단 **고객이 카메라-드래그 전제는 본인 오해라며 철회**. backend `image_roi` = MVP 제외 확정(`06_pending_tasks:517`). x/y/z_mm = HW 실측 전 NULL.
+- **frontend 현 구현 (mock-first, 가짜 아님)**: 03-2 Zone Detail `+ Register Section` 모달(OPS_MANAGER·SUPER_ADMIN). 드래그 캔버스 아닌 **식별자/좌표 폼**. `zoneApi.createSection` → 현재 `mockCreateSection`. 계약:
+  `POST { zone_id, section_name, section_no, section_code?(미지정 시 S-{no}), x_mm?, y_mm?, z_mm?, camera_id? }`
+- **확인 요청 (의견 부탁, 즉시 변경 요구 아님)**:
+  - section 등록/수정 frontend endpoint 경로·응답 계약을 위 payload 기준으로 확정 가능한지? (backend 컨벤션 편한 형태 우선 — 위는 출발 제안)
+  - 원안의 "**드래그 시점 현재 플로터 좌표 자동 저장**"을, 현 구현은 *좌표 수동 입력*으로 대체했음. 향후 backend/장비가 **현재 장비 좌표를 조회/주입**해줄 수 있는 경로가 있으면 그 흐름(등록 시 현재 좌표 자동 채움)으로 정합 가능 — 그런 경로/계획이 있는지? 없으면 수동 입력 + HW 실측 후 갱신으로 갑니다.
+  - 권한선(현 OPS_MANAGER·SUPER_ADMIN)·section_code 자동(S-{no}) 정책이 backend 와 어긋나지 않는지?
+- **frontend 측**: 회신 무관하게 mock-first 로 동작·데모 가능. 회신 시 `zoneApi.createSection` 의 `http.post` 한 줄만 실 경로로 = UI/검증/계약 변경 0.
+- **출처/추적**: 고객 SSAFY §8 · [pending §2.44](../../progress/pending_design_decisions.md) · 결정 C-2 (BK 2026-05-19)
+- **우선순위**: 중 — **필수 구현 기능 아님**(고객도 드래그 철회, MVP=admin seed 로도 동작). frontend 차단 아님.
+
 ## (이후 항목 여기 누적)
