@@ -18,8 +18,11 @@
 ### retry 이동 로직
 - next_action 4종(MOVE_LEFT/RIGHT/UP/DOWN)은 SSS가 bbox 중심 오차 기반으로 동적 계산한 `next_action_mm`을 그대로 사용.
 - Device Control API는 값 보정 없이 `goto_xy` 명령으로 전달.
-- 이동 후 `goto_settle_s = 2.0초` 안정화 대기 → snap → SSS `/analyze/retry` 재호출.
-- MAX_RETRY=3 초과 시 UNKNOWN 확정.
+- 이동 후 안정화 대기 → SSS가 `/shot-image`, `/analyze/retry` 직접 재호출 (ADR-029: SSS 루프 주도).
+- ~~이동 후 `goto_settle_s = 2.0초` 안정화 대기 → snap → SSS `/analyze/retry` 재호출.~~
+  (ADR-029: DCA가 snap·retry 루프를 구동하지 않음. SSS가 /shot-image, /analyze/retry 직접 재호출)
+- ~~MAX_RETRY=3 초과 시 UNKNOWN 확정.~~
+  (ADR-029: retry 횟수는 SSS가 결정. DCA는 retry_count를 Form 파라미터로만 수신)
 
 ### Z축 정책 (MOVE_FRONT/BACK)
 - overview 촬영 위치: **Z = 30mm**

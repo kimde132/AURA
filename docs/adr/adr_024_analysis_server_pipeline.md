@@ -4,7 +4,7 @@
 2026-05-12
 
 ## 상태
-확정 (Mock) / Real 전환 대기
+확정. ADR-029(스캔 루프 SSS 주도), ADR-039(enterprise SSS URL)로 일부 변경됨.
 
 ## 배경
 기업 분석 서버와의 연동 파이프라인 구현이 필요했으나
@@ -25,17 +25,25 @@ Real 전환 시 최소한의 교체만 필요하도록 설계.
 - 매핑 실패 또는 `read_success=False` → UNKNOWN 처리
 - `read_success`(판독 성공) / `sku_identified`(SKU 매핑 성공) 분리 관리
 
-### next_action 처리
-- `SECTION_FINISH`: 집계 → `inventory_snapshots` → `scan/result` 전송
-- `RETRY`: `retry_target_ids` 순서대로 처리 → `set_position` 복귀 → 재촬영
-- `MOVE_*`: `next_action_mm` 기준 이동 → 재촬영
-- `NEXT_AREA`: `MOVE_RIGHT`와 동일 처리 (`+x` 방향)
-- 방향 매핑: RIGHT=+x, LEFT=-x, UP=+y, DOWN=-y
-- FRONT/BACK(z축): `+z`/`-z` 매핑, 임베디드 지원 여부 확인 전까지 skip 대상
+### next_action 처리 (ADR-029 반영)
+
+> DCA 자체 스캔 루프 제거됨(ADR-029). next_action 분기는 DCA가 아닌 SSS가 주도.
+> DCA는 SSS 요청을 수신/처리하고 SECTION_FINISH 시에만 결과를 클라우드로 전송.
+
+- `SECTION_FINISH`: 집계 → `scan/result` 클라우드 전송 (DCA 담당, 유지)
+- ~~`RETRY`: `retry_target_ids` 순서대로 처리 → `set_position` 복귀 → 재촬영~~
+  (ADR-029: SSS가 /analyze/retry 직접 호출로 주도)
+- ~~`MOVE_*`: `next_action_mm` 기준 이동 → 재촬영~~
+  (ADR-029: SSS가 /move 직접 호출로 주도. DCA는 요청 수신 후 Jetson 실행만)
+- `NEXT_AREA`: `MOVE_RIGHT`와 동일 처리 (`+x` 방향) — SSS 미확인, 대기 중
+- 방향 매핑: RIGHT=+x, LEFT=-x, UP=+y, DOWN=-y (ADR-036 확정)
+- FRONT/BACK(z축): `+z`/`-z` 매핑, ADR-036으로 확정됨
 
 ### 안전장치
-- `MAX_ITERATIONS=20`: 무한루프 방지, 초과 시 강제 종료 + 에러 로그
-- `MAX_RETRY=3`: retry 상한, 초과 시 UNKNOWN 확정
+- ~~`MAX_ITERATIONS=20`: 무한루프 방지, 초과 시 강제 종료 + 에러 로그~~
+  (ADR-029: DCA 스캔 루프 제거로 불필요. SSS 측 루프 안전장치는 SSS 책임)
+- ~~`MAX_RETRY=3`: retry 상한, 초과 시 UNKNOWN 확정~~
+  (ADR-029: SSS가 retry 횟수 결정. DCA는 retry_count를 파라미터로만 수신)
 
 ### 저장소
 - `ScanRepositoryMemory`: Mock 단계 in-memory 구현
@@ -49,11 +57,11 @@ Real 전환 시 최소한의 교체만 필요하도록 설계.
 - SKU 매핑을 SiteConfig 책임으로 분리:
   기업 서버가 sku를 null로 반환할 수 있고, 매핑 로직이 변경될 때 서비스 코드 수정 불필요
 
-## 미결
-- `AnalysisServerReal`: 기업 측 API URL/인증 방식 확정 후 구현
-- `ScanRepositoryMongo`: Real 전환 시 영속 저장소로 교체
-- FRONT/BACK(z축) 이동 지원 여부: 임베디드 측 확인 필요
-- `skus.barcode` 서버 DB 반영: `ALTER TABLE skus ADD COLUMN barcode VARCHAR(100) NULL` 수동 실행 필요
+## 미결 / 해소 현황
+- ~~`AnalysisServerReal`: 기업 측 API URL/인증 방식 확정 후 구현~~ ✅ ADR-039 구현 완료
+- `ScanRepositoryMongo`: 현재 `scan_repo_memory.py`(in-memory) 사용 중. Post-MVP 전환 예정 (ADR-045)
+- ~~FRONT/BACK(z축) 이동 지원 여부: 임베디드 측 확인 필요~~ ✅ ADR-036 확정 (MOVE_FRONT/BACK 지원)
+- ~~`skus.barcode` 서버 DB 반영~~ ✅ DDL 반영 완료
 
 ## 영향 범위
 - onpremise/embedded/device_control_api/app/models/analysis.py

@@ -24,28 +24,42 @@
 
 ---
 
-## 결정 1. 엔드포인트 5개
+## 결정 1. 엔드포인트 (현행 기준)
 
-### 결정
+> ADR-027/029/031/033으로 엔드포인트 추가·변경됨.
 
-**아래 5개 엔드포인트로 외부 인터페이스 고정**
+### 결정 (초안 — 일부 변경됨)
+
+~~**아래 5개 엔드포인트로 외부 인터페이스 고정**~~
 
 ```
-POST /motion/event   → AI 추론 서버에서 모션 감지 신호 수신
+~~POST /motion/event~~   → ~~AI 추론 서버에서 모션 감지 신호 수신~~ (ADR-033: /event/access로 변경)
 POST /move           → 기업 분석 서버 호출, 현재 위치 기준 미세 이동
-POST /set-position   → 기업 분석 서버 호출, 기준점 이동
+POST /set-position   → 기업 분석 서버(SSS) 전용 기준점 이동 (ADR-031 분리)
 GET  /get-position   → 기업 분석 서버 호출, 현재 위치 반환
 POST /shot-image     → 기업 분석 서버 호출, 촬영 후 JPEG 반환
+```
+
+**현행 엔드포인트 (ADR-031/033 반영)**
+```
+POST /event/access       → AI 서버 이벤트 수신 (PLOTTER_ENTER/EXIT) + 클라우드 relay
+POST /scan-queue         → AI 서버 전용 스캔 섹션 큐 등록 (ADR-031 신설)
+POST /move               → SSS 호출, 현재 위치 기준 미세 이동
+POST /set-position       → SSS 전용 기준점 이동 (section_no 기반 goto_sec)
+GET  /get-position       → SSS 호출, 현재 위치 반환
+POST /shot-image         → SSS 호출, 촬영 후 JPEG 반환
+POST /analyze/overview   → SSS → DCA 이미지 수신 + 기업 SSS forward (ADR-029 신설)
+POST /analyze/retry      → SSS → DCA retry 이미지 수신 + 기업 SSS forward (ADR-029 신설)
 ```
 
 ### 이유
 
 ```
-스캔 트리거는 별도 엔드포인트 두지 않음
-  → 딜레이 로직은 내부 비즈니스 로직으로 캡슐화
-  → /motion/event 수신만으로 흐름 자동 시작
+~~스캔 트리거는 별도 엔드포인트 두지 않음~~  (ADR-031에서 /scan-queue 신설)
+  ~~→ 딜레이 로직은 내부 비즈니스 로직으로 캡슐화~~
+  ~~→ /motion/event 수신만으로 흐름 자동 시작~~
 
-set-position vs move 분리
+set-position vs move 분리 (유지)
   → 기준점(절대 좌표) 이동 / 현재 위치 기준(상대 좌표) 이동 의미가 달라
     한 엔드포인트로 합치면 페이로드 분기 부담만 늘어남
 ```
@@ -56,17 +70,24 @@ set-position vs move 분리
 
 ### 결정
 
-**AI 추론 서버 → /motion/event 1개, 기업 분석 서버 → 나머지 4개**
+~~**AI 추론 서버 → /motion/event 1개, 기업 분석 서버 → 나머지 4개**~~ (ADR-031/033 변경)
 
+**현행 (ADR-031/033 반영)**
 ```
-AI 추론 서버
-  → POST /motion/event 만 호출
-  → "모션이 감지됐다"는 신호만 보내고, 후속 처리는 Device Control 내부
+AI 서버
+  → POST /event/access  (PLOTTER_ENTER/EXIT 이벤트, ADR-033)
+  → POST /scan-queue    (스캔 섹션 목록 등록, ADR-031)
 
-기업 분석 서버
-  → /move, /set-position, /get-position, /shot-image 호출
-  → Device Control이 분석 서버에게 명령을 내리고 응답을 받는 구조
+기업 분석 서버(SSS)
+  → POST /shot-image, POST /move, POST /set-position, GET /get-position
+  → POST /analyze/overview, POST /analyze/retry  (스캔 루프 주도, ADR-029)
 ```
+
+~~```~~
+~~AI 추론 서버~~
+~~  → POST /motion/event 만 호출~~
+~~  → "모션이 감지됐다"는 신호만 보내고, 후속 처리는 Device Control 내부~~
+~~```~~
 
 ### 이유
 
@@ -84,35 +105,36 @@ AI 추론 서버
 
 ## 결정 3. 내부 비즈니스 로직 — 딜레이·스캔·결과 송신
 
-### 결정
+> **ADR-029에서 스캔 루프 주체가 기업 SSS로 변경됨. 아래 2~3 항목은 폐기.**
 
-**/motion/event 수신을 기점으로 내부 상태기계가 자동 진행**
+### 결정 (초안 — 일부 폐기됨)
+
+~~**/motion/event 수신을 기점으로 내부 상태기계가 자동 진행**~~
 
 ```
-1. /motion/event 수신
-   → Section별 타이머 관리 (ADR-014 기준)
-   → 같은 Section ROI에 사람 == 0 AND 마지막 모션 후 N초 충족 시 다음 단계
+1. /event/access 수신 (PLOTTER_ENTER/EXIT)
+   → person_count Redis 캐시 갱신
+   → PLOTTER_EXIT + count==0 → 대기 큐 재개
 
-2. 조건 충족
-   → set-position → shot-image 루프 시작
+~~2. 조건 충족~~
+~~   → set-position → shot-image 루프 시작~~  (ADR-029 폐기: SSS가 루프 주도)
 
-3. 스캔 결과의 next_action 처리
-   → next_action 있음: move → shot-image 반복
-   → next_action 없음: 클라우드 백엔드 POST /internal/scan/result 전송
+~~3. 스캔 결과의 next_action 처리~~
+~~   → next_action 있음: move → shot-image 반복~~
+~~   → next_action 없음: 클라우드 백엔드 POST /internal/scan/result 전송~~
+   (ADR-029: DCA는 SECTION_FINISH 시에만 결과 전송. 루프 자체는 SSS 주도)
 
-4. 재진입 처리 (ADR-014)
-   → 타이머 리셋 + 스캔 중단 + HOME 복귀
+4. /scan-queue 수신 시: 순서대로 goto_sec + sleep(5.0) 후 SSS 역호출 대기
 ```
 
 ### 이유
 
 ```
-ADR-014 정책의 단일 구현 지점
-  → 딜레이/재진입 로직이 Device Control 내부에만 존재
-  → 클라우드 백엔드/AI 추론 서버에 누설 없음
+ADR-014 정책의 단일 구현 지점 (유지)
+  → 딜레이/인원 캐시 로직이 Device Control 내부에만 존재
 
-스캔 트리거를 외부 노출하지 않음
-  → 외부 호출자가 강제 트리거할 수 없음 → 의도치 않은 스캔 방지
+~~스캔 트리거를 외부 노출하지 않음~~ (ADR-031로 /scan-queue 노출)
+  → SSS가 /shot-image, /move, /analyze/overview 역호출로 루프 주도 (ADR-029/039)
 ```
 
 ---

@@ -345,6 +345,17 @@
    → DCA config.py ZONE_ID 환경변수 추가 (기본값 zone-A)
    → .env.example ZONE_ID=zone-A 추가
    → motion_service.py: zone_id 빈 문자열 시 settings.ZONE_ID fallback (overview/retry 양쪽)
+✅ 시스템 아키텍처 + E2E 시퀀스 다이어그램 (2026-05-18)
+   → docs/diagrams/system_architecture.md: 전체 컴포넌트 관계도 (Mermaid flowchart)
+     노드: DCA(:8001), Mosquitto-MQTT, Jetson+플로터, 기업SSS(:9000),
+           Redis-DCA용, 클라우드백엔드(:8000), Redis-BE용, 프론트대시보드
+   → docs/diagrams/scan_e2e_sequence.md: enterprise 모드 기준 E2E 시퀀스 (Mermaid sequenceDiagram)
+     참여자 6개: AI/DCA/Jetson/SSS/BE/FE, rect rgb() 블록 5개 + alt/else
+   → docs/diagrams/README.md: Mermaid 뷰어 안내
+   → docs/plan/README.md: 작업 지시 파일 워크플로우 안내
+✅ z_home 후 asyncio.sleep(2.0) 추가 (2026-05-18)
+   → plotter_service.py shot_image(): z_home 호출 직후 sleep(2.0) 추가
+   → Z축 안정화 대기 (ADR-036: 이동 후 2초 안정화 정책 일관 적용)
 ```
 
 ## 진행 중
@@ -749,6 +760,18 @@
    → batches expiry_date별 집계 확인
    → Socket.io → 프론트 대시보드 갱신 확인
 
+⬜ overview E2E 테스트 (2026-05-19 예정)
+   → POST /scan-queue 수동 트리거
+   → goto_sec MQTT → SSS /shot-image → SSS /analyze/overview → SECTION_FINISH 흐름 확인
+   → MongoDB scan_items, batches expiry_date별 집계 데이터 검증
+   → inventory_events INSERT → Change Stream → Socket.io → 프론트 대시보드 갱신 확인
+   → 선행 조건: 기업 SSS DCA URL 전달 완료
+
+⬜ retry E2E 테스트 (DCA URL 전달 후)
+   → SSS /analyze/retry 역호출 구조 확인
+   → MOVE_* 분기 실제 플로터 이동 확인
+   → pending_items → retry → confirmed 전환 흐름 확인
+
 ⬜ [테스트] 전체 E2E 테스트 (label 부착 후)
    → AI 영상 → DCA → Jetson → SSS → 백엔드 → 프론트 대시보드 갱신
    → 기업 SSS 연동 상태에서 진행 (기업 label 수령 선행 필요)
@@ -853,10 +876,11 @@
 
 ### 현재 블로커
 ```
-⬜ 기업 SSS DCA URL 전달 (내일)
-   → SSS가 /shot-image, /move, /analyze/overview 역호출 가능하도록
+⬜ 기업 SSS에 DCA URL 전달 (2026-05-19 예정)
    → DCA Swagger: http://k14s302.p.ssafy.io:8001/docs
-   → 전달 후 SECTION_FINISH / RETRY / MOVE_* 역호출 루프 E2E 테스트
+   → 역호출 대상 엔드포인트: /shot-image, /move, /stop, /set-position,
+     /analyze/overview, /analyze/retry
+   → 전달 후 SSS 역호출 동작 확인 → overview E2E 테스트 진행
 ```
 
 ## 기술 부채
