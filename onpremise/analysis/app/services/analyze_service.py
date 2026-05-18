@@ -16,7 +16,7 @@ import cv2
 import numpy as np
 
 from app.core.config import settings
-from app.detectors import barcode_detector, contour_detector
+from app.detectors import barcode_detector, contour_detector, label_detector
 from app.models.analysis import AnalysisItem, AnalysisResponse
 
 log = logging.getLogger(__name__)
@@ -164,6 +164,44 @@ def _decide_next_action(
     return "SECTION_FINISH", 0.0
 
 
+# ── 바코드 탐지 파이프라인 ────────────────────────────────────────────────
+
+def _detect_barcodes_from_image(image_data: bytes, img) -> list:
+    """라벨 탐지 → crop 2배 확대 → 바코드 판독. 라벨 미탐지 시 전체 이미지 fallback."""
+    if img is None:
+        return barcode_detector.detect(image_data)
+
+    h, w = img.shape[:2]
+    regions = label_detector.detect_labels(img)
+
+    if not regions:
+        log.warning("라벨 영역 미탐지 — 전체 이미지 바코드 탐지 fallback")
+        return barcode_detector.detect(image_data)
+
+    pad = 10
+    all_results: list = []
+    for region in regions:
+        x1, y1, x2, y2 = region.bbox
+        x1 = max(0, x1 - pad)
+        y1 = max(0, y1 - pad)
+        x2 = min(w, x2 + pad)
+        y2 = min(h, y2 + pad)
+
+        crop = img[y1:y2, x1:x2]
+        crop_big = cv2.resize(crop, (crop.shape[1] * 2, crop.shape[0] * 2))
+        _, encoded = cv2.imencode(".jpg", crop_big)
+        crop_bytes = encoded.tobytes()
+
+        results = barcode_detector.detect(crop_bytes)
+        if results:
+            all_results.extend(results)
+            log.info("라벨 crop 바코드 판독 성공: %s", results[0].barcode)
+        else:
+            log.debug("라벨 crop 바코드 판독 실패 (region=%s)", region.bbox)
+
+    return all_results
+
+
 # ── 공개 API ─────────────────────────────────────────────────────────────
 
 def analyze_overview(
@@ -172,11 +210,11 @@ def analyze_overview(
     section_id: int,
     frame_id: int = 0,
 ) -> AnalysisResponse:
-    """overview 모드: pyzbar → GS1-128 파싱 → 클리핑 감지 → 분류 → next_action."""
+    """overview 모드: 라벨 탐지 → crop → pyzbar → GS1-128 파싱 → 클리핑 감지 → next_action."""
     img = _decode_image(image_data)
     img_h, img_w = (img.shape[:2] if img is not None else (0, 0))
 
-    barcode_results = barcode_detector.detect(image_data)
+    barcode_results = _detect_barcodes_from_image(image_data, img)
 
     all_items: list[AnalysisItem] = []
     if barcode_results:
@@ -252,7 +290,7 @@ def analyze_retry(
     img = _decode_image(image_data)
     img_h, img_w = (img.shape[:2] if img is not None else (0, 0))
 
-    barcode_results = barcode_detector.detect_with_enhanced_preprocessing(image_data)
+    barcode_results = _detect_barcodes_from_image(image_data, img)
 
     all_items: list[AnalysisItem] = []
     if barcode_results:
