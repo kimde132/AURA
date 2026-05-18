@@ -223,6 +223,20 @@ Content-Type: image/jpeg
 
 ## 6-6. `POST /scan-queue` — 스캔 구역 큐 등록
 
+> **`/scan-queue` vs `/event/access` 역할 비교**
+>
+> | | `/scan-queue` | `/event/access` |
+> | --- | --- | --- |
+> | 호출 목적 | **무엇을 할지** — 스캔 대상 섹션 지정 | **언제 해도 되는지** — 안전 게이트 제어 |
+> | 동작 | DCA가 goto_sec → snap → analyze 루프 실행 | person_count 캐시 갱신, 0이 되면 큐 drain |
+> | 스캔 트리거 | 직접 트리거 (person_count=0이면 즉시) | 간접 트리거 (PLOTTER_EXIT 후 큐 drain) |
+>
+> ```
+> AI: /scan-queue { sections:[1] }    ← "1번 섹션 스캔해줘" (예약)
+> AI: /event/access { PLOTTER_ENTER } ← "사람 들어옴" → 큐 대기
+> AI: /event/access { PLOTTER_EXIT }  ← "사람 나감"  → 큐 drain → 스캔 실행
+> ```
+
 AI 서버가 스캔 대상 섹션 목록을 제출.
 인원 감지 중이면 큐에 등록, 없으면 즉시 수락. HTTP 응답은 즉시 반환 (fire-and-forget).
 
@@ -459,18 +473,18 @@ AI 서버(고정 카메라)로부터 선반 접근 인원 감지 이벤트 수�
 ```
 [SSS]
   │
-  ├─ POST /set-position { position_type:"SECTION", section_id:3, section_no:1 }
+  ├─ /set-position { position_type:"SECTION", section_id:3, section_no:1 }
   │   → MQTT goto_sec { num:"1" }
   │
-  ├─ POST /shot-image
-  │   → MQTT snap → Jetson POST /internal/snap → JPEG 반환
+  ├─ /shot-image
+  │   → MQTT snap → Jetson /internal/snap → JPEG 반환
   │
-  └─ (DCA 내부) SSS POST /analyze/overview → next_action 확인
+  └─ (DCA 내부) /analyze/overview → next_action 확인
        │
-       ├─ MOVE_RIGHT  →  POST /move { direction:"RIGHT", distance_mm:N }
-       ├─ MOVE_FRONT  →  POST /move { direction:"FRONT", distance_mm:N }
+       ├─ MOVE_RIGHT  →  /move { direction:"RIGHT", distance_mm:N }
+       ├─ MOVE_FRONT  →  /move { direction:"FRONT", distance_mm:N }
        ├─ RETRY
-       │    POST /shot-image → (DCA 내부) SSS POST /analyze/retry
+       │    /shot-image → (DCA 내부) /analyze/retry
        └─ SECTION_FINISH  ──────────────────────────► DCA 내부 집계 + 클라우드 전송
 ```
 
@@ -481,11 +495,11 @@ AI 서버(고정 카메라)로부터 선반 접근 인원 감지 이벤트 수�
 ```
 [AI 서버]
   │
-  ├─ POST /event/access { event_type:"PLOTTER_ENTER", current_person_count:1 }
+  ├─ /event/access { event_type:"PLOTTER_ENTER", current_person_count:1 }
   │   → person_count=1 캐시
   │   → 이후 /move · /shot-image · /set-position 요청 큐 대기
   │
-  └─ POST /event/access { event_type:"PLOTTER_EXIT", current_person_count:0 }
+  └─ /event/access { event_type:"PLOTTER_EXIT", current_person_count:0 }
       → person_count=0 캐시
       → 대기 큐 drain (등록 순서대로 순차 실행)
       → 클라우드 ZONE_EXIT relay (fire-and-forget)

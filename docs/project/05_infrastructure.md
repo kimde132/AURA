@@ -22,7 +22,7 @@ device_control   (app-device_control)   — Device Control API (port 8001)
 nginx            (aura-frontend)        — 리버스 프록시 + 프론트 서빙
 mysql            (mysql:8)              — MySQL 8
 mongodb          (mongo:6)              — MongoDB Replica Set rs0
-redis            (redis:7-alpine)       — JWT blacklist, 인원 캐시
+redis            (redis:7-alpine)       — JWT blacklist, 알림 상태 캐시 (expiry/stock)
 mosquitto        (eclipse-mosquitto)    — MQTT (TCP 1883, WebSocket 9001)
 jenkins          (jenkins/jenkins:lts)  — CI/CD
 prometheus       (prom/prometheus)      — 메트릭 수집
@@ -122,7 +122,7 @@ UTC 00:05 → check_stock_alerts (재고 상태 체크)
 ### Redis 상태 키
 ```
 expiry_status:{site_id}:{sku_id}:{batch_id}
-stock_status:{site_id}:{sku_id}:{slot_id}
+stock_status:{site_id}:{sku_id}:{section_id}
 ```
 
 ## MongoDB Replica Set

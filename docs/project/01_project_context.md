@@ -71,12 +71,14 @@ REDIS_HOST=redis
 MQTT_BROKER_HOST=mosquitto
 
 # Device Control API 전용
-MYSQL_USER=aura
-MYSQL_PASSWORD=aura_pass
+MYSQL_USER=aura           # ADR-047 구현 후 제거 (DCA MySQL 직접 접근 폐기)
+MYSQL_PASSWORD=aura_pass  # ADR-047 구현 후 제거
 MQTT_USERNAME=s302
 MQTT_PASSWORD=1
 DEVICE_MOCK_MODE=false
-ANALYSIS_MOCK_MODE=false
+ANALYSIS_MOCK_MODE=false  # ADR-046: 런타임 전환으로 대체됨 (레거시, 현재 미사용)
+# ADR-047 구현 시 추가 예정:
+# BE_BASE_URL=http://backend:8000
 ```
 
 ## DB 접속 정보
@@ -87,7 +89,7 @@ MySQL (root — 백엔드/DBeaver)
   DB: 127.0.0.1:3306, aura, root
   Driver: allowPublicKeyRetrieval=true, useSSL=false
 
-MySQL (aura 유저 — Device Control API용)
+MySQL (aura 유저 — Device Control API용, ADR-047 구현 후 불필요)
   user: aura, password: aura_pass, database: aura
 
 MongoDB

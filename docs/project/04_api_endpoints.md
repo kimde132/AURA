@@ -157,11 +157,14 @@ PATCH      /admin/capacity-settings
 
 ## 내부 (AI 서버 / Device Control API → 클라우드 백엔드)
 ```
-POST /internal/scan/result       → 스캔 결과 수신
-POST /internal/scan/item-update  → 스캔 항목 업데이트
-POST /internal/ai/settings-sync  → AI 서버 calibration body 수신 → MongoDB calibrations 저장 (ADR-034 B안)
-                                   요청: {site_id, camera_id, calibration: {plotters, sections, camera_resolution}}
-                                   응답: {timezone, delay_sec, section_mappings: [{section_code, section_id, section_no}]}
+POST /internal/scan/result            → 스캔 결과 수신
+POST /internal/scan/item-update       → 스캔 항목 업데이트
+POST /internal/ai/settings-sync       → AI 서버 calibration body 수신 → MongoDB calibrations 저장 (ADR-034 B안)
+                                         요청: {site_id, camera_id, calibration: {plotters, sections, camera_resolution}}
+                                         응답: {timezone, delay_sec, section_mappings: [{section_code, section_id, section_no}]}
+GET  /internal/sections/{section_id}  → DCA section 좌표 조회 (ADR-047)
+                                         응답: {section_id, section_no, x_mm, y_mm, z_mm}
+                                         무인증 (/internal/* 정책 일관)
 ```
 
 ---
@@ -182,29 +185,24 @@ POST /scan-queue    → 탐색할 section 목록 전달 (ADR-031, fire-and-forge
 
 ### 기업 분석 서버 전용
 ```
-POST /set-position     → 기준점 이동 (ADR-031)
-                         요청: {position_type: HOME|SECTION|CUSTOM, section_id: int, section_no: int}
-                         큐 게이팅 적용 (인원 감지 중이면 대기)
-POST /shot-image       → 촬영 후 JPEG 반환 (큐 게이팅 적용)
-POST /move             → 현재 위치 기준 미세 이동 (큐 게이팅 적용)
-                         요청: {direction: str, distance_mm: int}
-POST /analyze/overview → 이미지 + 컨텍스트 → SSS forward → next_action 응답
-                         Form: scan_id, section_id, frame_id, zone_id, x/y/z_mm,
-                               camera_id, calibration_id
-POST /analyze/retry    → retry 이미지 → SSS forward → 아이템 저장 → next_action 응답
-                         Form: scan_id, section_id, target_item_id, retry_count, zone_id,
-                               x/y/z_mm, camera_id, calibration_id, overview_x/y/z_mm
+POST /set-position  → 기준점 이동 (ADR-031)
+                      요청: {position_type: HOME|SECTION|CUSTOM, section_id: int, section_no: int}
+                      큐 게이팅 적용 (인원 감지 중이면 대기)
+POST /shot-image    → 촬영 후 JPEG 반환 (큐 게이팅 적용)
+POST /move          → 현재 위치 기준 미세 이동 (큐 게이팅 적용)
+                      요청: {direction: LEFT|RIGHT|UP|DOWN|FRONT|BACK, distance_mm: float}
+                      FRONT/BACK(Z축)은 큐 미경유 즉시 실행
 ```
+> `/analyze/overview`, `/analyze/retry` 엔드포인트 폐기 (ADR-039). DCA가 SSS를 직접 호출하는 방향으로 전환, SSS→DCA proxy 불필요.
 
-### 공통 (SSS / 관리자)
+### 내부 디버그 / 관리자
 ```
-POST /stop          → 즉시 정지 + z_home + homing 시퀀스 (큐 미경유, 즉시 실행)
-POST /move-z        → Z축 단독 이동 (큐 미경유)
-                      요청: {direction: "+z"|"-z", distance_mm: float}
-GET  /get-position  → 현재 XY 위치 조회
-                      응답: {p_x: float, p_y: float, bool: bool}
-                      ※ Z축은 Jetson 펌웨어 SSoT — 응답에 미포함 (mqtt_api.md §9-7)
+POST /stop         → 즉시 정지 + z_home + homing 시퀀스 (큐 미경유)
+GET  /get-position → 현재 XY 위치 조회
+                     응답: {p_x: float, p_y: float, bool: bool}
+                     ※ Z축은 Jetson 펌웨어 SSoT — 응답에 미포함 (mqtt_api.md §9-7)
 ```
+> `/move-z` 엔드포인트 폐기. Z축 이동은 `/move` direction=FRONT/BACK으로 통합 (ADR-039).  
 > `/z-home` HTTP 엔드포인트 없음. z_home은 /stop 및 /shot-image 내부에서 자동 호출.
 
 ### Section 관리 (SSS 전용, ADR-031)
