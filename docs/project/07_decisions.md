@@ -44,6 +44,9 @@
 | 035 | refill-requests 복수 SKU 개별 수량 지정 | items: [{sku_id, requested_qty}] 배열로 교체 |
 | 036 | 분석 서버 retry 이동 로직 + Z축 정책 확정 | bbox 중심 동적 이동량 (X:4.062px/mm, Y:4.026px/mm), overview Z=30mm, close-up Z=0mm, XY범위 425×610mm, 안정화 2초 |
 | 037 | DCA 큐 게이팅 범위 + MQTT 타임아웃 정책 확정 | /set-position 큐 게이팅 추가 (/move와 동일 정책). goto_sec/goto_xy 60s 등 액션별 개별 타임아웃 도입 (기존 단일 10s 폐기) |
+| 038 | GPU EC2 분석 서버 독립 배포 | analysis 서버를 메인 EC2 docker-compose에서 분리, GPU EC2(52.78.20.134, t3.medium, ap-northeast-2) 독립 배포. pyzbar+OpenCV는 GPU 불필요, 추후 딥러닝 모델 탑재 시 g4dn.xlarge 전환 가능 |
+| 039 | SSS 이중화 전략 (enterprise/local 모드) | SSS_MODE 환경변수로 기업 SSS / 자체 SSS 전환. 기업 SSS 블로커 시 자체 GPU EC2 SSS로 개발 계속 가능. 현재: SSS_MODE=local (GPU EC2). 운영: SSS_MODE=enterprise (기업 서버) |
+| 040 | MySQL aura 유저 생성 방식 | init SQL + Jenkins Setup MySQL User 스테이지 이중 방어. docker-compose MYSQL_USER 환경변수는 볼륨 재초기화 시에만 적용되므로, init SQL(신규 배포 자동) + Jenkins(기존 배포 매 빌드 멱등 실행)로 보완 |
 
 ---
 

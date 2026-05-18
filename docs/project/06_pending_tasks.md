@@ -246,6 +246,29 @@
 ✅ backend_milestone_response.md 작성 (2026-05-17)
    → frontend/docs/architecture/api_feedback/responses/ 신규
    → §2 fix 확인, §3.3 Scenario A 선택, scan_id 필드 존재 확인 회신
+
+✅ onpremise/analysis/ SSS 로컬 구현 (2026-05-17)
+   → GPU EC2 (52.78.20.134, ap-northeast-2, t3.medium) 독립 배포
+   → pyzbar + OpenCV 기반 바코드 스캔 서버 구현
+   → DCA SSS_BASE_URL=http://52.78.20.134:9000 연동 완료
+   → ADR-038 (GPU EC2 독립 배포 결정)
+
+✅ DCA→백엔드 스캔결과 전송 CRITICAL 버그 수정 (2026-05-17)
+   → site_id 필드 누락 → payload에 포함
+   → items 필드명 ADR-020/025 기준으로 통일
+   → read_success 필드 추가
+
+✅ scan-queue 수신 후 DCA 자체 스캔 루프 구현 (2026-05-17)
+   → POST /scan-queue 수신 → DCA 내부 분석 루프 실행
+   → GPU EC2 SSS (http://52.78.20.134:9000) 연동
+
+✅ MySQL aura 유저 생성 구문 추가 (2026-05-17)
+   → infra/mysql/init.sql: aura 유저 CREATE + GRANT 추가 (신규 배포 자동 생성)
+   → Jenkinsfile: Setup MySQL User 스테이지 추가 (기존 배포 매 빌드 멱등 실행)
+   → ADR-040 (이중 방어 방식 확정)
+
+✅ MYSQL_URL ROOT_PASSWORD → MYSQL_PASSWORD 수정 (2026-05-17)
+   → .env MYSQL_URL 연결 문자열 환경변수명 수정
 ```
 
 ## 진행 중
@@ -631,6 +654,23 @@
    → PLOTTER_ENTER|PLOTTER_EXIT 확정, DCA 섹션 호출 주체별 재정렬
    → settings-sync MongoDB calibrations 저장 명시
    → Section CRUD, /stop, /move-z 추가 반영 완료
+
+⬜ [SSS] 기업 분석 서버 연동 테스트 (외부 블로커, 2026-05-17)
+   → 기업 측 label 양식 수령 후 제품에 부착 필요
+   → SSS_BASE_URL을 기업 서버(http://paymentinapp.iptime.org:9000)로 전환
+   → detected_item_count > 0 확인 (현재 0 반환 중)
+   → 임시: SSS_MODE=local, GPU EC2 자체 SSS 사용 중 (ADR-039)
+
+⬜ [SSS] GPU EC2 분석 서버 고도화 (라벨 탐지 방식 전환)
+   → YOLO 기반 라벨 영역 탐지 추가 (기업 SSS 동일 방식)
+   → 라벨 탐지 → 바코드 판독 2단계 파이프라인
+   → SSS_MODE 환경변수로 기업/자체 전환 (ADR-039):
+     SSS_MODE=enterprise → SSS_BASE_URL=http://paymentinapp.iptime.org:9000
+     SSS_MODE=local → SSS_BASE_URL=http://52.78.20.134:9000
+
+⬜ [테스트] 전체 E2E 테스트 (label 부착 후)
+   → AI 영상 → DCA → Jetson → SSS → 백엔드 → 프론트 대시보드 갱신
+   → 기업 SSS 연동 상태에서 진행 (기업 label 수령 선행 필요)
 ```
 
 ## HW팀 의존 미결 사항
@@ -715,10 +755,27 @@
    → 이전 시 DEVICE_CONTROL_URL, BACKEND_URL 변경 필요
    → 현재 EC2 임시 배포 상태로 표기만 유지
 
-⬜ analysis 서버 → GPU EC2 임시 배포 (개발 중)
-   → onpremise/analysis/ 독립 배포
-   → DCA SSS_BASE_URL=http://<GPU_EC2_IP>:9000 으로 연동
-   → 운영 시 온프레미스 이전 검토 필요
+✅ analysis 서버 → GPU EC2 배포 완료 (2026-05-17)
+   → onpremise/analysis/ 독립 배포 완료 (52.78.20.134:9000)
+   → DCA SSS_BASE_URL=http://52.78.20.134:9000 연동 완료
+   → 운영 시 온프레미스 이전 검토 필요 (ADR-039)
+```
+
+## 블로커 현황 (2026-05-17)
+
+### 해소된 블로커
+```
+✅ AI팀 PLOTTER_ENTER/EXIT 연동 → 실제 동작 확인
+✅ MySQL aura 유저 인증 실패 → init SQL + Jenkins 이중 방어로 해결 (ADR-040)
+✅ DCA→백엔드 스캔결과 전송 실패 → site_id, items 필드명 수정
+```
+
+### 현재 블로커
+```
+🔴 기업 SSS label 탐지 이슈
+   → SSAFY 촬영 이미지에서 label 영역 인식 불가
+   → 기업 측 label 양식 수령 대기 중
+   → 임시: SSS_MODE=local (GPU EC2 52.78.20.134:9000) 사용 중
 ```
 
 ## 기술 부채
