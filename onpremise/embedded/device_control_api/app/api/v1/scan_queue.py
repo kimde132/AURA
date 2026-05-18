@@ -23,6 +23,7 @@ log = logging.getLogger(__name__)
 router = APIRouter(tags=["scan"])
 
 MAX_ITERATIONS = 20
+_OVERVIEW_Z_MM = 30.0   # overview 촬영 Z 높이 (mm). Jetson이 goto_sec 내 자동 처리하지 않음.
 
 _XY_ACTIONS = frozenset({
     "MOVE_RIGHT", "MOVE_LEFT", "MOVE_UP", "MOVE_DOWN",
@@ -45,6 +46,22 @@ class ScanQueueRequest(BaseModel):
     zone_id: str = ""
 
 
+async def _z_home_safe(jetson, label: str) -> None:
+    """z_home 실패해도 스캔 계속. 누적 오차 리셋 목적."""
+    try:
+        await jetson.z_home()
+    except Exception:
+        log.error("[scan_section] z_home 실패 (%s) — 계속 진행", label, exc_info=True)
+
+
+async def _move_z_safe(jetson, direction: str, dist: float, label: str) -> None:
+    """move_z 실패해도 스캔 계속."""
+    try:
+        await jetson.move_z(direction, dist)
+    except Exception:
+        log.error("[scan_section] move_z %s %.1fmm 실패 (%s) — 계속 진행", direction, dist, label, exc_info=True)
+
+
 async def _scan_section(
     section_id: int,
     scan_id: int,
@@ -53,26 +70,29 @@ async def _scan_section(
 ) -> None:
     log.info("[scan_section] start section_id=%d scan_id=%d", section_id, scan_id)
 
-    # 1. goto_sec → MQTT Future resolve (Jetson 이동 완료 응답) + 진동 안정화
+    # 1. goto_sec 전 Z=0 확보
+    #    Jetson 펌웨어가 goto_sec 내에서 Z를 자동 처리하지 않으므로 DCA가 직접 관리.
+    await _z_home_safe(jetson, "pre-goto_sec")
+
+    # 2. goto_sec → XY 이동 (Z 변화 없음)
     await jetson.set_position(str(section_id))
     await asyncio.sleep(5.0)
-    log.info("[scan_section] 이동 완료 section_id=%d — snap 시작", section_id)
+    log.info("[scan_section] 이동 완료 section_id=%d — Z 복원 후 snap", section_id)
 
-    # 2. snap 1회 — 섹션 도착 후 정지 상태에서 촬영
+    # 3. overview 촬영 높이 복원 (Z=0 → Z=30mm)
+    await _move_z_safe(jetson, "+z", _OVERVIEW_Z_MM, "pre-snap")
+
+    # 4. snap 1회 — 섹션 도착 후 정지 상태에서 촬영
     image_data = await jetson.shot_image()
     if not image_data:
         log.error("[scan_section] snap 실패 section_id=%d — 섹션 스킵", section_id)
         return
 
-    # 3. z_home (실패해도 스캔 계속)
-    try:
-        await jetson.z_home()
-    except Exception:
-        log.error("[scan_section] z_home 실패 section_id=%d — 계속 진행", section_id, exc_info=True)
-
+    # 5. z_home — 누적 오차 리셋 (매 snap 직후 필수)
+    await _z_home_safe(jetson, "post-snap")
     await asyncio.sleep(2.0)
 
-    # 4. overview 1회 forward → SSS
+    # 6. overview 1회 forward → SSS
     scan_id_str = str(scan_id)
     zone_id = motion_svc.settings.ZONE_ID
     frame_id = 1
@@ -83,33 +103,31 @@ async def _scan_section(
         section_id=section_id,
         frame_id=frame_id,
         zone_id=zone_id,
+        z_mm=_OVERVIEW_Z_MM,
     )
 
-    # 5. next_action 분기 루프
+    # 7. next_action 분기 루프
     for _iteration in range(MAX_ITERATIONS):
         next_action = response.next_action
 
-        # null/빈 문자열 → SECTION_FINISH 간주
         if not next_action:
-            log.warning(
-                "[scan] next_action=null — SECTION_FINISH로 처리 (section_id=%d)",
-                section_id,
-            )
-            break  # execute_analyze_overview가 이미 _handle_section_finish 호출
+            log.warning("[scan] next_action=null — SECTION_FINISH로 처리 (section_id=%d)", section_id)
+            break
 
         if next_action == "SECTION_FINISH":
             log.info("[scan_section] SECTION_FINISH section_id=%d", section_id)
-            break  # execute_analyze_overview가 이미 _handle_section_finish 호출
+            break
 
         if next_action in ("MOVE_FRONT", "MOVE_BACK"):
-            # execute_analyze_overview가 이미 _handle_z_action (move_z + sleep) 호출
-            # 새 위치에서 재촬영 후 overview 재호출
+            # _handle_z_action이 execute_analyze_overview 내부에서 move_z + sleep 완료.
+            # 해당 Z 위치에서 재촬영 후 z_home.
             log.info("[scan_section] %s — 재촬영 section_id=%d", next_action, section_id)
             image_data = await jetson.shot_image()
             if not image_data:
                 log.error("[scan_section] %s 재촬영 실패 section_id=%d — 강제 종료", next_action, section_id)
                 await motion_svc._handle_section_finish(scan_id_str, section_id, zone_id, response)
                 return
+            await _z_home_safe(jetson, f"post-snap({next_action})")
             frame_id += 1
             response = await motion_svc.execute_analyze_overview(
                 image_data=image_data,
@@ -127,14 +145,17 @@ async def _scan_section(
                 "[scan_section] XY 이동: %s dir=%s dist=%.1fmm section_id=%d",
                 next_action, direction, dist, section_id,
             )
+            # Z=0 상태(z_home 후)로 XY 이동 → 안전
             await jetson.move(direction, int(dist))
             await asyncio.sleep(5.0)
-            # 새 위치에서 재촬영 후 overview 재호출
+            # overview 촬영 높이 복원 후 snap
+            await _move_z_safe(jetson, "+z", _OVERVIEW_Z_MM, f"pre-snap({next_action})")
             image_data = await jetson.shot_image()
             if not image_data:
                 log.error("[scan_section] XY 이동 후 snap 실패 section_id=%d — 강제 종료", section_id)
                 await motion_svc._handle_section_finish(scan_id_str, section_id, zone_id, response)
                 return
+            await _z_home_safe(jetson, f"post-snap({next_action})")
             frame_id += 1
             response = await motion_svc.execute_analyze_overview(
                 image_data=image_data,
@@ -142,13 +163,14 @@ async def _scan_section(
                 section_id=section_id,
                 frame_id=frame_id,
                 zone_id=zone_id,
+                z_mm=_OVERVIEW_Z_MM,
             )
             continue
 
         if next_action == "RETRY":
             retry_ids = response.retry_target_ids
             log.info("[scan_section] RETRY ids=%s section_id=%d", retry_ids, section_id)
-            # snap 없음 — 기존 overview 이미지 재사용 (이동 중 촬영 방지)
+            # snap 없음 — 기존 overview 이미지 재사용
             for idx, target_id in enumerate(retry_ids):
                 retry_resp = await motion_svc.execute_analyze_retry(
                     image_data=image_data,
@@ -158,11 +180,9 @@ async def _scan_section(
                     retry_count=idx + 1,
                     zone_id=zone_id,
                 )
-                # SECTION_FINISH 시 execute_analyze_retry가 이미 _handle_section_finish 호출
                 if not retry_resp.next_action or retry_resp.next_action == "SECTION_FINISH":
                     break
             else:
-                # 모든 retry 완료 but SECTION_FINISH 미발생 → 강제 종료
                 await motion_svc._handle_section_finish(
                     scan_id=scan_id_str,
                     section_id=section_id,
@@ -171,7 +191,6 @@ async def _scan_section(
                 )
             break
 
-        # unknown next_action → 경고 후 강제 종료
         log.warning(
             "[scan_section] unknown next_action=%s section_id=%d — SECTION_FINISH 강제 처리",
             next_action, section_id,

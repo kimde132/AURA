@@ -191,7 +191,7 @@ Jetson 구현 참조:
 
 ---
 
-## 9-2. `goto_sec` — 섹션 이동 (XY + Z 자동 빼기)
+## 9-2. `goto_sec` — 섹션 이동 (XY만. Z는 DCA가 별도 관리)
 
 **명령**
 ```json
@@ -222,15 +222,16 @@ Jetson 구현 참조:
 ```
 
 > `x/y/z` 는 이동 완료한 섹션 좌표 (mm). 디버깅용 echo.
-> ⚠️ 응답 후 Z는 **자동 복귀하지 않는다** — XY 이동 전 반드시 `move_z -z` 또는 `z_home` 필요.
+> ⚠️ `goto_sec`는 **XY 이동만** 수행한다. Z 처리는 Jetson 펌웨어가 하지 않으므로 DCA가 직접 관리해야 한다.
+> - `goto_sec` 호출 전: `z_home`으로 Z=0 확보 (이동 중 선반 충돌 방지)
+> - `goto_sec` 완료 후: `move_z +z 30mm`로 overview 촬영 높이 복원
 
 Jetson 구현 참조:
 ```text
 /section/goto 서비스 호출 → 섹션 노드가:
   1. /plotter/cmd_xy publish (x, y)
   2. /plotter/state 폴링으로 XY 도달 + 안정화 확인
-  3. /plotter/cmd_z publish (+z mm)
-  4. distance/rate로 계산한 Z 이동 시간 대기 후 응답
+  3. 응답 반환 (Z 이동 없음)
 ```
 
 ---
@@ -517,26 +518,36 @@ Jetson 구현 참조:
 ## 10-2. overview 스캔 사이클
 
 ```
+z_home {}  ◄── goto_sec 전 Z=0 확보 (이동 중 선반 충돌 방지)
+  │
+  ▼
 goto_sec { num: "1" }
-  │  XY 이동 + Z 자동 빼기 (Z=30mm)
+  │  XY 이동만. Z는 변화 없음.
+  ▼
+(asyncio.sleep 5.0 — 진동 안정화)
+  │
+  ▼
+move_z { dir:"+z", dist:30 }  ◄── overview 촬영 높이 복원 (Z=0 → Z=30mm)
+  │
   ▼
 snap {}
   │  JPEG 촬영 → HTTP + MQTT 둘 다 수신
   ▼
-z_home {}  ◄── 매 snap 직후 필수 (누적 오차 리셋)
+z_home {}  ◄── 매 snap 직후 필수 (누적 오차 리셋, Z=0 복귀)
   │
   ▼
 SSS /analyze/overview
   │
-  ├─ MOVE_RIGHT / LEFT / UP / DOWN
-  │    move_z { dir:"-z" }   (Z 밀착 — XY 이동 전 필수)
+  ├─ MOVE_RIGHT / LEFT / UP / DOWN  (Z=0 상태로 안전하게 XY 이동)
   │    goto_xy { dir, dist }
-  │    move_z { dir:"+z" }   (Z 복귀)
+  │    move_z { dir:"+z", dist:30 }  (overview 높이 복원)
   │    snap → z_home → SSS
   │
-  ├─ MOVE_FRONT  →  move_z { dir:"-z", dist:mm }  (clamp: Z<0 → Z=0)
+  ├─ MOVE_FRONT  →  move_z { dir:"-z", dist:mm }  (close-up 접근. clamp: Z<0 → Z=0)
+  │    snap → z_home → SSS
   │
-  ├─ MOVE_BACK   →  move_z { dir:"+z", dist:mm }
+  ├─ MOVE_BACK   →  move_z { dir:"+z", dist:mm }  (overview 복귀)
+  │    snap → z_home → SSS
   │
   └─ SECTION_FINISH  ──────────────────────────► [스캔 종료]
 ```
@@ -637,3 +648,4 @@ image_name으로 HTTP + MQTT 매칭 (초 단위 유일성 보장)
 | 2026-05-15 | 가독성 개선 — 문서 목적/용어 정의 신설. pub/sub 용어. 시나리오 다이어그램화. 에러 처리 공통 원칙. 타임아웃 표. 확정 단어 제거. Jetson 첫 병기 후 단독 사용 |
 | 2026-05-16 | 액션 목록 표로 변환. "선반 접근 인원 감지 이벤트" 표현 수정. plotter/event·LWT 미사용 주석 제거. 관련 문서 섹션 제거 |
 | 2026-05-16 | `home` → `homing` / `set_home` 분리. 전체 응답 flat화 (`data` 래퍼 제거) |
+| 2026-05-19 | `goto_sec` Z 자동 처리 없음으로 정정. DCA가 z_home(전) + move_z +30mm(후) 직접 관리. 10-2 스캔 사이클 다이어그램 수정. |

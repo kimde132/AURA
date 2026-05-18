@@ -51,14 +51,15 @@
 | 035 | refill-requests 복수 SKU 개별 수량 지정 | items: [{sku_id, requested_qty}] 배열로 교체 |
 | 036 | 분석 서버 retry 이동 로직 + Z축 정책 확정 | bbox 중심 동적 이동량 (X:4.062px/mm, Y:4.026px/mm), overview Z=30mm, close-up Z=0mm, XY범위 425×610mm, 안정화 2초 |
 | 037 | DCA 큐 게이팅 범위 + MQTT 타임아웃 정책 확정 | /set-position 큐 게이팅 추가 (/move와 동일 정책). goto_sec/goto_xy 60s 등 액션별 개별 타임아웃 도입 (기존 단일 10s 폐기) |
-| 038 | GPU EC2 분석 서버 독립 배포 | [레거시] enterprise SSS 연동 완료로 폐기. feature/sss-local-mode 브랜치에 보존. → ADR-039로 대체. 분석 서버: GPU EC2(52.78.20.134, t3.medium, ap-northeast-2), pyzbar+OpenCV 기반. |
-| 039 | SSS 연동 전략 | local/enterprise 모두 DCA 주도 루프 (URL만 다름). 기업 SSS 불안정 → GPU EC2 자체 SSS(52.78.20.134:9000) 실질 운영. SSS_MODE=local\|enterprise 환경변수로 전환. 루프: /scan-queue → DCA goto_sec → snap → z_home → analyze/overview forward → next_action 분기 (SECTION_FINISH/MOVE_*/RETRY). SSS_BASE_URL 직접 지정 시 SSS_MODE 무시. |
+| 038 | GPU EC2 분석 서버 독립 배포 | [레거시] enterprise SSS 연동 완료로 폐기. feature/sss-self-impl 브랜치에 보존. → ADR-039로 대체. 분석 서버: GPU EC2(52.78.20.134, t3.medium, ap-northeast-2), pyzbar+OpenCV 기반. GS1-128 판독 불가로 자체 SSS 한계 확인 후 enterprise SSS 복귀 결정. |
+| 039 | SSS 연동 전략 | enterprise SSS(paymentinapp.iptime.org:9000) 메인 연결. 자체 SSS(onpremise/analysis) 삭제 → feature/sss-self-impl 보존. DCA 주도 루프: /scan-queue → goto_sec → snap(1회) → z_home → analyze/overview → next_action 분기(SECTION_FINISH/MOVE_*/RETRY). RETRY는 기존 이미지 재사용(snap 없음). SSS_MODE=local\|enterprise 환경변수 유지. Mock 전환은 ANALYSIS_MOCK_MODE + /mock-control 페이지(ADR-046). |
 | 040 | MySQL aura 유저 생성 방식 | init SQL + Jenkins Setup MySQL User 스테이지 이중 방어. docker-compose MYSQL_USER 환경변수는 볼륨 재초기화 시에만 적용되므로, init SQL(신규 배포 자동) + Jenkins(기존 배포 매 빌드 멱등 실행)로 보완 |
 | 041 | 재고 관리 기준값 방식 전환 | depth delta 방식 폐기, 스캔 절대값 기반으로 전환. scan_qty vs before_qty(batches.total_qty) → delta → picking/replenishment 이벤트 발생. FEFO 감지(ADR-013) 유지. ADR-025 한 층 진열이 전제 조건 |
 | 042 | 초기 스캔 정책 — last_scanned_at 기준 | sections.last_scanned_at IS NULL → 초기 스캔 판정. 초기 스캔: batches 초기화만, inventory_events 미생성(INBOUND 폭발 방지). 이후 스캔부터 delta 이벤트 발생 |
 | 043 | GS1-128 바코드 파싱 정책 | _extract_gtin(): AI(01) GTIN 14자리 추출. _extract_expiry(): AI(17) YYMMDD → YYYY-MM-DD, DD=00 → 월말일 변환. SSS expiry_date 우선, null 시 바코드에서 자동 추출 |
 | 044 | batch 단위 유통기한별 확정 | batch = (section_id, sku_id, expiry_date) 단위. 입고 시점은 스캔으로 알 수 없어 기준 불가. GS1-128 AI(17) 파싱으로 유통기한 항상 확보 가능(ADR-043 연계). 같은 expiry_date → qty 합산. 다른 expiry_date → 별도 batch. expiry_date=null 허용(GS1-128 아닌 바코드 대응). 입고 시점은 inventory_events로만 추적. 수동 입고(POST /inventory/inbound)는 lot 번호까지 기록 가능. ADR-013 FEFO 감지 유지(expiry_date별 batch가 FEFO 기준). ADR-043 GS1-128 파싱의 논리적 완성 |
 | 045 | MongoDB → MySQL 동기화 Post-MVP 확정 | E2E 안정화 이전에는 MongoDB 풍부 저장에 집중. Change Stream → MySQL scan_logs 동기화는 E2E 안정화 이후 진행. 현재 changestream.py 핸들러 추가 보류. scan_items/scan_sessions에 SSS 응답 원본 필드 전부 보존(풍부 저장 우선). ADR-008 MongoDB Replica Set Change Stream 인프라 활용 예정 |
+| 046 | Mock 모드 제어 방식 확정 | ANALYSIS_MOCK_MODE 환경변수 대신 런타임 전환으로 변경. /mock-control 웹 페이지에서 Mock ON/OFF + 시나리오 선택. 시나리오 6개: 즉시 성공/RETRY/MOVE_UP_SECTION/MOVE_FRONT+RETRY/일부 PENDING/전량 실패. scan_id별 call_count로 시나리오 단계 제어. 메모리 기반 → DCA 재시작 시 Mock OFF. mock_state.py(상태), scenarios.py(응답), mock_control.py(API). |
 
 ---
 
