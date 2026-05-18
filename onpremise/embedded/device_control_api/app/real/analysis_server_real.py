@@ -1,7 +1,6 @@
-"""Section Scan Server (SSS) Real 클라이언트.
+"""Section Scan Server (SSS) Real 클라이언트 (ADR-039).
 
-Base URL: http://paymentinapp.iptime.org:9000
-인증: 없음
+기업 SSS(SSS_BASE_URL) 단일 사용. URL은 config.SSS_BASE_URL에서 직접 주입.
 
 analyze_overview → POST {base_url}/analyze/overview  (multipart/form-data)
 analyze_retry    → POST {base_url}/analyze/retry     (multipart/form-data)
@@ -25,7 +24,6 @@ log = logging.getLogger(__name__)
 _OVERVIEW_PATH = "/analyze/overview"
 _RETRY_PATH = "/analyze/retry"
 _HTTP_TIMEOUT = 60.0
-
 
 class AnalysisServerReal(AnalysisServerInterface):
     def __init__(self, base_url: str) -> None:

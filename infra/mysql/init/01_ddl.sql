@@ -88,7 +88,8 @@ CREATE TABLE sections (
   x_mm         DECIMAL(7,1) NULL COMMENT '장비 X 좌표(mm, 소수점 1자리)',
   y_mm         DECIMAL(7,1) NULL COMMENT '장비 Y 좌표(mm, 소수점 1자리)',
   z_mm         DECIMAL(7,1) NULL COMMENT '장비 Z 좌표(mm, 소수점 1자리)',
-  camera_id    VARCHAR(50)  NULL,
+  camera_id       VARCHAR(50)  NULL,
+  last_scanned_at DATETIME     NULL COMMENT 'NULL = 한 번도 스캔되지 않은 섹션 (초기 스캔 판단 기준)',
   is_active    BOOLEAN      NOT NULL DEFAULT TRUE,
   created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at   DATETIME     NULL ON UPDATE CURRENT_TIMESTAMP,
@@ -146,6 +147,7 @@ CREATE TABLE IF NOT EXISTS skus (
   height_mm    DECIMAL(8,2),
 
   barcode       VARCHAR(100)  NULL,                 -- 바코드 (분석 서버 → SKU 매핑용)
+  is_temp       BOOLEAN       NOT NULL DEFAULT FALSE, -- 미등록 바코드 자동 생성 임시 SKU
   safety_stock  INT           NOT NULL DEFAULT 0,
   warning_days  INT           NULL DEFAULT NULL,    -- NULL이면 alert_settings 기본값 사용
   critical_days INT           NULL DEFAULT NULL,    -- NULL이면 alert_settings 기본값 사용

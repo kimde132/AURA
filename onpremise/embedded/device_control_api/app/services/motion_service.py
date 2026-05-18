@@ -104,8 +104,9 @@ class MotionService:
         그 외 next_action → SSS 응답 그대로 반환 (기업이 후속 /move 등을 직접 호출).
         """
         scan_id_str = str(scan_id)
+        effective_zone_id = zone_id or self.settings.ZONE_ID
         await self.scan_repo.create_scan_session(
-            scan_id_str, str(section_id), "", zone_id
+            scan_id_str, str(section_id), "", effective_zone_id
         )
 
         response = await self.analysis.analyze_overview(
@@ -127,7 +128,7 @@ class MotionService:
                 response.next_action, response.next_action_mm, z_mm, section_id
             )
         elif response.next_action in _FINISH_ACTIONS:
-            await self._handle_section_finish(scan_id_str, section_id, zone_id, response)
+            await self._handle_section_finish(scan_id_str, section_id, effective_zone_id, response)
 
         return response
 
@@ -153,6 +154,7 @@ class MotionService:
         SECTION_FINISH → scan_items 집계 후 클라우드 전송.
         """
         scan_id_str = str(scan_id)
+        effective_zone_id = zone_id or self.settings.ZONE_ID
 
         response = await self.analysis.analyze_retry(
             scan_id=scan_id_str,
@@ -178,7 +180,7 @@ class MotionService:
                 response.next_action, response.next_action_mm, z_mm, section_id
             )
         elif response.next_action in _FINISH_ACTIONS:
-            await self._handle_section_finish(scan_id_str, section_id, zone_id, response)
+            await self._handle_section_finish(scan_id_str, section_id, effective_zone_id, response)
 
         return response
 
@@ -248,8 +250,15 @@ class MotionService:
         if is_v2:
             for item in response.confirmed_items:
                 await self._store_item(scan_id, section_id, item, retry_count=0)
-            for item in response.skipped_items:
-                log.debug("[section=%d] SKIPPED item_id=%d", section_id, item.item_id)
+            for item in response.pending_items:
+                await self._store_item(scan_id, section_id, item, retry_count=0)
+            for item in response.retry_items:
+                await self._store_item(scan_id, section_id, item, retry_count=0)
+            if response.skipped_items:
+                log.warning(
+                    "[section=%d] SKIPPED %d items — 저장 생략",
+                    section_id, len(response.skipped_items),
+                )
         else:
             for item in response.items:
                 await self._store_item(scan_id, section_id, item, retry_count=0)
@@ -275,11 +284,29 @@ class MotionService:
             "sku_identified": mapped_sku_id is not None,
             "read_method": item.read_method,
             "reason": item.reason,
+            "ocr_text": item.ocr_text,
             "quantity": item.quantity,
             "retry_count": retry_count,
             "save_status": item.save_status or "CONFIRMED",
             "save_reason": item.save_reason,
             "column_status": item.column_status,
+            "column_reason": item.column_reason,
+            # 위치 정보
+            "visual_row_index": item.visual_row_index,
+            "visual_col_index": item.visual_col_index,
+            "row_index": item.row_index,
+            "col_index": item.col_index,
+            "center_x_ratio": item.center_x_ratio,
+            "center_y_ratio": item.center_y_ratio,
+            # 바운딩박스
+            "label_bbox": item.label_bbox,
+            "barcode_bbox": item.barcode_bbox,
+            # 클리핑
+            "is_clipped_left": item.is_clipped_left,
+            "is_clipped_right": item.is_clipped_right,
+            "is_clipped_top": item.is_clipped_top,
+            "is_clipped_bottom": item.is_clipped_bottom,
+            "needs_retry": item.needs_retry,
         })
 
     # ── SECTION_FINISH 처리 (유지) ────────────────────────────────────────
@@ -314,6 +341,13 @@ class MotionService:
                 "detected_item_count": last_response.detected_item_count,
                 "read_success_count": last_response.read_success_count,
                 "read_fail_count": last_response.read_fail_count,
+                "confirmed_count": last_response.confirmed_count,
+                "pending_count": last_response.pending_count,
+                "retry_count_total": last_response.retry_count,
+                "skipped_count": last_response.skipped_count,
+                "visual_column_summary": last_response.visual_column_summary,
+                "visual_row_summary": last_response.visual_row_summary,
+                "frame_window": last_response.frame_window,
             })
 
         await self.scan_repo.finish_scan_session(scan_id, summary)

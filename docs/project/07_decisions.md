@@ -3,6 +3,13 @@
 > ADR 상세는 `docs/adr/` 개별 파일 참조.
 > 이 문서는 ADR 목록 오버뷰 + 전 팀 공유 수치 정책만 유지.
 
+## ADR 번복/수정 관계
+
+| 원본 ADR | 번복/수정 ADR | 관계 |
+|---|---|---|
+| ADR-013 | ADR-041 | 재고 절대값 전환(ADR-041) 후에도 FEFO 피킹 위반 감지 로직 유지 |
+| ADR-025 | ADR-041 | 한 층 진열 정책(ADR-025)이 절대값 전환의 전제 조건 |
+
 ## ADR 목록
 
 | # | 제목 | 결정 |
@@ -19,19 +26,19 @@
 | 010 | Socket.io | WebSocket 대비 Room/재연결 장점 |
 | 011 | API 설계 결정 | meta 거부, is_stock_low 거부, 언어 A안 |
 | 012 | 알림 스케줄러 | SKU별 임계값 + site별 timezone |
-| 013 | FEFO 위반 감지 정책 | 피킹 위반 현황 존재 여부만 감지, 보충은 준수 가정 |
+| 013 | FEFO 위반 감지 정책 | 피킹 위반 현황 존재 여부만 감지, 보충은 준수 가정 → ADR-041에서도 FEFO 감지 유지 확인 → ADR-044에서 expiry_date별 batch 단위 확정으로 FEFO 기준 강화 |
 | 014 | Device Control API 딜레이 정책 | Section 단위 타이머, 기본 5초, 재진입 시 HOME 복귀 |
 | 015 | 플로터-Section N:M 매핑 | plotters + plotter_sections 테이블, Rack 미도입 |
 | 016 | Device Control API 설계 | 엔드포인트 분리, Mock 레이어 |
 | 017 | 저신뢰도 슬롯 처리 정책 | scan_logs 기록 후 스킵, pendingReview 미사용 |
 | 018 | Inventory API 명명 및 응답 정책 | display_name, standard_qty, stock_status 6단계, section/zone denormalize |
 | 019 | Alerts status 4단계 및 필드 정책 | pending/in_process/completed/cancelled, severity/title insert, target denormalize |
-| 020 | slot 개념 제거 및 section 단위 재고 관리 | slots 테이블 제거, section이 재고 최소 단위, item_id 도입 |
+| 020 | slot 개념 제거 및 section 단위 재고 관리 | slots 테이블 제거, section이 재고 최소 단위, item_id 도입. **기업 SSS는 여전히 slot_id를 응답에 포함하나 DCA 모델에서 의도적으로 제외 (Pydantic extra 필드 무시)** |
 | 021 | Section Capacity/Status 집계 정책 | worst-case 승격, 합산 기준 capacity_rate, overstock 제외 |
 | 022 | MQTT Real 연동 구조 | paho+Future 브리지, T_ID(uuid4) 매칭, 타임아웃, MQTT 인증(s302/1) |
 | 023 | Frontend 빌드 구조 전환 | multi-stage Dockerfile, Jenkins docker build |
 | 024 | 분석 서버 응답 처리 파이프라인 | analyze_overview/retry 분리, Mock 우선, ScanRepositoryMemory |
-| 025 | 선반 진열 정책 및 재고 계산 방식 확정 | MVP 한 층 진열, 바코드/OCR 역할 재정의, DDL 사전 확장 |
+| 025 | 선반 진열 정책 및 재고 계산 방식 확정 | MVP 한 층 진열, 바코드/OCR 역할 재정의, DDL 사전 확장 → ADR-041 재고 절대값 전환의 전제 |
 | 026 | 온프레미스 통신 아키텍처 확정 | AI 서버 단일 창구(DCA), relay 게이트웨이 |
 | 027 | AI 서버 ↔ Device Control API 연동 구조 확정 | /event/access, plotter_id 매핑, settings-sync |
 | 028 | Section ID 정수형 PK + section_name 분리 | INT AUTO_INCREMENT PK, section_name/no 분리 |
@@ -44,6 +51,14 @@
 | 035 | refill-requests 복수 SKU 개별 수량 지정 | items: [{sku_id, requested_qty}] 배열로 교체 |
 | 036 | 분석 서버 retry 이동 로직 + Z축 정책 확정 | bbox 중심 동적 이동량 (X:4.062px/mm, Y:4.026px/mm), overview Z=30mm, close-up Z=0mm, XY범위 425×610mm, 안정화 2초 |
 | 037 | DCA 큐 게이팅 범위 + MQTT 타임아웃 정책 확정 | /set-position 큐 게이팅 추가 (/move와 동일 정책). goto_sec/goto_xy 60s 등 액션별 개별 타임아웃 도입 (기존 단일 10s 폐기) |
+| 038 | GPU EC2 분석 서버 독립 배포 | [레거시] enterprise SSS 연동 완료로 폐기. feature/sss-local-mode 브랜치에 보존. → ADR-039로 대체. 분석 서버: GPU EC2(52.78.20.134, t3.medium, ap-northeast-2), pyzbar+OpenCV 기반. |
+| 039 | SSS 연동 전략 | 기업 SSS(paymentinapp.iptime.org:9000) 단일 사용. SSS_MODE 환경변수 제거, SSS_BASE_URL 직접 설정. local 모드(GPU EC2)는 feature/sss-local-mode 브랜치에 보존. 루프 주체: /scan-queue → DCA가 goto_sec 이동, 이후 SSS가 /shot-image, /move, /analyze/overview 역호출로 루프 주도. SECTION_FINISH → DCA가 백엔드 전송. |
+| 040 | MySQL aura 유저 생성 방식 | init SQL + Jenkins Setup MySQL User 스테이지 이중 방어. docker-compose MYSQL_USER 환경변수는 볼륨 재초기화 시에만 적용되므로, init SQL(신규 배포 자동) + Jenkins(기존 배포 매 빌드 멱등 실행)로 보완 |
+| 041 | 재고 관리 기준값 방식 전환 | depth delta 방식 폐기, 스캔 절대값 기반으로 전환. scan_qty vs before_qty(batches.total_qty) → delta → picking/replenishment 이벤트 발생. FEFO 감지(ADR-013) 유지. ADR-025 한 층 진열이 전제 조건 |
+| 042 | 초기 스캔 정책 — last_scanned_at 기준 | sections.last_scanned_at IS NULL → 초기 스캔 판정. 초기 스캔: batches 초기화만, inventory_events 미생성(INBOUND 폭발 방지). 이후 스캔부터 delta 이벤트 발생 |
+| 043 | GS1-128 바코드 파싱 정책 | _extract_gtin(): AI(01) GTIN 14자리 추출. _extract_expiry(): AI(17) YYMMDD → YYYY-MM-DD, DD=00 → 월말일 변환. SSS expiry_date 우선, null 시 바코드에서 자동 추출 |
+| 044 | batch 단위 유통기한별 확정 | batch = (section_id, sku_id, expiry_date) 단위. 입고 시점은 스캔으로 알 수 없어 기준 불가. GS1-128 AI(17) 파싱으로 유통기한 항상 확보 가능(ADR-043 연계). 같은 expiry_date → qty 합산. 다른 expiry_date → 별도 batch. expiry_date=null 허용(GS1-128 아닌 바코드 대응). 입고 시점은 inventory_events로만 추적. 수동 입고(POST /inventory/inbound)는 lot 번호까지 기록 가능. ADR-013 FEFO 감지 유지(expiry_date별 batch가 FEFO 기준). ADR-043 GS1-128 파싱의 논리적 완성 |
+| 045 | MongoDB → MySQL 동기화 Post-MVP 확정 | E2E 안정화 이전에는 MongoDB 풍부 저장에 집중. Change Stream → MySQL scan_logs 동기화는 E2E 안정화 이후 진행. 현재 changestream.py 핸들러 추가 보류. scan_items/scan_sessions에 SSS 응답 원본 필드 전부 보존(풍부 저장 우선). ADR-008 MongoDB Replica Set Change Stream 인프라 활용 예정 |
 
 ---
 

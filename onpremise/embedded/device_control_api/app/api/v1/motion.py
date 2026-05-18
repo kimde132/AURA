@@ -15,7 +15,7 @@ from app.core.deps import get_motion_service
 
 log = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/event", tags=["event"])
+router = APIRouter(prefix="/event", tags=["scan"])
 
 # PLOTTER_EXIT → 클라우드 ZONE_EXIT 로 relay. PLOTTER_ENTER 는 relay 생략.
 _RELAY_MAP: dict[str, str] = {

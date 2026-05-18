@@ -22,6 +22,7 @@ class ScanItem(BaseModel):
     ocr_text: str | None = None
     confidence: float | None = None
     read_success: bool
+    quantity: int = 1
     expiry_date: date | None = None
     read_method: str | None = None
     reason: str | None = None

@@ -246,6 +246,116 @@
 ✅ backend_milestone_response.md 작성 (2026-05-17)
    → frontend/docs/architecture/api_feedback/responses/ 신규
    → §2 fix 확인, §3.3 Scenario A 선택, scan_id 필드 존재 확인 회신
+
+✅ onpremise/analysis/ SSS 로컬 구현 (2026-05-17)
+   → GPU EC2 (52.78.20.134, ap-northeast-2, t3.medium) 독립 배포
+   → pyzbar + OpenCV 기반 바코드 스캔 서버 구현
+   → DCA SSS_BASE_URL=http://52.78.20.134:9000 연동 완료
+   → ADR-038 (GPU EC2 독립 배포 결정)
+
+✅ DCA→백엔드 스캔결과 전송 CRITICAL 버그 수정 (2026-05-17)
+   → site_id 필드 누락 → payload에 포함
+   → items 필드명 ADR-020/025 기준으로 통일
+   → read_success 필드 추가
+
+✅ scan-queue 수신 후 DCA 자체 스캔 루프 구현 (2026-05-17)
+   → POST /scan-queue 수신 → DCA 내부 분석 루프 실행
+   → GPU EC2 SSS (http://52.78.20.134:9000) 연동
+
+✅ MySQL aura 유저 생성 구문 추가 (2026-05-17)
+   → infra/mysql/init.sql: aura 유저 CREATE + GRANT 추가 (신규 배포 자동 생성)
+   → Jenkinsfile: Setup MySQL User 스테이지 추가 (기존 배포 매 빌드 멱등 실행)
+   → ADR-040 (이중 방어 방식 확정)
+
+✅ MYSQL_URL ROOT_PASSWORD → MYSQL_PASSWORD 수정 (2026-05-17)
+   → .env MYSQL_URL 연결 문자열 환경변수명 수정
+
+✅ SSS_MODE enterprise/gpu 환경변수 전환 (2026-05-18)
+   → config.py SSS_MODE: str = "gpu" 추가
+   → real/analysis_server_real.py _SSS_MODE_URLS + resolve_sss_url()
+   → core/deps.py resolve_sss_url() 호출로 URL 선택
+   → .env.example SSS_MODE=gpu 추가
+
+✅ AnalysisResponse 기업 SSS 응답 구조 반영 (2026-05-18)
+   → AnalysisItem: slot_id(무시), visual_row/col_index, column_reason, label_bbox, barcode_bbox 추가
+   → AnalysisResponse: 카운트 4개, 시각화 요약 4개 추가
+   → section_id int|str 자동 변환 validator
+
+✅ scan_queue/motion_service 버그 3개 수정 (2026-05-18)
+   → MOVE_UP_SECTION/MOVE_RIGHT_SECTION _XY_ACTIONS 누락 추가
+   → goto_sec/goto_xy 후 sleep 1s → 5s (이동 중 snap 방지)
+   → pending/retry_items _store_item 저장 누락 수정
+   → scan_queue snap 후 z_home 미호출 수정
+
+✅ 재고 관리 로직 전면 재설계 — 스캔 절대값 기반 전환 (2026-05-18)
+   → get_sku_by_barcode 추가 (barcode 컬럼 조회)
+   → process_scan_result: SKU별 수량 집계 후 delta로 이벤트 발생
+   → _reconcile_section: scan_qty vs before_qty → picking/replenishment
+   → 미등록 barcode reason="unregistered_barcode" 구분
+   → data.sql: sku_code 내부ID(SKU-001), barcode EAN-13 추가
+   → .env.example: MQTT_PLOTTER_ID plotter-001, CAMERA_ID camera-001 정합
+
+✅ 초기 스캔 안전화 + 미등록 바코드 임시 SKU 생성 + GS1-128 파싱 (2026-05-18)
+   → sections.last_scanned_at DATETIME NULL 추가 (NULL=초기 스캔)
+   → 초기 스캔: batches 초기화만, inventory_events 미생성
+   → scan_sessions.is_initial_scan BOOLEAN 추가
+   → skus.is_temp BOOLEAN DEFAULT FALSE 추가
+   → 미등록 바코드: create_temp_sku (sku_id="tmp-{barcode}", INSERT IGNORE 멱등)
+   → _extract_gtin(): GS1-128 AI(01) GTIN 14자리 추출
+   → _extract_expiry(): AI(17) YYMMDD → YYYY-MM-DD, DD=00 월말일 변환
+   → SSS expiry_date=null 시 바코드에서 자동 추출 (SSS 값 우선)
+
+✅ DCA API 정리 (2026-05-18)
+   → /move: direction +z/-z 추가, Z축 분기 (move_z 직접 호출, 큐 우회)
+   → /move-z: [DEPRECATED] 표기, /move 사용 권장
+   → /debug/action 신설 (HW팀 임베디드 디버깅 전용)
+     지원 액션: goto_sec/goto_xy/snap/z_home/homing/stop/get_position/move_z/set_home
+     알 수 없는 action → 400 반환
+   → Swagger 태그 정리: motion/scan-queue → scan 통합, debug 태그 추가
+
+✅ batch 유통기한별 단위 확정 + MongoDB 풍부 저장 (2026-05-18)
+   → batch 단위: (section_id, sku_id, expiry_date) 확정 (ADR-044)
+     같은 expiry_date → qty 합산 / 다른 expiry_date → 별도 batch
+     입고 시점은 inventory_events로만 추적
+     expiry_date=null 허용 (GS1-128 아닌 바코드 대응)
+   → scan_qty_map: expiry_date 버킷 기반으로 재설계
+   → _reconcile_section: expiry_date별 qty 교체/신규INSERT/qty=0 이력보존
+   → delta=0이어도 expiry_date 분포 변화 시 replace_batches 실행
+   → scan_items MongoDB 풍부 저장 (_store_item 확장):
+     visual_row/col_index, row/col_index, center_x/y_ratio
+     label_bbox, barcode_bbox, is_clipped_*, needs_retry
+     ocr_text, column_reason, save_reason 추가
+   → scan_sessions MongoDB 풍부 저장 (_handle_section_finish 확장):
+     confirmed/pending/retry_total/skipped count
+     visual_column_summary, visual_row_summary, frame_window 추가
+
+✅ MongoDB → MySQL 동기화 Post-MVP 확정 (2026-05-18)
+   → E2E 안정화 이후 붙이는 것으로 확정 (ADR-045)
+   → changestream.py 현행 유지
+   → MySQL scan_logs 테이블 신규 추가는 Post-MVP
+
+✅ SSS local 모드 레거시 처리 (2026-05-18)
+   → feature/sss-local-mode 브랜치 분리 + origin push
+   → onpremise/analysis/README.md 레거시 내용 작성
+   → SSS_MODE 환경변수 제거, SSS_BASE_URL 단일화 (기업 SSS)
+   → scan_queue.py: DCA 자체 루프 제거, goto_sec 후 SSS 역호출 대기로 단순화
+   → ADR-038 레거시 표기, ADR-039 enterprise 단일 전략으로 업데이트
+✅ 플로우 검증 불일치 수정 (2026-05-18)
+   → ScanItem.quantity: int = 1 추가 (BE models/internal.py)
+   → DCA config.py ZONE_ID 환경변수 추가 (기본값 zone-A)
+   → .env.example ZONE_ID=zone-A 추가
+   → motion_service.py: zone_id 빈 문자열 시 settings.ZONE_ID fallback (overview/retry 양쪽)
+✅ 시스템 아키텍처 + E2E 시퀀스 다이어그램 (2026-05-18)
+   → docs/diagrams/system_architecture.md: 전체 컴포넌트 관계도 (Mermaid flowchart)
+     노드: DCA(:8001), Mosquitto-MQTT, Jetson+플로터, 기업SSS(:9000),
+           Redis-DCA용, 클라우드백엔드(:8000), Redis-BE용, 프론트대시보드
+   → docs/diagrams/scan_e2e_sequence.md: enterprise 모드 기준 E2E 시퀀스 (Mermaid sequenceDiagram)
+     참여자 6개: AI/DCA/Jetson/SSS/BE/FE, rect rgb() 블록 5개 + alt/else
+   → docs/diagrams/README.md: Mermaid 뷰어 안내
+   → docs/plan/README.md: 작업 지시 파일 워크플로우 안내
+✅ z_home 후 asyncio.sleep(2.0) 추가 (2026-05-18)
+   → plotter_service.py shot_image(): z_home 호출 직후 sleep(2.0) 추가
+   → Z축 안정화 대기 (ADR-036: 이동 후 2초 안정화 정책 일관 적용)
 ```
 
 ## 진행 중
@@ -631,6 +741,40 @@
    → PLOTTER_ENTER|PLOTTER_EXIT 확정, DCA 섹션 호출 주체별 재정렬
    → settings-sync MongoDB calibrations 저장 명시
    → Section CRUD, /stop, /move-z 추가 반영 완료
+
+⬜ [SSS] 기업 분석 서버 연동 테스트 (외부 블로커)
+   → 기업 측 label 양식 수령 후 제품에 부착 필요
+   → SSS_BASE_URL=http://paymentinapp.iptime.org:9000 고정 (SSS_MODE 제거됨)
+   → detected_item_count > 0 확인 필요
+
+
+⬜ DDL 변경사항 DB 직접 반영 필요 (2026-05-18)
+   → sections.last_scanned_at DATETIME NULL
+   → skus.is_temp BOOLEAN DEFAULT FALSE
+   → scan_sessions.is_initial_scan BOOLEAN DEFAULT FALSE (MongoDB 스키마 변경)
+   → MySQL 직접 ALTER 또는 재배포 필요
+
+⬜ E2E 테스트 — SSS next_action 분기 실제 플로터 이동 검증 (2026-05-18)
+   → MOVE_UP_SECTION 140mm 실제 이동 후 재촬영 확인 필요
+   → confirmed_items DB 저장 확인
+   → batches expiry_date별 집계 확인
+   → Socket.io → 프론트 대시보드 갱신 확인
+
+⬜ overview E2E 테스트 (2026-05-19 예정)
+   → POST /scan-queue 수동 트리거
+   → goto_sec MQTT → SSS /shot-image → SSS /analyze/overview → SECTION_FINISH 흐름 확인
+   → MongoDB scan_items, batches expiry_date별 집계 데이터 검증
+   → inventory_events INSERT → Change Stream → Socket.io → 프론트 대시보드 갱신 확인
+   → 선행 조건: 기업 SSS DCA URL 전달 완료
+
+⬜ retry E2E 테스트 (DCA URL 전달 후)
+   → SSS /analyze/retry 역호출 구조 확인
+   → MOVE_* 분기 실제 플로터 이동 확인
+   → pending_items → retry → confirmed 전환 흐름 확인
+
+⬜ [테스트] 전체 E2E 테스트 (label 부착 후)
+   → AI 영상 → DCA → Jetson → SSS → 백엔드 → 프론트 대시보드 갱신
+   → 기업 SSS 연동 상태에서 진행 (기업 label 수령 선행 필요)
 ```
 
 ## HW팀 의존 미결 사항
@@ -715,10 +859,28 @@
    → 이전 시 DEVICE_CONTROL_URL, BACKEND_URL 변경 필요
    → 현재 EC2 임시 배포 상태로 표기만 유지
 
-⬜ analysis 서버 → GPU EC2 임시 배포 (개발 중)
-   → onpremise/analysis/ 독립 배포
-   → DCA SSS_BASE_URL=http://<GPU_EC2_IP>:9000 으로 연동
-   → 운영 시 온프레미스 이전 검토 필요
+✅ analysis 서버 → GPU EC2 배포 완료 (2026-05-17)
+   → onpremise/analysis/ 독립 배포 완료 (52.78.20.134:9000)
+   → DCA SSS_BASE_URL=http://52.78.20.134:9000 연동 완료
+   → 운영 시 온프레미스 이전 검토 필요 (ADR-039)
+```
+
+## 블로커 현황 (2026-05-17)
+
+### 해소된 블로커
+```
+✅ AI팀 PLOTTER_ENTER/EXIT 연동 → 실제 동작 확인
+✅ MySQL aura 유저 인증 실패 → init SQL + Jenkins 이중 방어로 해결 (ADR-040)
+✅ DCA→백엔드 스캔결과 전송 실패 → site_id, items 필드명 수정
+```
+
+### 현재 블로커
+```
+⬜ 기업 SSS에 DCA URL 전달 (2026-05-19 예정)
+   → DCA Swagger: http://k14s302.p.ssafy.io:8001/docs
+   → 역호출 대상 엔드포인트: /shot-image, /move, /stop, /set-position,
+     /analyze/overview, /analyze/retry
+   → 전달 후 SSS 역호출 동작 확인 → overview E2E 테스트 진행
 ```
 
 ## 기술 부채
@@ -748,4 +910,10 @@
    → 이후 drain 시 action_fn은 실행되나 SSS에 응답 전달 불가
    → 현재는 SSS 측 충분한 타임아웃 설정으로 회피 중
    → Post-MVP: drain 전 fut.cancelled() 확인 또는 asyncio.wait_for() 래핑 검토
+
+⬜ MongoDB → MySQL scan_logs 동기화 (Post-MVP)
+   → Change Stream → MySQL scan_logs 테이블 동기화
+   → changestream.py 핸들러 추가
+   → MySQL scan_logs 테이블 신규 설계 필요
+   → E2E 안정화 이후 진행
 ```

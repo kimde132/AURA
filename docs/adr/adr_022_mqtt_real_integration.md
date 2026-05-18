@@ -61,10 +61,10 @@ paho-mqtt는 동기 콜백 기반이라 FastAPI의 asyncio 루프와
   JPEG 크기가 수십~수백 KB로 MQTT payload 한계 초과 가능.
   HTTP는 스트리밍 전송이 안정적이고 타임아웃 분리 가능
 
-## 미결
-- goto_sec Real 모드: 임베디드 Phase 3-B 구현 대기
+## 미결 / 해소 현황
+- ~~goto_sec Real 모드: 임베디드 Phase 3-B 구현 대기~~ ✅ MQTT goto_sec 실 연동 완료
 - snap HTTP 선착 race condition: Jetson이 HTTP → MQTT 순서 보장하므로
-  실용적으로 무해하나, 역방향 버퍼 미구현
+  실용적으로 무해하나, 역방향 버퍼 미구현 (Post-MVP)
 
 ## 영향 범위
 - onpremise/embedded/device_control_api/app/real/mqtt_publisher_real.py

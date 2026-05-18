@@ -163,6 +163,22 @@ class InventoryRepositoryInterface(ABC):
     @abstractmethod
     async def get_sku_by_code(self, site_id: str, sku_code: str) -> dict[str, Any] | None: ...
 
+    @abstractmethod
+    async def get_sku_by_barcode(self, site_id: str, barcode: str) -> dict[str, Any] | None: ...
+
+    @abstractmethod
+    async def create_temp_sku(self, site_id: str, barcode: str) -> str: ...
+
+    # ===== MySQL: sections (last_scanned_at) =====
+
+    @abstractmethod
+    async def get_section_last_scanned_at(self, section_id: int) -> datetime | None: ...
+
+    @abstractmethod
+    async def update_section_last_scanned_at(
+        self, section_id: int, scanned_at: datetime
+    ) -> None: ...
+
     # ===== MySQL: zones =====
 
     @abstractmethod

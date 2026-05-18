@@ -4,7 +4,7 @@
 2026-05-14
 
 ## 상태
-확정
+확정. ADR-039에 의해 /scan-queue는 goto_sec 이동 후 SSS 역호출 대기로만 동작 (DCA 자체 스캔 루프 없음).
 
 ## 배경
 /set-position 엔드포인트를 AI 서버와 기업 analysis server가 모두 호출하는 상황.

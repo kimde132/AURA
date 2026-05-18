@@ -320,6 +320,55 @@ class InventoryRepository(InventoryRepositoryInterface):
         row = result.mappings().first()
         return dict(row) if row else None
 
+    async def get_sku_by_barcode(self, site_id: str, barcode: str) -> dict[str, Any] | None:
+        result = await self.session.execute(
+            text("""
+                SELECT sku_id, sku_code, sku_name, sku_name_en,
+                       safety_stock, width_mm, depth_mm, height_mm
+                FROM skus WHERE site_id = :site_id AND barcode = :barcode
+            """),
+            {"site_id": site_id, "barcode": barcode},
+        )
+        row = result.mappings().first()
+        return dict(row) if row else None
+
+    async def create_temp_sku(self, site_id: str, barcode: str) -> str:
+        """미등록 바코드 → 임시 SKU 자동 생성 (INSERT IGNORE 멱등). sku_id 반환."""
+        sku_id = f"tmp-{barcode[:30]}"
+        sku_code = f"TEMP-{barcode}"[:100]
+        sku_name = f"미등록-{barcode}"[:200]
+        await self.session.execute(
+            text("""
+                INSERT IGNORE INTO skus
+                    (sku_id, site_id, sku_code, sku_name, sku_name_en, barcode, is_temp, is_active)
+                VALUES
+                    (:sku_id, :site_id, :sku_code, :sku_name, :sku_name, :barcode, TRUE, TRUE)
+            """),
+            {"sku_id": sku_id, "site_id": site_id, "sku_code": sku_code,
+             "sku_name": sku_name, "barcode": barcode},
+        )
+        await self.session.commit()
+        return sku_id
+
+    # ===== MySQL: sections (last_scanned_at) =====
+
+    async def get_section_last_scanned_at(self, section_id: int) -> datetime | None:
+        result = await self.session.execute(
+            text("SELECT last_scanned_at FROM sections WHERE section_id = :section_id"),
+            {"section_id": section_id},
+        )
+        row = result.mappings().first()
+        return row["last_scanned_at"] if row else None
+
+    async def update_section_last_scanned_at(
+        self, section_id: int, scanned_at: datetime
+    ) -> None:
+        await self.session.execute(
+            text("UPDATE sections SET last_scanned_at = :scanned_at WHERE section_id = :section_id"),
+            {"section_id": section_id, "scanned_at": scanned_at},
+        )
+        await self.session.commit()
+
     # ===== MySQL: zones =====
 
     async def find_zones(self, site_id: str) -> list[dict[str, Any]]:

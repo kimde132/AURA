@@ -30,11 +30,12 @@ class Settings(BaseSettings):
     # 클라우드 백엔드 — 스캔 결과 POST 대상
     BACKEND_URL: str = "http://backend:8000"
     SITE_ID: str = "site-001"
+    ZONE_ID: str = "zone-A"
 
     # 고정 카메라 장치 식별자 — /events/access relay 시 camera_id 필드에 사용
     CAMERA_ID: str = "fixed-camera-01"
 
-    # 기업 분석 서버 (SSS) — Mock/Real 토글 및 Base URL
+    # 기업 분석 서버 (SSS) — Mock/Real 토글 및 Base URL (ADR-039)
     ANALYSIS_MOCK_MODE: bool = True
     SSS_BASE_URL: str = "http://paymentinapp.iptime.org:9000"
 

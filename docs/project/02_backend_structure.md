@@ -63,7 +63,11 @@ Accept-Language 헤더로 분기
 ## 의도적 미구현 / 확정 사항
 ```
 AuthService.logout: Redis blacklist 구현 완료 (jti TTL 기반 무효화)
-InternalService: Depth Map → 수량 delta → batches 갱신 미구현
+InternalService: 스캔 절대값 기반 재고 갱신 구현 완료 (ADR-041/042/043/044)
+  → scan_qty vs before_qty delta → picking/replenishment 이벤트
+  → is_initial_scan(last_scanned_at IS NULL) → batches 초기화만
+  → GS1-128 AI(01) GTIN 추출, AI(17) 유통기한 추출
+  → (section_id, sku_id, expiry_date) batch 단위
 /internal/* 무인증 (네트워크 신뢰 가정, 향후 API Key/mTLS 도입 예정)
 session.commit()이 service 레이어에 있음
 수동 트리거 제거됨 (/internal/trigger/*)
