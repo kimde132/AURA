@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     MQTT_BROKER_HOST: str = "localhost"      # docker 배포 시 "mosquitto"로 오버라이드
     MQTT_BROKER_PORT: int = 1883
 
+    # DCA (Device Control API) — ADR-039 수동 스캔 트리거 호출 대상
+    DCA_URL: str = "http://device_control:8001"
+    DCA_TIMEOUT: float = 5.0
+
     # AWS
     AWS_ACCESS_KEY_ID: str = ""
     AWS_SECRET_ACCESS_KEY: str = ""

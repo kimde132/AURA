@@ -44,6 +44,10 @@ class ScanQueueRequest(BaseModel):
     sections: list[int]
     plotter_id: str
     zone_id: str = ""
+    # ADR-047/039 운영자 수동 트리거 통합: BE가 scan_id를 생성해 외부 주입할 수 있다.
+    # 미지정 시 DCA가 자체 생성 (자동 흐름 호환).
+    scan_id: int | None = None
+    trigger_source: str = "access"  # "access" (AI 자동) | "manual" (BE /scans)
 
 
 async def _z_home_safe(jetson, label: str) -> None:
@@ -67,11 +71,28 @@ async def _scan_section(
     scan_id: int,
     jetson,
     motion_svc,
+    plotter_id: str | None = None,
+    zone_id: str | None = None,
+    trigger_source: str = "access",
 ) -> None:
     log.info("[scan_section] start section_id=%d scan_id=%d", section_id, scan_id)
 
+    zone_id = zone_id or motion_svc.settings.ZONE_ID
+
+    async def _emit(status: str, **kwargs) -> None:
+        await motion_svc.send_scan_state(
+            scan_id=scan_id,
+            section_id=section_id,
+            status=status,
+            plotter_id=plotter_id,
+            zone_id=zone_id,
+            trigger_source=trigger_source,
+            **kwargs,
+        )
+
     # 1. goto_sec 전 Z=0 확보
     #    Jetson 펌웨어가 goto_sec 내에서 Z를 자동 처리하지 않으므로 DCA가 직접 관리.
+    await _emit("moving", current_action="goto_sec")
     await _z_home_safe(jetson, "pre-goto_sec")
 
     # 2. goto_sec → XY 이동 (Z 변화 없음)
@@ -83,9 +104,11 @@ async def _scan_section(
     await _move_z_safe(jetson, "+z", _OVERVIEW_Z_MM, "pre-snap")
 
     # 4. snap 1회 — 섹션 도착 후 정지 상태에서 촬영
+    await _emit("scanning", current_action="snap")
     image_data = await jetson.shot_image()
     if not image_data:
         log.error("[scan_section] snap 실패 section_id=%d — 섹션 스킵", section_id)
+        await _emit("error", error_message="snap failed (initial)")
         return
 
     # 5. z_home — 누적 오차 리셋 (매 snap 직후 필수)
@@ -94,9 +117,9 @@ async def _scan_section(
 
     # 6. overview 1회 forward → SSS
     scan_id_str = str(scan_id)
-    zone_id = motion_svc.settings.ZONE_ID
     frame_id = 1
 
+    await _emit("analyzing", current_action="analyze_overview")
     response = await motion_svc.execute_analyze_overview(
         image_data=image_data,
         scan_id=scan_id,
@@ -122,13 +145,17 @@ async def _scan_section(
             # _handle_z_action이 execute_analyze_overview 내부에서 move_z + sleep 완료.
             # 해당 Z 위치에서 재촬영 후 z_home.
             log.info("[scan_section] %s — 재촬영 section_id=%d", next_action, section_id)
+            await _emit("moving", current_action=next_action)
+            await _emit("scanning", current_action=f"snap({next_action})")
             image_data = await jetson.shot_image()
             if not image_data:
                 log.error("[scan_section] %s 재촬영 실패 section_id=%d — 강제 종료", next_action, section_id)
+                await _emit("error", error_message=f"snap failed ({next_action})")
                 await motion_svc._handle_section_finish(scan_id_str, section_id, zone_id, response)
                 return
             await _z_home_safe(jetson, f"post-snap({next_action})")
             frame_id += 1
+            await _emit("analyzing", current_action="analyze_overview")
             response = await motion_svc.execute_analyze_overview(
                 image_data=image_data,
                 scan_id=scan_id,
@@ -145,18 +172,22 @@ async def _scan_section(
                 "[scan_section] XY 이동: %s dir=%s dist=%.1fmm section_id=%d",
                 next_action, direction, dist, section_id,
             )
+            await _emit("moving", current_action=next_action)
             # Z=0 상태(z_home 후)로 XY 이동 → 안전
             await jetson.move(direction, int(dist))
             await asyncio.sleep(5.0)
             # overview 촬영 높이 복원 후 snap
             await _move_z_safe(jetson, "+z", _OVERVIEW_Z_MM, f"pre-snap({next_action})")
+            await _emit("scanning", current_action=f"snap({next_action})")
             image_data = await jetson.shot_image()
             if not image_data:
                 log.error("[scan_section] XY 이동 후 snap 실패 section_id=%d — 강제 종료", section_id)
+                await _emit("error", error_message=f"snap failed ({next_action})")
                 await motion_svc._handle_section_finish(scan_id_str, section_id, zone_id, response)
                 return
             await _z_home_safe(jetson, f"post-snap({next_action})")
             frame_id += 1
+            await _emit("analyzing", current_action="analyze_overview")
             response = await motion_svc.execute_analyze_overview(
                 image_data=image_data,
                 scan_id=scan_id,
@@ -172,6 +203,7 @@ async def _scan_section(
             log.info("[scan_section] RETRY ids=%s section_id=%d", retry_ids, section_id)
             # snap 없음 — 기존 overview 이미지 재사용
             for idx, target_id in enumerate(retry_ids):
+                await _emit("analyzing", current_action=f"analyze_retry({target_id})")
                 retry_resp = await motion_svc.execute_analyze_retry(
                     image_data=image_data,
                     scan_id=scan_id,
@@ -195,25 +227,31 @@ async def _scan_section(
             "[scan_section] unknown next_action=%s section_id=%d — SECTION_FINISH 강제 처리",
             next_action, section_id,
         )
+        await _emit("error", error_message=f"unknown next_action={next_action}")
         await motion_svc._handle_section_finish(
             scan_id=scan_id_str,
             section_id=section_id,
             zone_id=zone_id,
             last_response=response,
         )
-        break
+        return
 
     else:
         log.warning(
             "[scan_section] MAX_ITERATIONS=%d 초과 — SECTION_FINISH 강제 처리 section_id=%d",
             MAX_ITERATIONS, section_id,
         )
+        await _emit("error", error_message=f"MAX_ITERATIONS exceeded ({MAX_ITERATIONS})")
         await motion_svc._handle_section_finish(
             scan_id=scan_id_str,
             section_id=section_id,
             zone_id=zone_id,
             last_response=None,
         )
+        return
+
+    # 정상 SECTION_FINISH break 경로
+    await _emit("finished")
 
 
 async def _run_scan(
@@ -221,10 +259,13 @@ async def _run_scan(
     plotter_id: str,
     jetson,
     motion_svc,
+    scan_id: int,
+    zone_id: str = "",
+    trigger_source: str = "access",
 ) -> dict:
     if not sections:
         log.warning("[run_scan] sections 비어있음 — 이동 없음")
-        return {"sections": sections, "plotter_id": plotter_id}
+        return {"scan_id": scan_id, "sections": sections, "plotter_id": plotter_id}
 
     if len(sections) > 1:
         log.warning(
@@ -233,12 +274,28 @@ async def _run_scan(
         )
 
     section_id = sections[0]
-    scan_id = int(time.time() * 1000)
     try:
-        await _scan_section(section_id, scan_id, jetson, motion_svc)
+        await _scan_section(
+            section_id,
+            scan_id,
+            jetson,
+            motion_svc,
+            plotter_id=plotter_id,
+            zone_id=zone_id,
+            trigger_source=trigger_source,
+        )
     except Exception:
         log.exception("[run_scan] section_id=%d 스캔 실패", section_id)
-    return {"sections": sections, "plotter_id": plotter_id}
+        await motion_svc.send_scan_state(
+            scan_id=scan_id,
+            section_id=section_id,
+            status="error",
+            plotter_id=plotter_id,
+            zone_id=zone_id or motion_svc.settings.ZONE_ID,
+            trigger_source=trigger_source,
+            error_message="unhandled exception in _scan_section",
+        )
+    return {"scan_id": scan_id, "sections": sections, "plotter_id": plotter_id}
 
 
 @router.post("/scan-queue", status_code=status.HTTP_202_ACCEPTED)
@@ -248,10 +305,25 @@ async def post_scan_queue(payload: ScanQueueRequest, request: Request) -> dict:
     jetson = request.app.state.services["jetson"]
     person_count = await queue_svc.get_person_count(payload.plotter_id)
 
+    # scan_id: BE가 외부 주입했으면 그대로, 자동 흐름이면 DCA 자체 생성
+    scan_id = payload.scan_id if payload.scan_id is not None else int(time.time() * 1000)
+
     log.info(
-        "[scan-queue] sections=%s plotter_id=%s person_count=%d",
-        payload.sections, payload.plotter_id, person_count,
+        "[scan-queue] scan_id=%d sections=%s plotter_id=%s trigger_source=%s person_count=%d",
+        scan_id, payload.sections, payload.plotter_id, payload.trigger_source, person_count,
     )
+
+    # accepted 단계 push — 자동 흐름에서는 DCA가 emit, 수동 흐름에서는 BE가 이미 emit했지만
+    # 동일 흐름 보장을 위해 DCA에서도 한 번 더 발화한다 (멱등).
+    if payload.sections:
+        await motion_svc.send_scan_state(
+            scan_id=scan_id,
+            section_id=payload.sections[0],
+            status="accepted",
+            plotter_id=payload.plotter_id,
+            zone_id=payload.zone_id or motion_svc.settings.ZONE_ID,
+            trigger_source=payload.trigger_source,
+        )
 
     asyncio.create_task(
         queue_svc.enqueue_or_execute(
@@ -261,14 +333,19 @@ async def post_scan_queue(payload: ScanQueueRequest, request: Request) -> dict:
                 payload.plotter_id,
                 jetson,
                 motion_svc,
+                scan_id=scan_id,
+                zone_id=payload.zone_id,
+                trigger_source=payload.trigger_source,
             ),
         )
     )
 
     queued = person_count > 0
     return {
+        "scan_id": scan_id,
         "status": "queued" if queued else "accepted",
         "message": "인원 감지 중 — 대기 큐에 등록되었습니다" if queued else "즉시 스캔을 시작합니다",
         "sections": payload.sections,
         "plotter_id": payload.plotter_id,
+        "trigger_source": payload.trigger_source,
     }

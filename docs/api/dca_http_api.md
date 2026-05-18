@@ -237,38 +237,54 @@ Content-Type: image/jpeg
 > AI: /event/access { PLOTTER_EXIT }  ← "사람 나감"  → 큐 drain → 스캔 실행
 > ```
 
-AI 서버가 스캔 대상 섹션 목록을 제출.
+AI 서버 또는 클라우드 백엔드(BE)가 스캔 대상 섹션 목록을 제출.
 인원 감지 중이면 큐에 등록, 없으면 즉시 수락. HTTP 응답은 즉시 반환 (fire-and-forget).
+
+> **호출 주체**
+> - 자동 흐름: AI 서버가 직접 호출 (`trigger_source` 생략 → `"access"`)
+> - 수동 흐름: 클라우드 백엔드의 `POST /api/v1/scans`가 내부적으로 호출 (`trigger_source="manual"`, `scan_id` 외부 주입)
 
 **요청 Body (JSON)**
 ```json
-{ "sections": [1, 2, 3], "plotter_id": "plotter-1" }
+{ "sections": [1, 2, 3], "plotter_id": "plotter-1", "zone_id": "zone-A",
+  "scan_id": 1716098400000, "trigger_source": "manual" }
 ```
 
 | 필드 | 타입 | 필수 | 설명 |
 | --- | --- | --- | --- |
-| `sections` | list[int] | ✅ | 스캔 대상 section_id 목록 |
+| `sections` | list[int] | ✅ | 스캔 대상 section_id 목록 (현재는 첫 섹션만 처리) |
 | `plotter_id` | string | ✅ | 플로터 식별자 |
+| `zone_id` | string | ❌ | 미지정 시 `settings.ZONE_ID` 사용 |
+| `scan_id` | int | ❌ | BE가 생성한 scan_id를 외부 주입. 미지정 시 DCA가 자체 생성 |
+| `trigger_source` | string | ❌ | `"access"`(기본) / `"manual"` |
 
-**응답 `200 OK` — 즉시 수락**
+**응답 `202 Accepted` — 즉시 수락**
 ```json
 {
-  "status":     "accepted",
-  "message":    "즉시 스캔을 시작합니다",
-  "sections":   [1, 2, 3],
-  "plotter_id": "plotter-1"
+  "scan_id":        1716098400000,
+  "status":         "accepted",
+  "message":        "즉시 스캔을 시작합니다",
+  "sections":       [1, 2, 3],
+  "plotter_id":     "plotter-1",
+  "trigger_source": "manual"
 }
 ```
 
-**응답 `200 OK` — 큐 대기**
+**응답 `202 Accepted` — 큐 대기**
 ```json
 {
-  "status":     "queued",
-  "message":    "인원 감지 중 — 대기 큐에 등록되었습니다",
-  "sections":   [1, 2, 3],
-  "plotter_id": "plotter-1"
+  "scan_id":        1716098400000,
+  "status":         "queued",
+  "message":        "인원 감지 중 — 대기 큐에 등록되었습니다",
+  "sections":       [1, 2, 3],
+  "plotter_id":     "plotter-1",
+  "trigger_source": "manual"
 }
 ```
+
+> **scan_state push (ADR-039)**: DCA는 스캔 진행 단계마다 클라우드 백엔드
+> `POST /api/v1/internal/scan/state`로 상태를 push한다.
+> 상태값: `accepted` → `moving` → `scanning` → `analyzing` → `finished` / `error`
 
 ---
 
