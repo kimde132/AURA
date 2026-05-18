@@ -119,7 +119,7 @@ async def _scan_section(
                 next_action, direction, dist, section_id,
             )
             await jetson.move(direction, int(dist))
-            await asyncio.sleep(2.0)
+            await asyncio.sleep(5.0)
             continue
 
         if next_action == "RETRY":

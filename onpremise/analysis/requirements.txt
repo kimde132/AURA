@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-multipart
+pyzbar
+opencv-python-headless
+numpy
+httpx
+pytest
+pytest-asyncio
