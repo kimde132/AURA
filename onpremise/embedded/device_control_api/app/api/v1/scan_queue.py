@@ -25,7 +25,7 @@ from app.core.deps import get_motion_service, get_queue_service
 from app.services.motion_service import MotionService
 
 log = logging.getLogger(__name__)
-router = APIRouter(tags=["scan-queue"])
+router = APIRouter(tags=["scan"])
 
 _FINISH_ACTIONS = frozenset({"SECTION_FINISH", "", None})
 _Z_ACTIONS = frozenset({"MOVE_FRONT", "MOVE_BACK"})

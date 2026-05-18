@@ -1,11 +1,11 @@
 """기업 분석 서버 호출용 플로터 제어 엔드포인트 (ADR-029 / ADR-031).
 
 POST /shot-image   — 인원 캐시 확인 후 즉시 촬영 또는 큐 대기, JPEG 바이너리 반환
-POST /move         — 인원 캐시 확인 후 즉시 이동 또는 큐 대기
+POST /move         — 인원 캐시 확인 후 즉시 이동 또는 큐 대기 (+z/-z 포함)
 POST /set-position — 기준점 이동 (HOME | SECTION | CUSTOM) — 기업 analysis server 전용
 GET  /get-position — 현재 위치 조회
 POST /stop         — 즉시 정지 + HOME
-POST /move-z       — Z축 이동
+POST /move-z       — [DEPRECATED] /move 사용 권장
 """
 from __future__ import annotations
 
@@ -19,8 +19,8 @@ router = APIRouter(tags=["plotter"])
 
 
 class MoveRequest(BaseModel):
-    direction: str
-    distance_mm: int
+    direction: str   # "+x"|"-x"|"+y"|"-y"|"+z"|"-z"
+    distance_mm: float
 
 
 class MoveZRequest(BaseModel):
@@ -45,13 +45,19 @@ async def post_move(payload: MoveRequest, request: Request) -> dict:
     queue_svc = get_queue_service(request)
     plotter_svc = get_plotter_service(request)
 
+    if payload.direction in ("+z", "-z"):
+        return await plotter_svc.move_z(payload.direction, payload.distance_mm)
+
     async def _do():
-        return await plotter_svc.move(payload.direction, payload.distance_mm)
+        return await plotter_svc.move(payload.direction, int(payload.distance_mm))
 
     return await queue_svc.enqueue_or_execute(settings.MQTT_PLOTTER_ID, _do)
 
 
-@router.post("/move-z")
+@router.post(
+    "/move-z",
+    description="[DEPRECATED] /move 사용 권장 (direction: '+z' | '-z')",
+)
 async def post_move_z(payload: MoveZRequest, request: Request) -> dict:
     service = get_plotter_service(request)
     return await service.move_z(payload.direction, payload.distance_mm)
