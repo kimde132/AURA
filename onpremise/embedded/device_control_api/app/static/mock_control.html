@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>AURA Mock Control</title>
+  <style>
+    body { font-family: sans-serif; max-width: 520px; margin: 40px auto; padding: 0 20px; }
+    h1 { font-size: 1.4rem; margin-bottom: 24px; }
+    .status { font-size: 1rem; margin-bottom: 20px; }
+    .status span { font-weight: bold; padding: 2px 8px; border-radius: 4px; }
+    .on  { background: #d4edda; color: #155724; }
+    .off { background: #f8d7da; color: #721c24; }
+    .btn-row { display: flex; gap: 10px; margin-bottom: 24px; }
+    button { padding: 8px 20px; font-size: 0.95rem; cursor: pointer; border: 1px solid #ccc; border-radius: 4px; background: #fff; }
+    button:hover { background: #f0f0f0; }
+    .scenarios { border: 1px solid #ddd; border-radius: 6px; padding: 16px; margin-bottom: 16px; }
+    .scenarios label { display: block; margin-bottom: 10px; cursor: pointer; }
+    .scenarios input { margin-right: 8px; }
+    #apply-btn { padding: 8px 24px; font-size: 0.95rem; cursor: pointer; background: #007bff; color: #fff; border: none; border-radius: 4px; }
+    #apply-btn:hover { background: #0056b3; }
+    #msg { margin-top: 16px; font-size: 0.9rem; color: #333; min-height: 1.2em; }
+  </style>
+</head>
+<body>
+  <h1>AURA Mock Control</h1>
+
+  <div class="status">
+    현재 상태: <span id="status-badge" class="off">Mock OFF</span>
+    &nbsp;&nbsp;시나리오: <span id="status-scenario">—</span>
+  </div>
+
+  <div class="btn-row">
+    <button onclick="enableMock()">Mock ON</button>
+    <button onclick="disableMock()">Mock OFF</button>
+  </div>
+
+  <div class="scenarios">
+    <strong>시나리오 선택</strong><br><br>
+    <label><input type="radio" name="scenario" value="SCENARIO_1" checked>
+      SCENARIO_1: 즉시 성공 (3개 confirmed)</label>
+    <label><input type="radio" name="scenario" value="SCENARIO_2">
+      SCENARIO_2: RETRY → SECTION_FINISH</label>
+    <label><input type="radio" name="scenario" value="SCENARIO_3">
+      SCENARIO_3: MOVE_UP_SECTION → SECTION_FINISH</label>
+    <label><input type="radio" name="scenario" value="SCENARIO_4">
+      SCENARIO_4: MOVE_FRONT → RETRY → SECTION_FINISH</label>
+    <label><input type="radio" name="scenario" value="SCENARIO_5">
+      SCENARIO_5: 일부 성공 일부 PENDING (클리핑)</label>
+    <label><input type="radio" name="scenario" value="SCENARIO_6">
+      SCENARIO_6: 전량 실패 → MAX_RETRY</label>
+  </div>
+
+  <button id="apply-btn" onclick="applyScenario()">적용</button>
+  <div id="msg"></div>
+
+  <script>
+    async function fetchState() {
+      try {
+        const r = await fetch('/mock/state');
+        const d = await r.json();
+        const badge = document.getElementById('status-badge');
+        badge.textContent = d.enabled ? 'Mock ON' : 'Mock OFF';
+        badge.className = d.enabled ? 'on' : 'off';
+        document.getElementById('status-scenario').textContent = d.scenario || '—';
+        const radios = document.querySelectorAll('input[name="scenario"]');
+        radios.forEach(rb => { if (rb.value === d.scenario) rb.checked = true; });
+      } catch (e) {
+        setMsg('상태 조회 실패: ' + e.message);
+      }
+    }
+
+    async function enableMock() {
+      const scenario = document.querySelector('input[name="scenario"]:checked').value;
+      try {
+        const r = await fetch('/mock/enable', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scenario }),
+        });
+        const d = await r.json();
+        setMsg('Mock ON — 시나리오: ' + d.scenario);
+        fetchState();
+      } catch (e) {
+        setMsg('활성화 실패: ' + e.message);
+      }
+    }
+
+    async function disableMock() {
+      try {
+        await fetch('/mock/disable', { method: 'POST' });
+        setMsg('Mock OFF');
+        fetchState();
+      } catch (e) {
+        setMsg('비활성화 실패: ' + e.message);
+      }
+    }
+
+    async function applyScenario() {
+      const scenario = document.querySelector('input[name="scenario"]:checked').value;
+      try {
+        const r = await fetch('/mock/enable', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scenario }),
+        });
+        const d = await r.json();
+        setMsg('시나리오 적용: ' + d.scenario);
+        fetchState();
+      } catch (e) {
+        setMsg('적용 실패: ' + e.message);
+      }
+    }
+
+    function setMsg(text) {
+      document.getElementById('msg').textContent = text;
+    }
+
+    fetchState();
+  </script>
+</body>
+</html>
