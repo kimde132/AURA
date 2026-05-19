@@ -70,7 +70,10 @@ export default function LoginPage() {
 
     try {
       await authStore.login(username.trim(), password);
-      router.navigate('/dashboard');
+      // 역할별 착지. ai_monitor 의 유일 화면은 08(/ai-console) — /dashboard 는
+      //   FIELD_OPS 전용이라 ai_monitor 가 가면 가드가 /403 으로 튕김(bk_agent §74).
+      const role = authStore.getState().user?.role;
+      router.navigate(role === 'ai_monitor' ? '/ai-console' : '/dashboard');
     } catch (err) {
       submitting = false;
       const status = err?.status;

@@ -49,9 +49,10 @@
 
 > AI / 시스템 모니터링 담당자 콘솔 (08)은 frontend가 직접 패널을 설계하지 않고 **Grafana로 위임**하기로 결정 (§3.20). 본 항목은 위임 결정에 따른 후속 작업.
 
-- [ ] frontend 08 페이지 형태 결정 — **외부 링크**(별도 탭 새 창)로 둘지, **iframe 임베딩**으로 둘지, **권한 게이트만 거는 redirect**로 둘지
-- [ ] AI / 시스템 모니터링 담당자 외 다른 역할의 접근 차단 방식 — Grafana 자체 인증 / SSO / frontend 라우터 가드 중 어디서 처리할지
+- [x] frontend 08 페이지 형태 결정 — **외부 링크(별도 탭) 채택** (2026-05-19, bk_agent §74). iframe=SSO/CORS 인프라 의존 과다·redirect=미구성 graceful 불가로 비채택. 구현: `AiMonitoringEntry.js` 최소 런처(Grafana URL=`VITE_GRAFANA_URL`, 미설정 시 graceful 안내) + 로그인 후 ai_monitor→`/ai-console` 착지(현 /dashboard→403 튕김 버그 동반 해소).
+- [ ] AI / 시스템 모니터링 담당자 외 다른 역할의 접근 차단 방식 — Grafana 자체 인증 / SSO / frontend 라우터 가드 중 어디서 처리할지 (인프라 — 그대로 열림)
 - [ ] Grafana 데이터 소스 매핑 — Cloud FastAPI / MongoDB / 분석 서버 telemetry 중 무엇을 어떻게 노출할지 (백엔드 협업 항목, frontend는 진입점만 책임)
+- [ ] **(Post-MVP, BK 결정 2026-05-19)** `scan_state`(backend_followup_queue Q-7) ship 시 08 런처 상단에 "최근 스캔 활동" 카드(B, scanStore 재사용) 삽입. 페이지 골격=그릇이라 카드만 추가(재설계 0·신규 backend 0, 기존 Q-7/Q-2 탑승). Q-7 우선순위 낮아 실 데이터 도착 후 진행 — speculative mock 선구현 안 함.
 
 ### 2.21 카테고리 enum 인라인 정의 정리 (로그 형식)
 
@@ -303,22 +304,6 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 
 각 Phase 진입 시 [api_connection_plan §7](architecture/api_connection_plan.md) 페이지 매트릭스와 함께 본 §2.27 재검토.
 
-### 2.34 super_admin 권한 정의 — IA 정의 (SaaS 시스템 관리자) 유지 (2026-05-12)
-
-**결정**: super_admin = "시스템 관리자(회사/사용자/권한 관리만)". 운영 데이터(dashboard / inventory / alerts) 접근 X = SaaS 표준 정합. 명명 변경 보류 — backend / IA / docs 영향 범위 큼.
-
-**현재 demo 한정 예외 (revert 대상)**: `DASHBOARD_ROLES_DEMO` (commit `620b3ce`) — super_admin이 `/dashboard` 접근 임시 허용. backend field_manager 시드 미비 시점 임시 조치. 10·11 페이지 신설 + field/ops 계정 흐름 정착되면 revert.
-
-**revert 범위**:
-- `frontend/src/constants/routes.js` — `DASHBOARD_ROLES_DEMO` 제거, `/dashboard.requiresRoles: FIELD_OPS` 복귀
-- `frontend/src/constants/menu.js` — `ROLE.SUPER_ADMIN` 항목에서 dashboard 행 제거
-
-**후속 정책 분기 (Post-MVP 트리거)**:
-
-- (a) 명명 변경 → `super_admin` → `system_admin` (운영자 혼란 시)
-- (b) `dev_admin` role 추가 → dev/QA 편의용 (4 role mock 부족 시)
-- (c) super_admin에 dashboard 영구 접근 허용 → IA 변경 (운영 피드백 시)
-
 ### 2.36 10 Edit User Modal — 수정 가능 필드 확장 검토 (2026-05-12)
 
 **현재**: backend `UpdateUserRequest`는 `email`, `is_active`만 허용. `is_active`는 Disable User 버튼이 별도 담당이므로 본 modal에서 의미 있는 수정 필드는 email 1개. `username` / `role` 수정 불가.
@@ -354,35 +339,13 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 
 **재진입 트리거**: 발표 후 OpStats 개선 turn. enum 사실은 §3.40 으로 닫음 · 잔여 polish 는 본 §2.40 에 추적 보존(다음 PENDING 정리 시 재확인). **backend 떠넘김 아님** — frontend 자체 후속 polish.
 
-### 2.41 02-4 New Inbound Modal — 실 API 연결 검증 시 참고 (2026-05-16)
+### 2.41 02-4 New Inbound Modal — 400 분기 메시지 시그니처 취약 (2026-05-16 등록, 2026-05-19 압축)
 
-**배경**: New Inbound Modal은 mock + 실 API 양방향 연결이 완료된 상태로 commit됨. 다만 commit 메시지에는 1줄 제목만 두었고, mock/실 API 동시 지원 패턴과 400 분기 처리는 비자명한 결정이므로 실 API 검증 turn 진입 시 참고 필요.
+> (a) mock/실 API 양방향 정합 · (b) section_id 타입 · (c) 실 API smoke 블로커 → **§3.41 종결**. 본 §2.41 = **잔여 (d) 1건만 추적**.
 
-**검증 시 확인 항목**:
+**(d) 취약점**: `NewInboundModal.js doSubmit` 의 400 분기가 backend **한국어 메시지 문자열 시그니처**(`includes('섹션 정보가 등록되어 있지 않습니다')`) 매치로 `newInbound.error.noBatchDoc` i18n 치환. → backend 가 그 메시지 텍스트를 바꾸면 분기 깨짐(일반 에러로 노출).
 
-1. **mode 토글 검증**:
-   - `VITE_USE_MOCK=true` (기본): `mockRegisterInbound` 가 `SKU_MASTER`의 `(sku_id, section_id)` 매칭으로 성공/실패 분기. 성공 시 `current_qty += qty` mutate, SKU List refetch 시 즉시 반영.
-   - `VITE_USE_MOCK=false`: `http.post('/inventory/inbound', payload)` 직접 호출. `payload = { sku_id, section_id, expiry_date, qty }`로 backend `InboundCreateRequest` schema와 1:1.
-
-2. **400 분기 메시지 처리** (가장 비자명):
-   - Backend (`inventory_service.py:548-550`) 가 `(site_id, section_id, sku_id)` batch 문서 없을 때 한국어 메시지로 400 반환: `"섹션 정보가 등록되어 있지 않습니다. 먼저 섹션·SKU 매핑이 필요합니다."`
-   - Modal은 이 메시지 시그니처(`includes('섹션 정보가 등록되어 있지 않습니다')`)를 감지해 i18n `newInbound.error.noBatchDoc` 로 치환.
-   - 실 API 검증 시 backend가 메시지 텍스트를 임의로 변경하면 분기 깨짐 → 메시지 변경 감지되면 위 시그니처를 함께 업데이트하거나 backend가 별도 error code 필드를 추가하는 방향으로 협의 필요.
-
-3. **section_id 타입**:
-   - Backend는 `int` 기대. Mock SKU_MASTER는 현재 `'sec-A1'` 형태 string.
-   - `parseSectionId(v)` 헬퍼가 `Number(v)` 시도 후 실패 시 raw 그대로 전달.
-   - 실 API DB seed 시 section_id가 numeric으로 들어오면 자동 변환 통과. 그러나 mock 데이터 호환 위해 string도 허용 — 실 API 검증 시 backend 응답의 `section_id` 타입을 확인하고 mock 데이터도 numeric으로 정렬할지 결정 필요 (Post-MVP backlog 후보).
-
-4. **DB seed 의존성**: 현재 DB가 비어 있으면 (`(site_id, section_id, sku_id)` 매핑 자체가 부재) 모든 입고 시도가 400. 실 API 검증 전 backend seed 또는 Swagger 수동 시드 (`POST /admin/skus` → `PATCH /admin/capacity-settings`로 section-sku 매핑 생성)가 선행되어야 함.
-
-**관련 파일**:
-- API 분기: [frontend/src/api/inventoryApi.js](../src/api/inventoryApi.js) `registerInbound`, `USE_MOCK`
-- Mock 거절: [frontend/src/mocks/inventoryMock.js](../src/mocks/inventoryMock.js) `mockRegisterInbound`
-- 메시지 시그니처 분기: [frontend/src/components/inventory/NewInboundModal.js](../src/components/inventory/NewInboundModal.js) `doSubmit`
-- Layout 정합: [docs/page_layout_outline.md §02-4](../specs/page_layout_outline.md)
-
-**결정 트리거**: DB seed 완료 후 `VITE_USE_MOCK=false` 검증 turn 진입 시.
+**재진입 트리거**: 실 API 검증 turn 또는 backend 메시지 변경 감지 시 → ① 시그니처 갱신 또는 ② backend 별도 `error_code` 필드 추가 협의. (실 API 검증 자체의 seed 블로커는 §3.41·Q-5 가 단일 추적 — 본 항목 중복 추적 아님)
 
 ### 2.43 section 표시 라벨 정책 — ADR-030 후속 (2026-05-16 등록)
 
@@ -1184,6 +1147,19 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] 트리형 시각화 요구 = 알람 시 상위 zone layer 색칠 + 우상단 알림창 + Blinking 뱃지(`chart_strategy.md §6` "Blinking 뱃지+scopeStatusStore" 패턴)로 구현 — 원 목표(뱃지) 이상 커버. F-017 Zone Activity = A+ 색타일(work_plan §10.3)
 - [x] 전 차트 Chart.js 구현 완료 (2026-05-19 chart 스윕 검증: Dashboard·OpStats·SkuDetail). D3/ECharts Post-MVP 고도화 = `chart_strategy.md §4`·pending §2.57 단일 추적
 - **재확인 트리거 불요** — 고객 합의·구현 모두 완료. (`docs/02_시스템_아키텍처.md` D3 표기는 협의 이전 기준 — 현실=Chart.js 합의)
+
+### 3.34 super_admin 권한 정의 + DASHBOARD_ROLES_DEMO revert (2026-05-19 종결)
+
+- [x] super_admin = 시스템 관리자(회사·사용자·권한 관리만), 운영데이터(dashboard/inventory/alerts) 접근 X = SaaS 표준. 명명 변경 보류(backend/IA/docs 영향 큼). IA 단일 진실 = `role_based_ia`
+- [x] **DASHBOARD_ROLES_DEMO revert 완료** (2026-05-19, BK 결정 — 데모는 ops 계정 생성해 ops 로 dashboard 시연 예정 → super_admin dashboard 불요): `routes.js` `DASHBOARD_ROLES_DEMO` 상수·주석 제거 + `/dashboard requiresRoles: FIELD_OPS` 복귀, `menu.js` SUPER_ADMIN dashboard 행·주석 제거. build✓. super_admin 은 IA 정의대로 `/dashboard` 비접근(진입 시 /403)
+- Post-MVP 정책 분기(운영 피드백 시·현재 트리거 없음, 미래 IA 사안): (a) super_admin→system_admin 명명 (b) dev_admin role (c) super_admin dashboard 영구허용
+
+### 3.41 02-4 New Inbound Modal 실 API 정합 (2026-05-19, §2.41 (a)(b)(c) 종결)
+
+- [x] (a) mock/실 API 양방향 완료: `registerInbound`→`POST /inventory/inbound` (backend `inventory.py:238` 실재 확인, mock-first 감사). payload=`InboundCreateRequest` 1:1
+- [x] (b) section_id 타입 우려 = §3.48 로 해소 (mock SKU_MASTER INT 일괄 변환·`toIntOrRaw`). §2.41 구 bullet3 stale
+- [x] (c) 실 API smoke 블로커(배포 DB inventory/batches seed 미비) = **Q-5 line 68-70 가 정확히 추적 중** 확인 — 배포 `GET /inventory/stock` empty · `register_inbound` 선행 Mongo `batches` 요구 · seed 경로(scan/스크립트) 명시. seed 해소 시 inbound 동시 검증 → 별도 inbound Q 불요(난립 방지)
+- 잔여 (d) 400 메시지 시그니처 취약점만 pending §2.41 에 추적 보존
 
 ## 4. 문서 반영 위치 (요약 표)
 
