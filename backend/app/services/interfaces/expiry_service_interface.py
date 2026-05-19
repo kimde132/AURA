@@ -5,7 +5,13 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Any
 
-from app.models.expiry import ExpiryBatchesResponse, RiskItemsResponse
+from app.models.expiry import (
+    ExpiryBatchesResponse,
+    FefoByZoneResponse,
+    FefoComplianceResponse,
+    FefoViolationsResponse,
+    RiskItemsResponse,
+)
 
 
 class ExpiryServiceInterface(ABC):
@@ -34,7 +40,7 @@ class ExpiryServiceInterface(ABC):
         end_date: datetime,
         zone_id: str | None = None,
         period: str = "daily",
-    ) -> dict[str, Any]: ...
+    ) -> FefoComplianceResponse: ...
 
     @abstractmethod
     async def get_fefo_violations(
@@ -46,7 +52,7 @@ class ExpiryServiceInterface(ABC):
         sku_id: str | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]: ...
+    ) -> FefoViolationsResponse: ...
 
     @abstractmethod
     async def get_fefo_by_zone(
@@ -55,4 +61,4 @@ class ExpiryServiceInterface(ABC):
         zone_id: str,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
-    ) -> dict[str, Any]: ...
+    ) -> FefoByZoneResponse: ...

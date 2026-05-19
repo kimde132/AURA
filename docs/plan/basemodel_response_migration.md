@@ -131,7 +131,7 @@ inventory.py 27개 BaseModel 정의. 응답 형태별 매핑.
 | 4-1 | **scope + auth + scans** | ✅ 완료 (2026-05-20) | 7 endpoint |
 | 4-2 | **alerts + analytics** | ✅ 완료 (2026-05-20) | 8 endpoint |
 | 4-3 | **monitoring** | ✅ 완료 (2026-05-20) | 6 endpoint |
-| 4-4 | expiry | 4-3 머지 후 | ~5 endpoint |
+| 4-4 | **expiry** | ✅ 완료 (2026-05-20) | 5 endpoint |
 | 4-5 | internal (DCA 외부 호환 신중) | 4-4 머지 후 | ~12 endpoint |
 
 **events 별도 처리** — `POST /events/access`는 외부 디바이스(고정 카메라 등) 직접 호출용으로 응답 형태가 `SuccessResponse[T]` 래핑이 아닌 `{success, message}` 단순 BaseModel(`ZoneAccessEventResponse`)이다. 이미 BaseModel 응답이라 schema 노출 목적 달성. **컨벤션 통일을 위한 래핑은 외부 디바이스 호환을 깨므로 의도적으로 제외**.
