@@ -8,7 +8,12 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_mongo_db, get_mysql_session
-from app.models.alerts import AlertSettingUpdateRequest, AlertStatusUpdateRequest
+from app.models.alerts import (
+    AlertSettingUpdateRequest,
+    AlertSettingsResponse,
+    AlertStatusUpdateRequest,
+    AlertsListResponse,
+)
 from app.models.common import SuccessResponse
 from app.repositories.admin_repo import AdminRepository
 from app.repositories.alerts_repo import AlertsRepository
@@ -21,7 +26,7 @@ def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> AlertsService:
     return AlertsService(AlertsRepository(db), AdminRepository(session))
 
 
-@router.get("", response_model=SuccessResponse)
+@router.get("", response_model=SuccessResponse[AlertsListResponse])
 async def list_alerts(
     status: Literal["pending", "in_process", "completed", "cancelled"] | None = None,
     alert_type: str | None = None,
@@ -58,7 +63,7 @@ async def update_alert(
     return SuccessResponse(data=None)
 
 
-@router.get("/settings", response_model=SuccessResponse)
+@router.get("/settings", response_model=SuccessResponse[AlertSettingsResponse])
 async def list_settings(
     user: dict = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),

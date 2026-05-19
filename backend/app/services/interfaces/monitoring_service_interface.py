@@ -5,6 +5,15 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Any
 
+from app.models.monitoring import (
+    DeviceStatusResponse,
+    MetricsResponse,
+    MotionLogsResponse,
+    OcrAccuracyResponse,
+    ScanLogsResponse,
+    SystemLogsResponse,
+)
+
 
 class MonitoringServiceInterface(ABC):
     @abstractmethod
@@ -17,12 +26,12 @@ class MonitoringServiceInterface(ABC):
         end_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]: ...
+    ) -> ScanLogsResponse: ...
 
     @abstractmethod
     async def get_ocr_accuracy(
         self, site_id: str, start_date: datetime, end_date: datetime
-    ) -> dict[str, Any]: ...
+    ) -> OcrAccuracyResponse: ...
 
     @abstractmethod
     async def get_motion_logs(
@@ -34,7 +43,7 @@ class MonitoringServiceInterface(ABC):
         end_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]: ...
+    ) -> MotionLogsResponse: ...
 
     @abstractmethod
     async def get_metrics(
@@ -44,10 +53,10 @@ class MonitoringServiceInterface(ABC):
         start_date: datetime,
         end_date: datetime,
         component: str | None = None,
-    ) -> dict[str, Any]: ...
+    ) -> MetricsResponse: ...
 
     @abstractmethod
-    async def get_device_status(self, site_id: str) -> dict[str, Any]: ...
+    async def get_device_status(self, site_id: str) -> DeviceStatusResponse: ...
 
     @abstractmethod
     async def get_system_logs(
@@ -59,4 +68,4 @@ class MonitoringServiceInterface(ABC):
         end_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]: ...
+    ) -> SystemLogsResponse: ...
