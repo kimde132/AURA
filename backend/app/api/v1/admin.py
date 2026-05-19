@@ -15,6 +15,8 @@ from app.models.admin import (
     CreateUserResponse,
     GrantZonePermissionsRequest,
     ResetPasswordResponse,
+    ResetRequestResponse,
+    ResetRequestsResponse,
     SectionAdminItem,
     SectionAdminListResponse,
     SkusResponse,
@@ -175,7 +177,10 @@ async def create_sku(
 
 # ===== password_reset_requests =====
 
-@router.get("/users/password-reset-requests", response_model=SuccessResponse)
+@router.get(
+    "/users/password-reset-requests",
+    response_model=SuccessResponse[ResetRequestsResponse],
+)
 async def list_password_reset_requests(
     status: str = "pending",
     page: int = 1,
@@ -187,7 +192,10 @@ async def list_password_reset_requests(
     return SuccessResponse(data=data)
 
 
-@router.patch("/users/password-reset-requests/{request_id}", response_model=SuccessResponse)
+@router.patch(
+    "/users/password-reset-requests/{request_id}",
+    response_model=SuccessResponse[ResetRequestResponse],
+)
 async def complete_password_reset_request(
     request_id: str,
     user: dict = Depends(_authz),

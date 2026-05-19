@@ -10,6 +10,8 @@ from app.models.admin import (
     CreateSkuResponse,
     CreateUserResponse,
     ResetPasswordResponse,
+    ResetRequestResponse,
+    ResetRequestsResponse,
     SkusResponse,
     UserPermissionsResponse,
 )
@@ -86,12 +88,12 @@ class AdminServiceInterface(ABC):
     @abstractmethod
     async def list_password_reset_requests(
         self, status: str, page: int, limit: int
-    ) -> dict[str, Any]: ...
+    ) -> ResetRequestsResponse: ...
 
     @abstractmethod
     async def complete_password_reset_request(
         self, request_id: str, completed_by: str
-    ) -> dict[str, Any]: ...
+    ) -> ResetRequestResponse: ...
 
     # ===== sections (FE Q-6) =====
     # 반환 타입은 SectionAdminItem / SectionAdminListResponse — 순환 import 회피 위해 forward ref/Any 사용.

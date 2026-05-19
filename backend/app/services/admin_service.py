@@ -17,6 +17,9 @@ from app.models.admin import (
     CreateSkuResponse,
     CreateUserResponse,
     ResetPasswordResponse,
+    ResetRequestItem,
+    ResetRequestResponse,
+    ResetRequestsResponse,
     SectionAdminItem,
     SectionAdminListResponse,
     SkuItem,
@@ -221,29 +224,40 @@ class AdminService(AdminServiceInterface):
 
     # ===== password_reset_requests =====
 
+    @staticmethod
+    def _fmt_dt(dt: Any) -> str | None:
+        if dt is None:
+            return None
+        if hasattr(dt, "strftime"):
+            return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+        return str(dt)
+
+    def _to_reset_request_item(self, row: dict[str, Any]) -> ResetRequestItem:
+        return ResetRequestItem(
+            request_id=row["request_id"],
+            user_id=row.get("user_id"),
+            username_or_email=row["username_or_email"],
+            display_name=row.get("display_name"),
+            status=row["status"],
+            requested_at=self._fmt_dt(row.get("requested_at")),
+            completed_at=self._fmt_dt(row.get("completed_at")),
+            completed_by=row.get("completed_by"),
+        )
+
     async def list_password_reset_requests(
         self, status: str, page: int, limit: int
-    ) -> dict[str, Any]:
+    ) -> ResetRequestsResponse:
         skip = max(page - 1, 0) * limit
         items = await self.repo.find_password_reset_requests(status, skip, limit)
         total = await self.repo.count_password_reset_requests(status)
-
-        def _fmt(dt: Any) -> str | None:
-            if dt is None:
-                return None
-            if hasattr(dt, "strftime"):
-                return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
-            return str(dt)
-
-        for item in items:
-            item["requested_at"] = _fmt(item.get("requested_at"))
-            item["completed_at"] = _fmt(item.get("completed_at"))
-
-        return {"items": items, "total_count": total}
+        return ResetRequestsResponse(
+            items=[self._to_reset_request_item(r) for r in items],
+            total_count=total,
+        )
 
     async def complete_password_reset_request(
         self, request_id: str, completed_by: str
-    ) -> dict[str, Any]:
+    ) -> ResetRequestResponse:
         req = await self.repo.get_password_reset_request_by_id(request_id)
         if req is None:
             raise ValueError("not_found")
@@ -254,17 +268,11 @@ class AdminService(AdminServiceInterface):
         await self.repo.session.commit()
 
         updated = await self.repo.get_password_reset_request_by_id(request_id)
-        completed_at = updated["completed_at"]
-        if hasattr(completed_at, "strftime"):
-            completed_at = completed_at.strftime("%Y-%m-%dT%H:%M:%SZ")
-        else:
-            completed_at = str(completed_at)
-
-        return {
-            "request_id": request_id,
-            "status": "completed",
-            "completed_at": completed_at,
-        }
+        return ResetRequestResponse(
+            request_id=request_id,
+            status="completed",
+            completed_at=self._fmt_dt(updated["completed_at"]) if updated else None,
+        )
 
     # ===== sections (FE Q-6, ADR-015 정규화 후) =====
 

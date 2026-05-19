@@ -138,6 +138,30 @@ class UpdateCapacityRequest(BaseModel):
     standard_qty: int
 
 
+# ---------- /admin/users/password-reset-requests ----------
+
+class ResetRequestItem(BaseModel):
+    request_id: str
+    user_id: str | None = None
+    username_or_email: str
+    display_name: str | None = None
+    status: str
+    requested_at: str | None = None      # ISO8601 'Z' 포맷 string (service에서 strftime 적용)
+    completed_at: str | None = None
+    completed_by: str | None = None
+
+
+class ResetRequestsResponse(BaseModel):
+    items: list[ResetRequestItem]
+    total_count: int
+
+
+class ResetRequestResponse(BaseModel):
+    request_id: str
+    status: str
+    completed_at: str | None = None
+
+
 # ---------- /admin/sections (FE Q-6) ----------
 # section은 sections + plotter_sections로 정규화되어 있어 (ADR-015) 응답·요청에서
 # 두 테이블 필드가 평탄(flat)하게 합쳐진다. payload 시점에 plotter_id/section_no/priority가
