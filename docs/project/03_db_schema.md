@@ -2,15 +2,29 @@
 
 ## MySQL (aura DB)
 
-### 테이블 목록 (15개)
+### 테이블 목록 (20개)
 ```
-sites, zones, sections
-skus, users, zone_permissions
-capacity_settings, alert_settings
-monthly_consumption, kpi_snapshots
-image_assets, purchase_orders, purchase_order_items
-plotters, plotter_sections
+customers, regions                              # 최상위 계층 (고객사 → 지역)
+sites, zones, sections                          # 현장 → 구역 → 섹션
+skus, users, zone_permissions                   # SKU 마스터·계정·권한
+capacity_settings, alert_settings               # 기준값·임계값
+monthly_consumption, kpi_snapshots              # 집계·이력
+image_assets, purchase_orders, purchase_order_items, refill_requests  # 외부 자산·발주·보충
+plotters, plotter_sections                      # 플로터 마스터·N:M 매핑
+camera_roi_mappings, password_reset_requests    # 정형 매핑·리셋 요청
 ```
+
+### 계층 구조 (customers → regions → sites → zones → sections)
+
+```
+customers (C-1: AURA Hospital Group)
+   └── regions (R-1: Korea, customer_id=C-1)
+         └── sites (site-001, region_id=R-1)
+               └── zones (zone-A, zone-B)
+                     └── sections (S-1 ~ S-4)
+```
+
+`/auth/me`의 access_scope 4단계(`customer_ids` / `region_ids` / `warehouse_ids` / `zone_ids`)가 이 계층에서 산출됨. `auth_repo.get_user_by_id`가 4단계 LEFT JOIN으로 customer_name/region_name까지 채움.
 
 ### 주요 변경사항
 ```
