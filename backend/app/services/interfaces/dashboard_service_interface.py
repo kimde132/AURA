@@ -5,7 +5,11 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Any
 
-from app.models.inventory import FlowKpiResponse, ValidityKpiResponse
+from app.models.inventory import (
+    CapacityKpiResponse,
+    FlowKpiResponse,
+    ValidityKpiResponse,
+)
 
 
 class DashboardServiceInterface(ABC):
@@ -29,7 +33,7 @@ class DashboardServiceInterface(ABC):
         site_id: str,
         zone_id: str | None = None,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> CapacityKpiResponse: ...
 
     @abstractmethod
     async def get_top_items(

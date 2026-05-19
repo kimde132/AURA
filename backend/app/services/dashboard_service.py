@@ -4,7 +4,14 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from app.models.inventory import FlowKpiResponse, ValidityKpiResponse
+from app.models.inventory import (
+    CapacityAlertSummary,
+    CapacityKpiResponse,
+    CapacityScopeSummary,
+    FlowKpiResponse,
+    TopAttentionItem,
+    ValidityKpiResponse,
+)
 from app.repositories.interfaces.admin_repo_interface import AdminRepositoryInterface
 from app.repositories.interfaces.alerts_repo_interface import AlertsRepositoryInterface
 from app.repositories.interfaces.expiry_repo_interface import ExpiryRepositoryInterface
@@ -152,7 +159,7 @@ class DashboardService(DashboardServiceInterface):
         site_id: str,
         zone_id: str | None = None,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> CapacityKpiResponse:
         docs = await self.inventory_repo.find_batch_documents(site_id, zone_id=zone_id)
         capacity_rows = await self.inventory_repo.find_capacity_settings(site_id)
         sku_ids = list({d["sku_id"] for d in docs})
@@ -174,7 +181,7 @@ class DashboardService(DashboardServiceInterface):
         sum_min, sum_std = 0, 0
         below_count, total_shortage = 0, 0
         urgent_count = 0
-        attention: list[dict[str, Any]] = []
+        attention: list[TopAttentionItem] = []
 
         for sku_id, current in qty_per_sku.items():
             sku = sku_map.get(sku_id, {})
@@ -192,33 +199,32 @@ class DashboardService(DashboardServiceInterface):
 
             if status not in ("normal", "overstock"):
                 z_id = zone_per_sku.get(sku_id, "")
-                attention.append({
-                    "sku_id": sku_id,
-                    "display_name": _display_name(sku, lang),
-                    "stock_status": status,
-                    "current_qty": current,
-                    "standard_qty": std_qty,
-                    "capacity_rate": round(rate, 4),
-                    "section_id": section_per_sku.get(sku_id, ""),
-                    "section_name": section_per_sku.get(sku_id, ""),
-                    "zone_id": z_id,
-                    "zone_name": zone_name_map.get(z_id, z_id),
-                })
+                raw_sec = section_per_sku.get(sku_id)
+                attention.append(TopAttentionItem(
+                    sku_id=sku_id,
+                    display_name=_display_name(sku, lang),
+                    stock_status=status,
+                    current_qty=current,
+                    standard_qty=std_qty,
+                    capacity_rate=round(rate, 4),
+                    section_id=int(raw_sec) if raw_sec else 0,
+                    section_name=str(raw_sec) if raw_sec else "",
+                    zone_id=z_id,
+                    zone_name=zone_name_map.get(z_id, z_id),
+                ))
 
-        attention.sort(key=lambda x: (_STATUS_RANK[x["stock_status"]], x["capacity_rate"]))
+        attention.sort(key=lambda x: (_STATUS_RANK[x.stock_status], x.capacity_rate))
 
         standard_coverage = round(sum_min / sum_std, 4) if sum_std else 0.0
-        return {
-            "scope_summary": {
-                "standard_coverage": standard_coverage,
-                "below_baseline_count": below_count,
-                "total_shortage_qty": total_shortage,
-            },
-            "alert_summary": {
-                "urgent_count": urgent_count,
-            },
-            "top_attention_list": attention,
-        }
+        return CapacityKpiResponse(
+            scope_summary=CapacityScopeSummary(
+                standard_coverage=standard_coverage,
+                below_baseline_count=below_count,
+                total_shortage_qty=total_shortage,
+            ),
+            alert_summary=CapacityAlertSummary(urgent_count=urgent_count),
+            top_attention_list=attention,
+        )
 
     async def get_top_items(
         self,
