@@ -80,3 +80,18 @@ class ScanResultResponse(BaseModel):
     unknown_quantity: int
     event_ids: list[str] = []
     fefo_violations: list[FefoViolation] = []
+
+
+# ---------- POST /internal/scan/item-update : Response ----------
+
+class ScanItemUpdateResponse(BaseModel):
+    item_id: int
+    sku_id: str | None = None
+    sku_identified: bool
+
+
+# ---------- POST /internal/scan/{scan_id}/image : Response ----------
+
+class ScanImageUploadResponse(BaseModel):
+    scan_id: int
+    s3_key: str

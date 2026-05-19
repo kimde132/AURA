@@ -19,7 +19,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import get_mongo_db, get_mysql_session
 from app.core.socketio import sio
 from app.models.common import SuccessResponse
-from app.models.internal import ScanResultRequest
+from app.models.internal import (
+    ScanImageUploadResponse,
+    ScanItemUpdateResponse,
+    ScanResultRequest,
+    ScanResultResponse,
+)
 from app.repositories.alerts_repo import AlertsRepository
 from app.repositories.inventory_repo import InventoryRepository
 from app.repositories.scan_repo import ScanRepository
@@ -57,7 +62,7 @@ def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> InternalService
 
 @router.post(
     "/scan/result",
-    response_model=SuccessResponse,
+    response_model=SuccessResponse[ScanResultResponse],
     status_code=status.HTTP_201_CREATED,
 )
 async def post_scan_result(
@@ -69,7 +74,10 @@ async def post_scan_result(
     return SuccessResponse(data=data)
 
 
-@router.post("/scan/item-update", response_model=SuccessResponse)
+@router.post(
+    "/scan/item-update",
+    response_model=SuccessResponse[ScanItemUpdateResponse],
+)
 async def post_scan_item_update(
     payload: dict[str, Any],
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
@@ -81,7 +89,7 @@ async def post_scan_item_update(
 
 @router.post(
     "/scan/{scan_id}/image",
-    response_model=SuccessResponse,
+    response_model=SuccessResponse[ScanImageUploadResponse],
     status_code=status.HTTP_201_CREATED,
 )
 async def upload_scan_image(
@@ -126,7 +134,7 @@ async def upload_scan_image(
         file_size_kb=file_size_kb,
         captured_at=captured_at,
     )
-    return SuccessResponse(data={"scan_id": scan_id, "s3_key": key})
+    return SuccessResponse(data=ScanImageUploadResponse(scan_id=scan_id, s3_key=key))
 
 
 # ---------- DCA 전용 Section 조회 / CRUD (ADR-047 + ADR-015 정규화) ----------
