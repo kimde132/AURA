@@ -219,9 +219,9 @@ class DeviceControlClient:
             logger.warning("Skipping /scan-queue because plotter_id is not resolved.")
             return False
 
-        logger.info("scan-queue candidate section_codes=%s", section_codes)
+        logger.debug("scan-queue candidate section_codes=%s", section_codes)
         sections = self.map_section_codes(section_codes)
-        logger.info("scan-queue mapped sections=%s", sections)
+        logger.debug("scan-queue mapped sections=%s", sections)
         if not sections:
             logger.warning("Skipping /scan-queue because mapped sections are empty. section_codes=%s", section_codes)
             return False
@@ -373,7 +373,7 @@ class DeviceControlClient:
                 response_body=response.text,
             )
             return None
-        logger.info(
+        logger.debug(
             "[%s] success status_code=%s response=%s",
             self._success_log_label(endpoint),
             response.status_code,

@@ -98,7 +98,7 @@ class AIPipeline:
         try:
             self.vlm_model, self.vlm_processor = setup_model()
         except Exception:
-            logger.exception("Failed to load VLM analysis model.")
+            logger.error("Failed to load VLM analysis model.")
             raise
         
         self.base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -421,7 +421,7 @@ class AIPipeline:
             return
         event_id = event_info.get("event_id")
         if event_id and event_id in self.scan_queue_sent_event_ids:
-            logger.info("scan-queue already sent for event_id=%s; skipping duplicate.", event_id)
+            logger.debug("scan-queue already sent for event_id=%s; skipping duplicate.", event_id)
             return
 
         logger.info(

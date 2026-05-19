@@ -14,9 +14,20 @@ _NOISY_LIBRARY_LOGGERS = (
 )
 
 
+def _make_stream_unicode_safe(stream):
+    if hasattr(stream, "reconfigure"):
+        try:
+            stream.reconfigure(errors="replace")
+        except Exception:
+            pass
+    return stream
+
+
 def setup_logging(level: str = "INFO") -> None:
     normalized_level = level.upper()
     numeric_level = getattr(logging, normalized_level, logging.INFO)
+    _make_stream_unicode_safe(sys.stdout)
+    _make_stream_unicode_safe(sys.stderr)
 
     root_logger = logging.getLogger()
     root_logger.setLevel(numeric_level)
