@@ -46,9 +46,6 @@ export const MENU_BY_ROLE = Object.freeze({
   ],
 
   [ROLE.SUPER_ADMIN]: [
-    // ⚠️ Phase 7 demo 한정 — admin 시드 계정(super_admin)이 사이드바에서 dashboard 접근 가능하도록 임시.
-    // routes.js의 DASHBOARD_ROLES_DEMO와 짝. demo 후 정책 결정(pending §2.30) 따라 함께 revert/유지.
-    { type: 'item',  i18nKey: 'nav.dashboard',        path: '/dashboard',       icon: 'dashboard' },
     { type: 'item',  i18nKey: 'nav.users',            path: '/users',           icon: 'group' },
     { type: 'item',  i18nKey: 'nav.companies',        path: '/companies',       icon: 'business' },
   ],

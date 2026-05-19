@@ -139,5 +139,6 @@
 - **frontend 측**: 회신 시 렌더 `?? skuName` 우선 1줄로 이름 표시 전환(UI/계약 변경 0). 미회신이어도 현 `sku_id` 링크 유지.
 - **출처/추적**: work_plan §10.4 R-1 · post_mvp_backlog #15 · followup Q-5(inventory_events 스키마) · backend_inventory_agreements §naming 수렴 · audit findings §202-208(FEFO=`sku_name` 근거)
 - **우선순위**: **낮음 · 데모 비차단**(mock 이름 정상). 실 API 시 좌우 비대칭 미관 정합 목적. 2026-05-19 BK 결정(post_mvp 이연 → 큐 정식 추가).
+- **BK 코멘트 (요청 톤 정리)**: FEFO 는 이름을 주고 Recent Zone Events 는 id 를 주는데, 두 카드가 **같은 화면 좌우에 나란히** 놓여 있어 그 대칭 때문에 신경 쓰입니다. 일단 프론트는 **받는 값 그대로**(FEFO=이름 / events=id) 띄워 두었습니다. 통일성을 고려해 이 부분(둘 다 이름, 혹은 식별 형태 일치)을 맞춰 주시면 좋겠습니다. **다만 바쁘시면 안 하셔도 됩니다 — 필수 아닙니다.** 현재 graceful 처리(id 클릭 시 SKU Detail 이동)로 데모·동작에는 지장 없습니다.
 
 ## (이후 항목 여기 누적)

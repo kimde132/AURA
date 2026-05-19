@@ -48,7 +48,8 @@ export const ALERT_TYPE_CATEGORY = {
   expiry_critical: 'validity_risk',
   expiry_warning:  'validity_risk',
   fefo_violation:  'validity_risk',
-  // Device / Abnormal 은 mock 미발생, 매핑 자리만 마련 (Phase 5 enum 추가 시)
+  // Abnormal access (C-5 mock-first) — 자기 자신이 카테고리. Device 는 enum 도입 시 추가
+  abnormal_access: 'abnormal_access',
 };
 
 // ─── alert_type 사용자 노출 라벨 ───────────────────────
