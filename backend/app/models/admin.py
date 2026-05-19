@@ -10,16 +10,25 @@ from pydantic import BaseModel
 UserRole = Literal["super_admin", "ops_manager", "field_manager", "ai_monitor"]
 
 
+# ---------- Shared: zone permission entry (used by users / user permissions) ----------
+
+class ZonePermission(BaseModel):
+    zone_id: str
+    zone_name: str
+
+
 # ---------- GET /admin/users ----------
 
 class AdminUserItem(BaseModel):
     user_id: str
     username: str
+    display_name: str | None = None
     email: str
     role: UserRole
     is_active: bool
     last_login_at: datetime | None = None
     created_at: datetime
+    zone_permissions: list[ZonePermission] = []
 
 
 class AdminUsersResponse(BaseModel):
@@ -41,6 +50,14 @@ class CreateUserResponse(BaseModel):
     temporary_password: str
 
 
+# ---------- POST /admin/users/{user_id}/reset-password ----------
+
+class ResetPasswordResponse(BaseModel):
+    user_id: str
+    username: str
+    temporary_password: str
+
+
 # ---------- PATCH /admin/users/{user_id} ----------
 
 class UpdateUserRequest(BaseModel):
@@ -49,11 +66,6 @@ class UpdateUserRequest(BaseModel):
 
 
 # ---------- GET /admin/users/{user_id}/permissions ----------
-
-class ZonePermission(BaseModel):
-    zone_id: str
-    zone_name: str
-
 
 class UserPermissionsResponse(BaseModel):
     user_id: str

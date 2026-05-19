@@ -6,10 +6,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_mysql_session, require_roles
 from app.models.admin import (
+    AdminUsersResponse,
     CreateSectionAdminRequest,
     CreateSkuRequest,
     CreateUserRequest,
+    CreateUserResponse,
     GrantZonePermissionsRequest,
+    ResetPasswordResponse,
     SectionAdminItem,
     SectionAdminListResponse,
     UpdateCapacityRequest,
@@ -31,7 +34,7 @@ def _service(session: AsyncSession) -> AdminService:
 
 # ===== users =====
 
-@router.get("/users", response_model=SuccessResponse)
+@router.get("/users", response_model=SuccessResponse[AdminUsersResponse])
 async def list_users(
     user: dict = Depends(_authz),
     session: AsyncSession = Depends(get_mysql_session),
@@ -40,7 +43,11 @@ async def list_users(
     return SuccessResponse(data=data)
 
 
-@router.post("/users", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/users",
+    response_model=SuccessResponse[CreateUserResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_user(
     req: CreateUserRequest,
     user: dict = Depends(_authz),
@@ -56,7 +63,10 @@ async def create_user(
     return SuccessResponse(data=data)
 
 
-@router.post("/users/{user_id}/reset-password", response_model=SuccessResponse)
+@router.post(
+    "/users/{user_id}/reset-password",
+    response_model=SuccessResponse[ResetPasswordResponse],
+)
 async def reset_password(
     user_id: str,
     user: dict = Depends(_authz),

@@ -4,12 +4,18 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 
+from app.models.admin import (
+    AdminUsersResponse,
+    CreateUserResponse,
+    ResetPasswordResponse,
+)
+
 
 class AdminServiceInterface(ABC):
     # ===== users =====
 
     @abstractmethod
-    async def list_users(self, site_id: str) -> dict[str, Any]: ...
+    async def list_users(self, site_id: str) -> AdminUsersResponse: ...
 
     @abstractmethod
     async def create_user(
@@ -19,13 +25,13 @@ class AdminServiceInterface(ABC):
         role: str,
         site_id: str,
         created_by: str,
-    ) -> dict[str, Any]: ...
+    ) -> CreateUserResponse: ...
 
     @abstractmethod
     async def update_user(self, user_id: str, fields: dict[str, Any]) -> None: ...
 
     @abstractmethod
-    async def reset_password(self, user_id: str) -> dict[str, Any]: ...
+    async def reset_password(self, user_id: str) -> ResetPasswordResponse: ...
 
     # ===== zone_permissions =====
 
