@@ -22,6 +22,7 @@ from app.models.common import SuccessResponse
 from app.models.internal import (
     AiSettingsSectionMapping,
     AiSettingsSyncResponse,
+    InternalSectionResponse,
     ScanImageUploadResponse,
     ScanItemUpdateResponse,
     ScanResultRequest,
@@ -191,7 +192,7 @@ async def _fetch_section(session: AsyncSession, section_id: int) -> Optional[dic
     return _sec_row(row) if row else None
 
 
-@router.get("/sections/by-no")
+@router.get("/sections/by-no", response_model=InternalSectionResponse)
 async def get_section_by_no(
     section_no: int,
     plotter_id: str,
@@ -209,7 +210,7 @@ async def get_section_by_no(
     return _sec_row(row)
 
 
-@router.get("/sections/by-mapping")
+@router.get("/sections/by-mapping", response_model=InternalSectionResponse)
 async def get_section_by_mapping(
     camera_id: str,
     plotter_id: str,
@@ -231,7 +232,7 @@ async def get_section_by_mapping(
     return _sec_row(row)
 
 
-@router.get("/sections/{section_id}")
+@router.get("/sections/{section_id}", response_model=InternalSectionResponse)
 async def get_section_by_id(
     section_id: int,
     session: AsyncSession = Depends(get_mysql_session),
@@ -242,7 +243,7 @@ async def get_section_by_id(
     return row
 
 
-@router.get("/sections")
+@router.get("/sections", response_model=list[InternalSectionResponse])
 async def list_sections(
     zone_id: str | None = None,
     session: AsyncSession = Depends(get_mysql_session),
@@ -268,7 +269,11 @@ async def list_sections(
     return [_sec_row(r) for r in rows]
 
 
-@router.post("/sections", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/sections",
+    response_model=InternalSectionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_section(
     payload: dict,
     session: AsyncSession = Depends(get_mysql_session),
@@ -309,7 +314,7 @@ async def create_section(
     return await _fetch_section(session, new_id)
 
 
-@router.put("/sections/{section_id}")
+@router.put("/sections/{section_id}", response_model=InternalSectionResponse)
 async def update_section(
     section_id: int,
     payload: dict,

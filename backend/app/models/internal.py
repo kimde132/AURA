@@ -104,6 +104,25 @@ class ScanStateResponse(BaseModel):
     status: str   # accepted | moving | scanning | analyzing | finished | error
 
 
+# ---------- GET/POST/PUT /internal/sections* : Response (DCA SectionResponse 호환) ----------
+#
+# DCA가 직접 호출 — SuccessResponse 래핑 없이 dict/list 직반환 유지.
+# 본 모델은 `response_model` schema 노출용. 응답 본문 키·구조는 `_sec_row()`와 1:1 동일.
+
+class InternalSectionResponse(BaseModel):
+    section_id: int
+    section_name: str
+    section_no: int | None = None    # plotter_sections 매핑 없으면 None
+    zone_id: str
+    plotter_id: str | None = None
+    x_mm: float | None = None
+    y_mm: float | None = None
+    z_mm: float | None = None
+    camera_id: str | None = None
+    created_at: datetime
+    updated_at: datetime | None = None
+
+
 # ---------- POST /internal/ai/settings-sync : Response ----------
 
 class AiSettingsSectionMapping(BaseModel):
