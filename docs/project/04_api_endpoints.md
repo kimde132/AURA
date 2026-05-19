@@ -185,6 +185,12 @@ POST /internal/ai/settings-sync       → AI 서버 calibration body 수신 → 
 GET  /internal/sections/{section_id}  → DCA section 좌표 조회 (ADR-047)
                                          응답: {section_id, section_no, x_mm, y_mm, z_mm}
                                          무인증 (/internal/* 정책 일관)
+POST /internal/scan/{scan_id}/image   → 스캔 이미지 업로드 (multipart, AI 서버/DCA → BE)
+                                         요청: file=<JPEG bytes>, site_id, captured_at?
+                                         처리: S3 PUT (key=scan-images/{scan_id}/{uuid}.{ext})
+                                              + MySQL image_assets INSERT
+                                         (scan_image_upload_dca.md 보강 시 section_id/frame_id form 추가 예정)
+                                         무인증 (/internal/* 정책 일관)
 ```
 
 ---

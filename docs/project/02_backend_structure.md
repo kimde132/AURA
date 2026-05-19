@@ -97,7 +97,7 @@ onpremise/embedded/device_control_api/app/
                            (기업 AI서버 요청 SSS forward → SECTION_FINISH 집계 → 클라우드 전송)
                            ※ _run_scan 루프 제거됨. 스캔 루프 주체는 기업 AI 서버.
     queue_service.py    → person_count asyncio 변수 + asyncio.Queue 인원 대기 큐
-                           (ADR-047: Redis person_count 캐시 제거 예정 → asyncio 변수로 통합)
+                           (ADR-047 적용 완료 — Redis person_count 캐시 제거, asyncio 변수로 통합)
     plotter_service.py  → Jetson 제어 위임 (stop/move/move_z/set_position/get_position/shot_image)
     section_service.py  → Section CRUD 비즈니스 로직
 
@@ -112,7 +112,7 @@ onpremise/embedded/device_control_api/app/
     interfaces/
       section_repo_interface.py
       scan_repo_interface.py
-    section_repo_mysql.py   → aiomysql pool 기반 CRUD (ADR-047: section_repo_http.py로 교체 예정)
+    section_repo_http.py    → BE GET /internal/sections/{section_id} 호출로 section 좌표 조회 (ADR-047 적용 완료, 기존 section_repo_mysql.py 폐기)
     scan_repo_memory.py     → in-memory 스캔 세션 (재시작 시 초기화)
 
   models/
@@ -131,11 +131,11 @@ onpremise/embedded/device_control_api/app/
     site_config_mock.py
 
   core/
-    config.py   → MQTT 브로커/인증, SSS URL, Mock 모드, JWT 설정
-                   (ADR-047: MySQL/Redis 설정 제거 예정 → BE_BASE_URL 추가)
+    config.py   → MQTT 브로커/인증, SSS URL, Mock 모드, JWT 설정, BACKEND_URL
+                   (ADR-047 적용 완료 — MySQL/Redis 설정 제거, BACKEND_URL 추가)
     deps.py     → 서비스 빌드/주입 (build_services: QueueService,
                    MotionService, PlotterService, SectionService)
-                   (ADR-047: aiomysql pool 제거 예정)
+                   (ADR-047 적용 완료 — aiomysql pool 제거)
 ```
 
 ### internal.py 엔드포인트 상세 (클라우드 백엔드)

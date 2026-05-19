@@ -138,8 +138,8 @@ detection_metrics → AI 감지 메트릭 (TTL 30일)
 ### scan_items 도큐먼트 구조 (v2 — save_status 추가)
 ```json
 {
-  "scan_id": "scan_abc123",
-  "section_id": "sec-A1",
+  "scan_id": 1716098400000,
+  "section_id": 1,
   "item_id": 1,
   "sku_id": "sku-001",
   "barcode": "8801234567890",
@@ -166,7 +166,7 @@ detection_metrics → AI 감지 메트릭 (TTL 30일)
 {
   "site_id": "site-001",
   "zone_id": "zone-A",
-  "section_id": "sec-A1",
+  "section_id": 1,
   "sku_id": "sku-001",
   "batches": [
     {
