@@ -10,8 +10,10 @@ from app.models.inventory import (
     BatchesResponse,
     EventSnapshotItem,
     EventSnapshotsResponse,
+    InboundCreateResponse,
     InventoryEvent,
     InventoryEventsResponse,
+    ManualAdjustResponse,
     ScanSummary,
     SectionBatches,
     SectionDetailResponse,
@@ -551,7 +553,7 @@ class InventoryService(InventoryServiceInterface):
         adjusted_qty: int,
         reason: str,
         adjusted_by: str,
-    ) -> dict[str, Any]:
+    ) -> ManualAdjustResponse:
         doc = await self.repo.get_batch_document(site_id, section_id, sku_id)
         if not doc:
             raise ValueError("해당 섹션·SKU 배치 정보를 찾을 수 없습니다.")
@@ -591,13 +593,13 @@ class InventoryService(InventoryServiceInterface):
             "reason": reason,
             "created_at": now,
         })
-        return {
-            "event_id": event_id,
-            "before_qty": before,
-            "after_qty": adjusted_qty,
-            "adjusted_by": adjusted_by,
-            "created_at": now,
-        }
+        return ManualAdjustResponse(
+            event_id=event_id,
+            before_qty=before,
+            after_qty=adjusted_qty,
+            adjusted_by=adjusted_by,
+            created_at=now,
+        )
 
     async def register_inbound(
         self,
@@ -607,7 +609,7 @@ class InventoryService(InventoryServiceInterface):
         expiry_date: date,
         qty: int,
         registered_by: str,
-    ) -> dict[str, Any]:
+    ) -> InboundCreateResponse:
         existing = await self.repo.get_batch_document(site_id, section_id, sku_id)
         if not existing:
             raise ValueError("섹션 정보가 등록되어 있지 않습니다. 먼저 섹션·SKU 매핑이 필요합니다.")
@@ -652,15 +654,15 @@ class InventoryService(InventoryServiceInterface):
             "detected_by": registered_by,
             "created_at": now,
         })
-        return {
-            "batch_id": batch_id,
-            "sku_id": sku_id,
-            "section_id": section_id,
-            "expiry_date": expiry_date,
-            "qty": qty,
-            "registered_by": registered_by,
-            "created_at": now,
-        }
+        return InboundCreateResponse(
+            batch_id=batch_id,
+            sku_id=sku_id,
+            section_id=section_id,
+            expiry_date=expiry_date,
+            qty=qty,
+            registered_by=registered_by,
+            created_at=now,
+        )
 
     async def get_event_snapshots(
         self, site_id: str, event_id: str

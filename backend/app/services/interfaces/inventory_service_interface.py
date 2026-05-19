@@ -8,7 +8,9 @@ from typing import Any
 from app.models.inventory import (
     BatchesResponse,
     EventSnapshotsResponse,
+    InboundCreateResponse,
     InventoryEventsResponse,
+    ManualAdjustResponse,
     SectionDetailResponse,
     StockDetail,
     StockListResponse,
@@ -123,7 +125,7 @@ class InventoryServiceInterface(ABC):
         adjusted_qty: int,
         reason: str,
         adjusted_by: str,
-    ) -> dict[str, Any]: ...
+    ) -> ManualAdjustResponse: ...
 
     @abstractmethod
     async def register_inbound(
@@ -134,4 +136,4 @@ class InventoryServiceInterface(ABC):
         expiry_date: date,
         qty: int,
         registered_by: str,
-    ) -> dict[str, Any]: ...
+    ) -> InboundCreateResponse: ...

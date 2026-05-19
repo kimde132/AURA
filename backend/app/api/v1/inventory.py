@@ -19,8 +19,10 @@ from app.models.inventory import (
     BatchesResponse,
     EventSnapshotsResponse,
     InboundCreateRequest,
+    InboundCreateResponse,
     InventoryEventsResponse,
     ManualAdjustRequest,
+    ManualAdjustResponse,
     RefillRequestCreateRequest,
     SectionDetailResponse,
     StockDetail,
@@ -235,7 +237,11 @@ async def list_refill_requests(
     return SuccessResponse(data=data)
 
 
-@router.post("/manual", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/manual",
+    response_model=SuccessResponse[ManualAdjustResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def manual_adjust(
     req: ManualAdjustRequest,
     user: dict = Depends(get_current_user),
@@ -254,7 +260,11 @@ async def manual_adjust(
     return SuccessResponse(data=data)
 
 
-@router.post("/inbound", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/inbound",
+    response_model=SuccessResponse[InboundCreateResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def register_inbound(
     req: InboundCreateRequest,
     user: dict = Depends(get_current_user),
