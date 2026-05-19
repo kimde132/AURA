@@ -5,6 +5,21 @@ from abc import ABC, abstractmethod
 from datetime import date, datetime
 from typing import Any
 
+from app.models.inventory import (
+    BatchesResponse,
+    EventSnapshotsResponse,
+    InboundCreateResponse,
+    InventoryEventsResponse,
+    ManualAdjustResponse,
+    RefillRequestCreateResponse,
+    RefillRequestListResponse,
+    SectionDetailResponse,
+    StockDetail,
+    StockListResponse,
+    StockTrendResponse,
+    ZoneSectionsResponse,
+)
+
 
 class InventoryServiceInterface(ABC):
     @abstractmethod
@@ -20,7 +35,7 @@ class InventoryServiceInterface(ABC):
         page: int = 1,
         limit: int = 20,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> StockListResponse: ...
 
     @abstractmethod
     async def get_stock_by_sku(
@@ -28,7 +43,7 @@ class InventoryServiceInterface(ABC):
         site_id: str,
         sku_id: str,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> StockDetail: ...
 
     @abstractmethod
     async def get_batches(
@@ -37,7 +52,7 @@ class InventoryServiceInterface(ABC):
         zone_id: str | None = None,
         section_id: int | None = None,
         sku_id: str | None = None,
-    ) -> dict[str, Any]: ...
+    ) -> BatchesResponse: ...
 
     @abstractmethod
     async def get_events(
@@ -51,7 +66,13 @@ class InventoryServiceInterface(ABC):
         end_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]: ...
+        lang: str = "ko",
+    ) -> InventoryEventsResponse: ...
+
+    @abstractmethod
+    async def get_event_snapshots(
+        self, site_id: str, event_id: str
+    ) -> EventSnapshotsResponse: ...
 
     @abstractmethod
     async def get_zone_sections(
@@ -59,7 +80,7 @@ class InventoryServiceInterface(ABC):
         site_id: str,
         zone_id: str,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> ZoneSectionsResponse: ...
 
     @abstractmethod
     async def get_zone_section_detail(
@@ -68,7 +89,7 @@ class InventoryServiceInterface(ABC):
         zone_id: str,
         section_id: int,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> SectionDetailResponse: ...
 
     @abstractmethod
     async def get_stock_trend(
@@ -76,7 +97,7 @@ class InventoryServiceInterface(ABC):
         site_id: str,
         sku_id: str,
         period: str = "7d",
-    ) -> dict[str, Any]: ...
+    ) -> StockTrendResponse: ...
 
     @abstractmethod
     async def create_refill_requests(
@@ -85,7 +106,7 @@ class InventoryServiceInterface(ABC):
         items: list[dict[str, Any]],
         reason: str | None,
         requested_by: str,
-    ) -> dict[str, Any]: ...
+    ) -> RefillRequestCreateResponse: ...
 
     @abstractmethod
     async def list_refill_requests(
@@ -95,7 +116,7 @@ class InventoryServiceInterface(ABC):
         page: int = 1,
         limit: int = 20,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> RefillRequestListResponse: ...
 
     @abstractmethod
     async def manual_adjust(
@@ -106,7 +127,7 @@ class InventoryServiceInterface(ABC):
         adjusted_qty: int,
         reason: str,
         adjusted_by: str,
-    ) -> dict[str, Any]: ...
+    ) -> ManualAdjustResponse: ...
 
     @abstractmethod
     async def register_inbound(
@@ -117,4 +138,4 @@ class InventoryServiceInterface(ABC):
         expiry_date: date,
         qty: int,
         registered_by: str,
-    ) -> dict[str, Any]: ...
+    ) -> InboundCreateResponse: ...

@@ -16,9 +16,21 @@ from app.core.deps import (
 )
 from app.models.common import SuccessResponse
 from app.models.inventory import (
+    BatchesResponse,
+    EventSnapshotsResponse,
     InboundCreateRequest,
+    InboundCreateResponse,
+    InventoryEventsResponse,
     ManualAdjustRequest,
+    ManualAdjustResponse,
     RefillRequestCreateRequest,
+    RefillRequestCreateResponse,
+    RefillRequestListResponse,
+    SectionDetailResponse,
+    StockDetail,
+    StockListResponse,
+    StockTrendResponse,
+    ZoneSectionsResponse,
 )
 from app.repositories.inventory_repo import InventoryRepository
 from app.services.inventory_service import InventoryService, OverstockValidationError
@@ -30,7 +42,7 @@ def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> InventoryServic
     return InventoryService(InventoryRepository(db, session))
 
 
-@router.get("/stock", response_model=SuccessResponse)
+@router.get("/stock", response_model=SuccessResponse[StockListResponse])
 async def get_stock(
     zone_id: str | None = None,
     section_id: int | None = None,
@@ -53,7 +65,7 @@ async def get_stock(
     return SuccessResponse(data=data)
 
 
-@router.get("/stock/{sku_id}/trend", response_model=SuccessResponse)
+@router.get("/stock/{sku_id}/trend", response_model=SuccessResponse[StockTrendResponse])
 async def get_stock_trend(
     sku_id: str,
     period: Literal["7d", "30d"] = "7d",
@@ -70,7 +82,7 @@ async def get_stock_trend(
     return SuccessResponse(data=data)
 
 
-@router.get("/stock/{sku_id}", response_model=SuccessResponse)
+@router.get("/stock/{sku_id}", response_model=SuccessResponse[StockDetail])
 async def get_stock_by_sku(
     sku_id: str,
     user: dict = Depends(get_current_user),
@@ -87,7 +99,7 @@ async def get_stock_by_sku(
     return SuccessResponse(data=data)
 
 
-@router.get("/batches", response_model=SuccessResponse)
+@router.get("/batches", response_model=SuccessResponse[BatchesResponse])
 async def get_batches(
     zone_id: str | None = None,
     section_id: int | None = None,
@@ -103,7 +115,10 @@ async def get_batches(
     return SuccessResponse(data=data)
 
 
-@router.get("/zones/{zone_id}/sections", response_model=SuccessResponse)
+@router.get(
+    "/zones/{zone_id}/sections",
+    response_model=SuccessResponse[ZoneSectionsResponse],
+)
 async def get_zone_sections(
     zone_id: str,
     user: dict = Depends(get_current_user),
@@ -117,7 +132,10 @@ async def get_zone_sections(
     return SuccessResponse(data=data)
 
 
-@router.get("/zones/{zone_id}/sections/{section_id}", response_model=SuccessResponse)
+@router.get(
+    "/zones/{zone_id}/sections/{section_id}",
+    response_model=SuccessResponse[SectionDetailResponse],
+)
 async def get_zone_section_detail(
     zone_id: str,
     section_id: int,
@@ -135,7 +153,10 @@ async def get_zone_section_detail(
     return SuccessResponse(data=data)
 
 
-@router.get("/events/{event_id}/snapshots", response_model=SuccessResponse)
+@router.get(
+    "/events/{event_id}/snapshots",
+    response_model=SuccessResponse[EventSnapshotsResponse],
+)
 async def get_event_snapshots(
     event_id: str,
     user: dict = Depends(get_current_user),
@@ -151,7 +172,7 @@ async def get_event_snapshots(
     return SuccessResponse(data=data)
 
 
-@router.get("/events", response_model=SuccessResponse)
+@router.get("/events", response_model=SuccessResponse[InventoryEventsResponse])
 async def get_events(
     sku_id: str | None = None,
     zone_id: str | None = None,
@@ -176,7 +197,11 @@ async def get_events(
     return SuccessResponse(data=data)
 
 
-@router.post("/refill-requests", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/refill-requests",
+    response_model=SuccessResponse[RefillRequestCreateResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_refill_requests(
     req: RefillRequestCreateRequest,
     user: dict = Depends(get_current_user),
@@ -197,7 +222,10 @@ async def create_refill_requests(
     return SuccessResponse(data=data)
 
 
-@router.get("/refill-requests", response_model=SuccessResponse)
+@router.get(
+    "/refill-requests",
+    response_model=SuccessResponse[RefillRequestListResponse],
+)
 async def list_refill_requests(
     status_filter: str | None = Query(None, alias="status"),
     page: int = 1,
@@ -218,7 +246,11 @@ async def list_refill_requests(
     return SuccessResponse(data=data)
 
 
-@router.post("/manual", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/manual",
+    response_model=SuccessResponse[ManualAdjustResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def manual_adjust(
     req: ManualAdjustRequest,
     user: dict = Depends(get_current_user),
@@ -237,7 +269,11 @@ async def manual_adjust(
     return SuccessResponse(data=data)
 
 
-@router.post("/inbound", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/inbound",
+    response_model=SuccessResponse[InboundCreateResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def register_inbound(
     req: InboundCreateRequest,
     user: dict = Depends(get_current_user),

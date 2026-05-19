@@ -5,6 +5,30 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
+from app.models.inventory import (
+    Batch,
+    BatchesResponse,
+    EventSnapshotItem,
+    EventSnapshotsResponse,
+    InboundCreateResponse,
+    InventoryEvent,
+    InventoryEventsResponse,
+    ManualAdjustResponse,
+    RefillRequestCreateResponse,
+    RefillRequestItem,
+    RefillRequestListResponse,
+    ScanSummary,
+    SectionBatches,
+    SectionDetailResponse,
+    SectionDetailSkuItem,
+    StockDetail,
+    StockItem,
+    StockListResponse,
+    StockTrendItem,
+    StockTrendResponse,
+    ZoneSectionItem,
+    ZoneSectionsResponse,
+)
 from app.repositories.interfaces.inventory_repo_interface import (
     InventoryRepositoryInterface,
 )
@@ -33,7 +57,7 @@ class InventoryService(InventoryServiceInterface):
         page: int = 1,
         limit: int = 20,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> StockListResponse:
         """재고 현황 목록.
 
         흐름: fetch 전체 → enrich(SKU/Section/Capacity/Consumption)
@@ -71,14 +95,17 @@ class InventoryService(InventoryServiceInterface):
         total = len(items)
         skip = max(page - 1, 0) * limit
         page_items = items[skip : skip + limit]
-        return {"items": page_items, "total_count": total}
+        return StockListResponse(
+            items=[StockItem(**it) for it in page_items],
+            total_count=total,
+        )
 
     async def get_stock_by_sku(
         self,
         site_id: str,
         sku_id: str,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> StockDetail:
         """단건 SKU 재고 조회.
 
         SKU 가 여러 섹션에 분포할 수 있으므로 수량은 섹션 전체 합산,
@@ -129,30 +156,29 @@ class InventoryService(InventoryServiceInterface):
             p for p in (zone_name, section_name) if p
         )
 
-        return {
-            "sku_id": sku_id,
-            "display_name": _resolve_display_name(sku, lang),
-            "section_id": first.get("section_id"),
-            "section_name": section_name,
-            "zone_id": first.get("zone_id"),
-            "zone_name": zone_name,
-            "current_qty": current_qty,
-            "monthly_consumption": int(consumption_map.get(sku_id, 0)),
-            "standard_qty": standard_qty,
-            "capacity_rate": round(capacity_rate, 4),
-            "stock_status": stock_status,
-            "capacity_status": current_qty - standard_qty,
-            "safety_stock": int(sku.get("safety_stock") or 0),
-            "shortage_qty": max(0, int(sku.get("safety_stock") or 0) - current_qty),
-            "fefo_status": first.get("fefo_status", "unknown"),
-            "last_updated_at": last_updated,
-            # 단건 조회 추가 메타데이터
-            "category": sku.get("category"),
-            "supplier": None,                  # skus 테이블 미존재 컬럼 — 후속 작업에서 추가
-            "uom": sku.get("unit"),            # skus.unit → uom 매핑
-            "warehouse_id": site_id,           # 1 site = 1 warehouse 가정
-            "location_label": location_label,
-        }
+        return StockDetail(
+            sku_id=sku_id,
+            display_name=_resolve_display_name(sku, lang),
+            section_id=first.get("section_id"),
+            section_name=section_name,
+            zone_id=first.get("zone_id"),
+            zone_name=zone_name,
+            current_qty=current_qty,
+            monthly_consumption=int(consumption_map.get(sku_id, 0)),
+            standard_qty=standard_qty,
+            capacity_rate=round(capacity_rate, 4),
+            stock_status=stock_status,
+            capacity_status=current_qty - standard_qty,
+            safety_stock=int(sku.get("safety_stock") or 0),
+            shortage_qty=max(0, int(sku.get("safety_stock") or 0) - current_qty),
+            fefo_status=first.get("fefo_status", "unknown"),
+            last_updated_at=last_updated,
+            category=sku.get("category"),
+            supplier=None,                  # skus 테이블 미존재 컬럼 — 후속 작업에서 추가
+            uom=sku.get("unit"),            # skus.unit → uom 매핑
+            warehouse_id=site_id,           # 1 site = 1 warehouse 가정
+            location_label=location_label,
+        )
 
     def _build_stock_item(
         self,
@@ -197,7 +223,7 @@ class InventoryService(InventoryServiceInterface):
         zone_id: str | None = None,
         section_id: int | None = None,
         sku_id: str | None = None,
-    ) -> dict[str, Any]:
+    ) -> BatchesResponse:
         docs = await self.repo.find_batch_documents(
             site_id, zone_id=zone_id, section_id=section_id, sku_id=sku_id
         )
@@ -205,21 +231,26 @@ class InventoryService(InventoryServiceInterface):
         skus = await self.repo.find_skus_by_ids(sku_ids)
         sku_map = {s["sku_id"]: s["sku_name"] for s in skus}
 
-        items: list[dict[str, Any]] = []
+        items: list[SectionBatches] = []
         for d in docs:
             batches = sorted(d.get("batches", []), key=lambda b: b["expiry_date"])
             for i, b in enumerate(batches):
                 b["is_priority"] = i == 0
-            items.append({
-                "section_id": d["section_id"],
-                "zone_id": d["zone_id"],
-                "sku_id": d["sku_id"],
-                "sku_name": sku_map.get(d["sku_id"], d["sku_id"]),
-                "total_qty": int(d.get("total_qty", 0)),
-                "batches": batches,
-                "fefo_status": d.get("fefo_status", "unknown"),
-            })
-        return {"items": items}
+            items.append(SectionBatches(
+                section_id=d["section_id"],
+                zone_id=d["zone_id"],
+                sku_id=d["sku_id"],
+                sku_name=sku_map.get(d["sku_id"], d["sku_id"]),
+                total_qty=int(d.get("total_qty", 0)),
+                batches=[Batch(
+                    batch_id=b["batch_id"],
+                    expiry_date=b["expiry_date"],
+                    qty=int(b["qty"]),
+                    is_priority=bool(b.get("is_priority", False)),
+                ) for b in batches],
+                fefo_status=d.get("fefo_status", "unknown"),
+            ))
+        return BatchesResponse(items=items)
 
     async def get_events(
         self,
@@ -233,7 +264,7 @@ class InventoryService(InventoryServiceInterface):
         page: int = 1,
         limit: int = 20,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> InventoryEventsResponse:
         skip = max(page - 1, 0) * limit
         events = await self.repo.find_inventory_events(
             site_id, sku_id=sku_id, zone_id=zone_id, section_id=section_id,
@@ -247,22 +278,41 @@ class InventoryService(InventoryServiceInterface):
         sku_ids = list({e["sku_id"] for e in events if e.get("sku_id")})
         skus = await self.repo.find_skus_by_ids(sku_ids)
         sku_map = {s["sku_id"]: s for s in skus}
-        # FE Q-10: display_name denormalize (FEFO와 일관). sku_name도 함께 유지(하위 호환).
+        items: list[InventoryEvent] = []
         for e in events:
             sku = sku_map.get(e.get("sku_id"), {})
-            e["display_name"] = _resolve_display_name(sku, lang) if sku else e.get("sku_id", "")
-            e["sku_name"] = sku.get("sku_name") if sku else e.get("sku_id", "")
-        return {"items": events, "total_count": total, "page": page, "limit": limit}
+            # FE Q-10: display_name denormalize. sku_name도 유지(하위 호환).
+            display_name = _resolve_display_name(sku, lang) if sku else e.get("sku_id", "")
+            sku_name = sku.get("sku_name") if sku else e.get("sku_id", "")
+            items.append(InventoryEvent(
+                event_id=e["event_id"],
+                event_type=e["event_type"],
+                sku_id=e["sku_id"],
+                sku_name=sku_name,
+                display_name=display_name,
+                section_id=e["section_id"],
+                zone_id=e["zone_id"],
+                before_qty=int(e.get("before_qty", 0)),
+                after_qty=int(e.get("after_qty", 0)),
+                delta_qty=int(e.get("delta_qty", 0)),
+                fefo_compliant=bool(e.get("fefo_compliant", True)),
+                detected_by=e.get("detected_by", ""),
+                created_at=e["created_at"],
+                batches_affected=e.get("batches_affected"),
+            ))
+        return InventoryEventsResponse(
+            items=items, total_count=total, page=page, limit=limit,
+        )
 
     async def get_zone_sections(
         self,
         site_id: str,
         zone_id: str,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> ZoneSectionsResponse:
         sections = await self.repo.find_sections_by_zone(site_id, zone_id)
         if not sections:
-            return {"items": []}
+            return ZoneSectionsResponse(items=[])
 
         docs = await self.repo.find_batch_documents(site_id, zone_id=zone_id)
         cap_rows = await self.repo.find_capacity_settings(site_id)
@@ -280,7 +330,7 @@ class InventoryService(InventoryServiceInterface):
             if sec_id in section_docs:
                 section_docs[sec_id].append(d)
 
-        items = []
+        items: list[ZoneSectionItem] = []
         for sec in sections:
             sec_id = sec["section_id"]
             sec_docs = section_docs[sec_id]
@@ -290,18 +340,18 @@ class InventoryService(InventoryServiceInterface):
             )
             capacity_rate = (total_qty / standard_qty) if standard_qty > 0 else 0.0
             sku_count = len({d["sku_id"] for d in sec_docs})
-            items.append({
-                "section_id": sec_id,
-                "section_name": sec["section_name"],
-                "section_code": sec.get("section_code"),  # FE Q-4 (ADR-030)
-                "total_qty": total_qty,
-                "standard_qty": standard_qty,
-                "capacity_rate": round(capacity_rate, 4),
-                "stock_status": _classify_stock(total_qty, standard_qty),
-                "sku_count": sku_count,
-            })
+            items.append(ZoneSectionItem(
+                section_id=sec_id,
+                section_name=sec["section_name"],
+                section_code=sec.get("section_code"),  # FE Q-4 (ADR-030)
+                total_qty=total_qty,
+                standard_qty=standard_qty,
+                capacity_rate=round(capacity_rate, 4),
+                stock_status=_classify_stock(total_qty, standard_qty),
+                sku_count=sku_count,
+            ))
 
-        return {"items": items}
+        return ZoneSectionsResponse(items=items)
 
     async def get_zone_section_detail(
         self,
@@ -309,7 +359,7 @@ class InventoryService(InventoryServiceInterface):
         zone_id: str,
         section_id: int,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> SectionDetailResponse:
         sections = await self.repo.find_sections_by_zone(site_id, zone_id)
         section = next((s for s in sections if s["section_id"] == section_id), None)
         if not section:
@@ -327,42 +377,43 @@ class InventoryService(InventoryServiceInterface):
 
         open_alert_count = await self.repo.count_open_alerts_for_section(site_id, section_id)
         # FE Q-2: section detail 응답에 scan 요약 4값 + last_scan_at 포함
-        scan_summary = await self.repo.find_latest_section_scan_summary(site_id, section_id)
+        scan_summary_dict = await self.repo.find_latest_section_scan_summary(site_id, section_id)
+        scan_summary = ScanSummary(**scan_summary_dict) if scan_summary_dict else None
 
-        skus_out = []
+        skus_out: list[SectionDetailSkuItem] = []
         for d in docs:
             sku = sku_map.get(d["sku_id"], {})
             current = int(d.get("total_qty", 0))
             standard = cap_map.get(d["sku_id"], 0)
             capacity_rate = (current / standard) if standard > 0 else 0.0
-            skus_out.append({
-                "sku_id": d["sku_id"],
-                "display_name": _resolve_display_name(sku, lang),
-                "current_qty": current,
-                "standard_qty": standard,
-                "capacity_rate": round(capacity_rate, 4),
-                "stock_status": _classify_stock(current, standard),
-                "fefo_status": d.get("fefo_status", "unknown"),
-            })
+            skus_out.append(SectionDetailSkuItem(
+                sku_id=d["sku_id"],
+                display_name=_resolve_display_name(sku, lang),
+                current_qty=current,
+                standard_qty=standard,
+                capacity_rate=round(capacity_rate, 4),
+                stock_status=_classify_stock(current, standard),
+                fefo_status=d.get("fefo_status", "unknown"),
+            ))
 
         sec_total = sum(int(d.get("total_qty", 0)) for d in docs)
         sec_standard = sum(cap_map.get(d["sku_id"], 0) for d in docs)
         sec_capacity_rate = (sec_total / sec_standard) if sec_standard > 0 else 0.0
 
-        return {
-            "section_id": section_id,
-            "section_name": section["section_name"],
-            "section_code": section.get("section_code"),  # FE Q-4 (ADR-030)
-            "zone_id": zone_id,
-            "zone_name": section.get("zone_name"),
-            "total_qty": sec_total,
-            "standard_qty": sec_standard,
-            "capacity_rate": round(sec_capacity_rate, 4),
-            "stock_status": _classify_stock(sec_total, sec_standard),
-            "skus": skus_out,
-            "open_alert_count": open_alert_count,
-            "scan_summary": scan_summary,  # FE Q-2: 최근 scan 4값 + last_scan_at + scan_delta. 이력 없으면 null
-        }
+        return SectionDetailResponse(
+            section_id=section_id,
+            section_name=section["section_name"],
+            section_code=section.get("section_code"),  # FE Q-4 (ADR-030)
+            zone_id=zone_id,
+            zone_name=section.get("zone_name"),
+            total_qty=sec_total,
+            standard_qty=sec_standard,
+            capacity_rate=round(sec_capacity_rate, 4),
+            stock_status=_classify_stock(sec_total, sec_standard),
+            skus=skus_out,
+            open_alert_count=open_alert_count,
+            scan_summary=scan_summary,  # FE Q-2: 최근 scan 요약. 이력 없으면 None
+        )
 
     async def create_refill_requests(
         self,
@@ -370,7 +421,7 @@ class InventoryService(InventoryServiceInterface):
         items: list[dict[str, Any]],
         reason: str | None,
         requested_by: str,
-    ) -> dict[str, Any]:
+    ) -> RefillRequestCreateResponse:
         sku_ids = [item["sku_id"] for item in items]
         qty_by_sku = {item["sku_id"]: item["requested_qty"] for item in items}
 
@@ -420,12 +471,12 @@ class InventoryService(InventoryServiceInterface):
             })
 
         await self.repo.insert_refill_requests(rows)
-        return {
-            "request_ids": request_ids,
-            "sku_count": len(request_ids),
-            "status": "pending",
-            "created_at": now,
-        }
+        return RefillRequestCreateResponse(
+            request_ids=request_ids,
+            sku_count=len(request_ids),
+            status="pending",
+            created_at=now,
+        )
 
     async def list_refill_requests(
         self,
@@ -434,32 +485,34 @@ class InventoryService(InventoryServiceInterface):
         page: int = 1,
         limit: int = 20,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> RefillRequestListResponse:
         skip = max(page - 1, 0) * limit
         rows = await self.repo.find_refill_requests(site_id, statuses=statuses, skip=skip, limit=limit)
         total = await self.repo.count_refill_requests(site_id, statuses=statuses)
-        items = []
+        items: list[RefillRequestItem] = []
         for row in rows:
-            items.append({
-                "request_id": row["request_id"],
-                "sku_id": row["sku_id"],
-                "display_name": _resolve_display_name(row, lang),
-                "requested_qty": row["requested_qty"],
-                "reason": row.get("reason"),
-                "status": row["status"],
-                "requested_by": row["requested_by"],
-                "requested_at": row["requested_at"],
-                "handled_by": row.get("handled_by"),
-                "handled_at": row.get("handled_at"),
-            })
-        return {"items": items, "total_count": total, "page": page, "limit": limit}
+            items.append(RefillRequestItem(
+                request_id=row["request_id"],
+                sku_id=row["sku_id"],
+                display_name=_resolve_display_name(row, lang),
+                requested_qty=int(row["requested_qty"]),
+                reason=row.get("reason"),
+                status=row["status"],
+                requested_by=row["requested_by"],
+                requested_at=row["requested_at"],
+                handled_by=row.get("handled_by"),
+                handled_at=row.get("handled_at"),
+            ))
+        return RefillRequestListResponse(
+            items=items, total_count=total, page=page, limit=limit,
+        )
 
     async def get_stock_trend(
         self,
         site_id: str,
         sku_id: str,
         period: str = "7d",
-    ) -> dict[str, Any]:
+    ) -> StockTrendResponse:
         sku = await self.repo.get_sku(sku_id)
         if not sku:
             raise ValueError(f"SKU를 찾을 수 없습니다: {sku_id}")
@@ -476,7 +529,7 @@ class InventoryService(InventoryServiceInterface):
         seed_qty = await self.repo.get_sku_qty_before_date(site_id, sku_id, start)
         running_qty = seed_qty if seed_qty is not None else 0
 
-        items = []
+        items: list[StockTrendItem] = []
         for i in range(days):
             date_str = (start + timedelta(days=i)).strftime("%Y-%m-%d")
             if date_str in event_map:
@@ -488,14 +541,14 @@ class InventoryService(InventoryServiceInterface):
                 inbound = 0
                 outbound = 0
                 running_qty = max(running_qty, 0)
-            items.append({
-                "date": date_str,
-                "qty": running_qty,
-                "inbound_qty": inbound,
-                "outbound_qty": outbound,
-            })
+            items.append(StockTrendItem(
+                date=date_str,
+                qty=running_qty,
+                inbound_qty=inbound,
+                outbound_qty=outbound,
+            ))
 
-        return {"sku_id": sku_id, "period": period, "items": items}
+        return StockTrendResponse(sku_id=sku_id, period=period, items=items)
 
     async def manual_adjust(
         self,
@@ -505,7 +558,7 @@ class InventoryService(InventoryServiceInterface):
         adjusted_qty: int,
         reason: str,
         adjusted_by: str,
-    ) -> dict[str, Any]:
+    ) -> ManualAdjustResponse:
         doc = await self.repo.get_batch_document(site_id, section_id, sku_id)
         if not doc:
             raise ValueError("해당 섹션·SKU 배치 정보를 찾을 수 없습니다.")
@@ -545,13 +598,13 @@ class InventoryService(InventoryServiceInterface):
             "reason": reason,
             "created_at": now,
         })
-        return {
-            "event_id": event_id,
-            "before_qty": before,
-            "after_qty": adjusted_qty,
-            "adjusted_by": adjusted_by,
-            "created_at": now,
-        }
+        return ManualAdjustResponse(
+            event_id=event_id,
+            before_qty=before,
+            after_qty=adjusted_qty,
+            adjusted_by=adjusted_by,
+            created_at=now,
+        )
 
     async def register_inbound(
         self,
@@ -561,7 +614,7 @@ class InventoryService(InventoryServiceInterface):
         expiry_date: date,
         qty: int,
         registered_by: str,
-    ) -> dict[str, Any]:
+    ) -> InboundCreateResponse:
         existing = await self.repo.get_batch_document(site_id, section_id, sku_id)
         if not existing:
             raise ValueError("섹션 정보가 등록되어 있지 않습니다. 먼저 섹션·SKU 매핑이 필요합니다.")
@@ -606,19 +659,19 @@ class InventoryService(InventoryServiceInterface):
             "detected_by": registered_by,
             "created_at": now,
         })
-        return {
-            "batch_id": batch_id,
-            "sku_id": sku_id,
-            "section_id": section_id,
-            "expiry_date": expiry_date,
-            "qty": qty,
-            "registered_by": registered_by,
-            "created_at": now,
-        }
+        return InboundCreateResponse(
+            batch_id=batch_id,
+            sku_id=sku_id,
+            section_id=section_id,
+            expiry_date=expiry_date,
+            qty=qty,
+            registered_by=registered_by,
+            created_at=now,
+        )
 
     async def get_event_snapshots(
         self, site_id: str, event_id: str
-    ) -> dict[str, Any]:
+    ) -> EventSnapshotsResponse:
         """inventory_event → scan_id → image_assets → presigned URLs."""
         from app.services.s3_service import get_s3_service
 
@@ -628,21 +681,23 @@ class InventoryService(InventoryServiceInterface):
 
         scan_id = event.get("scan_id")
         if not scan_id:
-            return {"event_id": event_id, "scan_id": None, "snapshots": []}
+            return EventSnapshotsResponse(event_id=event_id, scan_id=None, snapshots=[])
 
         assets = await self.repo.find_image_assets("scan", str(scan_id))
         s3 = get_s3_service()
-        snapshots = []
+        snapshots: list[EventSnapshotItem] = []
         for asset in assets:
             presigned_url = await s3.generate_presigned_url(asset["s3_url"])
-            snapshots.append({
-                "id": asset["id"],
-                "presigned_url": presigned_url,
-                "file_size_kb": asset.get("file_size_kb"),
-                "captured_at": asset["created_at"],
-            })
+            snapshots.append(EventSnapshotItem(
+                id=str(asset["id"]),
+                presigned_url=presigned_url,
+                file_size_kb=asset.get("file_size_kb"),
+                captured_at=asset["created_at"],
+            ))
 
-        return {"event_id": event_id, "scan_id": scan_id, "snapshots": snapshots}
+        return EventSnapshotsResponse(
+            event_id=event_id, scan_id=str(scan_id), snapshots=snapshots,
+        )
 
     # ===== helpers =====
 
