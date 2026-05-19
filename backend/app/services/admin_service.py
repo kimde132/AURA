@@ -12,10 +12,13 @@ from app.models.admin import (
     AdminUserItem,
     AdminUsersResponse,
     CreateSectionAdminRequest,
+    CreateSkuResponse,
     CreateUserResponse,
     ResetPasswordResponse,
     SectionAdminItem,
     SectionAdminListResponse,
+    SkuItem,
+    SkusResponse,
     UpdateSectionAdminRequest,
     UserPermissionsResponse,
     ZonePermission,
@@ -144,15 +147,32 @@ class AdminService(AdminServiceInterface):
 
     # ===== skus =====
 
+    def _to_sku_item(self, row: dict[str, Any]) -> SkuItem:
+        return SkuItem(
+            sku_id=row["sku_id"],
+            sku_code=row["sku_code"],
+            sku_name=row["sku_name"],
+            category=row.get("category"),
+            unit=row.get("unit"),
+            width_mm=float(row["width_mm"]) if row.get("width_mm") is not None else None,
+            depth_mm=float(row["depth_mm"]) if row.get("depth_mm") is not None else None,
+            height_mm=float(row["height_mm"]) if row.get("height_mm") is not None else None,
+            safety_stock=int(row["safety_stock"]),
+            is_active=bool(row["is_active"]),
+        )
+
     async def list_skus(
         self, site_id: str, keyword: str | None = None, page: int = 1, limit: int = 20
-    ) -> dict[str, Any]:
+    ) -> SkusResponse:
         skip = max(page - 1, 0) * limit
         items = await self.repo.find_skus(site_id, keyword=keyword, skip=skip, limit=limit)
         total = await self.repo.count_skus(site_id, keyword=keyword)
-        return {"items": items, "total_count": total}
+        return SkusResponse(
+            items=[self._to_sku_item(r) for r in items],
+            total_count=total,
+        )
 
-    async def create_sku(self, site_id: str, sku_data: dict[str, Any]) -> dict[str, Any]:
+    async def create_sku(self, site_id: str, sku_data: dict[str, Any]) -> CreateSkuResponse:
         sku_id = str(uuid.uuid4())
         await self.repo.insert_sku({
             "sku_id": sku_id,
@@ -167,7 +187,7 @@ class AdminService(AdminServiceInterface):
             "safety_stock": sku_data.get("safety_stock", 0),
         })
         await self.repo.session.commit()
-        return {"sku_id": sku_id, "sku_name": sku_data["sku_name"]}
+        return CreateSkuResponse(sku_id=sku_id, sku_name=sku_data["sku_name"])
 
     # ===== capacity =====
 

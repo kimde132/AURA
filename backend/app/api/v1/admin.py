@@ -9,12 +9,14 @@ from app.models.admin import (
     AdminUsersResponse,
     CreateSectionAdminRequest,
     CreateSkuRequest,
+    CreateSkuResponse,
     CreateUserRequest,
     CreateUserResponse,
     GrantZonePermissionsRequest,
     ResetPasswordResponse,
     SectionAdminItem,
     SectionAdminListResponse,
+    SkusResponse,
     UpdateCapacityRequest,
     UpdateSectionAdminRequest,
     UpdateUserRequest,
@@ -140,7 +142,7 @@ async def revoke_permission(
 
 # ===== skus =====
 
-@router.get("/skus", response_model=SuccessResponse)
+@router.get("/skus", response_model=SuccessResponse[SkusResponse])
 async def list_skus(
     keyword: str | None = None,
     page: int = 1,
@@ -154,7 +156,11 @@ async def list_skus(
     return SuccessResponse(data=data)
 
 
-@router.post("/skus", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/skus",
+    response_model=SuccessResponse[CreateSkuResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_sku(
     req: CreateSkuRequest,
     user: dict = Depends(_authz),

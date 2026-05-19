@@ -6,8 +6,10 @@ from typing import Any
 
 from app.models.admin import (
     AdminUsersResponse,
+    CreateSkuResponse,
     CreateUserResponse,
     ResetPasswordResponse,
+    SkusResponse,
     UserPermissionsResponse,
 )
 
@@ -56,10 +58,10 @@ class AdminServiceInterface(ABC):
         keyword: str | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]: ...
+    ) -> SkusResponse: ...
 
     @abstractmethod
-    async def create_sku(self, site_id: str, sku_data: dict[str, Any]) -> dict[str, Any]: ...
+    async def create_sku(self, site_id: str, sku_data: dict[str, Any]) -> CreateSkuResponse: ...
 
     # ===== capacity_settings =====
 
