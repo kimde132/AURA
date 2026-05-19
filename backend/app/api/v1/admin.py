@@ -6,15 +6,24 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_mysql_session, require_roles
 from app.models.admin import (
+    AdminUsersResponse,
+    CapacitySettingsResponse,
     CreateSectionAdminRequest,
     CreateSkuRequest,
+    CreateSkuResponse,
     CreateUserRequest,
+    CreateUserResponse,
     GrantZonePermissionsRequest,
+    ResetPasswordResponse,
+    ResetRequestResponse,
+    ResetRequestsResponse,
     SectionAdminItem,
     SectionAdminListResponse,
+    SkusResponse,
     UpdateCapacityRequest,
     UpdateSectionAdminRequest,
     UpdateUserRequest,
+    UserPermissionsResponse,
 )
 from app.models.common import SuccessResponse
 from app.repositories.admin_repo import AdminRepository
@@ -31,7 +40,7 @@ def _service(session: AsyncSession) -> AdminService:
 
 # ===== users =====
 
-@router.get("/users", response_model=SuccessResponse)
+@router.get("/users", response_model=SuccessResponse[AdminUsersResponse])
 async def list_users(
     user: dict = Depends(_authz),
     session: AsyncSession = Depends(get_mysql_session),
@@ -40,7 +49,11 @@ async def list_users(
     return SuccessResponse(data=data)
 
 
-@router.post("/users", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/users",
+    response_model=SuccessResponse[CreateUserResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_user(
     req: CreateUserRequest,
     user: dict = Depends(_authz),
@@ -56,7 +69,10 @@ async def create_user(
     return SuccessResponse(data=data)
 
 
-@router.post("/users/{user_id}/reset-password", response_model=SuccessResponse)
+@router.post(
+    "/users/{user_id}/reset-password",
+    response_model=SuccessResponse[ResetPasswordResponse],
+)
 async def reset_password(
     user_id: str,
     user: dict = Depends(_authz),
@@ -85,7 +101,10 @@ async def update_user(
 
 # ===== zone_permissions =====
 
-@router.get("/users/{user_id}/permissions", response_model=SuccessResponse)
+@router.get(
+    "/users/{user_id}/permissions",
+    response_model=SuccessResponse[UserPermissionsResponse],
+)
 async def get_user_permissions(
     user_id: str,
     user: dict = Depends(_authz),
@@ -126,7 +145,7 @@ async def revoke_permission(
 
 # ===== skus =====
 
-@router.get("/skus", response_model=SuccessResponse)
+@router.get("/skus", response_model=SuccessResponse[SkusResponse])
 async def list_skus(
     keyword: str | None = None,
     page: int = 1,
@@ -140,7 +159,11 @@ async def list_skus(
     return SuccessResponse(data=data)
 
 
-@router.post("/skus", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/skus",
+    response_model=SuccessResponse[CreateSkuResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_sku(
     req: CreateSkuRequest,
     user: dict = Depends(_authz),
@@ -154,7 +177,10 @@ async def create_sku(
 
 # ===== password_reset_requests =====
 
-@router.get("/users/password-reset-requests", response_model=SuccessResponse)
+@router.get(
+    "/users/password-reset-requests",
+    response_model=SuccessResponse[ResetRequestsResponse],
+)
 async def list_password_reset_requests(
     status: str = "pending",
     page: int = 1,
@@ -166,7 +192,10 @@ async def list_password_reset_requests(
     return SuccessResponse(data=data)
 
 
-@router.patch("/users/password-reset-requests/{request_id}", response_model=SuccessResponse)
+@router.patch(
+    "/users/password-reset-requests/{request_id}",
+    response_model=SuccessResponse[ResetRequestResponse],
+)
 async def complete_password_reset_request(
     request_id: str,
     user: dict = Depends(_authz),
@@ -187,7 +216,10 @@ async def complete_password_reset_request(
 
 # ===== capacity_settings =====
 
-@router.get("/capacity-settings", response_model=SuccessResponse)
+@router.get(
+    "/capacity-settings",
+    response_model=SuccessResponse[CapacitySettingsResponse],
+)
 async def list_capacity_settings(
     sku_id: str | None = None,
     user: dict = Depends(_authz),
