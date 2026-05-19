@@ -10,7 +10,11 @@ from app.models.inventory import (
     CapacityScopeSummary,
     FlowKpiResponse,
     TopAttentionItem,
+    TopItem,
+    TopItemsResponse,
     ValidityKpiResponse,
+    ValidityListItem,
+    ValidityListResponse,
 )
 from app.repositories.interfaces.admin_repo_interface import AdminRepositoryInterface
 from app.repositories.interfaces.alerts_repo_interface import AlertsRepositoryInterface
@@ -234,7 +238,7 @@ class DashboardService(DashboardServiceInterface):
         end_date: datetime | None = None,
         limit: int = 5,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> TopItemsResponse:
         end_date = end_date or datetime.now(timezone.utc)
         start_date = start_date or end_date - timedelta(days=7)
 
@@ -251,21 +255,21 @@ class DashboardService(DashboardServiceInterface):
         skus = await self.inventory_repo.find_skus_by_ids(sku_ids)
         sku_map = {s["sku_id"]: s for s in skus}
 
-        def _to_items(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        def _to_items(rows: list[dict[str, Any]]) -> list[TopItem]:
             return [
-                {
-                    "sku_id": r["_id"],
-                    "display_name": _display_name(sku_map.get(r["_id"], {}), lang),
-                    "quantity": int(r["quantity"]),
-                    "rank": idx + 1,
-                }
+                TopItem(
+                    sku_id=r["_id"],
+                    display_name=_display_name(sku_map.get(r["_id"], {}), lang),
+                    quantity=int(r["quantity"]),
+                    rank=idx + 1,
+                )
                 for idx, r in enumerate(rows)
             ]
 
-        return {
-            "inbound": _to_items(inbound_rows),
-            "outbound": _to_items(outbound_rows),
-        }
+        return TopItemsResponse(
+            inbound=_to_items(inbound_rows),
+            outbound=_to_items(outbound_rows),
+        )
 
     async def get_validity_list(
         self,
@@ -273,7 +277,7 @@ class DashboardService(DashboardServiceInterface):
         zone_id: str | None = None,
         limit: int = 5,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> ValidityListResponse:
         today_dt = _today_dt()
         rows = await self.expiry_repo.find_unwound_batches(
             site_id, zone_id=zone_id,
@@ -286,23 +290,23 @@ class DashboardService(DashboardServiceInterface):
         zones = await self.inventory_repo.find_zones(site_id)
         zone_name_map = {z["zone_id"]: z["zone_name"] for z in zones}
 
-        items: list[dict[str, Any]] = []
+        items: list[ValidityListItem] = []
         for r in rows:
             days = max(_days_remaining(r.get("expiry_date"), today_dt), 0)
             z_id = r.get("zone_id", "")
-            section_id = r.get("section_id", "")
-            items.append({
-                "sku_id": r["sku_id"],
-                "display_name": _display_name(sku_map.get(r["sku_id"], {}), lang),
-                "section_id": section_id,
-                "section_name": section_id,
-                "zone_id": z_id,
-                "zone_name": zone_name_map.get(z_id, z_id),
-                "days_remaining": days,
-                "batch_qty": int(r.get("qty", 0)),
-                "status": _classify_expiry(_days_remaining(r.get("expiry_date"), today_dt)),
-            })
-        return {"items": items}
+            raw_sec = r.get("section_id")
+            items.append(ValidityListItem(
+                sku_id=r["sku_id"],
+                display_name=_display_name(sku_map.get(r["sku_id"], {}), lang),
+                section_id=int(raw_sec) if raw_sec else 0,
+                section_name=str(raw_sec) if raw_sec else "",
+                zone_id=z_id,
+                zone_name=zone_name_map.get(z_id, z_id),
+                days_remaining=days,
+                batch_qty=int(r.get("qty", 0)),
+                status=_classify_expiry(_days_remaining(r.get("expiry_date"), today_dt)),
+            ))
+        return ValidityListResponse(items=items)
 
 
 def _today_dt() -> datetime:

@@ -18,7 +18,9 @@ from app.models.common import SuccessResponse
 from app.models.inventory import (
     CapacityKpiResponse,
     FlowKpiResponse,
+    TopItemsResponse,
     ValidityKpiResponse,
+    ValidityListResponse,
 )
 from app.repositories.admin_repo import AdminRepository
 from app.repositories.alerts_repo import AlertsRepository
@@ -100,7 +102,7 @@ async def get_capacity(
     return SuccessResponse(data=data)
 
 
-@router.get("/top-items", response_model=SuccessResponse)
+@router.get("/top-items", response_model=SuccessResponse[TopItemsResponse])
 async def get_top_items(
     zone_id: str | None = None,
     start_date: datetime | None = None,
@@ -118,7 +120,7 @@ async def get_top_items(
     return SuccessResponse(data=data)
 
 
-@router.get("/validity-list", response_model=SuccessResponse)
+@router.get("/validity-list", response_model=SuccessResponse[ValidityListResponse])
 async def get_validity_list(
     zone_id: str | None = None,
     limit: int = 5,

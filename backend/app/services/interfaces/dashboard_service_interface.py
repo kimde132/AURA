@@ -8,7 +8,9 @@ from typing import Any
 from app.models.inventory import (
     CapacityKpiResponse,
     FlowKpiResponse,
+    TopItemsResponse,
     ValidityKpiResponse,
+    ValidityListResponse,
 )
 
 
@@ -44,7 +46,7 @@ class DashboardServiceInterface(ABC):
         end_date: datetime | None = None,
         limit: int = 5,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> TopItemsResponse: ...
 
     @abstractmethod
     async def get_validity_list(
@@ -53,4 +55,4 @@ class DashboardServiceInterface(ABC):
         zone_id: str | None = None,
         limit: int = 5,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> ValidityListResponse: ...
