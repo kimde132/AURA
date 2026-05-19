@@ -2,11 +2,11 @@
 
 > 작성일: 2026-05-19
 > 상태: 협의 중 (코드 변경 전)
-> 관련 문서: [docs/api/sss/README.md](../api/sss/README.md), [scan_image_upload_dca.md](scan_image_upload_dca.md)
+> 관련 문서: [docs/api/sss/external_api.md](../api/sss/external_api.md), [scan_image_upload_dca.md](scan_image_upload_dca.md)
 
 ## 1. 배경
 
-SSS(외부 기업 분석 서버) API를 우리 측 호출자(DCA) 관점에서 [docs/api/sss/README.md](../api/sss/README.md)로 1차 문서화했다.
+SSS(외부 기업 분석 서버) API를 우리 측 호출자(DCA) 관점에서 [docs/api/sss/external_api.md](../api/sss/external_api.md)로 1차 문서화했다.
 
 문서화 과정에서 확인된 사실들과, 이로 인해 우리 시스템(BE/DCA/계획 중인 S3 업로드)에 적용/확인해야 할 작업들을 본 문서에 정리한다.
 
@@ -24,7 +24,7 @@ SSS(외부 기업 분석 서버) API를 우리 측 호출자(DCA) 관점에서 [
 ### 이슈 A. section_id 타입 표면화
 - **상황**: SSS 인터페이스는 string, DB/DCA 내부는 int. DCA가 매번 `str()` 캐스팅.
 - **위험도**: 낮음. 변환 로직이 한 곳(`analysis_server_real.py:77, 128`)에 집중되어 있고, 응답 측은 pydantic validator(`analysis.py:86-93`)가 보정.
-- **조치**: 변경 없음. 문서에 "외부 인터페이스는 string, 내부는 int — 경계에서 변환"이라고 명시해둠 ([docs/api/sss/README.md §6](../api/sss/README.md)).
+- **조치**: 변경 없음. 문서에 "외부 인터페이스는 string, 내부는 int — 경계에서 변환"이라고 명시해둠 ([docs/api/sss/external_api.md §6](../api/sss/external_api.md)).
 
 ### 이슈 B. frame_id 카운터 출처
 - **상황**: DCA가 1부터 매기는 단일 카운터를 사용. SSS는 echo만 함.
@@ -39,7 +39,7 @@ SSS(외부 기업 분석 서버) API를 우리 측 호출자(DCA) 관점에서 [
 ### 이슈 D. sku_id 매핑 책임이 DCA에 있음
 - **상황**: DCA가 `site_config.lookup_sku_by_barcode("", item.barcode)`로 SKU 매핑 수행(`motion_service.py:260-262`).
 - **위험도**: 낮음. 정상 설계 — SSS는 바코드 파싱만, 도메인 매핑은 우리.
-- **조치**: 변경 없음. 문서에 명시 ([docs/api/sss/README.md §6](../api/sss/README.md)).
+- **조치**: 변경 없음. 문서에 명시 ([docs/api/sss/external_api.md §6](../api/sss/external_api.md)).
 
 ## 4. S3 이미지 업로드 plan에 미치는 영향
 
@@ -66,7 +66,7 @@ scan-images/{scan_id}/section{section_id}/frame{frame_id}_{uuid}.{ext}
 ## 5. 우리 측 작업 항목
 
 ### 5-1. 문서화 (이번 커밋에서 완료)
-- [x] `docs/api/sss/README.md` 작성
+- [x] `docs/api/sss/external_api.md` 작성
 - [x] `docs/api/sss/samples/` 응답 샘플 3종 정리
 - [x] `onpremise/embedded/device_control_api/docs/sss_api.md` 포인터 추가
 
@@ -81,11 +81,11 @@ scan-images/{scan_id}/section{section_id}/frame{frame_id}_{uuid}.{ext}
 - [ ] SSS 응답 타임아웃 SLA 합의 (현재 60초 클라이언트 측 타임아웃만 존재)
 
 ### 5-4. 검증
-- [ ] `docs/api/sss/README.md`와 실제 코드(`analysis_server_real.py`, `motion_service.py`, `analysis.py`)의 필드 표가 일치하는지 PR 리뷰 시 재확인
+- [ ] `docs/api/sss/external_api.md`와 실제 코드(`analysis_server_real.py`, `motion_service.py`, `analysis.py`)의 필드 표가 일치하는지 PR 리뷰 시 재확인
 - [ ] 샘플 JSON 3종이 현재 `AnalysisResponse` pydantic 모델로 파싱되는지 단위 테스트 1건 추가 권장 (회귀 방지)
 
 ## 6. 비고
 
 - 본 문서는 ADR로 승격하지 않는다 — 외부 API 스펙 문서화 + 후속 작업 메모이지 설계 결정이 아님.
-- 향후 SSS 컨트랙트가 v3 등으로 변경되면 본 문서·`docs/api/sss/README.md`·`AnalysisResponse` 셋을 함께 갱신.
+- 향후 SSS 컨트랙트가 v3 등으로 변경되면 본 문서·`docs/api/sss/external_api.md`·`AnalysisResponse` 셋을 함께 갱신.
 - 기업 측이 공식 API 명세 문서를 발행할 경우 본 문서는 "우리 측 호출 메모"로 격하되고 정본은 그쪽이 된다.

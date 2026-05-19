@@ -226,7 +226,7 @@ POST /move          → 현재 위치 기준 미세 이동 (큐 게이팅 적용
 POST /stop         → 즉시 정지 + z_home + homing 시퀀스 (큐 미경유)
 GET  /get-position → 현재 XY 위치 조회
                      응답: {p_x: float, p_y: float, bool: bool}
-                     ※ Z축은 Jetson 펌웨어 SSoT — 응답에 미포함 (mqtt_api.md §9-7)
+                     ※ Z축은 Jetson 펌웨어 SSoT — 응답에 미포함 (docs/api/mqtt/protocol.md §3-7)
 ```
 > `/move-z` 엔드포인트 폐기. Z축 이동은 `/move` direction=FRONT/BACK으로 통합 (ADR-039).  
 > `/z-home` HTTP 엔드포인트 없음. z_home은 /stop 및 /shot-image 내부에서 자동 호출.
