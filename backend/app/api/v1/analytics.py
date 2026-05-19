@@ -9,6 +9,11 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_mongo_db, get_mysql_session
+from app.models.analytics import (
+    ConsumptionResponse,
+    OutboundFrequencyResponse,
+    ZoneAccessResponse,
+)
 from app.models.common import SuccessResponse
 from app.repositories.analytics_repo import AnalyticsRepository
 from app.repositories.inventory_repo import InventoryRepository
@@ -26,7 +31,7 @@ def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> AnalyticsServic
     )
 
 
-@router.get("/consumption", response_model=SuccessResponse)
+@router.get("/consumption", response_model=SuccessResponse[ConsumptionResponse])
 async def get_consumption(
     year: int = Query(...),
     sku_id: str | None = None,
@@ -42,7 +47,10 @@ async def get_consumption(
     return SuccessResponse(data=data)
 
 
-@router.get("/outbound-frequency", response_model=SuccessResponse)
+@router.get(
+    "/outbound-frequency",
+    response_model=SuccessResponse[OutboundFrequencyResponse],
+)
 async def get_outbound_frequency(
     start_date: datetime = Query(...),
     end_date: datetime = Query(...),
@@ -60,7 +68,7 @@ async def get_outbound_frequency(
     return SuccessResponse(data=data)
 
 
-@router.get("/zone-access", response_model=SuccessResponse)
+@router.get("/zone-access", response_model=SuccessResponse[ZoneAccessResponse])
 async def get_zone_access(
     start_date: datetime = Query(...),
     end_date: datetime = Query(...),

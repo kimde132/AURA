@@ -5,6 +5,12 @@ from abc import ABC, abstractmethod
 from datetime import date, datetime
 from typing import Any
 
+from app.models.analytics import (
+    ConsumptionResponse,
+    OutboundFrequencyResponse,
+    ZoneAccessResponse,
+)
+
 
 class AnalyticsServiceInterface(ABC):
     @abstractmethod
@@ -14,7 +20,7 @@ class AnalyticsServiceInterface(ABC):
         year: int,
         sku_id: str | None = None,
         month: int | None = None,
-    ) -> dict[str, Any]: ...
+    ) -> ConsumptionResponse: ...
 
     @abstractmethod
     async def get_outbound_frequency(
@@ -24,7 +30,7 @@ class AnalyticsServiceInterface(ABC):
         end_date: datetime,
         zone_id: str | None = None,
         limit: int = 10,
-    ) -> dict[str, Any]: ...
+    ) -> OutboundFrequencyResponse: ...
 
     @abstractmethod
     async def get_zone_access(
@@ -33,7 +39,7 @@ class AnalyticsServiceInterface(ABC):
         start_date: datetime,
         end_date: datetime,
         zone_id: str | None = None,
-    ) -> dict[str, Any]: ...
+    ) -> ZoneAccessResponse: ...
 
     @abstractmethod
     async def get_stats(

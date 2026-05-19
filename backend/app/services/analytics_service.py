@@ -4,6 +4,15 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
+from app.models.analytics import (
+    ConsumptionItem,
+    ConsumptionResponse,
+    OutboundFrequencyItem,
+    OutboundFrequencyResponse,
+    ZoneAccessItem,
+    ZoneAccessResponse,
+    ZoneAccessTrendPoint,
+)
 from app.repositories.interfaces.analytics_repo_interface import (
     AnalyticsRepositoryInterface,
 )
@@ -35,7 +44,7 @@ class AnalyticsService(AnalyticsServiceInterface):
         year: int,
         sku_id: str | None = None,
         month: int | None = None,
-    ) -> dict[str, Any]:
+    ) -> ConsumptionResponse:
         rows = await self.analytics_repo.find_monthly_consumption(
             site_id, sku_id=sku_id, year=year, month=month,
         )
@@ -55,18 +64,18 @@ class AnalyticsService(AnalyticsServiceInterface):
         }
 
         items = [
-            {
-                "sku_id": r["sku_id"],
-                "display_name": sku_map.get(r["sku_id"], r["sku_id"]),
-                "year": int(r["year"]),
-                "month": int(r["month"]),
-                "consumed_units": int(r["total_qty"] or 0),
-                "picking_count": int(r["picking_count"] or 0),
-                "rank": rank_map[r["sku_id"]],
-            }
+            ConsumptionItem(
+                sku_id=r["sku_id"],
+                display_name=sku_map.get(r["sku_id"], r["sku_id"]),
+                year=int(r["year"]),
+                month=int(r["month"]),
+                consumed_units=int(r["total_qty"] or 0),
+                picking_count=int(r["picking_count"] or 0),
+                rank=rank_map[r["sku_id"]],
+            )
             for r in rows
         ]
-        return {"items": items}
+        return ConsumptionResponse(items=items)
 
     async def get_outbound_frequency(
         self,
@@ -75,7 +84,7 @@ class AnalyticsService(AnalyticsServiceInterface):
         end_date: datetime,
         zone_id: str | None = None,
         limit: int = 10,
-    ) -> dict[str, Any]:
+    ) -> OutboundFrequencyResponse:
         rows = await self.analytics_repo.aggregate_outbound_frequency(
             site_id, start_date, end_date, zone_id=zone_id, limit=limit,
         )
@@ -83,16 +92,16 @@ class AnalyticsService(AnalyticsServiceInterface):
         skus = await self.inventory_repo.find_skus_by_ids(sku_ids)
         sku_map = {s["sku_id"]: s["sku_name"] for s in skus}
         items = [
-            {
-                "sku_id": r["_id"],
-                "display_name": sku_map.get(r["_id"], r["_id"]),
-                "picks": int(r["picking_count"]),
-                "total_qty": int(r["total_qty"]),
-                "rank": idx + 1,
-            }
+            OutboundFrequencyItem(
+                sku_id=r["_id"],
+                display_name=sku_map.get(r["_id"], r["_id"]),
+                picks=int(r["picking_count"]),
+                total_qty=int(r["total_qty"]),
+                rank=idx + 1,
+            )
             for idx, r in enumerate(rows)
         ]
-        return {"items": items}
+        return OutboundFrequencyResponse(items=items)
 
     async def get_zone_access(
         self,
@@ -100,28 +109,31 @@ class AnalyticsService(AnalyticsServiceInterface):
         start_date: datetime,
         end_date: datetime,
         zone_id: str | None = None,
-    ) -> dict[str, Any]:
+    ) -> ZoneAccessResponse:
         zones = await self.inventory_repo.find_zones(site_id)
         zone_name_map = {z["zone_id"]: z["zone_name"] for z in zones}
 
         agg = await self.analytics_repo.aggregate_zone_access(
             site_id, start_date, end_date, zone_id=zone_id,
         )
-        items = []
+        items: list[ZoneAccessItem] = []
         for row in agg:
             zid = row["_id"]
             trend_rows = await self.analytics_repo.aggregate_zone_access_daily(
                 site_id, zid, start_date, end_date,
             )
-            items.append({
-                "zone_id": zid,
-                "zone_name": zone_name_map.get(zid, zid),
-                "access_count": int(row.get("access_count", 0)),
-                "confirmed_count": int(row.get("confirmed_count", 0)),
-                "avg_dwell_time_sec": int(row.get("avg_dwell_time_sec") or 0),
-                "trend": [{"date": t["_id"], "count": int(t["count"])} for t in trend_rows],
-            })
-        return {"items": items}
+            items.append(ZoneAccessItem(
+                zone_id=zid,
+                zone_name=zone_name_map.get(zid, zid),
+                access_count=int(row.get("access_count", 0)),
+                confirmed_count=int(row.get("confirmed_count", 0)),
+                avg_dwell_time_sec=int(row.get("avg_dwell_time_sec") or 0),
+                trend=[
+                    ZoneAccessTrendPoint(date=t["_id"], count=int(t["count"]))
+                    for t in trend_rows
+                ],
+            ))
+        return ZoneAccessResponse(items=items)
 
     async def get_stats(
         self,
