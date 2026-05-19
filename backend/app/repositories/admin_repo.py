@@ -176,7 +176,7 @@ class AdminRepository(AdminRepositoryInterface):
     ) -> list[dict[str, Any]]:
         sql = """
             SELECT sku_id, sku_code, sku_name, category, unit,
-                   width_mm, depth_mm, height_mm, safety_stock, is_active
+                   safety_stock, is_active
             FROM skus
             WHERE site_id = :site_id
         """
@@ -202,11 +202,9 @@ class AdminRepository(AdminRepositoryInterface):
         await self.session.execute(
             text("""
                 INSERT INTO skus
-                  (sku_id, site_id, sku_code, sku_name, category, unit,
-                   width_mm, depth_mm, height_mm, safety_stock)
+                  (sku_id, site_id, sku_code, sku_name, category, unit, safety_stock)
                 VALUES
-                  (:sku_id, :site_id, :sku_code, :sku_name, :category, :unit,
-                   :width_mm, :depth_mm, :height_mm, :safety_stock)
+                  (:sku_id, :site_id, :sku_code, :sku_name, :category, :unit, :safety_stock)
             """),
             sku,
         )

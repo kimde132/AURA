@@ -94,8 +94,10 @@ class MotionService:
         그 외 next_action → SSS 응답 반환 (scan_queue 루프가 후속 이동/재촬영 수행).
 
         진입 직후 BE에 이미지 fire-and-forget 업로드 (plan: scan_image_upload_dca.md §3 P3).
+
+        scan_id 타입: int (ADR-028/030, erd_followup F7 정합). SSS analysis 호출 시점에서만
+        외부 spec 보호를 위해 str(scan_id)로 변환.
         """
-        scan_id_str = str(scan_id)
         effective_zone_id = zone_id or self.settings.ZONE_ID
 
         # BE 이미지 업로드 fire-and-forget (SSS 호출과 독립)
@@ -109,11 +111,12 @@ class MotionService:
         )
 
         await self.scan_repo.create_scan_session(
-            scan_id_str, str(section_id), "", effective_zone_id
+            scan_id, str(section_id), "", effective_zone_id
         )
 
+        # SSS는 string 가정 (analysis_server_interface scan_id: str). 외부 spec 보호.
         response = await self.analysis.analyze_overview(
-            scan_id=scan_id_str,
+            scan_id=str(scan_id),
             section_id=section_id,
             frame_id=frame_id,
             image_data=image_data,
@@ -124,14 +127,14 @@ class MotionService:
             calibration_id=calibration_id,
         )
 
-        await self._process_overview_items(scan_id_str, section_id, response)
+        await self._process_overview_items(scan_id, section_id, response)
 
         if response.next_action in ("MOVE_FRONT", "MOVE_BACK"):
             await self._handle_z_action(
                 response.next_action, response.next_action_mm, z_mm, section_id
             )
         elif response.next_action in _FINISH_ACTIONS:
-            await self._handle_section_finish(scan_id_str, section_id, effective_zone_id, response)
+            await self._handle_section_finish(scan_id, section_id, effective_zone_id, response)
 
         return response
 
@@ -160,7 +163,6 @@ class MotionService:
         진입 직후 BE에 이미지 fire-and-forget 업로드 (plan: scan_image_upload_dca.md §3 P3).
         scan_queue 루프상 retry는 재촬영 후 호출되므로 새 image_data가 전달됨.
         """
-        scan_id_str = str(scan_id)
         effective_zone_id = zone_id or self.settings.ZONE_ID
 
         # BE 이미지 업로드 fire-and-forget (SSS 호출과 독립)
@@ -173,8 +175,9 @@ class MotionService:
             )
         )
 
+        # SSS는 string 가정 — 외부 spec 보호
         response = await self.analysis.analyze_retry(
-            scan_id=scan_id_str,
+            scan_id=str(scan_id),
             section_id=section_id,
             target_item_id=target_item_id,
             retry_count=retry_count,
@@ -191,14 +194,14 @@ class MotionService:
         )
 
         for item in response.items:
-            await self._store_item(scan_id_str, section_id, item, retry_count=retry_count)
+            await self._store_item(scan_id, section_id, item, retry_count=retry_count)
 
         if response.next_action in ("MOVE_FRONT", "MOVE_BACK"):
             await self._handle_z_action(
                 response.next_action, response.next_action_mm, z_mm, section_id
             )
         elif response.next_action in _FINISH_ACTIONS:
-            await self._handle_section_finish(scan_id_str, section_id, effective_zone_id, response)
+            await self._handle_section_finish(scan_id, section_id, effective_zone_id, response)
 
         return response
 
@@ -255,7 +258,7 @@ class MotionService:
 
     async def _process_overview_items(
         self,
-        scan_id: str,
+        scan_id: int,
         section_id: int,
         response: AnalysisResponse,
     ) -> None:
@@ -283,7 +286,7 @@ class MotionService:
 
     async def _store_item(
         self,
-        scan_id: str,
+        scan_id: int,
         section_id: int,
         item: AnalysisItem,
         retry_count: int,
@@ -331,7 +334,7 @@ class MotionService:
 
     async def _handle_section_finish(
         self,
-        scan_id: str,
+        scan_id: int,
         section_id: int,
         zone_id: str,
         last_response: AnalysisResponse | None,

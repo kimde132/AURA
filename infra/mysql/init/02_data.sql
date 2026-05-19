@@ -73,14 +73,14 @@ ORDER BY section_no;
 -- ============================================================
 -- 6. skus — 가상 약품 마스터 6종
 -- ============================================================
-INSERT INTO skus (sku_id, site_id, sku_code, sku_name, sku_name_en, category, unit, width_mm, depth_mm, height_mm, safety_stock, barcode, is_active)
+INSERT INTO skus (sku_id, site_id, sku_code, sku_name, sku_name_en, category, unit, safety_stock, barcode, is_active)
 VALUES
-  ('sku-001', 'site-001', 'SKU-001', '아스피린 500mg',   'Aspirin 500mg',      '해열진통제', '정',  60.0, 40.0, 20.0, 5, '8801234567001', TRUE),
-  ('sku-002', 'site-001', 'SKU-002', '타이레놀 500mg',   'Tylenol 500mg',      '해열진통제', '정',  55.0, 38.0, 18.0, 5, '8801234567002', TRUE),
-  ('sku-003', 'site-001', 'SKU-003', '이부프로펜 200mg', 'Ibuprofen 200mg',    '소염진통제', '정',  58.0, 42.0, 22.0, 5, '8801234567003', TRUE),
-  ('sku-004', 'site-001', 'SKU-004', '아목시실린 250mg', 'Amoxicillin 250mg',  '항생제',     '캡슐', 50.0, 35.0, 25.0, 3, '8801234567004', TRUE),
-  ('sku-005', 'site-001', 'SKU-005', '오메프라졸 20mg',  'Omeprazole 20mg',    '위장약',     '캡슐', 52.0, 36.0, 24.0, 3, '8801234567005', TRUE),
-  ('sku-006', 'site-001', 'SKU-006', '세티리진 10mg',    'Cetirizine 10mg',    '항히스타민', '정',  48.0, 32.0, 16.0, 5, '8801234567006', TRUE);
+  ('sku-001', 'site-001', 'SKU-001', '아스피린 500mg',   'Aspirin 500mg',      '해열진통제', '정',  5, '8801234567001', TRUE),
+  ('sku-002', 'site-001', 'SKU-002', '타이레놀 500mg',   'Tylenol 500mg',      '해열진통제', '정',  5, '8801234567002', TRUE),
+  ('sku-003', 'site-001', 'SKU-003', '이부프로펜 200mg', 'Ibuprofen 200mg',    '소염진통제', '정',  5, '8801234567003', TRUE),
+  ('sku-004', 'site-001', 'SKU-004', '아목시실린 250mg', 'Amoxicillin 250mg',  '항생제',     '캡슐', 3, '8801234567004', TRUE),
+  ('sku-005', 'site-001', 'SKU-005', '오메프라졸 20mg',  'Omeprazole 20mg',    '위장약',     '캡슐', 3, '8801234567005', TRUE),
+  ('sku-006', 'site-001', 'SKU-006', '세티리진 10mg',    'Cetirizine 10mg',    '항히스타민', '정',  5, '8801234567006', TRUE);
 
 -- ============================================================
 -- 7. users — 슈퍼어드민 계정

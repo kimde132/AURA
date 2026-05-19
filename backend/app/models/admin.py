@@ -86,9 +86,6 @@ class SkuItem(BaseModel):
     sku_name: str
     category: str | None = None
     unit: str | None = None
-    width_mm: float | None = None
-    depth_mm: float | None = None
-    height_mm: float | None = None
     safety_stock: int
     is_active: bool
 
@@ -105,9 +102,6 @@ class CreateSkuRequest(BaseModel):
     sku_name: str
     category: str | None = None
     unit: str | None = None
-    width_mm: float | None = None
-    depth_mm: float | None = None
-    height_mm: float | None = None
     safety_stock: int = 0
 
 

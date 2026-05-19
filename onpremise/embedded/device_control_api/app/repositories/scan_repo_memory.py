@@ -13,12 +13,12 @@ from app.repositories.interfaces.scan_repo_interface import ScanRepositoryInterf
 
 class ScanRepositoryMemory(ScanRepositoryInterface):
     def __init__(self) -> None:
-        self._sessions: dict[str, dict[str, Any]] = {}
-        self._items: dict[str, dict[int, dict[str, Any]]] = {}
+        self._sessions: dict[int, dict[str, Any]] = {}
+        self._items: dict[int, dict[int, dict[str, Any]]] = {}
         self._snapshots: list[dict[str, Any]] = []
 
     async def create_scan_session(
-        self, scan_id: str, section_id: str, site_id: str, zone_id: str
+        self, scan_id: int, section_id: str, site_id: str, zone_id: str
     ) -> None:
         if scan_id in self._sessions:
             return
@@ -34,7 +34,7 @@ class ScanRepositoryMemory(ScanRepositoryInterface):
         self._items[scan_id] = {}
 
     async def upsert_item(
-        self, scan_id: str, item_id: int, data: dict[str, Any]
+        self, scan_id: int, item_id: int, data: dict[str, Any]
     ) -> None:
         if scan_id not in self._items:
             self._items[scan_id] = {}
@@ -51,11 +51,11 @@ class ScanRepositoryMemory(ScanRepositoryInterface):
                 "updated_at": now,
             }
 
-    async def get_items(self, scan_id: str) -> list[dict[str, Any]]:
+    async def get_items(self, scan_id: int) -> list[dict[str, Any]]:
         return list(self._items.get(scan_id, {}).values())
 
     async def finish_scan_session(
-        self, scan_id: str, summary: dict[str, Any]
+        self, scan_id: int, summary: dict[str, Any]
     ) -> None:
         if scan_id in self._sessions:
             self._sessions[scan_id].update(summary)

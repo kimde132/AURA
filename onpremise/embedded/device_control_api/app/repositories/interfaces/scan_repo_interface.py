@@ -13,20 +13,20 @@ from typing import Any
 class ScanRepositoryInterface(ABC):
     @abstractmethod
     async def create_scan_session(
-        self, scan_id: str, section_id: str, site_id: str, zone_id: str
+        self, scan_id: int, section_id: str, site_id: str, zone_id: str
     ) -> None: ...
 
     @abstractmethod
     async def upsert_item(
-        self, scan_id: str, item_id: int, data: dict[str, Any]
+        self, scan_id: int, item_id: int, data: dict[str, Any]
     ) -> None: ...
 
     @abstractmethod
-    async def get_items(self, scan_id: str) -> list[dict[str, Any]]: ...
+    async def get_items(self, scan_id: int) -> list[dict[str, Any]]: ...
 
     @abstractmethod
     async def finish_scan_session(
-        self, scan_id: str, summary: dict[str, Any]
+        self, scan_id: int, summary: dict[str, Any]
     ) -> None: ...
 
     @abstractmethod
