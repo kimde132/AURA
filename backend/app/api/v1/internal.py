@@ -19,7 +19,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import get_mongo_db, get_mysql_session
 from app.core.socketio import sio
 from app.models.common import SuccessResponse
-from app.models.internal import ScanResultRequest
+from app.models.internal import (
+    AiSettingsSectionMapping,
+    AiSettingsSyncResponse,
+    InternalSectionResponse,
+    ScanImageUploadResponse,
+    ScanItemUpdateResponse,
+    ScanResultRequest,
+    ScanResultResponse,
+    ScanStateResponse,
+)
 from app.repositories.alerts_repo import AlertsRepository
 from app.repositories.inventory_repo import InventoryRepository
 from app.repositories.scan_repo import ScanRepository
@@ -57,7 +66,7 @@ def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> InternalService
 
 @router.post(
     "/scan/result",
-    response_model=SuccessResponse,
+    response_model=SuccessResponse[ScanResultResponse],
     status_code=status.HTTP_201_CREATED,
 )
 async def post_scan_result(
@@ -69,7 +78,10 @@ async def post_scan_result(
     return SuccessResponse(data=data)
 
 
-@router.post("/scan/item-update", response_model=SuccessResponse)
+@router.post(
+    "/scan/item-update",
+    response_model=SuccessResponse[ScanItemUpdateResponse],
+)
 async def post_scan_item_update(
     payload: dict[str, Any],
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
@@ -81,7 +93,7 @@ async def post_scan_item_update(
 
 @router.post(
     "/scan/{scan_id}/image",
-    response_model=SuccessResponse,
+    response_model=SuccessResponse[ScanImageUploadResponse],
     status_code=status.HTTP_201_CREATED,
 )
 async def upload_scan_image(
@@ -126,7 +138,7 @@ async def upload_scan_image(
         file_size_kb=file_size_kb,
         captured_at=captured_at,
     )
-    return SuccessResponse(data={"scan_id": scan_id, "s3_key": key})
+    return SuccessResponse(data=ScanImageUploadResponse(scan_id=scan_id, s3_key=key))
 
 
 # ---------- DCA 전용 Section 조회 / CRUD (ADR-047 + ADR-015 정규화) ----------
@@ -180,7 +192,7 @@ async def _fetch_section(session: AsyncSession, section_id: int) -> Optional[dic
     return _sec_row(row) if row else None
 
 
-@router.get("/sections/by-no")
+@router.get("/sections/by-no", response_model=InternalSectionResponse)
 async def get_section_by_no(
     section_no: int,
     plotter_id: str,
@@ -198,7 +210,7 @@ async def get_section_by_no(
     return _sec_row(row)
 
 
-@router.get("/sections/by-mapping")
+@router.get("/sections/by-mapping", response_model=InternalSectionResponse)
 async def get_section_by_mapping(
     camera_id: str,
     plotter_id: str,
@@ -220,7 +232,7 @@ async def get_section_by_mapping(
     return _sec_row(row)
 
 
-@router.get("/sections/{section_id}")
+@router.get("/sections/{section_id}", response_model=InternalSectionResponse)
 async def get_section_by_id(
     section_id: int,
     session: AsyncSession = Depends(get_mysql_session),
@@ -231,7 +243,7 @@ async def get_section_by_id(
     return row
 
 
-@router.get("/sections")
+@router.get("/sections", response_model=list[InternalSectionResponse])
 async def list_sections(
     zone_id: str | None = None,
     session: AsyncSession = Depends(get_mysql_session),
@@ -257,7 +269,11 @@ async def list_sections(
     return [_sec_row(r) for r in rows]
 
 
-@router.post("/sections", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/sections",
+    response_model=InternalSectionResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_section(
     payload: dict,
     session: AsyncSession = Depends(get_mysql_session),
@@ -298,7 +314,7 @@ async def create_section(
     return await _fetch_section(session, new_id)
 
 
-@router.put("/sections/{section_id}")
+@router.put("/sections/{section_id}", response_model=InternalSectionResponse)
 async def update_section(
     section_id: int,
     payload: dict,
@@ -389,7 +405,7 @@ class ScanStateRequest(BaseModel):
     ts: Optional[datetime] = None
 
 
-@router.post("/scan/state", response_model=SuccessResponse)
+@router.post("/scan/state", response_model=SuccessResponse[ScanStateResponse])
 async def post_scan_state(
     payload: ScanStateRequest,
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
@@ -440,10 +456,15 @@ async def post_scan_state(
     except Exception:
         log.exception("scan_state Socket.io emit 실패 scan_id=%s", payload.scan_id)
 
-    return SuccessResponse(data={"scan_id": payload.scan_id, "status": payload.status})
+    return SuccessResponse(
+        data=ScanStateResponse(scan_id=payload.scan_id, status=payload.status)
+    )
 
 
-@router.post("/ai/settings-sync", response_model=SuccessResponse)
+@router.post(
+    "/ai/settings-sync",
+    response_model=SuccessResponse[AiSettingsSyncResponse],
+)
 async def post_ai_settings_sync(
     payload: AiSettingsSyncRequest,
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
@@ -489,15 +510,17 @@ async def post_ai_settings_sync(
         )
     ).mappings().all()
 
-    return SuccessResponse(data={
-        "timezone": timezone_str,
-        "delay_sec": 5,
-        "section_mappings": [
-            {
-                "section_code": r["section_code"],
-                "section_id": r["section_id"],
-                "section_no": r["section_no"],
-            }
-            for r in section_rows
-        ],
-    })
+    return SuccessResponse(
+        data=AiSettingsSyncResponse(
+            timezone=timezone_str,
+            delay_sec=5,
+            section_mappings=[
+                AiSettingsSectionMapping(
+                    section_code=r["section_code"],
+                    section_id=int(r["section_id"]),
+                    section_no=r["section_no"],
+                )
+                for r in section_rows
+            ],
+        )
+    )

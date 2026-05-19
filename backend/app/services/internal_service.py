@@ -21,7 +21,11 @@ import uuid
 from datetime import date, datetime, timezone
 from typing import Any
 
-from app.models.internal import FefoViolation, ScanResultResponse
+from app.models.internal import (
+    FefoViolation,
+    ScanItemUpdateResponse,
+    ScanResultResponse,
+)
 from app.repositories.interfaces.alerts_repo_interface import AlertsRepositoryInterface
 from app.repositories.interfaces.inventory_repo_interface import (
     InventoryRepositoryInterface,
@@ -169,7 +173,7 @@ class InternalService(InternalServiceInterface):
             fefo_violations=[],
         )
 
-    async def update_scan_item(self, payload: dict[str, Any]) -> dict[str, Any]:
+    async def update_scan_item(self, payload: dict[str, Any]) -> ScanItemUpdateResponse:
         scan_id = payload["scan_id"]
         item = payload["item"]
         session_doc = await self.scan_repo.get_scan_session(scan_id, {"site_id": 1})
@@ -194,7 +198,11 @@ class InternalService(InternalServiceInterface):
                 scan_id, site_id, None, payload.get("section_id"), item, now
             )
 
-        return {"item_id": item["item_id"], "sku_id": sku_id, "sku_identified": identified}
+        return ScanItemUpdateResponse(
+            item_id=item["item_id"],
+            sku_id=sku_id,
+            sku_identified=identified,
+        )
 
     # ===== reconcile =====
 

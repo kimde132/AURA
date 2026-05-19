@@ -4,7 +4,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 
-from app.models.internal import ScanResultResponse
+from app.models.internal import ScanItemUpdateResponse, ScanResultResponse
 
 
 class InternalServiceInterface(ABC):
@@ -14,4 +14,6 @@ class InternalServiceInterface(ABC):
     ) -> ScanResultResponse: ...
 
     @abstractmethod
-    async def update_scan_item(self, payload: dict[str, Any]) -> dict[str, Any]: ...
+    async def update_scan_item(
+        self, payload: dict[str, Any]
+    ) -> ScanItemUpdateResponse: ...
