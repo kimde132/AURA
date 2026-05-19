@@ -129,12 +129,27 @@ async def upload_scan_image(
     return SuccessResponse(data={"scan_id": scan_id, "s3_key": key})
 
 
-# ---------- DCA 전용 Section 조회 / CRUD (ADR-047) ----------
+# ---------- DCA 전용 Section 조회 / CRUD (ADR-047 + ADR-015 정규화) ----------
+#
+# sections 정규화 이후:
+#   - sections: zone 단위 마스터 (section_no/plotter_id 컬럼 없음)
+#   - plotter_sections: plotter별 section_no + priority
+#
+# 응답 시그니처는 그대로 유지 (DCA SectionResponse 호환). section_no/plotter_id는
+# plotter_sections와 JOIN 결과로 채운다.
 
-_SEC_COLS = (
-    "section_id, section_name, section_no, zone_id, plotter_id,"
-    " x_mm, y_mm, z_mm, camera_id, created_at, updated_at"
+_S_COLS = (
+    "s.section_id, s.section_name, s.section_code, s.zone_id,"
+    " s.x_mm, s.y_mm, s.z_mm, s.camera_id, s.last_scanned_at, s.is_active,"
+    " s.created_at, s.updated_at"
 )
+_SEC_SELECT = (
+    f"{_S_COLS}, ps.section_no, ps.plotter_id, ps.priority"
+    " FROM sections s"
+    " LEFT JOIN plotter_sections ps ON ps.section_id = s.section_id"
+)
+
+_PLOTTER_FIELDS = {"section_no", "plotter_id", "priority"}
 
 
 def _sec_row(row: Any) -> dict:
@@ -153,6 +168,18 @@ def _sec_row(row: Any) -> dict:
     }
 
 
+async def _fetch_section(session: AsyncSession, section_id: int) -> Optional[dict]:
+    row = (await session.execute(
+        text(
+            f"SELECT {_SEC_SELECT}"
+            " WHERE s.section_id = :id"
+            " ORDER BY ps.priority ASC LIMIT 1"
+        ),
+        {"id": section_id},
+    )).mappings().first()
+    return _sec_row(row) if row else None
+
+
 @router.get("/sections/by-no")
 async def get_section_by_no(
     section_no: int,
@@ -160,7 +187,10 @@ async def get_section_by_no(
     session: AsyncSession = Depends(get_mysql_session),
 ):
     row = (await session.execute(
-        text(f"SELECT {_SEC_COLS} FROM sections WHERE section_no = :no AND plotter_id = :pid"),
+        text(
+            f"SELECT {_SEC_SELECT}"
+            " WHERE ps.section_no = :no AND ps.plotter_id = :pid"
+        ),
         {"no": section_no, "pid": plotter_id},
     )).mappings().first()
     if not row:
@@ -174,13 +204,14 @@ async def get_section_by_mapping(
     plotter_id: str,
     session: AsyncSession = Depends(get_mysql_session),
 ):
-    s_cols = ", ".join(f"s.{c.strip()}" for c in _SEC_COLS.split(","))
     row = (await session.execute(
         text(
-            f"SELECT {s_cols}"
+            f"SELECT {_S_COLS}, ps.section_no, ps.plotter_id, ps.priority"
             " FROM sections s"
             " JOIN camera_roi_mappings crm ON crm.section_id = s.section_id"
-            " WHERE crm.camera_id = :cam AND s.plotter_id = :pid LIMIT 1"
+            " JOIN plotter_sections ps ON ps.section_id = s.section_id AND ps.plotter_id = :pid"
+            " WHERE crm.camera_id = :cam AND crm.plotter_id = :pid"
+            " LIMIT 1"
         ),
         {"cam": camera_id, "pid": plotter_id},
     )).mappings().first()
@@ -194,13 +225,10 @@ async def get_section_by_id(
     section_id: int,
     session: AsyncSession = Depends(get_mysql_session),
 ):
-    row = (await session.execute(
-        text(f"SELECT {_SEC_COLS} FROM sections WHERE section_id = :id"),
-        {"id": section_id},
-    )).mappings().first()
-    if not row:
+    row = await _fetch_section(session, section_id)
+    if row is None:
         raise HTTPException(status_code=404, detail=f"section_id={section_id} not found")
-    return _sec_row(row)
+    return row
 
 
 @router.get("/sections")
@@ -208,14 +236,23 @@ async def list_sections(
     zone_id: str | None = None,
     session: AsyncSession = Depends(get_mysql_session),
 ):
+    # LEFT JOIN으로 sections + plotter_sections. 다중 plotter 매핑 시 section 중복 가능
+    # (운영 단일 plotter 환경에서는 1:1).
     if zone_id:
         rows = (await session.execute(
-            text(f"SELECT {_SEC_COLS} FROM sections WHERE zone_id = :zid ORDER BY section_no"),
+            text(
+                f"SELECT {_SEC_SELECT}"
+                " WHERE s.zone_id = :zid"
+                " ORDER BY ps.section_no, s.section_id"
+            ),
             {"zid": zone_id},
         )).mappings().all()
     else:
         rows = (await session.execute(
-            text(f"SELECT {_SEC_COLS} FROM sections ORDER BY zone_id, section_no"),
+            text(
+                f"SELECT {_SEC_SELECT}"
+                " ORDER BY s.zone_id, ps.section_no, s.section_id"
+            ),
         )).mappings().all()
     return [_sec_row(r) for r in rows]
 
@@ -225,27 +262,40 @@ async def create_section(
     payload: dict,
     session: AsyncSession = Depends(get_mysql_session),
 ):
+    # 1. sections 마스터 INSERT
     await session.execute(
         text(
-            "INSERT INTO sections (section_name, section_no, zone_id, plotter_id, x_mm, y_mm, z_mm, camera_id)"
-            " VALUES (:section_name, :section_no, :zone_id, :plotter_id, :x_mm, :y_mm, :z_mm, :camera_id)"
+            "INSERT INTO sections (section_name, section_code, zone_id, x_mm, y_mm, z_mm, camera_id)"
+            " VALUES (:section_name, :section_code, :zone_id, :x_mm, :y_mm, :z_mm, :camera_id)"
         ),
         {
             "section_name": payload["section_name"],
-            "section_no": payload["section_no"],
+            "section_code": payload.get("section_code") or f"S-{payload['section_no']}",
             "zone_id": payload["zone_id"],
-            "plotter_id": payload.get("plotter_id"),
             "x_mm": payload.get("x_mm"),
             "y_mm": payload.get("y_mm"),
             "z_mm": payload.get("z_mm"),
             "camera_id": payload.get("camera_id"),
         },
     )
+    new_id = (await session.execute(text("SELECT LAST_INSERT_ID() AS id"))).mappings().first()["id"]
+
+    # 2. plotter_id + section_no가 있으면 plotter_sections INSERT
+    if payload.get("plotter_id") and payload.get("section_no") is not None:
+        await session.execute(
+            text(
+                "INSERT INTO plotter_sections (plotter_id, section_id, section_no, priority)"
+                " VALUES (:pid, :sid, :sno, :pri)"
+            ),
+            {
+                "pid": payload["plotter_id"],
+                "sid": new_id,
+                "sno": payload["section_no"],
+                "pri": payload.get("priority", 1),
+            },
+        )
     await session.commit()
-    row = (await session.execute(
-        text(f"SELECT {_SEC_COLS} FROM sections WHERE section_id = LAST_INSERT_ID()"),
-    )).mappings().first()
-    return _sec_row(row)
+    return await _fetch_section(session, new_id)
 
 
 @router.put("/sections/{section_id}")
@@ -255,28 +305,54 @@ async def update_section(
     session: AsyncSession = Depends(get_mysql_session),
 ):
     if not payload:
-        row = (await session.execute(
-            text(f"SELECT {_SEC_COLS} FROM sections WHERE section_id = :id"),
-            {"id": section_id},
-        )).mappings().first()
-        if not row:
+        row = await _fetch_section(session, section_id)
+        if row is None:
             raise HTTPException(status_code=404, detail=f"section_id={section_id} not found")
-        return _sec_row(row)
+        return row
 
-    set_clause = ", ".join(f"{k} = :{k}" for k in payload)
-    payload["_id"] = section_id
-    result = await session.execute(
-        text(f"UPDATE sections SET {set_clause} WHERE section_id = :_id"),
-        payload,
-    )
-    if result.rowcount == 0:
-        raise HTTPException(status_code=404, detail=f"section_id={section_id} not found")
+    # sections 컬럼 / plotter_sections 컬럼 분리
+    section_update = {k: v for k, v in payload.items() if k not in _PLOTTER_FIELDS}
+    plotter_update = {k: v for k, v in payload.items() if k in _PLOTTER_FIELDS}
+
+    # sections UPDATE
+    if section_update:
+        set_clause = ", ".join(f"{k} = :{k}" for k in section_update)
+        params = {**section_update, "_id": section_id}
+        result = await session.execute(
+            text(f"UPDATE sections SET {set_clause} WHERE section_id = :_id"),
+            params,
+        )
+        if result.rowcount == 0:
+            # 존재 확인 — section_update가 변동 없으면 rowcount 0이지만 row 자체는 있을 수 있음
+            exists = (await session.execute(
+                text("SELECT 1 FROM sections WHERE section_id = :id"),
+                {"id": section_id},
+            )).first()
+            if not exists:
+                raise HTTPException(status_code=404, detail=f"section_id={section_id} not found")
+
+    # plotter_sections UPSERT (plotter_id + section_no가 있으면)
+    if plotter_update.get("plotter_id") and plotter_update.get("section_no") is not None:
+        await session.execute(
+            text(
+                "INSERT INTO plotter_sections (plotter_id, section_id, section_no, priority)"
+                " VALUES (:pid, :sid, :sno, :pri)"
+                " ON DUPLICATE KEY UPDATE section_no = VALUES(section_no),"
+                " priority = VALUES(priority)"
+            ),
+            {
+                "pid": plotter_update["plotter_id"],
+                "sid": section_id,
+                "sno": plotter_update["section_no"],
+                "pri": plotter_update.get("priority", 1),
+            },
+        )
+
     await session.commit()
-    row = (await session.execute(
-        text(f"SELECT {_SEC_COLS} FROM sections WHERE section_id = :id"),
-        {"id": section_id},
-    )).mappings().first()
-    return _sec_row(row)
+    row = await _fetch_section(session, section_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail=f"section_id={section_id} not found")
+    return row
 
 
 @router.delete("/sections/{section_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -284,6 +360,11 @@ async def delete_section(
     section_id: int,
     session: AsyncSession = Depends(get_mysql_session),
 ):
+    # plotter_sections FK 제약 때문에 먼저 삭제
+    await session.execute(
+        text("DELETE FROM plotter_sections WHERE section_id = :id"),
+        {"id": section_id},
+    )
     result = await session.execute(
         text("DELETE FROM sections WHERE section_id = :id"),
         {"id": section_id},
@@ -396,12 +477,14 @@ async def post_ai_settings_sync(
     ).mappings().first()
     timezone_str = site_row["timezone"] if site_row else "Asia/Seoul"
 
+    # plotter_sections JOIN으로 section_no 가져옴 (ADR-015 정규화 후)
     section_rows = (
         await session.execute(
             text(
-                "SELECT section_id, section_code, section_no"
-                " FROM sections"
-                " WHERE is_active = TRUE"
+                "SELECT s.section_id, s.section_code, ps.section_no"
+                " FROM sections s"
+                " LEFT JOIN plotter_sections ps ON ps.section_id = s.section_id"
+                " WHERE s.is_active = TRUE"
             )
         )
     ).mappings().all()

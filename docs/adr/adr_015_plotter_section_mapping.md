@@ -1,7 +1,20 @@
 # ADR-015: 플로터-Section N:M 매핑 구조
 
-- **상태**: 확정
-- **날짜**: 2026-05-08
+- **상태**: 확정 (2026-05-19 정규화 완성)
+- **날짜**: 2026-05-08 (최초) · 2026-05-19 (section_no 위치 정규화)
+
+## 2026-05-19 갱신 — section_no 정규화
+
+본 ADR 초기 결정 후 `sections` 테이블에 `section_no`/`plotter_id` 컬럼이 함께 존재하던 비정규화 상태가 발견됨. 이는 단일 plotter 운영 가정 하의 비정규화로 *진짜 N:M 운영 시 한계*가 명확함 (한 section을 plotter-1의 section_no=5와 plotter-2의 section_no=3으로 동시 가리킬 수 없음).
+
+정규화로 다음 이전:
+- `sections.section_no` → `plotter_sections.section_no`
+- `sections.plotter_id` → 제거 (plotter_sections.plotter_id로 단일화)
+- 새 unique 키: `plotter_sections.uq_plotter_section_no (plotter_id, section_no)`
+
+이로써 한 section이 plotter별로 *각자 다른 section_no*로 표현 가능. ADR-015의 N:M 의도가 완성됨.
+
+영향 범위·작업 항목은 [`docs/plan/sections_normalization.md`](../plan/sections_normalization.md). 마이그레이션 SQL: `infra/mysql/migrations/20260519_sections_normalize.sql`. BE 응답 시그니처(`SectionResponse`)는 그대로 유지되어 DCA 호출은 영향 없음.
 
 ## 배경
 
@@ -57,15 +70,16 @@ CREATE TABLE plotters (
 **plotter_sections 매핑 테이블로 N:M 관계 표현**
 
 ```sql
+-- 2026-05-19 정규화 후 최종 형태
 CREATE TABLE plotter_sections (
-  id          BIGINT      AUTO_INCREMENT PRIMARY KEY,
   plotter_id  VARCHAR(36) NOT NULL,
-  section_id  VARCHAR(36) NOT NULL,
-  priority    INT         NOT NULL DEFAULT 1,
-                          -- 동일 Section을 여러 플로터가 담당 시 우선순위
+  section_id  INT         NOT NULL,
+  section_no  INT         NOT NULL,            -- goto_sec.num (plotter 시점 식별자, 2026-05-19 추가)
+  priority    INT         NOT NULL DEFAULT 1,  -- 동일 Section 다수 플로터 담당 시 우선순위
   created_at  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-  UNIQUE KEY uq_plotter_section (plotter_id, section_id),
+  PRIMARY KEY (plotter_id, section_id),
+  UNIQUE KEY uq_plotter_section_no (plotter_id, section_no),
   FOREIGN KEY (plotter_id) REFERENCES plotters(plotter_id),
   FOREIGN KEY (section_id) REFERENCES sections(section_id)
 );
