@@ -22,6 +22,8 @@
  *  - Track 1 §66: Total Picking / Total Replenishment KPI는 wireframe에 없으므로 미포함
  */
 
+import { dn } from './_i18n.js';
+
 const envelope = (data) => ({ success: true, data, message: null });
 
 // ─── GET /analytics/stats ────────────────────────────────
@@ -45,20 +47,29 @@ export function mockAnalyticsStats(params = {}) {
 
 // ─── GET /analytics/kpi ──────────────────────────────────
 // 최근 7일 일별 inventory_accuracy + fefo_compliance 두 line
-export function mockAnalyticsKpi(params = {}) {
-  // 오늘 기준 6일 전부터 오늘까지 7개 포인트
-  const labels = ['MON', 'TUE', 'WED', 'THU', 'TODAY', 'SAT', 'SUN'];
-  // mock 값 — wireframe에 명시 없으나 자연스러운 곡선
+export function mockAnalyticsKpi() {
+  // 실 BE analytics_service.get_kpi 미러: trend[{date, inventory_accuracy, fefo_compliance}] + 최신값 스칼라
   const accuracy   = [0.982, 0.984, 0.983, 0.986, 0.987, 0.985, 0.984];
   const compliance = [0.952, 0.956, 0.961, 0.958, 0.964, 0.962, 0.960];
+  const today = new Date();
+  const trend = accuracy.map((acc, i) => {
+    const d = new Date(today);
+    d.setDate(today.getDate() - (6 - i));   // 6일 전 → 오늘
+    return {
+      date: d.toISOString().slice(0, 10),   // 'YYYY-MM-DD'
+      inventory_accuracy: acc,
+      fefo_compliance:    compliance[i],
+    };
+  });
+  const latest = trend[trend.length - 1];
 
   return envelope({
-    period: params.period ?? '7d',
-    days: labels.map((label, i) => ({
-      label,
-      inventory_accuracy: accuracy[i],
-      fefo_compliance:    compliance[i],
-    })),
+    inventory_accuracy:  latest.inventory_accuracy,
+    fefo_compliance:     latest.fefo_compliance,
+    ocr_success_rate:    0.973,
+    detection_accuracy:  0.961,
+    false_positive_rate: 0.028,
+    trend,
   });
 }
 
@@ -68,11 +79,11 @@ export function mockAnalyticsOutboundFrequency(params = {}) {
   return envelope({
     period: params.period ?? 'today',
     items: [
-      { sku_id: 'sku-aspirin-81',     display_name: 'Aspirin 81mg',             picks: 420, rank: 1 },
-      { sku_id: 'sku-tylenol-es',     display_name: 'Tylenol Extra Strength',   picks: 385, rank: 2 },
-      { sku_id: 'sku-cefixime',       display_name: 'Cefixime Oral Suspension', picks: 312, rank: 3 },
-      { sku_id: 'sku-ibuprofen-400',  display_name: 'Ibuprofen 400mg',          picks: 268, rank: 4 },
-      { sku_id: 'sku-amoxicillin',    display_name: 'Amoxicillin 250mg',        picks: 224, rank: 5 },
+      { sku_id: 'sku-aspirin-81',     display_name: dn('아스피린 81mg', 'Aspirin 81mg'), picks: 420, rank: 1 },
+      { sku_id: 'sku-tylenol-es',     display_name: dn('타이레놀 ES', 'Tylenol Extra Strength'), picks: 385, rank: 2 },
+      { sku_id: 'sku-cefixime',       display_name: dn('세픽심 시럽', 'Cefixime Oral Suspension'), picks: 312, rank: 3 },
+      { sku_id: 'sku-ibuprofen-400',  display_name: dn('이부프로펜 400mg', 'Ibuprofen 400mg'), picks: 268, rank: 4 },
+      { sku_id: 'sku-amoxicillin',    display_name: dn('아목시실린 250mg', 'Amoxicillin 250mg'), picks: 224, rank: 5 },
     ],
   });
 }
@@ -83,11 +94,11 @@ export function mockAnalyticsConsumption(params = {}) {
   return envelope({
     period: params.period ?? 'today',
     items: [
-      { sku_id: 'sku-aspirin-81',     display_name: 'Aspirin 81mg',             consumed_units: 1240, rank: 1 },
-      { sku_id: 'sku-tylenol-es',     display_name: 'Tylenol Extra Strength',   consumed_units: 980,  rank: 2 },
-      { sku_id: 'sku-cefixime',       display_name: 'Cefixime Oral Suspension', consumed_units: 760,  rank: 3 },
-      { sku_id: 'sku-ibuprofen-400',  display_name: 'Ibuprofen 400mg',          consumed_units: 612,  rank: 4 },
-      { sku_id: 'sku-amoxicillin',    display_name: 'Amoxicillin 250mg',        consumed_units: 540,  rank: 5 },
+      { sku_id: 'sku-aspirin-81',     display_name: dn('아스피린 81mg', 'Aspirin 81mg'), consumed_units: 1240, rank: 1 },
+      { sku_id: 'sku-tylenol-es',     display_name: dn('타이레놀 ES', 'Tylenol Extra Strength'), consumed_units: 980,  rank: 2 },
+      { sku_id: 'sku-cefixime',       display_name: dn('세픽심 시럽', 'Cefixime Oral Suspension'), consumed_units: 760,  rank: 3 },
+      { sku_id: 'sku-ibuprofen-400',  display_name: dn('이부프로펜 400mg', 'Ibuprofen 400mg'), consumed_units: 612,  rank: 4 },
+      { sku_id: 'sku-amoxicillin',    display_name: dn('아목시실린 250mg', 'Amoxicillin 250mg'), consumed_units: 540,  rank: 5 },
     ],
   });
 }

@@ -643,6 +643,10 @@ export default {
   'zoneOverview.attention.col.capacity': '용량',
   'zoneOverview.attention.col.location': '위치',
   'zoneOverview.attention.col.status':   '상태',
+  'zoneOverview.attention.issue.belowStandard':     '기준 미달',
+  'zoneOverview.attention.issue.stockoutWarning':   '재고 위험',
+  'zoneOverview.attention.issue.approachingLow':    '재고 주의',
+  'zoneOverview.attention.issue.reviewNeeded':      '검토 필요',
 
   // ─── 03-2 Zone Detail ──────────────────────────────────
   'zoneDetail.title':            'Zone 상세',

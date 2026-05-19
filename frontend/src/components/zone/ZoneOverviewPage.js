@@ -279,10 +279,10 @@ function renderAttentionRow(row) {
 }
 
 function getAttentionIssueLabel(row) {
-  if (row.stockStatus === 'out_of_stock') return 'Below standard';
-  if (row.stockStatus === 'critical') return 'Stockout warning';
-  if (row.stockStatus === 'warning' || row.stockStatus === 'watch') return 'Approaching low';
-  return 'Review needed';
+  if (row.stockStatus === 'out_of_stock') return t('zoneOverview.attention.issue.belowStandard');
+  if (row.stockStatus === 'critical') return t('zoneOverview.attention.issue.stockoutWarning');
+  if (row.stockStatus === 'warning' || row.stockStatus === 'watch') return t('zoneOverview.attention.issue.approachingLow');
+  return t('zoneOverview.attention.issue.reviewNeeded');
 }
 
 function getIssueClass(status) {

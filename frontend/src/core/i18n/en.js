@@ -686,6 +686,10 @@ export default {
   'zoneOverview.attention.col.capacity': 'Capacity',
   'zoneOverview.attention.col.location': 'Location',
   'zoneOverview.attention.col.status':   'Status',
+  'zoneOverview.attention.issue.belowStandard':     'Below standard',
+  'zoneOverview.attention.issue.stockoutWarning':   'Stockout warning',
+  'zoneOverview.attention.issue.approachingLow':    'Approaching low',
+  'zoneOverview.attention.issue.reviewNeeded':      'Review needed',
 
   // ─── 03-2 Zone Detail ──────────────────────────────────
   'zoneDetail.title':            'Zone Detail',
