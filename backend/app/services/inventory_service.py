@@ -5,6 +5,13 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
+from app.models.inventory import (
+    StockDetail,
+    StockItem,
+    StockListResponse,
+    StockTrendItem,
+    StockTrendResponse,
+)
 from app.repositories.interfaces.inventory_repo_interface import (
     InventoryRepositoryInterface,
 )
@@ -33,7 +40,7 @@ class InventoryService(InventoryServiceInterface):
         page: int = 1,
         limit: int = 20,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> StockListResponse:
         """재고 현황 목록.
 
         흐름: fetch 전체 → enrich(SKU/Section/Capacity/Consumption)
@@ -71,14 +78,17 @@ class InventoryService(InventoryServiceInterface):
         total = len(items)
         skip = max(page - 1, 0) * limit
         page_items = items[skip : skip + limit]
-        return {"items": page_items, "total_count": total}
+        return StockListResponse(
+            items=[StockItem(**it) for it in page_items],
+            total_count=total,
+        )
 
     async def get_stock_by_sku(
         self,
         site_id: str,
         sku_id: str,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> StockDetail:
         """단건 SKU 재고 조회.
 
         SKU 가 여러 섹션에 분포할 수 있으므로 수량은 섹션 전체 합산,
@@ -129,30 +139,29 @@ class InventoryService(InventoryServiceInterface):
             p for p in (zone_name, section_name) if p
         )
 
-        return {
-            "sku_id": sku_id,
-            "display_name": _resolve_display_name(sku, lang),
-            "section_id": first.get("section_id"),
-            "section_name": section_name,
-            "zone_id": first.get("zone_id"),
-            "zone_name": zone_name,
-            "current_qty": current_qty,
-            "monthly_consumption": int(consumption_map.get(sku_id, 0)),
-            "standard_qty": standard_qty,
-            "capacity_rate": round(capacity_rate, 4),
-            "stock_status": stock_status,
-            "capacity_status": current_qty - standard_qty,
-            "safety_stock": int(sku.get("safety_stock") or 0),
-            "shortage_qty": max(0, int(sku.get("safety_stock") or 0) - current_qty),
-            "fefo_status": first.get("fefo_status", "unknown"),
-            "last_updated_at": last_updated,
-            # 단건 조회 추가 메타데이터
-            "category": sku.get("category"),
-            "supplier": None,                  # skus 테이블 미존재 컬럼 — 후속 작업에서 추가
-            "uom": sku.get("unit"),            # skus.unit → uom 매핑
-            "warehouse_id": site_id,           # 1 site = 1 warehouse 가정
-            "location_label": location_label,
-        }
+        return StockDetail(
+            sku_id=sku_id,
+            display_name=_resolve_display_name(sku, lang),
+            section_id=first.get("section_id"),
+            section_name=section_name,
+            zone_id=first.get("zone_id"),
+            zone_name=zone_name,
+            current_qty=current_qty,
+            monthly_consumption=int(consumption_map.get(sku_id, 0)),
+            standard_qty=standard_qty,
+            capacity_rate=round(capacity_rate, 4),
+            stock_status=stock_status,
+            capacity_status=current_qty - standard_qty,
+            safety_stock=int(sku.get("safety_stock") or 0),
+            shortage_qty=max(0, int(sku.get("safety_stock") or 0) - current_qty),
+            fefo_status=first.get("fefo_status", "unknown"),
+            last_updated_at=last_updated,
+            category=sku.get("category"),
+            supplier=None,                  # skus 테이블 미존재 컬럼 — 후속 작업에서 추가
+            uom=sku.get("unit"),            # skus.unit → uom 매핑
+            warehouse_id=site_id,           # 1 site = 1 warehouse 가정
+            location_label=location_label,
+        )
 
     def _build_stock_item(
         self,
@@ -459,7 +468,7 @@ class InventoryService(InventoryServiceInterface):
         site_id: str,
         sku_id: str,
         period: str = "7d",
-    ) -> dict[str, Any]:
+    ) -> StockTrendResponse:
         sku = await self.repo.get_sku(sku_id)
         if not sku:
             raise ValueError(f"SKU를 찾을 수 없습니다: {sku_id}")
@@ -476,7 +485,7 @@ class InventoryService(InventoryServiceInterface):
         seed_qty = await self.repo.get_sku_qty_before_date(site_id, sku_id, start)
         running_qty = seed_qty if seed_qty is not None else 0
 
-        items = []
+        items: list[StockTrendItem] = []
         for i in range(days):
             date_str = (start + timedelta(days=i)).strftime("%Y-%m-%d")
             if date_str in event_map:
@@ -488,14 +497,14 @@ class InventoryService(InventoryServiceInterface):
                 inbound = 0
                 outbound = 0
                 running_qty = max(running_qty, 0)
-            items.append({
-                "date": date_str,
-                "qty": running_qty,
-                "inbound_qty": inbound,
-                "outbound_qty": outbound,
-            })
+            items.append(StockTrendItem(
+                date=date_str,
+                qty=running_qty,
+                inbound_qty=inbound,
+                outbound_qty=outbound,
+            ))
 
-        return {"sku_id": sku_id, "period": period, "items": items}
+        return StockTrendResponse(sku_id=sku_id, period=period, items=items)
 
     async def manual_adjust(
         self,

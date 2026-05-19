@@ -153,6 +153,21 @@ class StockDetail(StockItem):
     location_label: str
 
 
+# ---------- GET /inventory/stock/{sku_id}/trend ----------
+
+class StockTrendItem(BaseModel):
+    date: str                          # 'YYYY-MM-DD'
+    qty: int
+    inbound_qty: int
+    outbound_qty: int
+
+
+class StockTrendResponse(BaseModel):
+    sku_id: str
+    period: str                        # '7d' | '30d'
+    items: list[StockTrendItem]
+
+
 # ---------- GET /inventory/batches ----------
 
 class Batch(BaseModel):

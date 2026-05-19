@@ -19,6 +19,9 @@ from app.models.inventory import (
     InboundCreateRequest,
     ManualAdjustRequest,
     RefillRequestCreateRequest,
+    StockDetail,
+    StockListResponse,
+    StockTrendResponse,
 )
 from app.repositories.inventory_repo import InventoryRepository
 from app.services.inventory_service import InventoryService, OverstockValidationError
@@ -30,7 +33,7 @@ def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> InventoryServic
     return InventoryService(InventoryRepository(db, session))
 
 
-@router.get("/stock", response_model=SuccessResponse)
+@router.get("/stock", response_model=SuccessResponse[StockListResponse])
 async def get_stock(
     zone_id: str | None = None,
     section_id: int | None = None,
@@ -53,7 +56,7 @@ async def get_stock(
     return SuccessResponse(data=data)
 
 
-@router.get("/stock/{sku_id}/trend", response_model=SuccessResponse)
+@router.get("/stock/{sku_id}/trend", response_model=SuccessResponse[StockTrendResponse])
 async def get_stock_trend(
     sku_id: str,
     period: Literal["7d", "30d"] = "7d",
@@ -70,7 +73,7 @@ async def get_stock_trend(
     return SuccessResponse(data=data)
 
 
-@router.get("/stock/{sku_id}", response_model=SuccessResponse)
+@router.get("/stock/{sku_id}", response_model=SuccessResponse[StockDetail])
 async def get_stock_by_sku(
     sku_id: str,
     user: dict = Depends(get_current_user),

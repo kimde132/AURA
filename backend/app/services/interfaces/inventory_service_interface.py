@@ -5,6 +5,12 @@ from abc import ABC, abstractmethod
 from datetime import date, datetime
 from typing import Any
 
+from app.models.inventory import (
+    StockDetail,
+    StockListResponse,
+    StockTrendResponse,
+)
+
 
 class InventoryServiceInterface(ABC):
     @abstractmethod
@@ -20,7 +26,7 @@ class InventoryServiceInterface(ABC):
         page: int = 1,
         limit: int = 20,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> StockListResponse: ...
 
     @abstractmethod
     async def get_stock_by_sku(
@@ -28,7 +34,7 @@ class InventoryServiceInterface(ABC):
         site_id: str,
         sku_id: str,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> StockDetail: ...
 
     @abstractmethod
     async def get_batches(
@@ -76,7 +82,7 @@ class InventoryServiceInterface(ABC):
         site_id: str,
         sku_id: str,
         period: str = "7d",
-    ) -> dict[str, Any]: ...
+    ) -> StockTrendResponse: ...
 
     @abstractmethod
     async def create_refill_requests(
