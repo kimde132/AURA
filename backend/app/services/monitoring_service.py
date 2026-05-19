@@ -6,8 +6,15 @@ from datetime import datetime
 from typing import Any
 
 from app.models.monitoring import (
+    DeviceStatusItem,
+    DeviceStatusResponse,
+    MetricsResponse,
+    MetricTrendPoint,
     MotionLogItem,
     MotionLogsResponse,
+    OcrAccuracyResponse,
+    OcrAccuracyTrendPoint,
+    OcrDistributionBucket,
     ScanLogItem,
     ScanLogsResponse,
     SystemLogItem,
@@ -67,7 +74,7 @@ class MonitoringService(MonitoringServiceInterface):
         site_id: str,
         start_date: datetime,
         end_date: datetime,
-    ) -> dict[str, Any]:
+    ) -> OcrAccuracyResponse:
         metrics = await self.repo.find_detection_metrics(
             site_id, metric_type="barcode_accuracy",
             start_date=start_date, end_date=end_date,
@@ -77,10 +84,10 @@ class MonitoringService(MonitoringServiceInterface):
 
         # 분포 (값이 0~1 또는 0~100 모두 가능 → 0~1로 정규화)
         normalized = [v if v <= 1.0 else v / 100.0 for v in values]
-        distribution = []
+        distribution: list[OcrDistributionBucket] = []
         for label, low, high in _OCR_BUCKETS:
             count = sum(1 for v in normalized if low <= v < high)
-            distribution.append({"range": label, "count": count})
+            distribution.append(OcrDistributionBucket(range=label, count=count))
 
         # 일별 trend
         per_day: dict[str, list[float]] = defaultdict(list)
@@ -88,7 +95,7 @@ class MonitoringService(MonitoringServiceInterface):
             d = m["measured_at"].date().isoformat() if hasattr(m["measured_at"], "date") else str(m["measured_at"])[:10]
             per_day[d].append(v)
         trend = [
-            {"date": d, "success_rate": round(sum(vs) / len(vs) * 100, 2)}
+            OcrAccuracyTrendPoint(date=d, success_rate=round(sum(vs) / len(vs) * 100, 2))
             for d, vs in sorted(per_day.items())
         ]
 
@@ -98,13 +105,13 @@ class MonitoringService(MonitoringServiceInterface):
         success_rate = round(
             (len(values) - failure_count) / len(values) * 100, 2
         ) if values else 0.0
-        return {
-            "avg_confidence": avg_conf,
-            "success_rate": max(success_rate, 0.0),
-            "failure_count": failure_count,
-            "distribution": distribution,
-            "trend": trend,
-        }
+        return OcrAccuracyResponse(
+            avg_confidence=avg_conf,
+            success_rate=max(success_rate, 0.0),
+            failure_count=failure_count,
+            distribution=distribution,
+            trend=trend,
+        )
 
     async def get_motion_logs(
         self,
@@ -145,7 +152,7 @@ class MonitoringService(MonitoringServiceInterface):
         start_date: datetime,
         end_date: datetime,
         component: str | None = None,
-    ) -> dict[str, Any]:
+    ) -> MetricsResponse:
         summary = await self.repo.aggregate_metric_summary(
             site_id, metric_type, component=component,
             start_date=start_date, end_date=end_date,
@@ -158,38 +165,38 @@ class MonitoringService(MonitoringServiceInterface):
             summary = {"avg_value": 0, "min_value": 0, "max_value": 0,
                        "below_threshold_count": 0, "threshold": 0}
         trend = [
-            {
-                "timestamp": r["measured_at"],
-                "value": float(r["value"]),
-                "is_below_threshold": bool(r.get("is_below_threshold", False)),
-            }
+            MetricTrendPoint(
+                timestamp=r["measured_at"],
+                value=float(r["value"]),
+                is_below_threshold=bool(r.get("is_below_threshold", False)),
+            )
             for r in rows
         ]
-        return {
-            "metric_type": metric_type,
-            "component": component,
-            "avg_value": float(summary.get("avg_value") or 0),
-            "min_value": float(summary.get("min_value") or 0),
-            "max_value": float(summary.get("max_value") or 0),
-            "threshold": float(summary.get("threshold") or 0),
-            "below_threshold_count": int(summary.get("below_threshold_count") or 0),
-            "trend": trend,
-        }
+        return MetricsResponse(
+            metric_type=metric_type,
+            component=component,
+            avg_value=float(summary.get("avg_value") or 0),
+            min_value=float(summary.get("min_value") or 0),
+            max_value=float(summary.get("max_value") or 0),
+            threshold=float(summary.get("threshold") or 0),
+            below_threshold_count=int(summary.get("below_threshold_count") or 0),
+            trend=trend,
+        )
 
-    async def get_device_status(self, site_id: str) -> dict[str, Any]:
+    async def get_device_status(self, site_id: str) -> DeviceStatusResponse:
         rows = await self.repo.find_latest_metric_per_component(site_id)
-        devices = []
+        devices: list[DeviceStatusItem] = []
         for r in rows:
             comp = r.get("_id") or "unknown"
-            devices.append({
-                "component": comp,
-                "name": comp,
-                "status": "online" if not r.get("is_below_threshold") else "warning",
-                "temperature_c": None,
-                "memory_usage_pct": None,
-                "last_heartbeat_at": r.get("measured_at"),
-            })
-        return {"devices": devices}
+            devices.append(DeviceStatusItem(
+                component=comp,
+                name=comp,
+                status="online" if not r.get("is_below_threshold") else "warning",
+                temperature_c=None,
+                memory_usage_pct=None,
+                last_heartbeat_at=r["measured_at"],
+            ))
+        return DeviceStatusResponse(devices=devices)
 
     async def get_system_logs(
         self,

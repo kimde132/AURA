@@ -10,7 +10,10 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 from app.core.deps import get_mongo_db, require_roles
 from app.models.common import SuccessResponse
 from app.models.monitoring import (
+    DeviceStatusResponse,
+    MetricsResponse,
     MotionLogsResponse,
+    OcrAccuracyResponse,
     ScanLogsResponse,
     SystemLogsResponse,
 )
@@ -44,7 +47,7 @@ async def get_scan_logs(
     return SuccessResponse(data=data)
 
 
-@router.get("/ocr-accuracy", response_model=SuccessResponse)
+@router.get("/ocr-accuracy", response_model=SuccessResponse[OcrAccuracyResponse])
 async def get_ocr_accuracy(
     start_date: datetime = Query(...),
     end_date: datetime = Query(...),
@@ -76,7 +79,7 @@ async def get_motion_logs(
     return SuccessResponse(data=data)
 
 
-@router.get("/metrics", response_model=SuccessResponse)
+@router.get("/metrics", response_model=SuccessResponse[MetricsResponse])
 async def get_metrics(
     metric_type: Literal["fps", "latency", "detection_accuracy", "barcode_accuracy", "gpu_usage"] = Query(...),
     start_date: datetime = Query(...),
@@ -93,7 +96,7 @@ async def get_metrics(
     return SuccessResponse(data=data)
 
 
-@router.get("/device-status", response_model=SuccessResponse)
+@router.get("/device-status", response_model=SuccessResponse[DeviceStatusResponse])
 async def get_device_status(
     user: dict = Depends(_authz),
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),

@@ -130,7 +130,7 @@ inventory.py 27개 BaseModel 정의. 응답 형태별 매핑.
 |---|---|---|---|
 | 4-1 | **scope + auth + scans** | ✅ 완료 (2026-05-20) | 7 endpoint |
 | 4-2 | **alerts + analytics** | ✅ 완료 (2026-05-20) | 8 endpoint |
-| 4-3 | monitoring | 4-2 머지 후 | ~6 endpoint |
+| 4-3 | **monitoring** | ✅ 완료 (2026-05-20) | 6 endpoint |
 | 4-4 | expiry | 4-3 머지 후 | ~5 endpoint |
 | 4-5 | internal (DCA 외부 호환 신중) | 4-4 머지 후 | ~12 endpoint |
 
