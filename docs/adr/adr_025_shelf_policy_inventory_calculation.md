@@ -1,10 +1,34 @@
-# ADR-025: 선반 진열 정책 및 재고 계산 방식 (MVP 기준 확정, depth Post-MVP 조건부 검토)
+# ADR-025: 선반 진열 정책 및 재고 계산 방식 (MVP 기준 확정, depth 영구 폐기)
 
 ## 날짜
-2026-05-12
+2026-05-12 (최초) · 2026-05-19 (영구 폐기 갱신)
 
 ## 상태
-MVP 확정 / Post-MVP 조건부 검토
+MVP 확정 / Post-MVP depth 기반 수량 계산 영구 폐기 (2026-05-19)
+
+## 2026-05-19 갱신 — depth 기반 수량 계산 영구 폐기
+
+본 ADR의 "Post-MVP 조건부 검토" 항목 중 **depth 기반 수량 계산**은 다음 근거로 **영구 폐기**로 결정한다.
+
+### 폐기 근거
+1. **운영 현실성 부재**: 플로터 카메라가 미등록 SKU를 발견하는 케이스는 일상적이며, 이 경우 `skus.depth_mm`이 없어 depth 기반 수량 계산이 원천적으로 불가능. 미등록 SKU는 `motion_service._handle_section_finish`에서 `unknown_items`로 분류되어 별도 처리되므로, depth 계산이 적용되는 SKU와 안 되는 SKU가 공존하는 비대칭이 발생 → 운영 일관성 훼손.
+2. **FE 사용처 0건**: SKU 물리 치수(`width_mm`/`depth_mm`/`height_mm`)는 frontend 어디서도 사용·표기되지 않는다 (`grep` 검증 — 2026-05-19).
+3. **DB 사전 확장의 의미 상실**: `sections.shelf_depth_mm`은 이미 폐기됨 (`docs/project/03_db_schema.md` Deprecated 명시). 계산식 `section_total_quantity = 전면 감지 수 × (shelf_depth_mm ÷ sku.depth_mm)`이 성립하지 않는 상태로 `skus.depth_mm`만 단독 유지할 이유 없음.
+
+### 후속 작업
+- **DDL/Seed/BE 코드에서 `skus.width_mm` / `skus.depth_mm` / `skus.height_mm` 컬럼 제거** — 본 ADR 갱신과 함께 진행 (BE 영역, 작성자 단독 처리).
+- 영향 위치(2026-05-19 시점):
+  - `infra/mysql/init/01_ddl.sql:144-146` (skus 컬럼 3개)
+  - `infra/mysql/init/02_data.sql:71-78` (seed 컬럼·값)
+  - `backend/app/models/admin.py:77-79, 96-98` (SkuItem, CreateSkuRequest 필드)
+  - `backend/app/repositories/admin_repo.py:179, 206-209` (SELECT/INSERT 컬럼)
+  - `backend/app/repositories/inventory_repo.py:292, 305, 315, 327` (SELECT 컬럼)
+  - `backend/app/services/admin_service.py:128` (매핑)
+- 문서:
+  - `docs/project/03_db_schema.md` skus 스키마에서 3개 컬럼 표시 제거 (본 갱신과 함께)
+  - `docs/api/legacy/enterprise_integration_spec.md`는 외부 참조용 legacy이므로 갱신 안 함
+
+### 이하 본문은 2026-05-12 시점의 결정 이력으로 보존
 
 ## 배경
 depth 기반 재고 계산 방식(depth_mm → after_qty 환산)을 검토하던 중
@@ -89,15 +113,14 @@ Depth Anything V2 Metric Indoor 실측 가능성은 Post-MVP 조건부 검토로
 - Depth Anything V2 relative 방식 (상대값만, mm 환산 불가)
 - ToF 센서 / 레이저 거리 센서 / 구조광 방식 (하드웨어 추가, 프로젝트 범위 초과)
 - sorter 방식 입고 자동화 (병원/약국 창고 규모에 부적합)
+- **Depth Anything V2 Metric Indoor 실측 테스트** (2026-05-19 영구 폐기 갱신 — 운영 현실성·FE 미사용 근거)
+- **depth_mm → 수량 환산 로직** (2026-05-19 영구 폐기)
+- **skus.width_mm / skus.depth_mm / skus.height_mm / sections.shelf_depth_mm 컬럼** (2026-05-19 영구 제거 결정 — 후속 작업 명세는 §"2026-05-19 갱신" 참조)
 
-폐기 아님 (Post-MVP 조건부 검토):
-- Depth Anything V2 Metric Indoor 실측 테스트
-- depth_mm → 수량 환산 로직
-- skus.depth_mm / sections.shelf_depth_mm 컬럼 (DDL에 미리 추가)
-
-## 영향 범위
-- 06_pending_tasks.md (depth 관련 미결 사항 갱신)
+## 영향 범위 (2026-05-12 시점)
 - 00_feature_spec.md (최신화 필요 — 별도 작업)
 - infra/mysql/init/01_ddl.sql
   skus 테이블에 depth_mm FLOAT NULL 컬럼 추가
   sections 테이블에 shelf_depth_mm FLOAT NULL 컬럼 추가
+
+> 2026-05-19 영구 폐기 갱신으로 위 사전 확장 컬럼은 모두 제거 대상. 현재 시점의 후속 작업 명세는 본 문서 §"2026-05-19 갱신" 참조.
