@@ -28,6 +28,7 @@
 
 import { alertsStore } from '../../store/alertsStore.js';
 import { appStore } from '../../store/appStore.js';
+import { alertDisplay } from '../alerts/alertDisplay.js';
 import { t, tf } from '../../core/i18n/index.js';
 
 const PANEL_ID = 'aura-alert-center';
@@ -144,14 +145,16 @@ function renderItem(alert) {
   const icon = severity === 'critical' ? 'error'
              : severity === 'warning'  ? 'warning'
              : 'info';
+  // #8 / N1-b: backend·mock title/message 무시 → alertType+target i18n 재구성 (List/Detail/Toast 와 동일 경로)
+  const disp = alertDisplay(alert);
   return `
     <li class="aura-alert-center-item aura-alert-center-item-${severity}"
         data-action="open-alert"
         data-alert-id="${escapeHtml(alert.alertId ?? '')}">
       <span class="material-symbols-outlined aura-alert-center-item-icon">${icon}</span>
       <div class="aura-alert-center-item-body">
-        <div class="aura-alert-center-item-title">${escapeHtml(alert.title ?? alert.alertType ?? '')}</div>
-        <div class="aura-alert-center-item-message">${escapeHtml(alert.message ?? '')}</div>
+        <div class="aura-alert-center-item-title">${escapeHtml(disp.title || alert.alertType || '')}</div>
+        <div class="aura-alert-center-item-message">${escapeHtml(disp.message ?? '')}</div>
       </div>
       <span class="aura-alert-center-item-time">${escapeHtml(formatRelative(alert.createdAt))}</span>
     </li>

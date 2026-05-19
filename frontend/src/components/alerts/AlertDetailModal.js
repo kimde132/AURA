@@ -27,6 +27,7 @@
 import { Modal as BootstrapModal } from 'bootstrap';
 import { alertsStore } from '../../store/alertsStore.js';
 import { t as i18nT, tf as i18nTf } from '../../core/i18n/index.js';
+import { alertDisplay } from './alertDisplay.js';
 import {
   ALERT_TYPE_CATEGORY,
   CATEGORY_META,
@@ -152,6 +153,7 @@ function renderContent(a, isTransitioning) {
     `;
   }
 
+  const disp = alertDisplay(a);
   const categoryId = ALERT_TYPE_CATEGORY[a.alertType] ?? 'stock_shortage';
   const cat = CATEGORY_META[categoryId];
   const sev = SEVERITY_META[a.severity] ?? SEVERITY_META.info;
@@ -173,7 +175,7 @@ function renderContent(a, isTransitioning) {
         <div>
           <div class="alert-modal-eyebrow">${escapeHtml(categoryLabel)}</div>
           <h5 class="modal-title mb-0" id="${ALERT_DETAIL_MODAL_ID}-title">
-            ${escapeHtml(a.title ?? '')}
+            ${escapeHtml(disp.title)}
           </h5>
         </div>
       </div>
@@ -186,7 +188,7 @@ function renderContent(a, isTransitioning) {
         <span class="badge ${sev.badge}">${escapeHtml(severityLabel)}</span>
       </div>
 
-      <p class="alert-modal-message">${escapeHtml(a.message ?? '')}</p>
+      <p class="alert-modal-message">${escapeHtml(disp.message)}</p>
 
       <div class="alert-modal-meta-row">
         <span class="badge bg-light text-dark alert-modal-type-badge">${escapeHtml(alertTypeLabel)}</span>
@@ -213,6 +215,14 @@ function renderContent(a, isTransitioning) {
         ${renderField(i18nT('alertDetail.field.fefoPicked'),   targ.pickedBatchId)}
         ${renderField(i18nT('alertDetail.field.created'), `${formatDateTime(a.createdAt)} <span class="text-muted small">(${escapeHtml(formatRelative(a.createdAt))})</span>`, { html: true })}
       </dl>
+
+      ${targ.snapshotUrl
+        ? `<figure class="alert-modal-snapshot mt-3">
+            <figcaption class="alert-modal-snapshot-cap">${escapeHtml(i18nT('alertDetail.field.snapshot'))}</figcaption>
+            <img class="alert-modal-snapshot-img" src="${escapeHtml(targ.snapshotUrl)}"
+                 alt="${escapeHtml(i18nT('alertDetail.field.snapshot'))}" loading="lazy">
+          </figure>`
+        : ''}
 
       ${targ.skuId
         ? `<div class="alert-modal-links mt-3">

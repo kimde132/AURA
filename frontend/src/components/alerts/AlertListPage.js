@@ -34,6 +34,7 @@ import { alertsStore } from '../../store/alertsStore.js';
 import { appStore } from '../../store/appStore.js';
 import { scopeStore } from '../../store/scopeStore.js';
 import { t, tf } from '../../core/i18n/index.js';
+import { alertDisplay } from './alertDisplay.js';
 import {
   ALERT_TYPE_CATEGORY,
   CATEGORY_META,
@@ -434,6 +435,7 @@ function renderRow(a) {
   const categoryLabel = t('alertList.category.' + categoryId);
   const statusLabel   = t('alert.status.' + (STATUS_META[a.status] ? a.status : 'pending'));
   const severityLabel = t('alert.severity.' + (SEVERITY_META[a.severity] ? a.severity : 'info'));
+  const disp = alertDisplay(a);
 
   return `
     <tr class="alert-list-row ${isCancelled ? 'is-cancelled' : ''}"
@@ -446,8 +448,8 @@ function renderRow(a) {
         </span>
       </td>
       <td class="alert-list-desc">
-        <div class="alert-list-desc-title fw-semibold">${escapeHtml(a.title ?? '')}</div>
-        <div class="alert-list-desc-msg text-muted small">${escapeHtml(a.message ?? '')}</div>
+        <div class="alert-list-desc-title fw-semibold">${escapeHtml(disp.title)}</div>
+        <div class="alert-list-desc-msg text-muted small">${escapeHtml(disp.message)}</div>
       </td>
       <td><span class="badge ${st.badge}">${escapeHtml(statusLabel)}</span></td>
       <td><span class="badge ${sev.badge}">${escapeHtml(severityLabel)}</span></td>

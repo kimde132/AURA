@@ -17,9 +17,17 @@
 
 import { toCamel } from './normalize.js';
 import { getLang } from './i18n/index.js';
+import { showPermissionNotice } from '../components/common/PermissionNotice.js';
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? '';
 const AUTH_TOKEN_KEY = 'aura.auth.token';
+
+// ─── 글로벌 401/403 인터셉터 (#2, BK 2026-05-19) ─────────
+//   순환 import 방지: authStore/router 를 직접 import 안 함 (authStore→http 의존).
+//   main.js 가 setUnauthorizedHandler 로 핸들러 주입.
+let _onUnauthorized = null;
+let _unauthorizedFired = false;
+export function setUnauthorizedHandler(fn) { _onUnauthorized = fn; }
 
 class HttpError extends Error {
   constructor(status, body) {
@@ -79,8 +87,18 @@ async function request(path, { method = 'GET', body, params, headers } = {}) {
   }
 
   if (!res.ok) {
+    // #2 글로벌 인터셉터. /auth/* 제외 (로그인 실패 401 = 정상, redirect 루프 방지).
+    const isAuthPath = path.startsWith('/auth');
+    if (res.status === 401 && !isAuthPath && !_unauthorizedFired) {
+      _unauthorizedFired = true;        // 동시 401 다발 → A4 이동 1회만
+      _onUnauthorized?.();              // main.js: authStore.logout() + #/session-expired
+    } else if (res.status === 403 && !isAuthPath) {
+      showPermissionNotice();          // 하단중앙 회색 스낵바 (알림 Toast 와 분리)
+    }
     throw new HttpError(res.status, payload);
   }
+
+  _unauthorizedFired = false;          // 정상 응답 → 401 가드 재무장 (재로그인 후)
 
   // 공통 envelope: { success, data, message }
   // Backend 합의대로 envelope에 meta 없음 — receivedAt은 frontend가 박음

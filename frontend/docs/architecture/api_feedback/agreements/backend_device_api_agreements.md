@@ -231,3 +231,29 @@ Content-Type: application/json
 | 합의 후 | `docs/api/dca_http_api.md` + `docs/project/04_api_endpoints.md` 갱신 |
 
 본 노트에 추가 의견 있으면 회신 부탁드립니다. 의견 없으면 위 일정대로 진행합니다.
+
+---
+
+## 6. 원 요청 흡수 (requests/backend_device_api_coordination_note.md — 2026-05-19 합본)
+
+> 본 agreement 가 단일 진실. 아래는 원 요청(FE, 김보경 2026-05-13 작성·05-17 우선순위 갱신)의 핵심을 흡수한 요약이며, **원본 `requests/backend_device_api_coordination_note.md` 삭제는 BK 수행**(snapshot_agreements §4 패턴 동일).
+
+**원 요청 배경/목적**: 프론트는 현장 장비 FastAPI(로컬망)를 직접 못 부름. 데모 라인 "웹 버튼 → 플로터 섹션 이동·촬영 → 스캔 → 재고변화 → 대시보드 실시간". 그 시작점(웹 수동 스캔 트리거) endpoint·인증·계약 합의가 병목이라 §3.0 으로 우선 협의 요청.
+
+**원 요청 §2 옵션 (FE 제시)** → **backend §1·§3 으로 옵션 A 확정**:
+- A 클라우드 백엔드 프록시(권장) — ✅ 채택 (`POST /api/v1/scans`)
+- B 프론트가 장비 FastAPI 직접 호출 — ✗ 기각(사외 접근·보안)
+- C Mock-First 병행 — FE 측 진행 방식(여전히 유효, 회신 무관 동작)
+
+**원 요청 §3.0 질문 → backend 답 매핑**:
+- (1) "자동 흐름 이해 맞나?" → §0: ADR-029 가정 *틀림*, ADR-039 DCA 주도로 정정
+- (2) "자동 흐름에 올라타는 최소 단발 트리거" → §1: `POST /api/v1/scans {section_id}` 동일 게이트
+- (3) "ADR-029 양립 가능? trigger_source 구분?" → §1: ADR-029 폐기로 충돌 해소. `trigger_source`는 **BE가 manual 강제**(FE 미전송). 권한=운영/현장관리자(zone 일치)
+- (4) "이번엔 §3.0 만, 나머지 추후" → §4: §3.1~§3.6 후속 회차 분리 확정
+
+**원 요청 §3.1~§3.6 (후속 회차로 이월 — 본 agreement §4 에 분리 명시)**:
+- §3.1 경로/이미지 응답 · §3.2 scan 상태 전파(→본 §2 scan_state 로 1차 충족) · §3.3 Section/Scan 데이터 계약 · §3.4 인증·권한(**Section CRUD 권한 = C-2/Q-6 와 연결, 미확정**) · §3.5 에러·재시도 · §3.6 Calibration(ADR-034 B안)
+
+**FE 작업 분기(원 §4)** = 본 agreement §3 으로 대체: `scanApi.js`·`scanStore.js`·Section Console.
+
+> **흡수 완료.** 원본 `requests/backend_device_api_coordination_note.md` 는 본 문서로 단일화됨 → 삭제 BK 수행. 후속 회차(§3.1~§3.6) 협의는 신규 request 로 별도 작성.

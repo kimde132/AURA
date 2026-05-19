@@ -15,11 +15,6 @@ import { ROLE } from './roles.js';
 const FIELD_OPS = [ROLE.FIELD_MANAGER, ROLE.OPS_MANAGER];
 const OPS_SUPER = [ROLE.OPS_MANAGER, ROLE.SUPER_ADMIN];
 
-// Phase 7 demo 한정 — admin 시드 계정(super_admin)이 dashboard 진입 가능하도록 임시 허용.
-// 추후 field_manager 시드 계정 추가 + super_admin이 회사 대시보드를 봐도 되는지 정책 결정 후 분화.
-// 정책 분화 시 본 상수 제거하고 /dashboard requiresRoles를 FIELD_OPS로 복귀하거나 별도 super_admin 대시보드 신설.
-const DASHBOARD_ROLES_DEMO = [ROLE.FIELD_MANAGER, ROLE.OPS_MANAGER, ROLE.SUPER_ADMIN];
-
 export const routes = {
   // ─── 00 Auth ──────────────────────────────────────────
   '/login': {
@@ -33,7 +28,7 @@ export const routes = {
   // ─── 01 Dashboard ─────────────────────────────────────
   '/dashboard': {
     component: () => import('../components/dashboard/DashboardPage.js'),
-    requiresAuth: true, requiresRoles: DASHBOARD_ROLES_DEMO, requiresScope: null, layout: 'app',
+    requiresAuth: true, requiresRoles: FIELD_OPS, requiresScope: null, layout: 'app',
   },
 
   // ─── 02 Inventory - SKU ───────────────────────────────
@@ -111,21 +106,11 @@ export const routes = {
   //   layout outline §15 + 10-1_user_list_*.png · 10-2_add_user_modal_*.png 정합.
 
   // ─── 11 Company Management — super_admin 전용 ──────
+  // bk_agent §74 결정 B: 11-1/11-2/11-3 을 단일 페이지(헤더 카드 + Scope/Operators 탭)로
+  //   통합. 구 /companies/scopes · /companies/operators 라우트는 제거(단일 페이지 흡수).
   // scopeLevels: ['customer'] — 회사 자체를 관리하는 페이지
   '/companies': {
     component: () => import('../components/companies/CompanyListPage.js'),
-    requiresAuth: true, requiresRoles: [ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app',
-    scopeLevels: ['customer'],
-  },
-  // #/companies/scopes?id=company-001
-  '/companies/scopes': {
-    component: () => import('../components/companies/CompanyScopePage.js'),
-    requiresAuth: true, requiresRoles: [ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app',
-    scopeLevels: ['customer'],
-  },
-  // #/companies/operators?id=company-001
-  '/companies/operators': {
-    component: () => import('../components/companies/OperatorAssignmentPage.js'),
     requiresAuth: true, requiresRoles: [ROLE.SUPER_ADMIN], requiresScope: null, layout: 'app',
     scopeLevels: ['customer'],
   },
@@ -137,6 +122,10 @@ export const routes = {
   },
   '/404': {
     component: () => import('../components/common/NotFoundPage.js'),
+    requiresAuth: false, requiresRoles: null, requiresScope: null, layout: 'blank',
+  },
+  '/session-expired': {
+    component: () => import('../components/common/SessionExpiredPage.js'),
     requiresAuth: false, requiresRoles: null, requiresScope: null, layout: 'blank',
   },
 };

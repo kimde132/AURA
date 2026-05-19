@@ -90,11 +90,13 @@ export default function ZoneDetailPage({ params } = {}) {
       unsubSocket = subscribeInventoryRefetch(() => {
         zoneStore.fetchSections(zoneId);
         zoneStore.fetchFefo(zoneId);
+        zoneStore.fetchRecentEvents(zoneId);
         scopeStatusStore.refresh();
       });
       render(zoneId);
       zoneStore.fetchSections(zoneId);
       zoneStore.fetchFefo(zoneId);
+      zoneStore.fetchRecentEvents(zoneId);
       scopeStatusStore.refresh();
 
       // C-2 섹션 등록 모달 — 성공 시 sections refetch (mock-first, backend 회신 시 실 endpoint)
@@ -149,7 +151,7 @@ function render(zoneId) {
   const root = document.getElementById(ROOT_ID);
   if (!root) return;
 
-  const { sections, sectionDetail, fefo } = zoneStore.getState();
+  const { sections, sectionDetail, fefo, recentEvents } = zoneStore.getState();
   const selected = sectionDetail.sectionId ? sectionDetail.data : null;
   // C-2: 섹션 등록 = 인프라 셋업 → OPS_MANAGER·SUPER_ADMIN 만 버튼 노출
   const role = authStore.getState().user?.role;
@@ -180,8 +182,10 @@ function render(zoneId) {
     <div class="zone-detail-body">
       <div class="zone-detail-main">
         ${renderSectionLayout(zoneId, sections, sectionDetail.sectionId)}
-        ${renderFefoCard(fefo)}
-        ${renderRecentEvents(selected)}
+        <div class="zone-detail-zonewide-grid">
+          ${renderFefoCard(fefo)}
+          ${renderRecentEvents(recentEvents)}
+        </div>
       </div>
       ${selected
         ? renderSectionPanel(zoneId, selected, sectionDetail.isLoading)
@@ -387,7 +391,13 @@ function renderFefoCard(fefo) {
             ${violations.map((v) => `
               <li class="zone-detail-fefo-row">
                 <span class="zone-detail-fefo-time">${escapeHtml((v.createdAt ?? '').replace('T', ' ').slice(0, 16) || '—')}</span>
-                <span class="zone-detail-fefo-sku">${escapeHtml(v.skuName ?? '')}</span>
+                <span class="zone-detail-fefo-sku">${
+                  v.skuName
+                    ? escapeHtml(v.skuName)
+                    : (v.skuId ?? v.sku_id)
+                      ? `<a href="#/inventory/sku-detail?id=${encodeURIComponent(v.skuId ?? v.sku_id)}">${escapeHtml(v.skuId ?? v.sku_id)}</a>`
+                      : '—'
+                }</span>
                 <span class="zone-detail-fefo-sec text-muted">${escapeHtml(tf('zoneDetail.fefo.section', { n: v.sectionId ?? '—' }))}</span>
               </li>`).join('')}
           </ul>`}
@@ -396,22 +406,52 @@ function renderFefoCard(fefo) {
 }
 
 // ─── Recent Section Events ─────────────────────────────
-function renderRecentEvents(detail) {
+// R-1: zone 단위 집계 Recent Zone Events (03-3 events 렌더 패턴 재사용, zone-scope)
+function renderRecentEvents(slice) {
+  const events = slice?.items ?? [];
   return `
     <article class="zone-detail-card zone-detail-events">
       <header class="zone-detail-card-header">
         <h2 class="h6 fw-bold mb-0">${escapeHtml(t('zoneDetail.events.title'))}</h2>
-        <span class="text-muted small">
-          ${detail
-            ? escapeHtml(tf('zoneDetail.events.selected', { name: (detail.sectionName ?? detail.sectionId) + ' (' + (detail.sectionCode ?? ('S-' + detail.sectionId)) + ')' }))
-            : escapeHtml(t('zoneDetail.events.selectFirst'))}
-        </span>
       </header>
-      ${detail
-        ? `<div class="text-muted small">${escapeHtml(t('zoneDetail.events.placeholder'))}</div>`
-        : `<div class="text-muted small">—</div>`}
+      ${events.length === 0
+        ? `<div class="text-muted small">${escapeHtml(t('sectionDetail.events.empty'))}</div>`
+        : `<table class="section-detail-events-table">
+            <thead>
+              <tr>
+                <th>${escapeHtml(t('sectionDetail.events.col.time'))}</th>
+                <th>${escapeHtml(t('sectionDetail.events.col.event'))}</th>
+                <th>${escapeHtml(t('sectionDetail.events.col.sku'))}</th>
+                <th>${escapeHtml(t('sectionDetail.events.col.change'))}</th>
+              </tr>
+            </thead>
+            <tbody>${events.slice(0, 5).map(renderZoneEventRow).join('')}</tbody>
+          </table>`}
     </article>
   `;
+}
+
+function renderZoneEventRow(ev) {
+  const delta = ev.qtyDelta ?? ev.deltaQty ?? 0;
+  return `
+    <tr>
+      <td>${escapeHtml(formatHM(ev.occurredAt ?? ev.createdAt))}</td>
+      <td>${escapeHtml(getEventLabel(ev.eventType ?? ev.event_type))}</td>
+      <td>${(() => {
+        const sid = ev.skuId ?? ev.sku_id;
+        return sid
+          ? `<a href="#/inventory/sku-detail?id=${encodeURIComponent(sid)}">${escapeHtml(sid)}</a>`
+          : '—';
+      })()}</td>
+      <td>${delta > 0 ? '+' : ''}${Number(delta).toLocaleString()}</td>
+    </tr>
+  `;
+}
+
+function getEventLabel(type) {
+  const key = `sectionDetail.events.type.${type}`;
+  const label = t(key);
+  return label === key ? String(type ?? '').replace(/_/g, ' ') : label;
 }
 
 function renderMissingZoneId() {

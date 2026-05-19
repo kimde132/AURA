@@ -157,26 +157,29 @@ B-3:      backend 결정 대기. F-017 작업 진입 전 확인 필요
 - **반영 문서**: `pending §2.44` RESOLVED. backend 요청 = `backend_followup_queue.md` **Q-6 등록**(협의 톤·필수아님·"현재좌표 자동저장" 갭 명시). 잔여: backend endpoint/계약 회신 시 실연결(코드 1줄)·HW 실측 시 좌표 실값
 - ~~방안 검토 / 후보 A·B·C~~ → 종결
 
-### C-3. §2.45 SSAFY §6 Scan 수동 트리거
+### C-3. §2.45 SSAFY §6 Scan 수동 트리거 — ✅ 완료 (2026-05-19, backend 확정 + FE mock-first 구현)
 
-- **방안 검토**: ADR-029 자동 흐름과 SSAFY §21.2 수동 흐름의 충돌 해결
-- 후보 A: 자동 흐름만 (수동 트리거 제거)
-- 후보 B: 03-3 Section Detail 상단 `Rescan Now` 버튼 추가
-- **다음 액션**: 운영 흐름 분석 / 사용자 인터뷰
+- **결정**: `agreements/backend_device_api_agreements.md` — ADR-029 폐기(→ADR-039 DCA 루프)로 충돌 해소. 수동 = **`POST /api/v1/scans {section_id}`** + Socket.io **`scan_state`** 채널. `trigger_source`=BE 강제. 옵션 A 단일.
+- **FE 구현 완료**: `scanApi.js`(triggerScan, **SCAN_API_BACKEND_READY 가드**) · `scanMock.js` · `scanStore.js`(scan_state — mock 단계 시뮬레이션 + READY 시 `subscribeSocket('scan_state')` dormant) · 03-3 Section Detail `Rescan Now` 버튼(Refill 옆, **FIELD·OPS·SUPER** 게이트) + scan_state 칩. i18n/CSS. build✓
+- **에러 0 보장**: READY=false 동안 prod 도 무조건 mock + 호출 graceful catch(`error` 칩) → 미구현 endpoint 노출 에러 없음. backend ship 시 `SCAN_API_BACKEND_READY=true` + `scanStore.wireSocket()` 한 줄
+- **반영**: `pending §2.45` RESOLVED. §3.1~§3.6 후속 회차 분리(라이브뷰·Section CRUD 권한 등 = Q-6 연결, 미확정)
 
-### C-4. §2.47 SSAFY §17 Retry / 실패 항목 운영자 표시
+### C-4. §2.47 SSAFY §17 Retry / 실패 항목 운영자 표시 — ✅ RESOLVED (2026-05-19, MVP 제외 → Post-MVP)
 
-- **방안 검토**: 운영자(non-AI-monitoring)가 retry 큐를 봐야 하는지
-- 후보 A: 03-3 Section Detail에 "Failed Reads" 패널
-- 후보 B: 별도 페이지
-- 후보 C: Grafana 위임으로 충분 → MVP 제외
-- **다음 액션**: Grafana 위임 검증 또는 운영자 인터뷰
+- **결정**: 후보 C 채택 — MVP 제외, Post-MVP 재검토. **코드 0** (최소 인지형 = Section Detail Last Scan 패널 `unknown`+▲recheck-needed 기존 구현으로 충족).
+- **사유**: ① 고객 SSAFY retry=권장 구조·비강제(연동문서 line 48 "구현 범위·우선순위 조정 가능", retry는 SSAFY 현장장비측 구현 대상이지 운영자 화면 요구 아님) ② backend `agreement §4 §3.5` "retry=DCA 내부 루프, FE 노출 후속 회차 분리" → retry 큐 받을 FE endpoint 없음 ③ Grafana 위임(§2.20/§3.20)으로 AI모니터링 영역 커버 ④ 운영자 인터뷰 마감(05-21) 내 불가
+- **반영 문서**: `pending §2.47` RESOLVED · `post_mvp_backlog §1 #14`(Post-MVP 인덱스). 재검토 트리거 = 운영자 인터뷰 / Grafana 위임 검증
+- ~~방안 검토 / 후보 A·B·C~~ → 종결
 
-### C-5. F-022 abnormal_access (이상행동 알림)
+### C-5. F-022 abnormal_access (이상행동 알림) — ✅ RESOLVED (2026-05-19, mock-first 시연 구현)
 
-- **방안 검토**: backend가 발사 안 하는 상태 (Settings rule placeholder만 존재)
-- 후보 A: backend 발사 구현 요청 → frontend 알림 흐름 정합 (Phase 6 socket에 추가)
-- 후보 B: MVP 제외 → Settings UI에서 device_issue / abnormal_access 토글 hide
+- **결정**: 후보 A·B 폐기. **mock-first 데모 구현** 채택 (제외 X — 발표 임팩트 기능). 근거: alert 파이프(`/alerts`+`alert` socket)가 실배포·제네릭이라 abnormal_access는 별도 API/READY-가드 불필요 = *구조적으로 이미 연결*. 빠진 건 데이터 생산자(ML)뿐 → mock seed가 데모용으로 메움.
+- **FE 구현 완료**: `alertsMock.js` abnormal_access alert 2건 seed(critical/pending·warning/in_process, target에 `snapshot_url`/`event_id`/`detected_at`) · `AlertDetailModal.js` 스냅샷 이미지 블록(`targ.snapshotUrl` 있을 때만, 없으면 안전 숨김) + i18n `alertDetail.field.snapshot` + CSS. Settings/필터/API **무수정**(필터 `[]`→fallback이 이미 정상, 06 Settings 토글 기존 존재). build✓
+- **정직 표기**: 데모는 시뮬레이션 데이터 — "AI 비정상 접근 감지(로드맵)" 프레이밍. 실 기능인 척 X.
+- **후속 (2026-05-19, BK dev 검증)**: ① Issue-1 — `ALERT_TYPE_CATEGORY`에 `abnormal_access` 누락으로 Type이 "Stock Shortage"로 폴백되던 버그 수정(`alertConstants.js`). ② 전역 alert 표시 i18n — `alertDisplay()` 신설로 title/message를 `alertType`+`target` 렌더 i18n 생성(AlertList·Modal), `alert.tpl.*` 9종 ko/en. mock 한국어 문자열은 죽은 폴백 → 데이터층(mock/실 API) 분기 0. → **post_mvp_backlog #8 해소**. mock EN/KO 정상 BK 검증·커밋 완료. build✓
+- **실 연결 갭(Post-MVP, backend 신규 요청 0 — commitment 없는 ML이라 핑/요청 안 함)**: ① backend ML 이상행동 감지 활성화 ② 고정카메라 감지프레임 S3 이미지 파이프 — **B-1 `scan-images`(플로터 선반 스캔)와 별개 테마**. snapshot_url은 backend_alerts_agreements §C145 합의 스키마에 이미 포함 → 신규 요청 아님, ML 활성화 시 동반.
+- **반영 문서**: `post_mvp_backlog #2` 보강(실연결 = ML + 고정카메라 S3 별도). C-5 전용 pending §2.x 없음 → 결정 본문은 본 §C-5.
+- ~~방안 검토 / 후보 A·B~~ → 종결
 
 ### 그룹 C 요약
 
@@ -433,8 +436,12 @@ backend 1번 호출/확인이면 끝 (BK + 1행위):
 - 현재: `ZoneDetailPage.renderRecentEvents(selected)` = 선택 섹션 1개 기준 placeholder("Phase 6 socket fan-out 시 연결"). §10.1 Phase 6 ✅ 완료 표기였으나 이 영역은 그 작업에 안 엮인 orphan.
 - **설계 (BK)**: 03-2 는 **Zone overview** 성격. *섹션 단위* 이벤트는 03-3 Section Detail 에 이미 있으므로 **여기서 섹션별 이벤트를 중복 노출하지 않음**. 우측 패널(Selected Section)이 03-3 진입 경로 역할. → 하단 영역은 **zone 단위 집계 overview** 로 재정의, 명칭 `Recent Section Events` → **`Recent Zone Events`**.
 - 데이터: backend `GET /inventory/events?zone_id=` (zone 스코프). backend 신규 없음. 03-3 events 렌더 패턴 재사용.
-- 규모: frontend ~0.5턴 (events api zone 필터 + 렌더 + i18n + ADR-033 event_type 매핑 §11.2 동선 겹침). **BK 오늘 처리 예정.**
+- 규모: frontend ~0.5턴 (events api zone 필터 + 렌더 + i18n + ADR-033 event_type 매핑 §11.2 동선 겹침).
+- **✅ 구현 완료 (2026-05-19)**: `zoneApi.fetchZoneEvents`(기존 `/inventory/events`에 `zone_id` 필터, backend 신규 0) · `mockZoneEvents`(zone→section 병합·occurred_at desc) · `zoneStore.recentEvents` 슬라이스+`fetchRecentEvents` · `ZoneDetailPage.renderRecentEvents` placeholder→zone 이벤트 테이블(03-3 패턴 재사용, 4열 Time/Event/SKU/Change, action/snapshot 열 제외=overview 성격) · i18n `zoneDetail.events.title`→"Recent Zone Events/최근 구역 이벤트" · Phase6 socket refetch 포함. build✓. 잔여: `zoneDetail.events.selected/selectFirst/placeholder` i18n 키 dead(무해, 정리 선택). 검증=BK dev.
+- **[2026-05-19 BK 결정] SKU 칸 처리**: 실 `inventory_events`엔 상품명 없음(`sku_id`만, followup Q-5). → SKU 칸 = `sku_id` 표시 + 클릭 시 `#/inventory/sku-detail?id=` 이동(이름 몰라도 id로 진입 가능, mock/실API 일관). 상품명 backend 요청 = **[2026-05-19 BK 결정 변경] Post-MVP 이연 → `backend_followup_queue Q-10` 정식 추가**(같은 화면 FEFO=`sku_name` 와 좌우 비대칭이라 정합 요청; `display_name` denormalize 또는 최소 FEFO 일관). post_mvp_backlog #15 동기화. 03-3 Section Events도 동일 갭(일관).
+- **[2026-05-19 BK go] F-008 FEFO 카드 동일 방어처리(A)**: `/expiry/fefo/by-zone` violations 계약상 `sku_name`이나 독립 backend 문서 미검증 + `renderFefoCard`에 폴백 없어 실 API 시 SKU 빈칸 위험 → `v.skuName ?? v.skuId(링크) ?? '—'` 적용(R-1 events와 동일 패턴). 이름 오면 이름, sku_id 오면 클릭 링크, 둘 다 없으면 '—'. 날짜는 기존 `?? '' → '—'` 폴백 이미 안전. build✓.
 - **[이벤트 트리거] R-1 해소 시 → ⑥ F-008 카드 배치 재검토**: R-1(=`Recent Zone Events`, zone 집계)이 구현되면 zone-scope 통일로 "scope 혼선" 무효 → F-008 카드를 **2a(풀폭 스택) → Recent Zone Events 와 좌우 split** 전환 재검토. R-1 미구현 동안은 **2a 유지**(빈 placeholder 옆 배치 금지).
+- **✅ 트리거 해소 (2026-05-19)**: R-1 구현됨 → BK 검토 후 **옵션2(반응형 2열 split) 채택·구현**. `.zone-detail-main` 안 FEFO+Recent Zone Events를 `.zone-detail-zonewide-grid`(grid `1fr 1fr`)로 래핑, `.zone-detail-body`와 동일 1100px 브레이크포인트서 함께 1열 스택(중간 깨짐 방지). 옵션1(스택)/옵션3(항상2열) 비교 후 "넓은 화면 균등 + 좁으면 안전 스택" 사유로 옵션2. build✓. 검증=BK dev.
 
 ---
 

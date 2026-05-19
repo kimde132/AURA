@@ -91,5 +91,54 @@
 - **frontend 측**: 회신 무관하게 mock-first 로 동작·데모 가능. 회신 시 `zoneApi.createSection` 의 `http.post` 한 줄만 실 경로로 = UI/검증/계약 변경 0.
 - **출처/추적**: 고객 SSAFY §8 · [pending §2.44](../../progress/pending_design_decisions.md) · 결정 C-2 (BK 2026-05-19)
 - **우선순위**: 중 — **필수 구현 기능 아님**(고객도 드래그 철회, MVP=admin seed 로도 동작). frontend 차단 아님.
+- **[2026-05-19 갱신]** `agreements/backend_device_api_agreements.md §4` 에서 **§3.4 "Section CRUD 권한" = 후속 회차 분리**로 backend 가 명시 인지함(이번 device 회차 §3.0 scan 트리거만 확정). → 본 Q-6 = **backend 가 후속 회차 대상으로 인지된 상태, 계약 미확정 유지**. C-2 frontend mock-first 그대로 동작·데모 가능. 후속 device 회차 회신 시 endpoint·권한·계약 확정 → `zoneApi.createSection` http.post 1줄만 교체.
+
+## Q-7. (가벼운 확인) §3.0 scan 트리거 endpoint 배포 시점 — 결정 요청 아님
+
+> 새로 정해달라는 게 **아닙니다.** `agreements/backend_device_api_agreements.md §1·§2` 에서 이미 backend 가 확정해 주신 계약(`POST /api/v1/scans` + Socket.io `scan_state`)의 **구현/배포 시점만** 부담 없이 알고 싶은 가벼운 확인입니다.
+
+- **상태**: 계약 확정 완료(재논의 불필요). frontend 는 mock-first 로 이미 구현·동작 — 회신 없어도 데모 정상.
+- **확인하고 싶은 것 (한 줄)**: 위 endpoint·`scan_state` 가 MVP 데모(05-21) 전 배포될지 / 아니면 데모는 frontend mock 으로 가도 되는지 — **둘 중 무엇이든 frontend 는 차단 없음**, 일정만 참고하려는 것.
+- **frontend 측**: backend ship 시 `scanApi.js` `SCAN_API_BACKEND_READY = true` + `scanStore.wireSocket()` 2줄만 → 실 연결(UI 변경 0).
+- **출처/추적**: agreement §1·§2·§3 · [pending §2.45](../../progress/pending_design_decisions.md) · 결정 C-3 (BK 2026-05-19)
+- **우선순위**: 낮음 — 차단 아님, 부담 주지 않는 일정 핑.
+
+---
+
+## Q-8. `POST /api/v1/scans` 인가 role 상수 레거시 — 현 4역할 전원 403 (Q-7 동반 처리)
+
+- **발견 (frontend 역할 게이팅 #1 audit, 2026-05-19)**: backend `app/api/v1/scans.py` `_MANUAL_TRIGGER_ROLES = {"operation_admin","site_admin"}` = **현 JWT role 코드와 불일치**. 현 role(`models/admin.py`) = `super_admin / ops_manager / field_manager / ai_monitor` → 매핑 부재로 **수동 스캔 트리거가 4역할 전원 403**.
+- **frontend 측**: 인가는 backend 책임 — 프론트 코드로 못 고침. 현재 scanApi `SCAN_API_BACKEND_READY=false` → mock 반환이라 **지금은 라이브 무해**(데모 정상). **ship 시점(가드 true)에만** 전원 차단으로 드러남.
+- **요청**: `_MANUAL_TRIGGER_ROLES` 를 현행 role 코드로 교정 (정책상 허용 role, 예: `ops_manager`/`super_admin` 등). **Q-7(같은 endpoint 배포 시점)과 묶어 처리** 권장.
+- **출처/추적**: #1 audit (bk_agent §73.17) · Q-7 · scanApi ship-time 노트(§73.15/16). **우선순위 낮음 · ship-time** (mock 가드로 현재 무해, frontend 차단 아님).
+
+---
+
+## Q-9. 11 Company Management — 향후(여유 시점) scope/company 도메인 의견 (진짜 Post-MVP · 우선순위 최하 · 지금 할 일 0)
+
+> 먼저 말씀드리면, **이건 지금 무엇도 부탁드리는 항목이 아닙니다.** 11 Company Management 는 `pending §2.29` 에서 이미 Post-MVP 로 합의된 화면이고, frontend 가 mock-first read-only 로 **이미 완성·동작**합니다(신규 backend 0건 — 개념상 기존 `/scope/zones`·`/admin/users` 재사용). 데모·마감과 **완전히 무관**합니다. 아래는 "나중에 multi-tenant 가 실제로 필요해지는 그날" 을 위해, 그때 backend 가 처음부터 고민 안 하셔도 되도록 frontend 가 미리 정리해 둔 메모일 뿐입니다. 읽고 "그때 가서 보죠" 하고 넘기셔도 전혀 문제 없습니다.
+
+- **배경**: site-001 단일 운영에선 company 도메인 가치가 낮아 11 은 Post-MVP 로 이연됨(`pending §2.29`). 현재 화면은 회사/시설 구조·배정 운영자를 **조회만** 합니다. 편집(회사 추가·시설 구조 편집)은 backend scope/company CRUD 가 없어 의도적으로 안내 토스트 처리(파괴 동작 0).
+- **언젠가 multi-tenant 가 필요해지면 (그때) 검토 부탁드릴 후보 — 지금 결정 X**:
+  - ① 조회 통합 endpoint `GET /companies/overview → { company, warehouses[], operators[] }` *또는* 기존 `/scope/zones`+`/admin/users` 조합 유지 — **backend 편한 쪽이면 됩니다** (frontend 는 어느 쪽이든 흡수 가능).
+  - ② 편집이 실제 필요해질 때만: company/warehouse/zone **등록·수정** (이게 신설 영역 — DDL/모델/endpoint). 그 시점에 `pending §2.29` 의 작업량 추정과 함께 정식 논의.
+- **multi-warehouse 표시 (`pending §2.49` 와 한 묶음)**: frontend 는 응답이 `warehouses[]`(각 warehouse 가 zones 소유) + `operator.scope[]`(warehouse 단위 그룹) 형태면 **창고 복수 표시를 이미 자동 처리하도록 만들어 뒀습니다**. 즉 multi-warehouse 를 backend 가 도입하실 때 응답을 그 형태로만 주시면 **frontend 표시 코드 수정 0**. (현재는 1 warehouse 단일 원소라 화면은 단순)
+- **frontend 측**: mock-first 로 완전 동작. backend 가 훗날 scope/company 도메인을 ship 하시면 `companyApi.js` 의 `COMPANY_API_BACKEND_READY` 한 줄 `true` + 편집 모달 추가만 하면 됨. 응답 형태만 위 ①/multi-warehouse 에 맞춰 주시면 조회 표시는 자동 정합.
+- **출처/추적**: [pending §2.29](../../progress/pending_design_decisions.md)(11 Post-MVP) · [pending §2.49](../../progress/pending_design_decisions.md)(multi-warehouse Post-MVP) · bk_agent §74
+- **우선순위**: **최하 · 데모/마감 완전 무관 · 지금 backend 액션 0.** multi-tenant 가 실제 사업 요구로 들어오는 시점에 ②부터 정식 논의 시작하면 되는, 그 전까지는 "인지만" 항목입니다.
+
+---
+
+## Q-10. `/inventory/events` 응답에 SKU 표시명 denormalize — 같은 화면 FEFO 와 일관 (협의 · 즉시 변경 아님)
+
+> 부담 드리려는 게 아니라, **같은 화면 좌우가 비대칭이라** 정합을 여쭙는 협의입니다. frontend 는 회신 없어도 graceful 하게 이미 동작합니다.
+
+- **위치/상황**: 03-2 Zone Detail 하단(R-1 `Recent Zone Events`) + 03-3 Section Detail `Recent Events` 가 `GET /inventory/events` 사용. 그런데 `inventory_events` 스키마(followup **Q-5** 확정)는 `sku_id`만, **상품명 없음**. 반면 **같은 03-2 화면 좌측 FEFO 카드**(`GET /expiry/fefo/by-zone`)는 `sku_name` 반환(audit findings §202-208 = `analytics_service.py` 검증 패턴). → 한 화면에서 **좌(FEFO=상품명) / 우(이벤트=`sku-001`) 비대칭**.
+- **현재 frontend 처리(graceful)**: 이벤트 SKU 칸 = `sku_id` 표시 + 클릭 시 `#/inventory/sku-detail?id=` 이동(이름 몰라도 진입 가능). FEFO = `sku_name ?? sku_id링크 ?? '—'` 방어. 회신 무관 동작·데모 정상(mock 은 이름 표시).
+- **확인 요청 (의견 부탁)**: `GET /inventory/events` 응답 item 에 SKU 표시명 denormalize 가능한지? 명칭은 **`display_name`**(backend_inventory_agreements §naming 수렴 합의 정합) 우선, backend 편의상 `sku_name` 도 수용 가능. 어렵다면 최소한 **FEFO 와 동일 필드명/유무로 일관**만 맞춰 주셔도 좌우 대칭은 해결됨.
+- **frontend 측**: 회신 시 렌더 `?? skuName` 우선 1줄로 이름 표시 전환(UI/계약 변경 0). 미회신이어도 현 `sku_id` 링크 유지.
+- **출처/추적**: work_plan §10.4 R-1 · post_mvp_backlog #15 · followup Q-5(inventory_events 스키마) · backend_inventory_agreements §naming 수렴 · audit findings §202-208(FEFO=`sku_name` 근거)
+- **우선순위**: **낮음 · 데모 비차단**(mock 이름 정상). 실 API 시 좌우 비대칭 미관 정합 목적. 2026-05-19 BK 결정(post_mvp 이연 → 큐 정식 추가).
+- **BK 코멘트 (요청 톤 정리)**: FEFO 는 이름을 주고 Recent Zone Events 는 id 를 주는데, 두 카드가 **같은 화면 좌우에 나란히** 놓여 있어 그 대칭 때문에 신경 쓰입니다. 일단 프론트는 **받는 값 그대로**(FEFO=이름 / events=id) 띄워 두었습니다. 통일성을 고려해 이 부분(둘 다 이름, 혹은 식별 형태 일치)을 맞춰 주시면 좋겠습니다. **다만 바쁘시면 안 하셔도 됩니다 — 필수 아닙니다.** 현재 graceful 처리(id 클릭 시 SKU Detail 이동)로 데모·동작에는 지장 없습니다.
 
 ## (이후 항목 여기 누적)
