@@ -6,6 +6,9 @@ from datetime import date, datetime
 from typing import Any
 
 from app.models.inventory import (
+    BatchesResponse,
+    EventSnapshotsResponse,
+    InventoryEventsResponse,
     SectionDetailResponse,
     StockDetail,
     StockListResponse,
@@ -45,7 +48,7 @@ class InventoryServiceInterface(ABC):
         zone_id: str | None = None,
         section_id: int | None = None,
         sku_id: str | None = None,
-    ) -> dict[str, Any]: ...
+    ) -> BatchesResponse: ...
 
     @abstractmethod
     async def get_events(
@@ -59,7 +62,13 @@ class InventoryServiceInterface(ABC):
         end_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]: ...
+        lang: str = "ko",
+    ) -> InventoryEventsResponse: ...
+
+    @abstractmethod
+    async def get_event_snapshots(
+        self, site_id: str, event_id: str
+    ) -> EventSnapshotsResponse: ...
 
     @abstractmethod
     async def get_zone_sections(

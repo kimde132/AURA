@@ -6,7 +6,14 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from app.models.inventory import (
+    Batch,
+    BatchesResponse,
+    EventSnapshotItem,
+    EventSnapshotsResponse,
+    InventoryEvent,
+    InventoryEventsResponse,
     ScanSummary,
+    SectionBatches,
     SectionDetailResponse,
     SectionDetailSkuItem,
     StockDetail,
@@ -211,7 +218,7 @@ class InventoryService(InventoryServiceInterface):
         zone_id: str | None = None,
         section_id: int | None = None,
         sku_id: str | None = None,
-    ) -> dict[str, Any]:
+    ) -> BatchesResponse:
         docs = await self.repo.find_batch_documents(
             site_id, zone_id=zone_id, section_id=section_id, sku_id=sku_id
         )
@@ -219,21 +226,26 @@ class InventoryService(InventoryServiceInterface):
         skus = await self.repo.find_skus_by_ids(sku_ids)
         sku_map = {s["sku_id"]: s["sku_name"] for s in skus}
 
-        items: list[dict[str, Any]] = []
+        items: list[SectionBatches] = []
         for d in docs:
             batches = sorted(d.get("batches", []), key=lambda b: b["expiry_date"])
             for i, b in enumerate(batches):
                 b["is_priority"] = i == 0
-            items.append({
-                "section_id": d["section_id"],
-                "zone_id": d["zone_id"],
-                "sku_id": d["sku_id"],
-                "sku_name": sku_map.get(d["sku_id"], d["sku_id"]),
-                "total_qty": int(d.get("total_qty", 0)),
-                "batches": batches,
-                "fefo_status": d.get("fefo_status", "unknown"),
-            })
-        return {"items": items}
+            items.append(SectionBatches(
+                section_id=d["section_id"],
+                zone_id=d["zone_id"],
+                sku_id=d["sku_id"],
+                sku_name=sku_map.get(d["sku_id"], d["sku_id"]),
+                total_qty=int(d.get("total_qty", 0)),
+                batches=[Batch(
+                    batch_id=b["batch_id"],
+                    expiry_date=b["expiry_date"],
+                    qty=int(b["qty"]),
+                    is_priority=bool(b.get("is_priority", False)),
+                ) for b in batches],
+                fefo_status=d.get("fefo_status", "unknown"),
+            ))
+        return BatchesResponse(items=items)
 
     async def get_events(
         self,
@@ -247,7 +259,7 @@ class InventoryService(InventoryServiceInterface):
         page: int = 1,
         limit: int = 20,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> InventoryEventsResponse:
         skip = max(page - 1, 0) * limit
         events = await self.repo.find_inventory_events(
             site_id, sku_id=sku_id, zone_id=zone_id, section_id=section_id,
@@ -261,12 +273,31 @@ class InventoryService(InventoryServiceInterface):
         sku_ids = list({e["sku_id"] for e in events if e.get("sku_id")})
         skus = await self.repo.find_skus_by_ids(sku_ids)
         sku_map = {s["sku_id"]: s for s in skus}
-        # FE Q-10: display_name denormalize (FEFO와 일관). sku_name도 함께 유지(하위 호환).
+        items: list[InventoryEvent] = []
         for e in events:
             sku = sku_map.get(e.get("sku_id"), {})
-            e["display_name"] = _resolve_display_name(sku, lang) if sku else e.get("sku_id", "")
-            e["sku_name"] = sku.get("sku_name") if sku else e.get("sku_id", "")
-        return {"items": events, "total_count": total, "page": page, "limit": limit}
+            # FE Q-10: display_name denormalize. sku_name도 유지(하위 호환).
+            display_name = _resolve_display_name(sku, lang) if sku else e.get("sku_id", "")
+            sku_name = sku.get("sku_name") if sku else e.get("sku_id", "")
+            items.append(InventoryEvent(
+                event_id=e["event_id"],
+                event_type=e["event_type"],
+                sku_id=e["sku_id"],
+                sku_name=sku_name,
+                display_name=display_name,
+                section_id=e["section_id"],
+                zone_id=e["zone_id"],
+                before_qty=int(e.get("before_qty", 0)),
+                after_qty=int(e.get("after_qty", 0)),
+                delta_qty=int(e.get("delta_qty", 0)),
+                fefo_compliant=bool(e.get("fefo_compliant", True)),
+                detected_by=e.get("detected_by", ""),
+                created_at=e["created_at"],
+                batches_affected=e.get("batches_affected"),
+            ))
+        return InventoryEventsResponse(
+            items=items, total_count=total, page=page, limit=limit,
+        )
 
     async def get_zone_sections(
         self,
@@ -633,7 +664,7 @@ class InventoryService(InventoryServiceInterface):
 
     async def get_event_snapshots(
         self, site_id: str, event_id: str
-    ) -> dict[str, Any]:
+    ) -> EventSnapshotsResponse:
         """inventory_event → scan_id → image_assets → presigned URLs."""
         from app.services.s3_service import get_s3_service
 
@@ -643,21 +674,23 @@ class InventoryService(InventoryServiceInterface):
 
         scan_id = event.get("scan_id")
         if not scan_id:
-            return {"event_id": event_id, "scan_id": None, "snapshots": []}
+            return EventSnapshotsResponse(event_id=event_id, scan_id=None, snapshots=[])
 
         assets = await self.repo.find_image_assets("scan", str(scan_id))
         s3 = get_s3_service()
-        snapshots = []
+        snapshots: list[EventSnapshotItem] = []
         for asset in assets:
             presigned_url = await s3.generate_presigned_url(asset["s3_url"])
-            snapshots.append({
-                "id": asset["id"],
-                "presigned_url": presigned_url,
-                "file_size_kb": asset.get("file_size_kb"),
-                "captured_at": asset["created_at"],
-            })
+            snapshots.append(EventSnapshotItem(
+                id=str(asset["id"]),
+                presigned_url=presigned_url,
+                file_size_kb=asset.get("file_size_kb"),
+                captured_at=asset["created_at"],
+            ))
 
-        return {"event_id": event_id, "scan_id": scan_id, "snapshots": snapshots}
+        return EventSnapshotsResponse(
+            event_id=event_id, scan_id=str(scan_id), snapshots=snapshots,
+        )
 
     # ===== helpers =====
 

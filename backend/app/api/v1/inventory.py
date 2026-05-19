@@ -16,7 +16,10 @@ from app.core.deps import (
 )
 from app.models.common import SuccessResponse
 from app.models.inventory import (
+    BatchesResponse,
+    EventSnapshotsResponse,
     InboundCreateRequest,
+    InventoryEventsResponse,
     ManualAdjustRequest,
     RefillRequestCreateRequest,
     SectionDetailResponse,
@@ -92,7 +95,7 @@ async def get_stock_by_sku(
     return SuccessResponse(data=data)
 
 
-@router.get("/batches", response_model=SuccessResponse)
+@router.get("/batches", response_model=SuccessResponse[BatchesResponse])
 async def get_batches(
     zone_id: str | None = None,
     section_id: int | None = None,
@@ -146,7 +149,10 @@ async def get_zone_section_detail(
     return SuccessResponse(data=data)
 
 
-@router.get("/events/{event_id}/snapshots", response_model=SuccessResponse)
+@router.get(
+    "/events/{event_id}/snapshots",
+    response_model=SuccessResponse[EventSnapshotsResponse],
+)
 async def get_event_snapshots(
     event_id: str,
     user: dict = Depends(get_current_user),
@@ -162,7 +168,7 @@ async def get_event_snapshots(
     return SuccessResponse(data=data)
 
 
-@router.get("/events", response_model=SuccessResponse)
+@router.get("/events", response_model=SuccessResponse[InventoryEventsResponse])
 async def get_events(
     sku_id: str | None = None,
     zone_id: str | None = None,

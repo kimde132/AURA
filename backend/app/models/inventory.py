@@ -265,6 +265,7 @@ class InventoryEvent(BaseModel):
     event_type: Literal["picking", "replenishment"]
     sku_id: str
     sku_name: str
+    display_name: str                  # FE Q-10 denormalize (FEFO와 일관)
     section_id: int
     zone_id: str
     before_qty: int
@@ -281,6 +282,21 @@ class InventoryEventsResponse(BaseModel):
     total_count: int
     page: int
     limit: int
+
+
+# ---------- GET /inventory/events/{event_id}/snapshots ----------
+
+class EventSnapshotItem(BaseModel):
+    id: str
+    presigned_url: str
+    file_size_kb: int | None = None
+    captured_at: datetime
+
+
+class EventSnapshotsResponse(BaseModel):
+    event_id: str
+    scan_id: str | None = None
+    snapshots: list[EventSnapshotItem]
 
 
 # ---------- POST /inventory/manual ----------
