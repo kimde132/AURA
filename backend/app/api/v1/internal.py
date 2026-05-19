@@ -88,18 +88,30 @@ async def upload_scan_image(
     scan_id: int,
     site_id: str = Form(...),
     file: UploadFile = File(...),
+    section_id: str | None = Form(None),
+    frame_id: int | None = Form(None),
     captured_at: datetime | None = Form(None),
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
     session: AsyncSession = Depends(get_mysql_session),
 ):
-    """AI 서버가 스캔 완료 후 캡처 이미지를 업로드하는 엔드포인트.
+    """DCA가 스캔 촬영 직후 fire-and-forget으로 업로드하는 엔드포인트.
 
-    S3 key: scan-images/{scan_id}/{uuid}.{ext}
+    section_id/frame_id 전송 시 S3 key:
+      scan-images/{scan_id}/section{section_id}/frame{frame_id}_{uuid}.{ext}
+    미전송 시 하위 호환 key:
+      scan-images/{scan_id}/{uuid}.{ext}
+
     image_assets.s3_url에는 S3 key(경로)를 저장한다.
+    section_id는 SSS와 동일하게 string으로 수신 (plan §2-4).
+    plan: docs/plan/scan_image_upload_dca.md
     """
     file_bytes = await file.read()
     ext = (file.filename or "image.jpg").rsplit(".", 1)[-1].lower() or "jpg"
-    key = f"scan-images/{scan_id}/{uuid.uuid4().hex}.{ext}"
+    uid = uuid.uuid4().hex
+    if section_id is not None and frame_id is not None:
+        key = f"scan-images/{scan_id}/section{section_id}/frame{frame_id}_{uid}.{ext}"
+    else:
+        key = f"scan-images/{scan_id}/{uid}.{ext}"
 
     s3 = get_s3_service()
     await s3.upload_image(file_bytes, key, content_type=file.content_type or "image/jpeg")

@@ -21,6 +21,7 @@ import httpx
 from app.core.config import Settings
 from app.models.analysis import AnalysisItem, AnalysisResponse
 from app.repositories.interfaces.scan_repo_interface import ScanRepositoryInterface
+from app.services.backend_client import BackendClient
 from app.services.interfaces.analysis_server_interface import AnalysisServerInterface
 from app.services.interfaces.jetson_client_interface import JetsonClientInterface
 from app.services.interfaces.site_config_interface import SiteConfigInterface
@@ -42,6 +43,7 @@ class MotionService:
         settings: Settings,
         scan_repo: ScanRepositoryInterface,
         site_config: SiteConfigInterface,
+        backend_client: BackendClient,
         section_service: Optional[SectionService] = None,
     ) -> None:
         self.jetson = jetson
@@ -50,6 +52,7 @@ class MotionService:
         self.settings = settings
         self.scan_repo = scan_repo
         self.site_config = site_config
+        self.backend_client = backend_client
         self._section_service = section_service
 
     # ── 이벤트 수신 ──────────────────────────────────────────────────────
@@ -89,9 +92,22 @@ class MotionService:
 
         SECTION_FINISH 또는 next_action 없음 → scan_items 집계 후 클라우드 전송.
         그 외 next_action → SSS 응답 반환 (scan_queue 루프가 후속 이동/재촬영 수행).
+
+        진입 직후 BE에 이미지 fire-and-forget 업로드 (plan: scan_image_upload_dca.md §3 P3).
         """
         scan_id_str = str(scan_id)
         effective_zone_id = zone_id or self.settings.ZONE_ID
+
+        # BE 이미지 업로드 fire-and-forget (SSS 호출과 독립)
+        asyncio.create_task(
+            self.backend_client.upload_scan_image(
+                scan_id=scan_id,
+                section_id=section_id,
+                frame_id=frame_id,
+                image_data=image_data,
+            )
+        )
+
         await self.scan_repo.create_scan_session(
             scan_id_str, str(section_id), "", effective_zone_id
         )
@@ -137,12 +153,25 @@ class MotionService:
         overview_y_mm: Optional[float] = None,
         overview_z_mm: Optional[float] = None,
     ) -> AnalysisResponse:
-        """기존 overview 이미지(재촬영 없음) → SSS analyze_retry → 아이템 저장.
+        """재촬영된 이미지(또는 동일 이미지) → SSS analyze_retry → 아이템 저장.
 
         SECTION_FINISH → scan_items 집계 후 클라우드 전송.
+
+        진입 직후 BE에 이미지 fire-and-forget 업로드 (plan: scan_image_upload_dca.md §3 P3).
+        scan_queue 루프상 retry는 재촬영 후 호출되므로 새 image_data가 전달됨.
         """
         scan_id_str = str(scan_id)
         effective_zone_id = zone_id or self.settings.ZONE_ID
+
+        # BE 이미지 업로드 fire-and-forget (SSS 호출과 독립)
+        asyncio.create_task(
+            self.backend_client.upload_scan_image(
+                scan_id=scan_id,
+                section_id=section_id,
+                frame_id=frame_id,
+                image_data=image_data,
+            )
+        )
 
         response = await self.analysis.analyze_retry(
             scan_id=scan_id_str,

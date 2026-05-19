@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import Request
 
 from app.core.config import Settings
+from app.services.backend_client import BackendClient
 from app.services.motion_service import MotionService
 from app.services.plotter_service import PlotterService
 from app.services.queue_service import QueueService
@@ -62,6 +63,7 @@ async def build_services(settings: Settings) -> dict[str, Any]:
     section_service = SectionService(section_repo)
 
     plotter_service = PlotterService(jetson)
+    backend_client = BackendClient(settings.BACKEND_URL, settings.SITE_ID)
     motion_service = MotionService(
         jetson=jetson,
         analysis=analysis,
@@ -69,6 +71,7 @@ async def build_services(settings: Settings) -> dict[str, Any]:
         settings=settings,
         scan_repo=scan_repo,
         site_config=site_config,
+        backend_client=backend_client,
         section_service=section_service,
     )
 
