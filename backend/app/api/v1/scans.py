@@ -20,7 +20,6 @@ from typing import Any, Optional
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
-from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +27,7 @@ from app.core.config import settings
 from app.core.deps import get_current_user, get_mongo_db, get_mysql_session
 from app.core.socketio import sio
 from app.models.common import SuccessResponse
+from app.models.scans import ManualScanRequest, ManualScanResponseData
 from app.repositories.scan_repo import ScanRepository
 
 log = logging.getLogger(__name__)
@@ -35,16 +35,6 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/scans", tags=["scans"])
 
 _MANUAL_TRIGGER_ROLES = frozenset({"super_admin", "ops_manager", "field_manager"})
-
-
-class ManualScanRequest(BaseModel):
-    section_id: int
-
-
-class ManualScanResponseData(BaseModel):
-    scan_id: int
-    section_id: int
-    status: str  # "accepted"
 
 
 async def _resolve_section(
@@ -115,7 +105,7 @@ async def _call_dca_scan_queue(payload: dict[str, Any]) -> None:
 
 @router.post(
     "",
-    response_model=SuccessResponse,
+    response_model=SuccessResponse[ManualScanResponseData],
     status_code=status.HTTP_202_ACCEPTED,
 )
 async def post_manual_scan(
@@ -185,5 +175,5 @@ async def post_manual_scan(
             scan_id=scan_id,
             section_id=payload.section_id,
             status="accepted",
-        ).model_dump()
+        )
     )
