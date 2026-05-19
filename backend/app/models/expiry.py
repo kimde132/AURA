@@ -77,8 +77,8 @@ class FefoViolation(BaseModel):
     section_id: int
     zone_id: str
     violation_type: str
-    expected_expiry: date
-    actual_expiry: date
+    expected_expiry: date | None = None      # batches_affected 비어있을 때 None
+    actual_expiry: date | None = None
     created_at: datetime
 
 

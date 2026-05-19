@@ -10,6 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_mongo_db, get_mysql_session
 from app.models.common import SuccessResponse
+from app.models.expiry import (
+    ExpiryBatchesResponse,
+    FefoByZoneResponse,
+    FefoComplianceResponse,
+    FefoViolationsResponse,
+    RiskItemsResponse,
+)
 from app.repositories.expiry_repo import ExpiryRepository
 from app.repositories.inventory_repo import InventoryRepository
 from app.services.expiry_service import ExpiryService
@@ -24,7 +31,7 @@ def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> ExpiryService:
     )
 
 
-@router.get("/batches", response_model=SuccessResponse)
+@router.get("/batches", response_model=SuccessResponse[ExpiryBatchesResponse])
 async def get_batches(
     zone_id: str | None = None,
     sku_id: str | None = None,
@@ -43,7 +50,7 @@ async def get_batches(
     return SuccessResponse(data=data)
 
 
-@router.get("/risk-items", response_model=SuccessResponse)
+@router.get("/risk-items", response_model=SuccessResponse[RiskItemsResponse])
 async def get_risk_items(
     zone_id: str | None = None,
     status: Literal["warning", "critical", "expired"] | None = None,
@@ -57,7 +64,7 @@ async def get_risk_items(
     return SuccessResponse(data=data)
 
 
-@router.get("/fefo/compliance", response_model=SuccessResponse)
+@router.get("/fefo/compliance", response_model=SuccessResponse[FefoComplianceResponse])
 async def get_fefo_compliance(
     start_date: datetime = Query(...),
     end_date: datetime = Query(...),
@@ -74,7 +81,7 @@ async def get_fefo_compliance(
     return SuccessResponse(data=data)
 
 
-@router.get("/fefo/violations", response_model=SuccessResponse)
+@router.get("/fefo/violations", response_model=SuccessResponse[FefoViolationsResponse])
 async def get_fefo_violations(
     start_date: datetime = Query(...),
     end_date: datetime = Query(...),
@@ -93,7 +100,7 @@ async def get_fefo_violations(
     return SuccessResponse(data=data)
 
 
-@router.get("/fefo/by-zone", response_model=SuccessResponse)
+@router.get("/fefo/by-zone", response_model=SuccessResponse[FefoByZoneResponse])
 async def get_fefo_by_zone(
     zone_id: str = Query(...),
     start_date: datetime | None = None,
