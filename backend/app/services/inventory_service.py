@@ -14,6 +14,9 @@ from app.models.inventory import (
     InventoryEvent,
     InventoryEventsResponse,
     ManualAdjustResponse,
+    RefillRequestCreateResponse,
+    RefillRequestItem,
+    RefillRequestListResponse,
     ScanSummary,
     SectionBatches,
     SectionDetailResponse,
@@ -418,7 +421,7 @@ class InventoryService(InventoryServiceInterface):
         items: list[dict[str, Any]],
         reason: str | None,
         requested_by: str,
-    ) -> dict[str, Any]:
+    ) -> RefillRequestCreateResponse:
         sku_ids = [item["sku_id"] for item in items]
         qty_by_sku = {item["sku_id"]: item["requested_qty"] for item in items}
 
@@ -468,12 +471,12 @@ class InventoryService(InventoryServiceInterface):
             })
 
         await self.repo.insert_refill_requests(rows)
-        return {
-            "request_ids": request_ids,
-            "sku_count": len(request_ids),
-            "status": "pending",
-            "created_at": now,
-        }
+        return RefillRequestCreateResponse(
+            request_ids=request_ids,
+            sku_count=len(request_ids),
+            status="pending",
+            created_at=now,
+        )
 
     async def list_refill_requests(
         self,
@@ -482,25 +485,27 @@ class InventoryService(InventoryServiceInterface):
         page: int = 1,
         limit: int = 20,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> RefillRequestListResponse:
         skip = max(page - 1, 0) * limit
         rows = await self.repo.find_refill_requests(site_id, statuses=statuses, skip=skip, limit=limit)
         total = await self.repo.count_refill_requests(site_id, statuses=statuses)
-        items = []
+        items: list[RefillRequestItem] = []
         for row in rows:
-            items.append({
-                "request_id": row["request_id"],
-                "sku_id": row["sku_id"],
-                "display_name": _resolve_display_name(row, lang),
-                "requested_qty": row["requested_qty"],
-                "reason": row.get("reason"),
-                "status": row["status"],
-                "requested_by": row["requested_by"],
-                "requested_at": row["requested_at"],
-                "handled_by": row.get("handled_by"),
-                "handled_at": row.get("handled_at"),
-            })
-        return {"items": items, "total_count": total, "page": page, "limit": limit}
+            items.append(RefillRequestItem(
+                request_id=row["request_id"],
+                sku_id=row["sku_id"],
+                display_name=_resolve_display_name(row, lang),
+                requested_qty=int(row["requested_qty"]),
+                reason=row.get("reason"),
+                status=row["status"],
+                requested_by=row["requested_by"],
+                requested_at=row["requested_at"],
+                handled_by=row.get("handled_by"),
+                handled_at=row.get("handled_at"),
+            ))
+        return RefillRequestListResponse(
+            items=items, total_count=total, page=page, limit=limit,
+        )
 
     async def get_stock_trend(
         self,

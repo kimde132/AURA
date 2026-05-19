@@ -24,6 +24,8 @@ from app.models.inventory import (
     ManualAdjustRequest,
     ManualAdjustResponse,
     RefillRequestCreateRequest,
+    RefillRequestCreateResponse,
+    RefillRequestListResponse,
     SectionDetailResponse,
     StockDetail,
     StockListResponse,
@@ -195,7 +197,11 @@ async def get_events(
     return SuccessResponse(data=data)
 
 
-@router.post("/refill-requests", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/refill-requests",
+    response_model=SuccessResponse[RefillRequestCreateResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_refill_requests(
     req: RefillRequestCreateRequest,
     user: dict = Depends(get_current_user),
@@ -216,7 +222,10 @@ async def create_refill_requests(
     return SuccessResponse(data=data)
 
 
-@router.get("/refill-requests", response_model=SuccessResponse)
+@router.get(
+    "/refill-requests",
+    response_model=SuccessResponse[RefillRequestListResponse],
+)
 async def list_refill_requests(
     status_filter: str | None = Query(None, alias="status"),
     page: int = 1,

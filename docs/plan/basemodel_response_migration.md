@@ -120,7 +120,7 @@ inventory.py 27개 BaseModel 정의. 응답 형태별 매핑.
 |---|---|---|---|
 | 0차 | `common.py` Generic 변경 + Q-6 Section admin | ✅ 완료 (2026-05-19) | 5 endpoint |
 | 1차 | admin 나머지 (users·zone_permissions·skus·capacity·password_reset_requests) | ✅ 완료 (2026-05-20) | 9 endpoint |
-| 2차 | inventory | 1차 머지 후 연계 | ~10 endpoint |
+| 2차 | inventory (stock·zones·batches·events·snapshots·manual·inbound·refill-requests) | ✅ 완료 (2026-05-20) | 12 endpoint |
 | 3차 | dashboard | 2차 머지 후 | ~6 endpoint |
 | 4차 | analytics/alerts/monitoring/expiry/events/auth/internal/scope | 3차 머지 후 | ~30 endpoint |
 

@@ -11,6 +11,8 @@ from app.models.inventory import (
     InboundCreateResponse,
     InventoryEventsResponse,
     ManualAdjustResponse,
+    RefillRequestCreateResponse,
+    RefillRequestListResponse,
     SectionDetailResponse,
     StockDetail,
     StockListResponse,
@@ -104,7 +106,7 @@ class InventoryServiceInterface(ABC):
         items: list[dict[str, Any]],
         reason: str | None,
         requested_by: str,
-    ) -> dict[str, Any]: ...
+    ) -> RefillRequestCreateResponse: ...
 
     @abstractmethod
     async def list_refill_requests(
@@ -114,7 +116,7 @@ class InventoryServiceInterface(ABC):
         page: int = 1,
         limit: int = 20,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> RefillRequestListResponse: ...
 
     @abstractmethod
     async def manual_adjust(
