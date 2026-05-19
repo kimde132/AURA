@@ -153,6 +153,59 @@ class StockDetail(StockItem):
     location_label: str
 
 
+# ---------- GET /inventory/zones/{zone_id}/sections ----------
+
+class ZoneSectionItem(BaseModel):
+    section_id: int
+    section_name: str
+    section_code: str | None = None    # FE Q-4 (ADR-030)
+    total_qty: int
+    standard_qty: int
+    capacity_rate: float
+    stock_status: StockStatus
+    sku_count: int
+
+
+class ZoneSectionsResponse(BaseModel):
+    items: list[ZoneSectionItem]
+
+
+# ---------- GET /inventory/zones/{zone_id}/sections/{section_id} ----------
+
+class SectionDetailSkuItem(BaseModel):
+    sku_id: str
+    display_name: str
+    current_qty: int
+    standard_qty: int
+    capacity_rate: float
+    stock_status: StockStatus
+    fefo_status: FefoStatus
+
+
+class ScanSummary(BaseModel):
+    """FE Q-2: section detail 응답의 최근 FINISHED scan_session 요약."""
+    section_total_quantity: int
+    identified_quantity: int
+    unknown_quantity: int
+    last_scan_at: datetime | None = None
+    scan_delta: int | None = None
+
+
+class SectionDetailResponse(BaseModel):
+    section_id: int
+    section_name: str
+    section_code: str | None = None
+    zone_id: str
+    zone_name: str | None = None
+    total_qty: int
+    standard_qty: int
+    capacity_rate: float
+    stock_status: StockStatus
+    skus: list[SectionDetailSkuItem]
+    open_alert_count: int
+    scan_summary: ScanSummary | None = None
+
+
 # ---------- GET /inventory/stock/{sku_id}/trend ----------
 
 class StockTrendItem(BaseModel):

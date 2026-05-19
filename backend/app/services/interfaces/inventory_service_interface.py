@@ -6,9 +6,11 @@ from datetime import date, datetime
 from typing import Any
 
 from app.models.inventory import (
+    SectionDetailResponse,
     StockDetail,
     StockListResponse,
     StockTrendResponse,
+    ZoneSectionsResponse,
 )
 
 
@@ -65,7 +67,7 @@ class InventoryServiceInterface(ABC):
         site_id: str,
         zone_id: str,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> ZoneSectionsResponse: ...
 
     @abstractmethod
     async def get_zone_section_detail(
@@ -74,7 +76,7 @@ class InventoryServiceInterface(ABC):
         zone_id: str,
         section_id: int,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> SectionDetailResponse: ...
 
     @abstractmethod
     async def get_stock_trend(

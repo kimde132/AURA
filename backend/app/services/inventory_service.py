@@ -6,11 +6,16 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from app.models.inventory import (
+    ScanSummary,
+    SectionDetailResponse,
+    SectionDetailSkuItem,
     StockDetail,
     StockItem,
     StockListResponse,
     StockTrendItem,
     StockTrendResponse,
+    ZoneSectionItem,
+    ZoneSectionsResponse,
 )
 from app.repositories.interfaces.inventory_repo_interface import (
     InventoryRepositoryInterface,
@@ -268,10 +273,10 @@ class InventoryService(InventoryServiceInterface):
         site_id: str,
         zone_id: str,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> ZoneSectionsResponse:
         sections = await self.repo.find_sections_by_zone(site_id, zone_id)
         if not sections:
-            return {"items": []}
+            return ZoneSectionsResponse(items=[])
 
         docs = await self.repo.find_batch_documents(site_id, zone_id=zone_id)
         cap_rows = await self.repo.find_capacity_settings(site_id)
@@ -289,7 +294,7 @@ class InventoryService(InventoryServiceInterface):
             if sec_id in section_docs:
                 section_docs[sec_id].append(d)
 
-        items = []
+        items: list[ZoneSectionItem] = []
         for sec in sections:
             sec_id = sec["section_id"]
             sec_docs = section_docs[sec_id]
@@ -299,18 +304,18 @@ class InventoryService(InventoryServiceInterface):
             )
             capacity_rate = (total_qty / standard_qty) if standard_qty > 0 else 0.0
             sku_count = len({d["sku_id"] for d in sec_docs})
-            items.append({
-                "section_id": sec_id,
-                "section_name": sec["section_name"],
-                "section_code": sec.get("section_code"),  # FE Q-4 (ADR-030)
-                "total_qty": total_qty,
-                "standard_qty": standard_qty,
-                "capacity_rate": round(capacity_rate, 4),
-                "stock_status": _classify_stock(total_qty, standard_qty),
-                "sku_count": sku_count,
-            })
+            items.append(ZoneSectionItem(
+                section_id=sec_id,
+                section_name=sec["section_name"],
+                section_code=sec.get("section_code"),  # FE Q-4 (ADR-030)
+                total_qty=total_qty,
+                standard_qty=standard_qty,
+                capacity_rate=round(capacity_rate, 4),
+                stock_status=_classify_stock(total_qty, standard_qty),
+                sku_count=sku_count,
+            ))
 
-        return {"items": items}
+        return ZoneSectionsResponse(items=items)
 
     async def get_zone_section_detail(
         self,
@@ -318,7 +323,7 @@ class InventoryService(InventoryServiceInterface):
         zone_id: str,
         section_id: int,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> SectionDetailResponse:
         sections = await self.repo.find_sections_by_zone(site_id, zone_id)
         section = next((s for s in sections if s["section_id"] == section_id), None)
         if not section:
@@ -336,42 +341,43 @@ class InventoryService(InventoryServiceInterface):
 
         open_alert_count = await self.repo.count_open_alerts_for_section(site_id, section_id)
         # FE Q-2: section detail 응답에 scan 요약 4값 + last_scan_at 포함
-        scan_summary = await self.repo.find_latest_section_scan_summary(site_id, section_id)
+        scan_summary_dict = await self.repo.find_latest_section_scan_summary(site_id, section_id)
+        scan_summary = ScanSummary(**scan_summary_dict) if scan_summary_dict else None
 
-        skus_out = []
+        skus_out: list[SectionDetailSkuItem] = []
         for d in docs:
             sku = sku_map.get(d["sku_id"], {})
             current = int(d.get("total_qty", 0))
             standard = cap_map.get(d["sku_id"], 0)
             capacity_rate = (current / standard) if standard > 0 else 0.0
-            skus_out.append({
-                "sku_id": d["sku_id"],
-                "display_name": _resolve_display_name(sku, lang),
-                "current_qty": current,
-                "standard_qty": standard,
-                "capacity_rate": round(capacity_rate, 4),
-                "stock_status": _classify_stock(current, standard),
-                "fefo_status": d.get("fefo_status", "unknown"),
-            })
+            skus_out.append(SectionDetailSkuItem(
+                sku_id=d["sku_id"],
+                display_name=_resolve_display_name(sku, lang),
+                current_qty=current,
+                standard_qty=standard,
+                capacity_rate=round(capacity_rate, 4),
+                stock_status=_classify_stock(current, standard),
+                fefo_status=d.get("fefo_status", "unknown"),
+            ))
 
         sec_total = sum(int(d.get("total_qty", 0)) for d in docs)
         sec_standard = sum(cap_map.get(d["sku_id"], 0) for d in docs)
         sec_capacity_rate = (sec_total / sec_standard) if sec_standard > 0 else 0.0
 
-        return {
-            "section_id": section_id,
-            "section_name": section["section_name"],
-            "section_code": section.get("section_code"),  # FE Q-4 (ADR-030)
-            "zone_id": zone_id,
-            "zone_name": section.get("zone_name"),
-            "total_qty": sec_total,
-            "standard_qty": sec_standard,
-            "capacity_rate": round(sec_capacity_rate, 4),
-            "stock_status": _classify_stock(sec_total, sec_standard),
-            "skus": skus_out,
-            "open_alert_count": open_alert_count,
-            "scan_summary": scan_summary,  # FE Q-2: 최근 scan 4값 + last_scan_at + scan_delta. 이력 없으면 null
-        }
+        return SectionDetailResponse(
+            section_id=section_id,
+            section_name=section["section_name"],
+            section_code=section.get("section_code"),  # FE Q-4 (ADR-030)
+            zone_id=zone_id,
+            zone_name=section.get("zone_name"),
+            total_qty=sec_total,
+            standard_qty=sec_standard,
+            capacity_rate=round(sec_capacity_rate, 4),
+            stock_status=_classify_stock(sec_total, sec_standard),
+            skus=skus_out,
+            open_alert_count=open_alert_count,
+            scan_summary=scan_summary,  # FE Q-2: 최근 scan 요약. 이력 없으면 None
+        )
 
     async def create_refill_requests(
         self,

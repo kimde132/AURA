@@ -19,9 +19,11 @@ from app.models.inventory import (
     InboundCreateRequest,
     ManualAdjustRequest,
     RefillRequestCreateRequest,
+    SectionDetailResponse,
     StockDetail,
     StockListResponse,
     StockTrendResponse,
+    ZoneSectionsResponse,
 )
 from app.repositories.inventory_repo import InventoryRepository
 from app.services.inventory_service import InventoryService, OverstockValidationError
@@ -106,7 +108,10 @@ async def get_batches(
     return SuccessResponse(data=data)
 
 
-@router.get("/zones/{zone_id}/sections", response_model=SuccessResponse)
+@router.get(
+    "/zones/{zone_id}/sections",
+    response_model=SuccessResponse[ZoneSectionsResponse],
+)
 async def get_zone_sections(
     zone_id: str,
     user: dict = Depends(get_current_user),
@@ -120,7 +125,10 @@ async def get_zone_sections(
     return SuccessResponse(data=data)
 
 
-@router.get("/zones/{zone_id}/sections/{section_id}", response_model=SuccessResponse)
+@router.get(
+    "/zones/{zone_id}/sections/{section_id}",
+    response_model=SuccessResponse[SectionDetailResponse],
+)
 async def get_zone_section_detail(
     zone_id: str,
     section_id: int,
