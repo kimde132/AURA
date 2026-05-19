@@ -95,3 +95,24 @@ class ScanItemUpdateResponse(BaseModel):
 class ScanImageUploadResponse(BaseModel):
     scan_id: int
     s3_key: str
+
+
+# ---------- POST /internal/scan/state : Response ----------
+
+class ScanStateResponse(BaseModel):
+    scan_id: int
+    status: str   # accepted | moving | scanning | analyzing | finished | error
+
+
+# ---------- POST /internal/ai/settings-sync : Response ----------
+
+class AiSettingsSectionMapping(BaseModel):
+    section_code: str | None = None
+    section_id: int
+    section_no: int | None = None     # plotter_sections 매핑 없으면 None
+
+
+class AiSettingsSyncResponse(BaseModel):
+    timezone: str
+    delay_sec: int
+    section_mappings: list[AiSettingsSectionMapping]

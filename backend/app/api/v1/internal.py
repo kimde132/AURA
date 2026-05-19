@@ -20,10 +20,13 @@ from app.core.deps import get_mongo_db, get_mysql_session
 from app.core.socketio import sio
 from app.models.common import SuccessResponse
 from app.models.internal import (
+    AiSettingsSectionMapping,
+    AiSettingsSyncResponse,
     ScanImageUploadResponse,
     ScanItemUpdateResponse,
     ScanResultRequest,
     ScanResultResponse,
+    ScanStateResponse,
 )
 from app.repositories.alerts_repo import AlertsRepository
 from app.repositories.inventory_repo import InventoryRepository
@@ -397,7 +400,7 @@ class ScanStateRequest(BaseModel):
     ts: Optional[datetime] = None
 
 
-@router.post("/scan/state", response_model=SuccessResponse)
+@router.post("/scan/state", response_model=SuccessResponse[ScanStateResponse])
 async def post_scan_state(
     payload: ScanStateRequest,
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
@@ -448,10 +451,15 @@ async def post_scan_state(
     except Exception:
         log.exception("scan_state Socket.io emit 실패 scan_id=%s", payload.scan_id)
 
-    return SuccessResponse(data={"scan_id": payload.scan_id, "status": payload.status})
+    return SuccessResponse(
+        data=ScanStateResponse(scan_id=payload.scan_id, status=payload.status)
+    )
 
 
-@router.post("/ai/settings-sync", response_model=SuccessResponse)
+@router.post(
+    "/ai/settings-sync",
+    response_model=SuccessResponse[AiSettingsSyncResponse],
+)
 async def post_ai_settings_sync(
     payload: AiSettingsSyncRequest,
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
@@ -497,15 +505,17 @@ async def post_ai_settings_sync(
         )
     ).mappings().all()
 
-    return SuccessResponse(data={
-        "timezone": timezone_str,
-        "delay_sec": 5,
-        "section_mappings": [
-            {
-                "section_code": r["section_code"],
-                "section_id": r["section_id"],
-                "section_no": r["section_no"],
-            }
-            for r in section_rows
-        ],
-    })
+    return SuccessResponse(
+        data=AiSettingsSyncResponse(
+            timezone=timezone_str,
+            delay_sec=5,
+            section_mappings=[
+                AiSettingsSectionMapping(
+                    section_code=r["section_code"],
+                    section_id=int(r["section_id"]),
+                    section_no=r["section_no"],
+                )
+                for r in section_rows
+            ],
+        )
+    )
