@@ -71,9 +71,11 @@ scan-images/{scan_id}/section{section_id}/frame{frame_id}_{uuid}.{ext}
 - [x] `onpremise/embedded/device_control_api/docs/sss_api.md` 포인터 추가
 
 ### 5-2. 후속 — scan_image_upload_dca.md 보강
-- [ ] S3 key 포맷에 `section{section_id}` 추가
-- [ ] form 필드 목록에 `section_id: str` 추가
-- [ ] DCA가 SSS·BE 양쪽에 동일 이미지를 보낼 때 식별자(`scan_id`/`section_id`/`frame_id`) 통일성 명시
+- [x] S3 key 포맷에 `section{section_id}` 추가
+- [x] form 필드 목록에 `section_id: str` 추가
+- [x] DCA가 SSS·BE 양쪽에 동일 이미지를 보낼 때 식별자(`scan_id`/`section_id`/`frame_id`) 통일성 명시
+
+> 보강 결과는 [`scan_image_upload_dca.md`](scan_image_upload_dca.md)에 반영. 추가로 RETRY 분기 코드 정합 작업이 [`scan_queue_retry_branch_alignment.md`](scan_queue_retry_branch_alignment.md)로 분리됨.
 
 ### 5-3. 후속 — 외부 확인 필요 (별도 작업 아님, 정보 요청)
 - [ ] NEXT_AREA 실사용 여부 기업 측 문의 (result.md W5)
