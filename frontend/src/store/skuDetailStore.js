@@ -20,9 +20,9 @@ import { createStore } from '../core/createStore.js';
 import {
   fetchInventoryStockDetail,
   fetchInventoryStockTrend,
-  fetchInventoryBatches,
   fetchInventoryEvents,
 } from '../api/inventoryApi.js';
+import { fetchValidityBatches } from '../api/validityApi.js';
 import { fetchAlerts } from '../api/alertsApi.js';
 
 const initialTrend = {
@@ -45,7 +45,7 @@ const initialBatches = {
 const initialEvents = {
   isLoading:  false,
   error:      null,
-  items:      [],    // [{ eventId, eventType, adjustment, finalBalance, status, occurredAt }]
+  items:      [],    // [{ eventId, eventType('picking'|'replenishment'), deltaQty, afterQty, fefoCompliant, detectedBy, createdAt }]
   skuId:      null,
   receivedAt: null,
 };
@@ -100,14 +100,15 @@ async function fetchDetail(skuId) {
   });
 }
 
-// Phase 4 placeholder fill (2026-05-15) — Validity Summary용 batches
+// Validity Summary용 batches — 소스 = /expiry/batches?sku_id=
+//   (평면 row + days_remaining 포함. /inventory/batches 는 섹션그룹 중첩이라 부적합. FE↔실BE 정합)
 async function fetchBatches(skuId) {
   if (!skuId) return;
   inner.setState({
     batches: { ...inner.getState().batches, isLoading: true, error: null, skuId },
   });
   try {
-    const res = await fetchInventoryBatches(skuId);
+    const res = await fetchValidityBatches({ sku_id: skuId });
     inner.setState({
       batches: {
         isLoading:  false,

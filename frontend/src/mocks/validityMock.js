@@ -21,6 +21,8 @@
  *  - fefo_violation 신호는 boolean 필드로 separate (status enum과 별도 축)
  */
 
+import { dn, koName } from './_i18n.js';
+
 const envelope = (data) => ({ success: true, data, message: null });
 
 // 오늘 기준 N일 후 ISO date — mock 시각 생성용
@@ -79,61 +81,61 @@ const BATCH_MASTER = BATCH_MASTER_RAW.map((b) => {
   };
 });
 
-// ─── /expiry/batches (목록 + filter + sort + pagination) ─
-//   query: sku_id, zone_id, section_id, status, days_min, days_max,
-//          sort_by, order, page, limit, fefo_violation, search
+// ─── /expiry/batches — 실 BE expiry_service.get_batches 미러 ─
+//   응답 = { items: ExpiryBatchItem[], total_count }
+//   ExpiryBatchItem = { sku_id, sku_name, section_id, batch_id, expiry_date, days_remaining, qty, status, is_priority }
+//   counts 는 /expiry/risk-items 로 분리 (mockExpiryRiskItems 아래). zone/section명·fefo_violation 은 BE 미반환.
+//   params: zone_id, sku_id, status(단일 Literal), sort='expiry_asc'|'expiry_desc', page, limit
 export function mockValidityBatches(params = {}) {
-  // site-wide counts (filter 무관) — wireframe chip 정합
-  const expired_count        = BATCH_MASTER.filter((b) => b.status === 'expired').length;
-  const critical_count       = BATCH_MASTER.filter((b) => b.status === 'critical').length;
-  const warning_count        = BATCH_MASTER.filter((b) => b.status === 'warning').length;
-  const fefo_violation_count = BATCH_MASTER.filter((b) => b.fefo_violation).length;
+  let items = BATCH_MASTER.map((b) => ({
+    sku_id:         b.sku_id,
+    sku_name:       dn(koName(b.sku_id) ?? b.display_name, b.display_name),  // 실 BE 가 sku_name 키로 줌 (ko/en 분기)
+    section_id:     b.section_id,
+    batch_id:       b.batch_id,
+    expiry_date:    b.expiry_date,
+    days_remaining: b.days_remaining,
+    qty:            b.qty,
+    status:         b.status,
+    is_priority:    false,              // BE 는 첫 lot 만 true; mock 은 단순화
+  }));
 
-  let items = BATCH_MASTER.map((b) => ({ ...b }));
+  // 필터 — 실 BE 가 받는 것만 (zone_id, sku_id, status 단일 정확일치)
+  if (params.sku_id)  items = items.filter((b) => b.sku_id === params.sku_id);
+  if (params.zone_id) {
+    // BATCH_MASTER 의 zone_id 매핑 사용 (응답 item 에는 zone_id 미포함이지만 필터는 가능)
+    const allowed = new Set(BATCH_MASTER.filter((b) => b.zone_id === params.zone_id).map((b) => b.batch_id));
+    items = items.filter((b) => allowed.has(b.batch_id));
+  }
+  if (params.status)  items = items.filter((b) => b.status === params.status);
 
-  if (params.sku_id)     items = items.filter((b) => b.sku_id     === params.sku_id);
-  if (params.zone_id)    items = items.filter((b) => b.zone_id    === params.zone_id);
-  if (params.section_id) items = items.filter((b) => b.section_id === params.section_id);
-  if (params.fefo_violation === true || params.fefo_violation === 'true') {
-    items = items.filter((b) => b.fefo_violation);
-  }
-  if (params.status) {
-    const statuses = String(params.status).split(',').map((s) => s.trim());
-    items = items.filter((b) => statuses.includes(b.status));
-  }
-  if (params.search) {
-    const q = String(params.search).toLowerCase();
-    items = items.filter((b) =>
-      b.sku_id.toLowerCase().includes(q) ||
-      b.display_name.toLowerCase().includes(q) ||
-      b.batch_id.toLowerCase().includes(q)
-    );
-  }
-
-  // sort (default expiry_date asc — 만료 임박 우선)
-  const sortBy = params.sort_by || 'expiry_date';
-  const order  = params.order   || 'asc';
+  // 정렬 — 실 BE: sort = expiry_asc | expiry_desc (그 외 미지원)
+  const sort = params.sort || 'expiry_asc';
   items.sort((a, b) => {
-    const av = a[sortBy];
-    const bv = b[sortBy];
-    if (av === bv) return 0;
-    const cmp = av < bv ? -1 : 1;
-    return order === 'desc' ? -cmp : cmp;
+    const cmp = a.expiry_date < b.expiry_date ? -1 : a.expiry_date > b.expiry_date ? 1 : 0;
+    return sort === 'expiry_desc' ? -cmp : cmp;
   });
 
   const total_count = items.length;
-
   const page  = Number(params.page)  || 1;
   const limit = Number(params.limit) || 10;
   const start = (page - 1) * limit;
   const paged = items.slice(start, start + limit);
 
-  return envelope({
-    expired_count,
-    critical_count,
-    warning_count,
-    fefo_violation_count,
-    items: paged,
-    total_count,
-  });
+  return envelope({ items: paged, total_count });
+}
+
+// ─── /expiry/risk-items — 실 BE expiry_service.get_risk_items 미러 ─
+//   응답 = { summary: { expired_count, critical_count, warning_count, normal_count }, items: [...] }
+//   chip 4종 카운트 전용. 마운트/scope 변경 시 1회만 호출.
+export function mockExpiryRiskItems(params = {}) {
+  const pool = params.zone_id
+    ? BATCH_MASTER.filter((b) => b.zone_id === params.zone_id)
+    : BATCH_MASTER;
+  const summary = {
+    expired_count:  pool.filter((b) => b.status === 'expired').length,
+    critical_count: pool.filter((b) => b.status === 'critical').length,
+    warning_count:  pool.filter((b) => b.status === 'warning').length,
+    normal_count:   pool.filter((b) => b.status === 'normal').length,
+  };
+  return envelope({ summary, items: [] });   // items 는 chip 용도엔 안 쓰지만 BE 가 같이 줌
 }

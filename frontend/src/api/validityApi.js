@@ -17,7 +17,7 @@
 
 import { http } from '../core/http.js';
 import { toCamel } from '../core/normalize.js';
-import { mockValidityBatches } from '../mocks/validityMock.js';
+import { mockValidityBatches, mockExpiryRiskItems } from '../mocks/validityMock.js';
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
 
@@ -30,9 +30,17 @@ function fromMock(envelope) {
 }
 
 // ─── GET /expiry/batches ────────────────────────────────
-//   query: sku_id, zone_id, section_id, status, fefo_violation,
-//          sort_by, order, page, limit, search
+//   실 BE 가 받는 것만: zone_id, sku_id, status(단일 Literal), sort=expiry_asc|expiry_desc, page, limit
+//   (search/fefo_violation/section_id/sort_by+order 분리 = BE 미지원, FE 가 흡수)
 export function fetchValidityBatches(params) {
   if (USE_MOCK) return fromMock(mockValidityBatches(params));
   return http.get('/expiry/batches', params);
+}
+
+// ─── GET /expiry/risk-items ─────────────────────────────
+//   chip 카운트용(expired/critical/warning/normal summary). 마운트·scope 변경 시 1회만.
+//   query: zone_id?(scope), status?(미사용)
+export function fetchExpiryRiskItems(params = {}) {
+  if (USE_MOCK) return fromMock(mockExpiryRiskItems(params));
+  return http.get('/expiry/risk-items', params);
 }

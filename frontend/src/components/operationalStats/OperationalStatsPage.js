@@ -86,14 +86,14 @@ export default function OperationalStatsPage() {
 
   function mountKpiTrendChart() {
     const state = operationalStatsStore.getState();
-    const days = state.data?.kpi?.days;
-    if (!days || days.length === 0) return;
+    const trend = state.data?.kpi?.trend;
+    if (!trend || trend.length === 0) return;
     if (!document.getElementById(KPI_TREND_CHART_ID)) return;
 
     kpiTrendChart = createChartCanvas({
       id: KPI_TREND_CHART_ID,
       type: 'line',
-      data:    () => buildKpiTrendData(days),
+      data:    () => buildKpiTrendData(trend),
       options: () => buildKpiTrendOptions(),
     });
     kpiTrendChart.mount();
@@ -344,9 +344,9 @@ function renderInventoryAccuracyCard(stats) {
 // ─── KPI Trend (Phase 5.2 패턴 — Chart.js line) ────────
 //   raw 표 → Chart.js line chart 교체.
 //   2 series: inventoryAccuracy / fefoCompliance (모두 0~1 → %)
-//   데이터는 기존 응답 (`kpi.days[]`) 그대로 사용 — backend 변동 없음.
+//   데이터: 실 BE `kpi.trend[]` (analytics_service.get_kpi) — mock 도 동일 형식 미러.
 function renderKpiTrendCard(kpi, zoneScoped) {
-  const days = kpi?.days ?? [];
+  const trend = kpi?.trend ?? [];
   return `
     <article class="op-stats-card op-stats-kpi-trend">
       <header class="op-stats-kpi-trend-header">
@@ -356,21 +356,27 @@ function renderKpiTrendCard(kpi, zoneScoped) {
           <span class="op-stats-legend-dot op-stats-legend-fefo ms-3"></span> ${escapeHtml(t('opStats.kpi.legend.fefo'))}
         </div>
       </header>
-      ${days.length === 0
+      ${trend.length === 0
         ? `<div class="text-muted text-center py-5">${escapeHtml(t('opStats.noData'))}</div>`
         : `<div class="op-stats-kpi-trend-chart-wrap" style="height: 260px;"><canvas id="${KPI_TREND_CHART_ID}"></canvas></div>`}
     </article>
   `;
 }
 
+// BE trend point 의 date(예: '2026-05-19') → 짧은 'M/D' x축 라벨. 파싱 실패 시 원본.
+function formatTrendLabel(date) {
+  const d = new Date(date);
+  return Number.isNaN(d.getTime()) ? String(date ?? '') : `${d.getMonth() + 1}/${d.getDate()}`;
+}
+
 // 2 series: accuracy (DHL red) + fefo compliance (blue). 둘 다 0~1 → 100 곱해서 %로 plot.
-function buildKpiTrendData(days) {
+function buildKpiTrendData(trend) {
   return {
-    labels: days.map((d) => d.label),
+    labels: trend.map((d) => formatTrendLabel(d.date)),
     datasets: [
       {
         label: t('opStats.kpi.legend.accuracy'),
-        data: days.map((d) => d.inventoryAccuracy != null ? d.inventoryAccuracy * 100 : null),
+        data: trend.map((d) => d.inventoryAccuracy != null ? d.inventoryAccuracy * 100 : null),
         borderColor: getOpStatsAccuracyColor(),
         backgroundColor: getOpStatsAccuracyColor(),
         borderWidth: 2,
@@ -381,7 +387,7 @@ function buildKpiTrendData(days) {
       },
       {
         label: t('opStats.kpi.legend.fefo'),
-        data: days.map((d) => d.fefoCompliance != null ? d.fefoCompliance * 100 : null),
+        data: trend.map((d) => d.fefoCompliance != null ? d.fefoCompliance * 100 : null),
         borderColor: getOpStatsFefoColor(),
         backgroundColor: getOpStatsFefoColor(),
         borderWidth: 2,

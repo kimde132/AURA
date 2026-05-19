@@ -104,7 +104,7 @@ export default {
   'skuList.statusFilter.overstock':    '기준 초과',
 
   'skuList.sort.capacity_rate': '용량 비율',
-  'skuList.sort.sku_id':        'SKU ID',
+  'skuList.sort.display_name':  'SKU 명',
   'skuList.sort.current_qty':   '현재 수량',
 
   'skuList.toolbar.searchPlaceholder': 'SKU ID 또는 상품명 검색',
@@ -748,16 +748,12 @@ export default {
   'validity.statusFilter.critical':       '심각',
   'validity.statusFilter.warning':        '주의',
   'validity.statusFilter.normal':         '정상',
-  'validity.statusFilter.fefo_violation': 'FEFO 위반',
 
-  'validity.sort.expiry_date': '유통기한 오름차순',
-  'validity.sort.qty':         '수량',
-  'validity.sort.sku_id':      'SKU ID',
+  'validity.sort.expiry_date': '유통기한',
 
   'validity.chip.expired':        '만료',
   'validity.chip.critical':       '심각',
   'validity.chip.warning':        '주의',
-  'validity.chip.fefo_violation': 'FEFO 위반',
 
   'validity.toolbar.searchPlaceholder': 'SKU, 상품, 배치 검색…',
   'validity.toolbar.searchAria':        '검색',
@@ -854,16 +850,11 @@ export default {
   'skuDetail.events.col.timestamp': '시각',
   'skuDetail.events.col.adjustment':'증감',
   'skuDetail.events.col.finalBalance':'최종 수량',
-  'skuDetail.events.col.status':    '상태',
-  'skuDetail.events.type.outbound_picked':   '출고 처리',
-  'skuDetail.events.type.refill_requested':  '재공급 요청',
-  'skuDetail.events.type.manual_correction': '수동 보정',
-  'skuDetail.events.type.inbound_received':  '입고',
-  'skuDetail.events.type.scan_failure':      '스캔 실패',
-  'skuDetail.events.status.completed':       '완료',
-  'skuDetail.events.status.processing':      '처리 중',
-  'skuDetail.events.status.verified':        '확인됨',
-  'skuDetail.events.status.pending':         '대기',
+  'skuDetail.events.col.fefo':      'FEFO',
+  'skuDetail.events.type.picking':       '출고(피킹)',
+  'skuDetail.events.type.replenishment': '입고(보충)',
+  'skuDetail.events.fefo.compliant':     '준수',
+  'skuDetail.events.fefo.violated':      '위반',
 
   // ─── Inventory status (empty for derived zone tile) ────
   'inventory.status.empty': '비어 있음',
