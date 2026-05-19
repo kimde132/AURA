@@ -5,6 +5,14 @@ from collections import defaultdict
 from datetime import datetime
 from typing import Any
 
+from app.models.monitoring import (
+    MotionLogItem,
+    MotionLogsResponse,
+    ScanLogItem,
+    ScanLogsResponse,
+    SystemLogItem,
+    SystemLogsResponse,
+)
 from app.repositories.interfaces.monitoring_repo_interface import (
     MonitoringRepositoryInterface,
 )
@@ -29,7 +37,7 @@ class MonitoringService(MonitoringServiceInterface):
         end_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]:
+    ) -> ScanLogsResponse:
         skip = max(page - 1, 0) * limit
         items = await self.repo.find_scan_logs(
             site_id, failure_reason=failure_reason, zone_id=zone_id,
@@ -39,7 +47,20 @@ class MonitoringService(MonitoringServiceInterface):
             site_id, failure_reason=failure_reason, zone_id=zone_id,
             start_date=start_date, end_date=end_date,
         )
-        return {"items": items, "total_count": total}
+        return ScanLogsResponse(
+            items=[ScanLogItem(
+                scan_id=int(it["scan_id"]),
+                section_id=int(it["section_id"]),
+                zone_id=it["zone_id"],
+                failure_reason=it.get("failure_reason", ""),
+                confidence=float(it.get("confidence") or 0.0),
+                retry_count=int(it.get("retry_count") or 0),
+                raw_ocr_text=it.get("raw_ocr_text"),
+                failure_image_url=it.get("failure_image_url"),
+                created_at=it["created_at"],
+            ) for it in items],
+            total_count=total,
+        )
 
     async def get_ocr_accuracy(
         self,
@@ -94,7 +115,7 @@ class MonitoringService(MonitoringServiceInterface):
         end_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]:
+    ) -> MotionLogsResponse:
         skip = max(page - 1, 0) * limit
         items = await self.repo.find_motion_logs(
             site_id, log_type=log_type, zone_id=zone_id,
@@ -104,7 +125,18 @@ class MonitoringService(MonitoringServiceInterface):
             site_id, log_type=log_type, zone_id=zone_id,
             start_date=start_date, end_date=end_date,
         )
-        return {"items": items, "total_count": total}
+        return MotionLogsResponse(
+            items=[MotionLogItem(
+                log_id=str(it.get("log_id") or it.get("_id", "")),
+                zone_id=it.get("zone_id", ""),
+                log_type=it["log_type"],
+                detection_confidence=float(it.get("detection_confidence") or 0.0),
+                motion_pattern=it.get("motion_pattern"),
+                failure_clip_url=it.get("failure_clip_url"),
+                created_at=it["created_at"],
+            ) for it in items],
+            total_count=total,
+        )
 
     async def get_metrics(
         self,
@@ -168,7 +200,7 @@ class MonitoringService(MonitoringServiceInterface):
         end_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]:
+    ) -> SystemLogsResponse:
         skip = max(page - 1, 0) * limit
         rows = await self.repo.find_threshold_breaches(
             site_id, keyword=keyword,
@@ -178,14 +210,14 @@ class MonitoringService(MonitoringServiceInterface):
             site_id, start_date=start_date, end_date=end_date,
         )
         items = [
-            {
-                "log_id": str(r.get("_id", "")),
-                "category": category or "ai_inference",
-                "log_type": f"{r.get('metric_type')}_low",
-                "message": f"{r.get('metric_type')} {r.get('value')} below threshold {r.get('threshold')}",
-                "component": r.get("component"),
-                "created_at": r.get("measured_at"),
-            }
+            SystemLogItem(
+                log_id=str(r.get("_id", "")),
+                category=category or "ai_inference",
+                log_type=f"{r.get('metric_type')}_low",
+                message=f"{r.get('metric_type')} {r.get('value')} below threshold {r.get('threshold')}",
+                component=r.get("component"),
+                created_at=r["measured_at"],
+            )
             for r in rows
         ]
-        return {"items": items, "total_count": total}
+        return SystemLogsResponse(items=items, total_count=total)

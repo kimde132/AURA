@@ -5,6 +5,12 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Any
 
+from app.models.monitoring import (
+    MotionLogsResponse,
+    ScanLogsResponse,
+    SystemLogsResponse,
+)
+
 
 class MonitoringServiceInterface(ABC):
     @abstractmethod
@@ -17,7 +23,7 @@ class MonitoringServiceInterface(ABC):
         end_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]: ...
+    ) -> ScanLogsResponse: ...
 
     @abstractmethod
     async def get_ocr_accuracy(
@@ -34,7 +40,7 @@ class MonitoringServiceInterface(ABC):
         end_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]: ...
+    ) -> MotionLogsResponse: ...
 
     @abstractmethod
     async def get_metrics(
@@ -59,4 +65,4 @@ class MonitoringServiceInterface(ABC):
         end_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]: ...
+    ) -> SystemLogsResponse: ...

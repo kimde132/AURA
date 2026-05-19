@@ -9,6 +9,11 @@ from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.core.deps import get_mongo_db, require_roles
 from app.models.common import SuccessResponse
+from app.models.monitoring import (
+    MotionLogsResponse,
+    ScanLogsResponse,
+    SystemLogsResponse,
+)
 from app.repositories.monitoring_repo import MonitoringRepository
 from app.services.monitoring_service import MonitoringService
 
@@ -21,7 +26,7 @@ def _service(db: AsyncIOMotorDatabase) -> MonitoringService:
     return MonitoringService(MonitoringRepository(db))
 
 
-@router.get("/scan-logs", response_model=SuccessResponse)
+@router.get("/scan-logs", response_model=SuccessResponse[ScanLogsResponse])
 async def get_scan_logs(
     failure_reason: str | None = None,
     zone_id: str | None = None,
@@ -53,7 +58,7 @@ async def get_ocr_accuracy(
     return SuccessResponse(data=data)
 
 
-@router.get("/motion-logs", response_model=SuccessResponse)
+@router.get("/motion-logs", response_model=SuccessResponse[MotionLogsResponse])
 async def get_motion_logs(
     log_type: Literal["false_positive", "false_negative", "low_confidence"] | None = None,
     zone_id: str | None = None,
@@ -97,7 +102,7 @@ async def get_device_status(
     return SuccessResponse(data=data)
 
 
-@router.get("/system-logs", response_model=SuccessResponse)
+@router.get("/system-logs", response_model=SuccessResponse[SystemLogsResponse])
 async def get_system_logs(
     category: Literal["ai_inference", "system_hardware"] | None = None,
     keyword: str | None = None,
