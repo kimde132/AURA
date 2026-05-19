@@ -155,10 +155,13 @@ _S_COLS = (
     " s.x_mm, s.y_mm, s.z_mm, s.camera_id, s.last_scanned_at, s.is_active,"
     " s.created_at, s.updated_at"
 )
+# audit F1-1: internal API는 DCA 전용 — plotter 매핑이 있는 section만 노출.
+# zone-only section은 admin endpoint(/admin/sections)로 관리하고 DCA에는 노출하지 않는다.
+# LEFT → INNER JOIN으로 변경하여 DCA SectionResponse.section_no: int 호환 보장.
 _SEC_SELECT = (
     f"{_S_COLS}, ps.section_no, ps.plotter_id, ps.priority"
     " FROM sections s"
-    " LEFT JOIN plotter_sections ps ON ps.section_id = s.section_id"
+    " JOIN plotter_sections ps ON ps.section_id = s.section_id"
 )
 
 _PLOTTER_FIELDS = {"section_no", "plotter_id", "priority"}

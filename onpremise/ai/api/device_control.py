@@ -212,7 +212,37 @@ class DeviceControlClient:
         return self._enqueue(DeviceControlRequest(endpoint="/event/access", url=url, payload=payload))
 
     def map_section_codes(self, section_codes: list[str]) -> list[int]:
-        return build_scan_sections(section_codes)
+        """section_code 리스트 → section_id 리스트.
+
+        ADR-030 정합화 (audit F1-2): BE /internal/ai/settings-sync 응답 mapping을
+        진실 소스로 사용한다. mapping 누락(미동기 또는 BE 다운) 시 정규식 fallback +
+        경고 로그로 운영 가시성 확보.
+        """
+        cache = self.settings_cache
+        be_mapping = cache.section_mappings if cache else None
+
+        section_ids: list[int] = []
+        seen: set[int] = set()
+        for code in section_codes:
+            # 1차: BE mapping 사용
+            sid: int | None = be_mapping.get(code) if be_mapping else None
+            # 2차: regex fallback + 경고
+            if sid is None:
+                sid = section_code_to_scan_id(code)
+                if sid is not None:
+                    logger.warning(
+                        "section_code '%s' not in BE mapping — using regex fallback "
+                        "(section_id=%d). Refresh via /internal/ai/settings-sync.",
+                        code, sid,
+                    )
+            if sid is None:
+                logger.warning("Invalid section_code skipped for scan-queue: %s", code)
+                continue
+            if sid in seen:
+                continue
+            seen.add(sid)
+            section_ids.append(sid)
+        return section_ids
 
     def send_scan_queue(self, *, section_codes: list[str], plotter_id: str | None) -> bool:
         if not plotter_id:
