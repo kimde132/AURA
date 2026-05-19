@@ -29,8 +29,8 @@ from app.core.deps import get_motion_service, get_queue_service
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["scan"])
 
-MAX_ITERATIONS = 20
-_OVERVIEW_Z_MM = 30.0   # overview 촬영 Z 높이 (mm). Jetson이 goto_sec 내 자동 처리하지 않음.
+# 매직 넘버는 Settings로 외부화 (dca_magic_numbers_to_env plan).
+# 모듈 상수가 필요한 경우는 motion_svc.settings.{이름}으로 참조.
 
 _XY_ACTIONS = frozenset({
     "MOVE_RIGHT", "MOVE_LEFT", "MOVE_UP", "MOVE_DOWN",
@@ -164,11 +164,11 @@ async def _scan_section(
 
     # 2. goto_sec → XY 이동 (Z 변화 없음)
     await jetson.set_position(str(section_id))
-    await asyncio.sleep(5.0)
+    await asyncio.sleep(motion_svc.settings.XY_SETTLE_SEC)
     log.info("[scan_section] 이동 완료 section_id=%d — Z 복원 후 snap", section_id)
 
-    # 3. overview 촬영 높이 복원 (Z=0 → Z=30mm)
-    await _move_z_safe(jetson, "+z", _OVERVIEW_Z_MM, "pre-snap")
+    # 3. overview 촬영 높이 복원 (Z=0 → Z=OVERVIEW_Z_MM)
+    await _move_z_safe(jetson, "+z", motion_svc.settings.OVERVIEW_Z_MM, "pre-snap")
     await asyncio.sleep(motion_svc.settings.Z_SETTLE_SEC)  # Z 안정화
 
     # 4. snap 1회 — 섹션 도착 후 정지 상태에서 촬영
@@ -181,10 +181,9 @@ async def _scan_section(
 
     # 5. z_home — 누적 오차 리셋 (매 snap 직후 필수)
     await _z_home_safe(jetson, "post-snap")
-    await asyncio.sleep(2.0)
+    await asyncio.sleep(motion_svc.settings.Z_HOME_SETTLE_SEC)
 
     # 6. overview 1회 forward → SSS
-    scan_id_str = str(scan_id)
     frame_id = 1
 
     await _emit("analyzing", current_action="analyze_overview")
@@ -194,11 +193,11 @@ async def _scan_section(
         section_id=section_id,
         frame_id=frame_id,
         zone_id=zone_id,
-        z_mm=_OVERVIEW_Z_MM,
+        z_mm=motion_svc.settings.OVERVIEW_Z_MM,
     )
 
     # 7. next_action 분기 루프
-    for _iteration in range(MAX_ITERATIONS):
+    for _iteration in range(motion_svc.settings.SCAN_MAX_ITERATIONS):
         next_action = response.next_action
 
         if not next_action:
@@ -264,16 +263,16 @@ async def _scan_section(
             await _emit("moving", current_action=next_action)
             # Z=0 상태(z_home 후)로 XY 이동 → 안전
             await jetson.move(direction, int(dist))
-            await asyncio.sleep(5.0)
+            await asyncio.sleep(motion_svc.settings.XY_MOVE_SETTLE_SEC)
             # overview 촬영 높이 복원 후 snap
-            await _move_z_safe(jetson, "+z", _OVERVIEW_Z_MM, f"pre-snap({next_action})")
+            await _move_z_safe(jetson, "+z", motion_svc.settings.OVERVIEW_Z_MM, f"pre-snap({next_action})")
             await asyncio.sleep(motion_svc.settings.Z_SETTLE_SEC)  # Z 안정화
             await _emit("scanning", current_action=f"snap({next_action})")
             image_data = await jetson.shot_image()
             if not image_data:
                 log.error("[scan_section] XY 이동 후 snap 실패 section_id=%d — 강제 종료", section_id)
                 await _emit("error", error_message=f"snap failed ({next_action})")
-                await motion_svc._handle_section_finish(scan_id_str, section_id, zone_id, response)
+                await motion_svc._handle_section_finish(scan_id, section_id, zone_id, response)
                 return
             await _z_home_safe(jetson, f"post-snap({next_action})")
             frame_id += 1
@@ -286,7 +285,7 @@ async def _scan_section(
                 frame_id=frame_id,
                 zone_id=zone_id,
                 emit=_emit,
-                z_mm=_OVERVIEW_Z_MM,
+                z_mm=motion_svc.settings.OVERVIEW_Z_MM,
             )
             continue
 
@@ -296,7 +295,7 @@ async def _scan_section(
         )
         await _emit("error", error_message=f"unknown next_action={next_action}")
         await motion_svc._handle_section_finish(
-            scan_id=scan_id_str,
+            scan_id=scan_id,
             section_id=section_id,
             zone_id=zone_id,
             last_response=response,
@@ -304,13 +303,14 @@ async def _scan_section(
         return
 
     else:
+        max_iter = motion_svc.settings.SCAN_MAX_ITERATIONS
         log.warning(
-            "[scan_section] MAX_ITERATIONS=%d 초과 — SECTION_FINISH 강제 처리 section_id=%d",
-            MAX_ITERATIONS, section_id,
+            "[scan_section] SCAN_MAX_ITERATIONS=%d 초과 — SECTION_FINISH 강제 처리 section_id=%d",
+            max_iter, section_id,
         )
-        await _emit("error", error_message=f"MAX_ITERATIONS exceeded ({MAX_ITERATIONS})")
+        await _emit("error", error_message=f"SCAN_MAX_ITERATIONS exceeded ({max_iter})")
         await motion_svc._handle_section_finish(
-            scan_id=scan_id_str,
+            scan_id=scan_id,
             section_id=section_id,
             zone_id=zone_id,
             last_response=None,

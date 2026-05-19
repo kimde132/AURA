@@ -15,13 +15,12 @@ import httpx
 
 log = logging.getLogger(__name__)
 
-_TIMEOUT = 5.0
-
 
 class BackendClient:
-    def __init__(self, base_url: str, site_id: str) -> None:
+    def __init__(self, base_url: str, site_id: str, timeout: float = 5.0) -> None:
         self._base_url = base_url.rstrip("/")
         self._site_id = site_id
+        self._timeout = timeout
 
     async def upload_scan_image(
         self,
@@ -50,7 +49,7 @@ class BackendClient:
         }
         files = {"file": ("image.jpg", image_data, "image/jpeg")}
         try:
-            async with httpx.AsyncClient(timeout=_TIMEOUT) as client:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
                 resp = await client.post(url, data=data, files=files)
                 if resp.status_code >= 400:
                     log.warning(

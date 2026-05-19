@@ -63,7 +63,11 @@ async def build_services(settings: Settings) -> dict[str, Any]:
     section_service = SectionService(section_repo)
 
     plotter_service = PlotterService(jetson)
-    backend_client = BackendClient(settings.BACKEND_URL, settings.SITE_ID)
+    backend_client = BackendClient(
+        settings.BACKEND_URL,
+        settings.SITE_ID,
+        timeout=settings.BACKEND_UPLOAD_TIMEOUT_SEC,
+    )
     motion_service = MotionService(
         jetson=jetson,
         analysis=analysis,
