@@ -184,7 +184,7 @@ class MotionService:
 
         MOVE_FRONT: Z 감소 (overview → close-up). Z < 0 clamp.
         MOVE_BACK:  Z 증가 (close-up → overview 복귀).
-        이동 후 asyncio.sleep(2.0) 으로 안정화 대기.
+        이동 후 self.settings.Z_SETTLE_SEC(기본 3.0) 으로 안정화 대기.
         """
         z = current_z
         if z is None and self._section_service is not None:
@@ -218,7 +218,7 @@ class MotionService:
             next_action, direction, dist, z,
         )
         await self.jetson.move_z(direction, dist)
-        await asyncio.sleep(2.0)  # 이동 후 안정화 대기
+        await asyncio.sleep(self.settings.Z_SETTLE_SEC)  # Z 이동 후 안정화 대기 (임베팀 흔들림 보고)
 
     # ── 아이템 처리 (유지) ────────────────────────────────────────────────
 

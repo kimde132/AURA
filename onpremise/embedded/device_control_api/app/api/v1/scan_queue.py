@@ -102,6 +102,7 @@ async def _scan_section(
 
     # 3. overview 촬영 높이 복원 (Z=0 → Z=30mm)
     await _move_z_safe(jetson, "+z", _OVERVIEW_Z_MM, "pre-snap")
+    await asyncio.sleep(motion_svc.settings.Z_SETTLE_SEC)  # Z 안정화
 
     # 4. snap 1회 — 섹션 도착 후 정지 상태에서 촬영
     await _emit("scanning", current_action="snap")
@@ -178,6 +179,7 @@ async def _scan_section(
             await asyncio.sleep(5.0)
             # overview 촬영 높이 복원 후 snap
             await _move_z_safe(jetson, "+z", _OVERVIEW_Z_MM, f"pre-snap({next_action})")
+            await asyncio.sleep(motion_svc.settings.Z_SETTLE_SEC)  # Z 안정화
             await _emit("scanning", current_action=f"snap({next_action})")
             image_data = await jetson.shot_image()
             if not image_data:
