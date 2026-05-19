@@ -24,6 +24,7 @@ import { createStore } from '../core/createStore.js';
 import { fetchAlerts, updateAlertStatus } from '../api/alertsApi.js';
 import { subscribeSocket } from '../core/socket.js';
 import { showToast } from '../components/common/Toast.js';
+import { alertDisplay } from '../components/alerts/alertDisplay.js';
 import { t } from '../core/i18n/index.js';
 
 const SUMMARY_PREVIEW_LIMIT = 10;   // AlertCenter dropdown은 최근 3개 사용, 여유분 보관
@@ -238,10 +239,12 @@ function handleSocketAlert(payload) {
   }
 
   // P3: severity === 'critical' 일 때만 toast popup
+  //   #8: backend title/message 무시 → alertType+target i18n 재구성 (List/Detail 과 동일 경로)
   if (alert.severity === 'critical') {
+    const disp = alertDisplay(alert);
     showToast({
-      title:    alert.title || t('alert.untitled'),
-      message:  alert.message || '',
+      title:    disp.title || t('alert.untitled'),
+      message:  disp.message || '',
       severity: 'critical',
       onClick:  () => {
         window.location.hash = `#/alerts?focusId=${encodeURIComponent(alert.alertId)}`;

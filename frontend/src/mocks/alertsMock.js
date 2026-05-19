@@ -202,14 +202,14 @@ const ALERT_MASTER = [
     status: 'cancelled',
     created_at: iso(60 * 24 * 5),
   },
-  // 11. abnormal_access — critical / pending, 8분 전 (운영 시간 외 접근). F-022 mock-first.
+  // 11. abnormal_access — critical / pending, 8분 전 (비인가 접근/도난 의심). F-022 mock-first.
   //   실 연결 시 backend ML 감지 + 고정카메라 S3 이미지 파이프(B-1 scan-images와 별개) = Post-MVP.
   {
     alert_id: 'alert-011',
     alert_type: 'abnormal_access',
     severity: 'critical',
     title: '비정상 접근 감지',
-    message: 'Zone A Section A1 에 운영 시간 외 접근이 감지되었습니다.',
+    message: 'Zone A Section A1 에서 비인가 접근(이상 행동)이 감지되었습니다.',
     target: {
       zone_id: 'zone-A', zone_name: 'Zone A',
       section_id: 1, section_name: 'Section A1',
