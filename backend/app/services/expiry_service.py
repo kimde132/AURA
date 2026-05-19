@@ -4,6 +4,13 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
+from app.models.expiry import (
+    ExpiryBatchItem,
+    ExpiryBatchesResponse,
+    RiskItem,
+    RiskItemsResponse,
+    RiskSummary,
+)
 from app.repositories.interfaces.expiry_repo_interface import ExpiryRepositoryInterface
 from app.repositories.interfaces.inventory_repo_interface import (
     InventoryRepositoryInterface,
@@ -43,7 +50,7 @@ class ExpiryService(ExpiryServiceInterface):
         sort: str = "expiry_asc",
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]:
+    ) -> ExpiryBatchesResponse:
         today_dt = _today_dt()
         expiry_before, expiry_after = _status_to_range(status, today_dt)
         skip = max(page - 1, 0) * limit
@@ -64,28 +71,28 @@ class ExpiryService(ExpiryServiceInterface):
         sku_map = {s["sku_id"]: s["sku_name"] for s in skus}
 
         priority_seen: set[str] = set()
-        items: list[dict[str, Any]] = []
+        items: list[ExpiryBatchItem] = []
         for r in rows:
             days = _days_remaining(r["expiry_date"], today_dt)
             key = r["sku_id"]
             is_priority = key not in priority_seen
             priority_seen.add(key)
-            items.append({
-                "sku_id": r["sku_id"],
-                "sku_name": sku_map.get(r["sku_id"], r["sku_id"]),
-                "section_id": r.get("section_id"),
-                "batch_id": r["batch_id"],
-                "expiry_date": r["expiry_date"],
-                "days_remaining": days,
-                "qty": int(r.get("qty", 0)),
-                "status": _classify(days),
-                "is_priority": is_priority,
-            })
-        return {"items": items, "total_count": total}
+            items.append(ExpiryBatchItem(
+                sku_id=r["sku_id"],
+                sku_name=sku_map.get(r["sku_id"], r["sku_id"]),
+                section_id=int(r["section_id"]) if r.get("section_id") else 0,
+                batch_id=r["batch_id"],
+                expiry_date=r["expiry_date"],
+                days_remaining=days,
+                qty=int(r.get("qty", 0)),
+                status=_classify(days),
+                is_priority=is_priority,
+            ))
+        return ExpiryBatchesResponse(items=items, total_count=total)
 
     async def get_risk_items(
         self, site_id: str, zone_id: str | None = None, status: str | None = None
-    ) -> dict[str, Any]:
+    ) -> RiskItemsResponse:
         today_dt = _today_dt()
         thresholds = [
             ("expired", None, today_dt),
@@ -111,18 +118,26 @@ class ExpiryService(ExpiryServiceInterface):
         skus = await self.inventory_repo.find_skus_by_ids(sku_ids)
         sku_map = {s["sku_id"]: s["sku_name"] for s in skus}
 
-        items = []
+        items: list[RiskItem] = []
         for r in rows:
             days = _days_remaining(r["expiry_date"], today_dt)
-            items.append({
-                "sku_id": r["sku_id"],
-                "sku_name": sku_map.get(r["sku_id"], r["sku_id"]),
-                "section_id": r.get("section_id"),
-                "days_remaining": days,
-                "qty": int(r.get("qty", 0)),
-                "status": _classify(days),
-            })
-        return {"summary": summary, "items": items}
+            items.append(RiskItem(
+                sku_id=r["sku_id"],
+                sku_name=sku_map.get(r["sku_id"], r["sku_id"]),
+                section_id=int(r["section_id"]) if r.get("section_id") else 0,
+                days_remaining=days,
+                qty=int(r.get("qty", 0)),
+                status=_classify(days),
+            ))
+        return RiskItemsResponse(
+            summary=RiskSummary(
+                normal_count=int(summary.get("normal", 0)),
+                warning_count=int(summary.get("warning", 0)),
+                critical_count=int(summary.get("critical", 0)),
+                expired_count=int(summary.get("expired", 0)),
+            ),
+            items=items,
+        )
 
     async def get_fefo_compliance(
         self,

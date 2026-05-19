@@ -5,6 +5,8 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Any
 
+from app.models.expiry import ExpiryBatchesResponse, RiskItemsResponse
+
 
 class ExpiryServiceInterface(ABC):
     @abstractmethod
@@ -17,12 +19,12 @@ class ExpiryServiceInterface(ABC):
         sort: str = "expiry_asc",
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]: ...
+    ) -> ExpiryBatchesResponse: ...
 
     @abstractmethod
     async def get_risk_items(
         self, site_id: str, zone_id: str | None = None, status: str | None = None
-    ) -> dict[str, Any]: ...
+    ) -> RiskItemsResponse: ...
 
     @abstractmethod
     async def get_fefo_compliance(
