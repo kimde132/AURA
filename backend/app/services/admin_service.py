@@ -1,13 +1,24 @@
-"""관리자 서비스 - 사용자·SKU·권한·Capacity 관리."""
+"""관리자 서비스 - 사용자·SKU·권한·Capacity·Section 관리."""
 from __future__ import annotations
 
 import secrets
 import uuid
 from typing import Any
 
+from fastapi import HTTPException, status
+
 from app.core.security import hash_password
+from app.models.admin import (
+    CreateSectionAdminRequest,
+    SectionAdminItem,
+    SectionAdminListResponse,
+    UpdateSectionAdminRequest,
+)
 from app.repositories.interfaces.admin_repo_interface import AdminRepositoryInterface
 from app.services.interfaces.admin_service_interface import AdminServiceInterface
+
+
+_PLOTTER_FIELDS = {"section_no", "plotter_id", "priority"}
 
 
 class AdminService(AdminServiceInterface):
@@ -197,3 +208,105 @@ class AdminService(AdminServiceInterface):
             "status": "completed",
             "completed_at": completed_at,
         }
+
+    # ===== sections (FE Q-6, ADR-015 정규화 후) =====
+
+    def _to_section_item(self, row: dict[str, Any]) -> SectionAdminItem:
+        """admin_repo의 JOIN dict → SectionAdminItem 변환."""
+        return SectionAdminItem(
+            section_id=row["section_id"],
+            section_name=row["section_name"],
+            section_code=row["section_code"],
+            zone_id=row["zone_id"],
+            section_no=row.get("section_no"),
+            plotter_id=row.get("plotter_id"),
+            priority=row.get("priority"),
+            x_mm=float(row["x_mm"]) if row.get("x_mm") is not None else None,
+            y_mm=float(row["y_mm"]) if row.get("y_mm") is not None else None,
+            z_mm=float(row["z_mm"]) if row.get("z_mm") is not None else None,
+            camera_id=row.get("camera_id"),
+            last_scanned_at=row.get("last_scanned_at"),
+            is_active=bool(row.get("is_active", True)),
+            created_at=row["created_at"],
+            updated_at=row.get("updated_at"),
+        )
+
+    async def list_sections(
+        self, site_id: str, zone_id: str | None = None
+    ) -> SectionAdminListResponse:
+        rows = await self.repo.find_section_masters(site_id, zone_id=zone_id)
+        return SectionAdminListResponse(items=[self._to_section_item(r) for r in rows])
+
+    async def get_section(self, section_id: int) -> SectionAdminItem:
+        row = await self.repo.find_section_master_by_id(section_id)
+        if row is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"section_id={section_id} not found",
+            )
+        return self._to_section_item(row)
+
+    async def create_section(
+        self, payload: CreateSectionAdminRequest
+    ) -> SectionAdminItem:
+        # section_code 자동 생성 (S-{section_no}, Q-6 c-1)
+        section_code = payload.section_code or f"S-{payload.section_no}"
+        section_id = await self.repo.insert_section_master({
+            "section_name": payload.section_name,
+            "section_code": section_code,
+            "zone_id": payload.zone_id,
+            "x_mm": payload.x_mm,
+            "y_mm": payload.y_mm,
+            "z_mm": payload.z_mm,
+            "camera_id": payload.camera_id,
+        })
+        # plotter_id 옵셔널 (Q-6 d): 지정 시 plotter_sections INSERT
+        if payload.plotter_id is not None:
+            await self.repo.upsert_plotter_section(
+                plotter_id=payload.plotter_id,
+                section_id=section_id,
+                section_no=payload.section_no,
+                priority=payload.priority,
+            )
+        await self.repo.session.commit()
+
+        row = await self.repo.find_section_master_by_id(section_id)
+        return self._to_section_item(row)  # type: ignore[arg-type]
+
+    async def update_section(
+        self, section_id: int, payload: UpdateSectionAdminRequest
+    ) -> SectionAdminItem:
+        if not await self.repo.section_exists(section_id):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"section_id={section_id} not found",
+            )
+
+        data = payload.model_dump(exclude_unset=True)
+        # sections 필드 / plotter_sections 필드 분리
+        section_update = {k: v for k, v in data.items() if k not in _PLOTTER_FIELDS}
+        plotter_update = {k: v for k, v in data.items() if k in _PLOTTER_FIELDS}
+
+        if section_update:
+            await self.repo.update_section_master(section_id, section_update)
+
+        if plotter_update.get("plotter_id") and plotter_update.get("section_no") is not None:
+            await self.repo.upsert_plotter_section(
+                plotter_id=plotter_update["plotter_id"],
+                section_id=section_id,
+                section_no=plotter_update["section_no"],
+                priority=plotter_update.get("priority", 1),
+            )
+
+        await self.repo.session.commit()
+        row = await self.repo.find_section_master_by_id(section_id)
+        return self._to_section_item(row)  # type: ignore[arg-type]
+
+    async def delete_section(self, section_id: int) -> None:
+        rowcount = await self.repo.delete_section_master(section_id)
+        if rowcount == 0:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"section_id={section_id} not found",
+            )
+        await self.repo.session.commit()

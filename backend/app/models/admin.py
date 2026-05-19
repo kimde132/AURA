@@ -124,3 +124,55 @@ class UpdateCapacityRequest(BaseModel):
     sku_id: str
     section_id: int | None = None      # NULL 이면 SKU 전체 기준
     standard_qty: int
+
+
+# ---------- /admin/sections (FE Q-6) ----------
+# section은 sections + plotter_sections로 정규화되어 있어 (ADR-015) 응답·요청에서
+# 두 테이블 필드가 평탄(flat)하게 합쳐진다. payload 시점에 plotter_id/section_no/priority가
+# 있으면 plotter_sections에 INSERT, 없으면 sections만.
+
+class SectionAdminItem(BaseModel):
+    section_id: int
+    section_name: str
+    section_code: str
+    zone_id: str
+    section_no: int | None = None         # plotter_sections JOIN. plotter 매핑 없으면 None
+    plotter_id: str | None = None
+    priority: int | None = None
+    x_mm: float | None = None
+    y_mm: float | None = None
+    z_mm: float | None = None
+    camera_id: str | None = None
+    last_scanned_at: datetime | None = None
+    is_active: bool = True
+    created_at: datetime
+    updated_at: datetime | None = None
+
+
+class SectionAdminListResponse(BaseModel):
+    items: list[SectionAdminItem]
+
+
+class CreateSectionAdminRequest(BaseModel):
+    section_name: str
+    zone_id: str
+    section_no: int                       # plotter_sections.section_no. plotter 매핑 시 필수
+    plotter_id: str | None = None         # 미지정 시 plotter_sections INSERT 안 함 (zone-only)
+    section_code: str | None = None       # 미지정 시 S-{section_no} 자동 생성
+    priority: int = 1
+    x_mm: float | None = None
+    y_mm: float | None = None
+    z_mm: float | None = None
+    camera_id: str | None = None
+
+
+class UpdateSectionAdminRequest(BaseModel):
+    section_name: str | None = None
+    section_code: str | None = None
+    section_no: int | None = None
+    plotter_id: str | None = None
+    priority: int | None = None
+    x_mm: float | None = None
+    y_mm: float | None = None
+    z_mm: float | None = None
+    camera_id: str | None = None

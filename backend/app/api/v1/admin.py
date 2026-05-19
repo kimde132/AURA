@@ -6,10 +6,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_mysql_session, require_roles
 from app.models.admin import (
+    CreateSectionAdminRequest,
     CreateSkuRequest,
     CreateUserRequest,
     GrantZonePermissionsRequest,
+    SectionAdminItem,
+    SectionAdminListResponse,
     UpdateCapacityRequest,
+    UpdateSectionAdminRequest,
     UpdateUserRequest,
 )
 from app.models.common import SuccessResponse
@@ -207,3 +211,75 @@ async def update_capacity_setting(
         updated_by=user["sub"],
     )
     return SuccessResponse(data=None)
+
+
+# ===== sections (FE Q-6) =====
+# BaseModel + Generic 응답 명시 — 본 PR이 BaseModel 전환의 첫 endpoint (전반 plan 별도).
+# 정규화된 sections + plotter_sections를 평탄 응답으로 노출.
+
+@router.get(
+    "/sections",
+    response_model=SuccessResponse[SectionAdminListResponse],
+)
+async def admin_list_sections(
+    zone_id: str | None = None,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(session).list_sections(site_id=user["site_id"], zone_id=zone_id)
+    return SuccessResponse(data=data)
+
+
+@router.get(
+    "/sections/{section_id}",
+    response_model=SuccessResponse[SectionAdminItem],
+)
+async def admin_get_section(
+    section_id: int,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(session).get_section(section_id)
+    return SuccessResponse(data=data)
+
+
+@router.post(
+    "/sections",
+    response_model=SuccessResponse[SectionAdminItem],
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_section(
+    req: CreateSectionAdminRequest,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(session).create_section(req)
+    return SuccessResponse(data=data)
+
+
+@router.put(
+    "/sections/{section_id}",
+    response_model=SuccessResponse[SectionAdminItem],
+)
+async def admin_update_section(
+    section_id: int,
+    req: UpdateSectionAdminRequest,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(session).update_section(section_id, req)
+    return SuccessResponse(data=data)
+
+
+@router.delete(
+    "/sections/{section_id}",
+    response_model=SuccessResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def admin_delete_section(
+    section_id: int,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    await _service(session).delete_section(section_id)
+    return SuccessResponse(data={"section_id": section_id, "deleted": True})

@@ -1,8 +1,8 @@
 """POST /scans — 운영자 수동 스캔 트리거 (ADR-039).
 
 흐름:
-  1. JWT 검증 + role 권한 확인 (operation_admin / site_admin)
-  2. site_admin 인 경우 section.zone_id가 JWT zone_id와 일치하는지 검증
+  1. JWT 검증 + role 권한 확인 (super_admin / ops_manager / field_manager)
+  2. field_manager 인 경우 section.zone_id가 JWT zone_id와 일치하는지 검증
   3. scan_id 생성 (BE 책임 — ms timestamp)
   4. DCA POST /scan-queue 호출 (scan_id 외부 주입, trigger_source="manual")
   5. accepted Socket.io emit + scan_sessions doc 적재
@@ -34,7 +34,7 @@ log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/scans", tags=["scans"])
 
-_MANUAL_TRIGGER_ROLES = frozenset({"operation_admin", "site_admin"})
+_MANUAL_TRIGGER_ROLES = frozenset({"super_admin", "ops_manager", "field_manager"})
 
 
 class ManualScanRequest(BaseModel):
@@ -50,11 +50,15 @@ class ManualScanResponseData(BaseModel):
 async def _resolve_section(
     section_id: int, session: AsyncSession
 ) -> dict[str, Any]:
+    # plotter_id는 plotter_sections JOIN으로 (sections 정규화 ADR-015 후)
     row = (
         await session.execute(
             text(
-                "SELECT section_id, zone_id, plotter_id"
-                " FROM sections WHERE section_id = :id"
+                "SELECT s.section_id, s.zone_id, ps.plotter_id"
+                " FROM sections s"
+                " LEFT JOIN plotter_sections ps ON ps.section_id = s.section_id"
+                " WHERE s.section_id = :id"
+                " ORDER BY ps.priority ASC LIMIT 1"
             ),
             {"id": section_id},
         )
@@ -74,8 +78,9 @@ def _enforce_permission(user: dict, section: dict[str, Any]) -> None:
             status_code=status.HTTP_403_FORBIDDEN,
             detail="수동 스캔 트리거 권한이 없습니다.",
         )
-    # site_admin: JWT zone_id가 대상 section의 zone_id와 일치해야 한다.
-    if role == "site_admin":
+    # field_manager: JWT zone_id가 대상 section의 zone_id와 일치해야 한다.
+    # super_admin / ops_manager: zone 제한 없음.
+    if role == "field_manager":
         user_zone = user.get("zone_id")
         if user_zone and user_zone != section.get("zone_id"):
             raise HTTPException(
