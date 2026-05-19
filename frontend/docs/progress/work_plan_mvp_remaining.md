@@ -147,14 +147,14 @@ B-3:      backend 결정 대기. F-017 작업 진입 전 확인 필요
 ### C-1. §2.43 section 표시 라벨 정책 (ADR-030 후속) — ✅ RESOLVED (2026-05-18)
 
 - **결정**: `section_name (section_code)` 병기. section_code 미수신 → `S-${section_id}` 파생 폴백(`sectionCode ?? 'S-'+id`, ADR-030 DDL 기본값 동일·backend 노출 시 자동 정합). 적용: 03-3 hero / 03-2 타일·패널·Recent Events selected. build✓
-- **반영 문서**: `pending §2.43` RESOLVED · `backend_followup_queue Q-4`(section_code 응답 노출, 우선순위 낮음)
+- **반영 문서**: `pending §2.43` RESOLVED · `backend_followup_request Q-4`(section_code 응답 노출, 우선순위 낮음)
 - ~~방안 검토 / 다음 액션~~ → 종결. 잔여 트리거: backend가 section_code 커스텀 운영 시 Q-4 노출 필수화(폴백 자동 전환)
 
 ### C-2. §2.44 SSAFY §8 Section 등록 UI — ✅ RESOLVED (2026-05-19, mock-first)
 
 - **결정**: 고객 요청(드래그 전제는 고객 철회·backend image_roi MVP제외) → 좌표/식별자 폼으로 **mock-first 풀구현**. `SectionRegisterModal.js`+`zoneApi.createSection`+`mockCreateSection`, 03-2 Zone Detail 헤더 `+ 섹션 등록`(OPS_MANAGER·SUPER_ADMIN 게이트). build✓
 - **즉시연결 준비**: backend 회신 시 `createSection` http.post 1줄만 실 endpoint로(UI 변경 0). 계약 = `{zone_id,section_name,section_no,section_code?,x/y/z_mm?,camera_id?}`
-- **반영 문서**: `pending §2.44` RESOLVED. backend 요청 = `backend_followup_queue.md` **Q-6 등록**(협의 톤·필수아님·"현재좌표 자동저장" 갭 명시). 잔여: backend endpoint/계약 회신 시 실연결(코드 1줄)·HW 실측 시 좌표 실값
+- **반영 문서**: `pending §2.44` RESOLVED. backend 요청 = `backend_followup_request.md` **Q-6 등록**(협의 톤·필수아님·"현재좌표 자동저장" 갭 명시). 잔여: backend endpoint/계약 회신 시 실연결(코드 1줄)·HW 실측 시 좌표 실값
 - ~~방안 검토 / 후보 A·B·C~~ → 종결
 
 ### C-3. §2.45 SSAFY §6 Scan 수동 트리거 — ✅ 완료 (2026-05-19, backend 확정 + FE mock-first 구현)
@@ -438,7 +438,7 @@ backend 1번 호출/확인이면 끝 (BK + 1행위):
 - 데이터: backend `GET /inventory/events?zone_id=` (zone 스코프). backend 신규 없음. 03-3 events 렌더 패턴 재사용.
 - 규모: frontend ~0.5턴 (events api zone 필터 + 렌더 + i18n + ADR-033 event_type 매핑 §11.2 동선 겹침).
 - **✅ 구현 완료 (2026-05-19)**: `zoneApi.fetchZoneEvents`(기존 `/inventory/events`에 `zone_id` 필터, backend 신규 0) · `mockZoneEvents`(zone→section 병합·occurred_at desc) · `zoneStore.recentEvents` 슬라이스+`fetchRecentEvents` · `ZoneDetailPage.renderRecentEvents` placeholder→zone 이벤트 테이블(03-3 패턴 재사용, 4열 Time/Event/SKU/Change, action/snapshot 열 제외=overview 성격) · i18n `zoneDetail.events.title`→"Recent Zone Events/최근 구역 이벤트" · Phase6 socket refetch 포함. build✓. 잔여: `zoneDetail.events.selected/selectFirst/placeholder` i18n 키 dead(무해, 정리 선택). 검증=BK dev.
-- **[2026-05-19 BK 결정] SKU 칸 처리**: 실 `inventory_events`엔 상품명 없음(`sku_id`만, followup Q-5). → SKU 칸 = `sku_id` 표시 + 클릭 시 `#/inventory/sku-detail?id=` 이동(이름 몰라도 id로 진입 가능, mock/실API 일관). 상품명 backend 요청 = **[2026-05-19 BK 결정 변경] Post-MVP 이연 → `backend_followup_queue Q-10` 정식 추가**(같은 화면 FEFO=`sku_name` 와 좌우 비대칭이라 정합 요청; `display_name` denormalize 또는 최소 FEFO 일관). post_mvp_backlog #15 동기화. 03-3 Section Events도 동일 갭(일관).
+- **[2026-05-19 BK 결정] SKU 칸 처리**: 실 `inventory_events`엔 상품명 없음(`sku_id`만, followup Q-5). → SKU 칸 = `sku_id` 표시 + 클릭 시 `#/inventory/sku-detail?id=` 이동(이름 몰라도 id로 진입 가능, mock/실API 일관). 상품명 backend 요청 = **[2026-05-19 BK 결정 변경] Post-MVP 이연 → `backend_followup_request Q-10` 정식 추가**(같은 화면 FEFO=`sku_name` 와 좌우 비대칭이라 정합 요청; `display_name` denormalize 또는 최소 FEFO 일관). post_mvp_backlog #15 동기화. 03-3 Section Events도 동일 갭(일관).
 - **[2026-05-19 BK go] F-008 FEFO 카드 동일 방어처리(A)**: `/expiry/fefo/by-zone` violations 계약상 `sku_name`이나 독립 backend 문서 미검증 + `renderFefoCard`에 폴백 없어 실 API 시 SKU 빈칸 위험 → `v.skuName ?? v.skuId(링크) ?? '—'` 적용(R-1 events와 동일 패턴). 이름 오면 이름, sku_id 오면 클릭 링크, 둘 다 없으면 '—'. 날짜는 기존 `?? '' → '—'` 폴백 이미 안전. build✓.
 - **[이벤트 트리거] R-1 해소 시 → ⑥ F-008 카드 배치 재검토**: R-1(=`Recent Zone Events`, zone 집계)이 구현되면 zone-scope 통일로 "scope 혼선" 무효 → F-008 카드를 **2a(풀폭 스택) → Recent Zone Events 와 좌우 split** 전환 재검토. R-1 미구현 동안은 **2a 유지**(빈 placeholder 옆 배치 금지).
 - **✅ 트리거 해소 (2026-05-19)**: R-1 구현됨 → BK 검토 후 **옵션2(반응형 2열 split) 채택·구현**. `.zone-detail-main` 안 FEFO+Recent Zone Events를 `.zone-detail-zonewide-grid`(grid `1fr 1fr`)로 래핑, `.zone-detail-body`와 동일 1100px 브레이크포인트서 함께 1열 스택(중간 깨짐 방지). 옵션1(스택)/옵션3(항상2열) 비교 후 "넓은 화면 균등 + 좁으면 안전 스택" 사유로 옵션2. build✓. 검증=BK dev.
