@@ -6,8 +6,11 @@ from datetime import date, datetime
 from typing import Any
 
 from app.models.analytics import (
+    AnalyticsEventsResponse,
     ConsumptionResponse,
+    KpiResponse,
     OutboundFrequencyResponse,
+    StatsResponse,
     ZoneAccessResponse,
 )
 
@@ -44,7 +47,7 @@ class AnalyticsServiceInterface(ABC):
     @abstractmethod
     async def get_stats(
         self, site_id: str, start_date: datetime, end_date: datetime
-    ) -> dict[str, Any]: ...
+    ) -> StatsResponse: ...
 
     @abstractmethod
     async def get_events(
@@ -57,9 +60,9 @@ class AnalyticsServiceInterface(ABC):
         zone_id: str | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]: ...
+    ) -> AnalyticsEventsResponse: ...
 
     @abstractmethod
     async def get_kpi(
         self, site_id: str, start_date: date, end_date: date
-    ) -> dict[str, Any]: ...
+    ) -> KpiResponse: ...

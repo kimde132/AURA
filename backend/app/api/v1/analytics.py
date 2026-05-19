@@ -10,8 +10,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_mongo_db, get_mysql_session
 from app.models.analytics import (
+    AnalyticsEventsResponse,
     ConsumptionResponse,
+    KpiResponse,
     OutboundFrequencyResponse,
+    StatsResponse,
     ZoneAccessResponse,
 )
 from app.models.common import SuccessResponse
@@ -85,7 +88,7 @@ async def get_zone_access(
     return SuccessResponse(data=data)
 
 
-@router.get("/stats", response_model=SuccessResponse)
+@router.get("/stats", response_model=SuccessResponse[StatsResponse])
 async def get_stats(
     start_date: datetime = Query(...),
     end_date: datetime = Query(...),
@@ -100,7 +103,7 @@ async def get_stats(
     return SuccessResponse(data=data)
 
 
-@router.get("/events", response_model=SuccessResponse)
+@router.get("/events", response_model=SuccessResponse[AnalyticsEventsResponse])
 async def get_events(
     category: Literal["inventory", "motion", "system", "user"] | None = None,
     keyword: str | None = None,
@@ -121,7 +124,7 @@ async def get_events(
     return SuccessResponse(data=data)
 
 
-@router.get("/kpi", response_model=SuccessResponse)
+@router.get("/kpi", response_model=SuccessResponse[KpiResponse])
 async def get_kpi(
     start_date: date = Query(...),
     end_date: date = Query(...),

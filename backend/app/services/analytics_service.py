@@ -5,10 +5,18 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from app.models.analytics import (
+    AnalyticsEvent,
+    AnalyticsEventsResponse,
     ConsumptionItem,
     ConsumptionResponse,
+    KpiResponse,
+    KpiTrendPoint,
     OutboundFrequencyItem,
     OutboundFrequencyResponse,
+    StatsExpiry,
+    StatsFefoWatch,
+    StatsInventory,
+    StatsResponse,
     ZoneAccessItem,
     ZoneAccessResponse,
     ZoneAccessTrendPoint,
@@ -140,7 +148,7 @@ class AnalyticsService(AnalyticsServiceInterface):
         site_id: str,
         start_date: datetime,
         end_date: datetime,
-    ) -> dict[str, Any]:
+    ) -> StatsResponse:
         event_summary = await self.analytics_repo.aggregate_event_summary(
             site_id, start_date, end_date,
         )
@@ -151,24 +159,24 @@ class AnalyticsService(AnalyticsServiceInterface):
             site_id, start_date=start_date, end_date=end_date, fefo_compliant=False,
         )
         compliance = float(kpi.get("fefo_compliance") or 0.0)
-        return {
-            "expiry": {
-                "warning_count": 0,
-                "critical_count": 0,
-                "expired_count": 0,
-            },
-            "fefo_watch": {
-                "compliance_rate": compliance,
-                "violations": fefo_violations,
-                "latest_issue": None,
-            },
-            "inventory": {
-                "total_picking": int(event_summary.get("picking", 0)),
-                "total_replenishment": int(event_summary.get("replenishment", 0)),
-                "shortage_count": 0,
-            },
-            "inventory_accuracy": float(kpi.get("inventory_accuracy") or 0.0),
-        }
+        return StatsResponse(
+            expiry=StatsExpiry(
+                warning_count=0,
+                critical_count=0,
+                expired_count=0,
+            ),
+            fefo_watch=StatsFefoWatch(
+                compliance_rate=compliance,
+                violations=fefo_violations,
+                latest_issue=None,
+            ),
+            inventory=StatsInventory(
+                total_picking=int(event_summary.get("picking", 0)),
+                total_replenishment=int(event_summary.get("replenishment", 0)),
+                shortage_count=0,
+            ),
+            inventory_accuracy=float(kpi.get("inventory_accuracy") or 0.0),
+        )
 
     async def get_events(
         self,
@@ -180,7 +188,7 @@ class AnalyticsService(AnalyticsServiceInterface):
         zone_id: str | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]:
+    ) -> AnalyticsEventsResponse:
         skip = max(page - 1, 0) * limit
         if category in (None, "inventory"):
             raw = await self.analytics_repo.find_inventory_events_log(
@@ -193,19 +201,21 @@ class AnalyticsService(AnalyticsServiceInterface):
                 start_date=start_date, end_date=end_date,
             )
             items = [
-                {
-                    "event_id": e.get("event_id"),
-                    "category": "inventory",
-                    "event_type": e.get("event_type"),
-                    "message": _format_inventory_desc(e),
-                    "zone_id": e.get("zone_id"),
-                    "sku_id": e.get("sku_id"),
-                    "created_by": e.get("detected_by", "system"),
-                    "occurred_at": e.get("created_at"),
-                }
+                AnalyticsEvent(
+                    event_id=e.get("event_id", ""),
+                    category="inventory",
+                    event_type=e.get("event_type", ""),
+                    message=_format_inventory_desc(e),
+                    zone_id=e.get("zone_id"),
+                    sku_id=e.get("sku_id"),
+                    created_by=e.get("detected_by", "system"),
+                    occurred_at=e.get("created_at"),
+                )
                 for e in raw
             ]
-            return {"items": items, "total_count": total, "page": page, "limit": limit}
+            return AnalyticsEventsResponse(
+                items=items, total_count=total, page=page, limit=limit,
+            )
 
         if category == "motion":
             raw = await self.monitoring_repo.find_motion_logs(
@@ -217,19 +227,21 @@ class AnalyticsService(AnalyticsServiceInterface):
                 site_id, zone_id=zone_id, start_date=start_date, end_date=end_date,
             )
             items = [
-                {
-                    "event_id": str(m.get("_id", m.get("log_id", ""))),
-                    "category": "motion",
-                    "event_type": m.get("log_type"),
-                    "message": f"{m.get('motion_pattern', '')} (zone={m.get('zone_id')})",
-                    "zone_id": m.get("zone_id"),
-                    "sku_id": None,
-                    "created_by": "system",
-                    "occurred_at": m.get("created_at"),
-                }
+                AnalyticsEvent(
+                    event_id=str(m.get("_id", m.get("log_id", ""))),
+                    category="motion",
+                    event_type=m.get("log_type", ""),
+                    message=f"{m.get('motion_pattern', '')} (zone={m.get('zone_id')})",
+                    zone_id=m.get("zone_id"),
+                    sku_id=None,
+                    created_by="system",
+                    occurred_at=m.get("created_at"),
+                )
                 for m in raw
             ]
-            return {"items": items, "total_count": total, "page": page, "limit": limit}
+            return AnalyticsEventsResponse(
+                items=items, total_count=total, page=page, limit=limit,
+            )
 
         if category == "system":
             raw = await self.monitoring_repo.find_threshold_breaches(
@@ -240,46 +252,50 @@ class AnalyticsService(AnalyticsServiceInterface):
                 site_id, start_date=start_date, end_date=end_date,
             )
             items = [
-                {
-                    "event_id": str(m.get("_id", "")),
-                    "category": "system",
-                    "event_type": m.get("metric_type"),
-                    "message": f"{m.get('metric_type')} below threshold ({m.get('value')})",
-                    "zone_id": None,
-                    "sku_id": None,
-                    "created_by": "system",
-                    "occurred_at": m.get("measured_at"),
-                }
+                AnalyticsEvent(
+                    event_id=str(m.get("_id", "")),
+                    category="system",
+                    event_type=m.get("metric_type", ""),
+                    message=f"{m.get('metric_type')} below threshold ({m.get('value')})",
+                    zone_id=None,
+                    sku_id=None,
+                    created_by="system",
+                    occurred_at=m.get("measured_at"),
+                )
                 for m in raw
             ]
-            return {"items": items, "total_count": total, "page": page, "limit": limit}
+            return AnalyticsEventsResponse(
+                items=items, total_count=total, page=page, limit=limit,
+            )
 
-        return {"items": [], "total_count": 0, "page": page, "limit": limit}
+        return AnalyticsEventsResponse(
+            items=[], total_count=0, page=page, limit=limit,
+        )
 
     async def get_kpi(
         self,
         site_id: str,
         start_date: date,
         end_date: date,
-    ) -> dict[str, Any]:
+    ) -> KpiResponse:
         snapshots = await self.analytics_repo.find_kpi_snapshots(site_id, start_date, end_date)
         latest = snapshots[-1] if snapshots else {}
         trend = [
-            {
-                "date": s["snapshot_date"],
-                "inventory_accuracy": float(s.get("inventory_accuracy") or 0),
-                "fefo_compliance": float(s.get("fefo_compliance") or 0),
-            }
+            KpiTrendPoint(
+                date=s["snapshot_date"],
+                inventory_accuracy=float(s.get("inventory_accuracy") or 0),
+                fefo_compliance=float(s.get("fefo_compliance") or 0),
+            )
             for s in snapshots
         ]
-        return {
-            "inventory_accuracy": float(latest.get("inventory_accuracy") or 0),
-            "fefo_compliance": float(latest.get("fefo_compliance") or 0),
-            "ocr_success_rate": float(latest.get("ocr_success_rate") or 0),
-            "detection_accuracy": float(latest.get("detection_accuracy") or 0),
-            "false_positive_rate": float(latest.get("false_positive_rate") or 0),
-            "trend": trend,
-        }
+        return KpiResponse(
+            inventory_accuracy=float(latest.get("inventory_accuracy") or 0),
+            fefo_compliance=float(latest.get("fefo_compliance") or 0),
+            ocr_success_rate=float(latest.get("ocr_success_rate") or 0),
+            detection_accuracy=float(latest.get("detection_accuracy") or 0),
+            false_positive_rate=float(latest.get("false_positive_rate") or 0),
+            trend=trend,
+        )
 
 
 def _format_inventory_desc(e: dict[str, Any]) -> str:
