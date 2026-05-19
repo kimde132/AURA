@@ -18,6 +18,7 @@ skus
   + sku_name_en VARCHAR(200) NULL  (다국어)
   + warning_days INT NULL          (SKU별 유통기한 경고 임계값, NULL=alert_settings 사용)
   + critical_days INT NULL         (SKU별 유통기한 위험 임계값, NULL=alert_settings 사용)
+  + is_temp BOOLEAN NOT NULL DEFAULT FALSE  (미등록 바코드 자동 생성 임시 SKU 플래그)
   - width_mm / depth_mm / height_mm  (ADR-025 갱신 2026-05-19 영구 폐기, 컬럼 제거 — depth 기반 수량 계산 폐기)
 
 capacity_settings
