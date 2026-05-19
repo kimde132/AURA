@@ -23,10 +23,13 @@ flowchart LR
         end
     end
 
+    S3[("AWS S3")]
+
     Camera -->|"영상 스트림"| AI
     AI -->|"/event/access, /scan-queue"| DCA
     AI -.->|"/get-position"| DCA
     AI -->|"/internal/ai/settings-sync"| BE
+    AI -->|"/internal/scan/{id}/image"| BE
     DCA <-->|"MQTT"| Mosquitto
     Mosquitto <-->|"MQTT"| Jetson
     Jetson -->|"/internal/snap"| DCA
@@ -37,6 +40,8 @@ flowchart LR
     BE <--> MongoDB
     BE <--> MySQL
     BE <--> Redis
+    BE -->|"PUT image"| S3
+    FE -.->|"GET presigned URL"| S3
     nginx --> BE
     BE -->|"Socket.io"| FE
 ```
@@ -49,6 +54,9 @@ flowchart LR
 | BE ↔ MySQL | SKU·섹션·구역·유저 등 정형 데이터 CRUD |
 | BE ↔ MongoDB | 스캔 결과·재고 이벤트·배치 데이터 저장 |
 | BE ↔ Redis | JWT 블랙리스트, 알림 상태 캐시 |
+| AI → BE `/internal/scan/{id}/image` | 스캔 캡처 이미지 업로드 (BE가 S3에 PUT, image_assets row 생성) |
+| BE → S3 PUT image | image_assets.s3_url에 key 저장 |
+| FE -.-> S3 GET | inventory 응답의 presigned URL로 이미지 직접 다운로드 |
 | FE → DCA `/move, /set-position, /shot-image` | 대시보드 수동 플로터 제어 / 섹션 캘리브레이션 |
 | AI -.-> DCA `/get-position` | 섹션 등록 시 현재 플로터 좌표 조회 (스캔 흐름 외) |
 
@@ -67,7 +75,8 @@ flowchart LR
 | nginx :443 | 클라우드 EC2 | TLS 종단, 리버스 프록시 |
 | 클라우드 백엔드 :8000 | 클라우드 EC2 | 재고 비즈니스 로직, 알림 스케줄러 |
 | MongoDB | 클라우드 EC2 | batches, inventory_events, scan_items, scan_sessions |
-| 프론트 대시보드 | 클라우드 EC2 | Socket.io 실시간 수신, 재고 현황 표시, 수동 장비 제어 |
+| AWS S3 | AWS 매니지드 | 스캔 캡처 이미지 저장. BE가 PUT, FE가 presigned URL로 직접 GET |
+| 프론트 대시보드 | 클라우드 EC2 | Socket.io 실시간 수신, 재고 현황 표시, 수동 장비 제어, S3 presigned URL로 이미지 표시 |
 
 ## SSS_MODE 전환 (ADR-039)
 
