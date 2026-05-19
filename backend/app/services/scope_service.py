@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.models.scope import ZoneScopeItem, ZoneScopeResponse
 from app.repositories.interfaces.scope_repo_interface import ScopeRepositoryInterface
 from app.services.interfaces.scope_service_interface import ScopeServiceInterface
 
@@ -22,7 +23,7 @@ class ScopeService(ScopeServiceInterface):
     def __init__(self, repo: ScopeRepositoryInterface):
         self.repo = repo
 
-    async def get_zones(self, site_id: str) -> dict[str, Any]:
+    async def get_zones(self, site_id: str) -> ZoneScopeResponse:
         """zone 목록 + 각 zone의 worst stock_status 계산."""
         zones = await self.repo.find_zones(site_id)
         capacity_rows = await self.repo.find_capacity_settings(site_id)
@@ -37,7 +38,7 @@ class ScopeService(ScopeServiceInterface):
             std_per_sku[sku_id] = std_per_sku.get(sku_id, 0) + qty
             cap_per_section[(sku_id, sec_id)] = qty
 
-        items: list[dict[str, Any]] = []
+        items: list[ZoneScopeItem] = []
         for zone in zones:
             zone_id = zone["zone_id"]
             docs = await self.repo.find_batch_documents_by_zone(site_id, zone_id)
@@ -80,16 +81,16 @@ class ScopeService(ScopeServiceInterface):
                 if _STATUS_RANK[sec_worst] < _STATUS_RANK["normal"]:
                     low_stock_section_count += 1
 
-            items.append({
-                "zone_id": zone_id,
-                "zone_name": zone["zone_name"],
-                "status": worst_status,
-                "below_standard_sku_count": below_count,
-                "section_count": section_counts.get(zone_id, 0),
-                "low_stock_section_count": low_stock_section_count,
-            })
+            items.append(ZoneScopeItem(
+                zone_id=zone_id,
+                zone_name=zone["zone_name"],
+                status=worst_status,
+                below_standard_sku_count=below_count,
+                section_count=section_counts.get(zone_id, 0),
+                low_stock_section_count=low_stock_section_count,
+            ))
 
-        return {"zones": items}
+        return ZoneScopeResponse(zones=items)
 
 
 def _classify_stock(current_qty: int, capacity_rate: float) -> str:
