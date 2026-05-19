@@ -10,12 +10,12 @@
 
 | Q | 처리 결과 | 본 PR 변경 |
 |---|---|---|
-| Q-1 | 작성자 단독 후속 (운영 seed 작업) | 없음 |
+| Q-1 | ✅ **backfill SQL + 문서 정정 완료** (운영 적용은 작성자 직접) | infra/mysql/migrations/* + 03_db_schema.md |
 | **Q-2** | ✅ **옵션 A 채택 — 구현 완료** | inventory_service / inventory_repo / scan_repo |
 | Q-3 | 의도 회신 (현 설계 유지) | 없음 |
 | **Q-4** | ✅ **구현 완료** | inventory_repo.find_sections* |
 | Q-5 | 작성자 후속 (운영 1줄 insert 검증 예정) | 없음 |
-| Q-6 | 후속 회차 분리 (`backend_device_api_agreements §4` 인지대로) | 없음 |
+| Q-6 | ✅ **구현 완료** (BaseModel + Generic 응답 첫 도입 endpoint) | admin.py / admin_service.py / admin_repo.py / models/admin.py + common.py Generic |
 | Q-7 | 일정 회신 (MVP 데모 전 ship 완료 — 이미 머지) | 없음 |
 | **Q-8** | ✅ **구현 완료** (+ 정규화 후속 회귀 1건 동반 정정) | scans.py |
 | Q-9 | 인지·동의 (지금 액션 0) | 없음 |
@@ -26,13 +26,18 @@
 
 ## 항목별 회신
 
-### Q-1. customer/region seed (운영)
+### Q-1. customer/region seed (운영) — ✅ backfill SQL 작성 완료
 
-작성자 단독 영역으로 인지. dev/운영 EC2의 MySQL에 다음 seed가 후속 작업으로 들어갑니다:
-- `customers` 1행 + `regions` 1행
-- `users.customer_id` / `users.region_id`(없으면 `sites.region_id`) 연결
+**진단 결과 확정**: FE 안내(*"코드/schema 변경 불필요 — 데이터만"*) 정확. 검증:
+- BE `auth_repo.get_user_by_id`가 이미 `customers → regions → sites` LEFT JOIN으로 customer_id/region_id/name까지 응답에 채움 (`admin_repo.py:35-53`).
+- dev `infra/mysql/init/02_data.sql`은 customers(`C-1: AURA Hospital Group`), regions(`R-1: Korea`), sites.region_id 연결 모두 OK.
+- → **운영 EC2 DB가 옛 시점에 init되어 customers/regions가 비어 있는 게 원인**. 신규 init 시는 02_data.sql로 자동 backfill.
 
-코드/스키마 변경 없음. seed 완료 시점에 별도 통지 → FE의 `auth_service.py:113` 분기로 4단계 breadcrumb 복원 자동 동작. 데모 비차단으로 인지하고 있어 ship 일정에 별도 부담 없이 진행.
+**처리**:
+- `infra/mysql/migrations/20260519_customer_region_backfill.sql` 신규 — 멱등 backfill SQL(`INSERT IGNORE` + `UPDATE WHERE region_id IS NULL`). 재실행 안전. 검증 쿼리 3종 포함.
+- `docs/project/03_db_schema.md` 정정 — 테이블 목록 15개 → 20개(누락 5건 추가), customers→regions→sites→zones→sections 계층 구조 명시.
+
+**운영 적용**: 작성자가 운영 EC2에서 직접 실행 (시점 별도). 적용 후 V1·V2 검증 쿼리로 4단계 JOIN 정상 확인 → `/auth/me`에 customer_ids/region_ids 자동 포함 → FE TopBar 4단계 breadcrumb 자동 복원.
 
 ### Q-2. scan 요약 4값 — ✅ 옵션 A로 구현
 
@@ -95,11 +100,46 @@ db.inventory_events.insertOne({
 ```
 실행 후 backend 로그에서 `inventory_update` emit 1회 확인 예정. 결과는 별도 통지. dev mock 모드는 그대로 동작 — FE 코드 변경 없음.
 
-### Q-6. Section 등록 endpoint — 후속 회차
+### Q-6. Section 등록 endpoint — ✅ 구현 완료 (admin 라우터 신설)
 
-`backend_device_api_agreements §4`에 명시된 대로 본 회차 범위 밖. 후속 device 회차에서 정합 endpoint·권한·계약 확정 예정. FE의 mock-first(`zoneApi.createSection`)는 그대로 유효.
+**경로** (FE `zoneApi.createSection`의 실 endpoint):
+```
+POST   /api/v1/admin/sections            section 생성
+GET    /api/v1/admin/sections?zone_id=…  section 목록 (zone 필터 옵셔널)
+GET    /api/v1/admin/sections/{id}       단일 조회
+PUT    /api/v1/admin/sections/{id}       수정 (sections + plotter_sections 필드 동시 처리)
+DELETE /api/v1/admin/sections/{id}       삭제 (plotter_sections 연쇄 삭제 후 sections)
+```
 
-장비 좌표 자동 주입은 `/internal/sections/{section_id}` (DCA 측 plotter 현재 좌표 조회 흐름) 활용 가능성을 검토 중. 다만 본 회차 결정 아님.
+**권한**: `super_admin` + `ops_manager`. field_manager는 마스터 등록 권한 없음 (WMS 도메인 표준 정합).
+
+**Request 스키마** (`POST /admin/sections`):
+```jsonc
+{
+  "section_name": "SEC-A1",
+  "zone_id": "zone-A",
+  "section_no": 1,              // 필수 — plotter_sections.section_no
+  "plotter_id": "plotter-001",  // 옵셔널 — 미지정 시 plotter_sections INSERT 안 함 (zone-only section)
+  "section_code": null,         // 미지정 시 S-{section_no} 자동 생성
+  "priority": 1,
+  "x_mm": 100.5, "y_mm": 50.0, "z_mm": 30.0,
+  "camera_id": null
+}
+```
+
+**Response 시그니처** (Pydantic BaseModel + Generic 명시 — 본 PR이 BaseModel 전환의 *첫 도입 endpoint*):
+```
+SuccessResponse[SectionAdminItem]  — POST/GET/{id}/PUT
+SuccessResponse[SectionAdminListResponse]  — GET list
+SuccessResponse                    — DELETE
+```
+SectionAdminItem 필드: `section_id, section_name, section_code, zone_id, section_no?, plotter_id?, priority?, x_mm?, y_mm?, z_mm?, camera_id?, last_scanned_at?, is_active, created_at, updated_at`.
+
+**정규화 정합**: ADR-015 sections 정규화로 section_no/plotter_id는 plotter_sections에 분리되어 있음. service가 payload를 분리해서 `sections` INSERT + `plotter_sections` UPSERT.
+
+**장비 좌표 자동 주입**은 본 회차 범위 밖 — 향후 device 회차에서 DCA `/internal/sections/{section_id}` 좌표 조회 흐름과 연결 검토.
+
+**SuccessResponse Generic**: `common.py`의 SuccessResponse를 `Generic[T]`로 변경. 기존 141건 비명시 사용처(`response_model=SuccessResponse`)는 T가 Any로 해결되어 무영향. **전반 BaseModel 응답 전환은 별도 plan(`basemodel_response_migration.md`)으로 추적**.
 
 ### Q-7. scan 트리거 배포 시점
 
@@ -153,9 +193,9 @@ FE의 렌더 `?? skuName` 우선 1줄 전환만 하시면 됩니다.
 
 | 작업 | 책임 |
 |---|---|
-| Q-1 운영 seed 적용 | 작성자 단독 |
+| Q-1 운영 EC2 SQL 실행 (`infra/mysql/migrations/20260519_customer_region_backfill.sql`) | 작성자 직접 — 코드/문서는 준비 완료 |
 | Q-5 socket emit 1줄 검증 | 작성자 단독 |
-| Q-6 후속 device 회차 (section 등록) | 별도 회차 |
+| Q-6 장비 좌표 자동 주입 (등록 시 plotter 현재 좌표 채움) | 후속 device 회차 — endpoint·권한·계약은 본 PR 완료 |
 | Q-11 방안 B 구현 (POST endpoint + 핸들러 + 응답) | 마감 후 일정 |
 
 ## 회신 메타

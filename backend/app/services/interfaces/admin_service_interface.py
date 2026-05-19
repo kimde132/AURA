@@ -82,3 +82,24 @@ class AdminServiceInterface(ABC):
     async def complete_password_reset_request(
         self, request_id: str, completed_by: str
     ) -> dict[str, Any]: ...
+
+    # ===== sections (FE Q-6) =====
+    # 반환 타입은 SectionAdminItem / SectionAdminListResponse — 순환 import 회피 위해 forward ref/Any 사용.
+    # 실제 구현체는 BaseModel 인스턴스 반환.
+
+    @abstractmethod
+    async def list_sections(
+        self, site_id: str, zone_id: str | None = None
+    ) -> Any: ...
+
+    @abstractmethod
+    async def get_section(self, section_id: int) -> Any: ...
+
+    @abstractmethod
+    async def create_section(self, payload: Any) -> Any: ...
+
+    @abstractmethod
+    async def update_section(self, section_id: int, payload: Any) -> Any: ...
+
+    @abstractmethod
+    async def delete_section(self, section_id: int) -> None: ...
