@@ -4,6 +4,12 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
+from app.models.alerts import (
+    AlertItem,
+    AlertSetting,
+    AlertSettingsResponse,
+    AlertsListResponse,
+)
 from app.repositories.interfaces.admin_repo_interface import AdminRepositoryInterface
 from app.repositories.interfaces.alerts_repo_interface import AlertsRepositoryInterface
 from app.services.interfaces.alerts_service_interface import AlertsServiceInterface
@@ -29,7 +35,7 @@ class AlertsService(AlertsServiceInterface):
         zone_id: str | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]:
+    ) -> AlertsListResponse:
         skip = max(page - 1, 0) * limit
         items = await self.alerts_repo.find_alerts(
             site_id, status=status, alert_type=alert_type, severity=severity,
@@ -43,13 +49,22 @@ class AlertsService(AlertsServiceInterface):
         pending = await self.alerts_repo.count_pending(site_id)
         in_process = await self.alerts_repo.count_in_process(site_id)
         critical = await self.alerts_repo.count_critical(site_id)
-        return {
-            "pending_count": pending,
-            "in_process_count": in_process,
-            "critical_count": critical,
-            "items": [{k: v for k, v in item.items() if k != "_id"} for item in items],
-            "total_count": total,
-        }
+        return AlertsListResponse(
+            pending_count=pending,
+            in_process_count=in_process,
+            critical_count=critical,
+            items=[AlertItem(
+                alert_id=item["alert_id"],
+                alert_type=item["alert_type"],
+                severity=item["severity"],
+                title=item["title"],
+                message=item["message"],
+                target=item.get("target") or {},
+                status=item["status"],
+                created_at=item["created_at"],
+            ) for item in items],
+            total_count=total,
+        )
 
     async def update_alert_status(self, alert_id: str, status: str) -> None:
         # in_process 진입 시점을 read_at 으로 기록 (담당자 확인 시점 추적용)
@@ -62,9 +77,14 @@ class AlertsService(AlertsServiceInterface):
         if not ok:
             raise ValueError("알림을 찾을 수 없습니다.")
 
-    async def get_settings(self, site_id: str) -> dict[str, Any]:
+    async def get_settings(self, site_id: str) -> AlertSettingsResponse:
         items = await self.admin_repo.find_alert_settings(site_id)
-        return {"items": items}
+        return AlertSettingsResponse(items=[AlertSetting(
+            alert_type=i["alert_type"],
+            threshold_value=int(i["threshold_value"]),
+            threshold_unit=i.get("threshold_unit") or "",
+            is_active=bool(i["is_active"]),
+        ) for i in items])
 
     async def update_settings(
         self,
