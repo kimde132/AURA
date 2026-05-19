@@ -52,7 +52,7 @@
 - [x] frontend 08 페이지 형태 결정 — **외부 링크(별도 탭) 채택** (2026-05-19, bk_agent §74). iframe=SSO/CORS 인프라 의존 과다·redirect=미구성 graceful 불가로 비채택. 구현: `AiMonitoringEntry.js` 최소 런처(Grafana URL=`VITE_GRAFANA_URL`, 미설정 시 graceful 안내) + 로그인 후 ai_monitor→`/ai-console` 착지(현 /dashboard→403 튕김 버그 동반 해소).
 - [ ] AI / 시스템 모니터링 담당자 외 다른 역할의 접근 차단 방식 — Grafana 자체 인증 / SSO / frontend 라우터 가드 중 어디서 처리할지 (인프라 — 그대로 열림)
 - [ ] Grafana 데이터 소스 매핑 — Cloud FastAPI / MongoDB / 분석 서버 telemetry 중 무엇을 어떻게 노출할지 (백엔드 협업 항목, frontend는 진입점만 책임)
-- [ ] **(Post-MVP, BK 결정 2026-05-19)** `scan_state`(backend_followup_queue Q-7) ship 시 08 런처 상단에 "최근 스캔 활동" 카드(B, scanStore 재사용) 삽입. 페이지 골격=그릇이라 카드만 추가(재설계 0·신규 backend 0, 기존 Q-7/Q-2 탑승). Q-7 우선순위 낮아 실 데이터 도착 후 진행 — speculative mock 선구현 안 함.
+- [ ] **(Post-MVP, BK 결정 2026-05-19)** `scan_state`(backend_followup_request Q-7) ship 시 08 런처 상단에 "최근 스캔 활동" 카드(B, scanStore 재사용) 삽입. 페이지 골격=그릇이라 카드만 추가(재설계 0·신규 backend 0, 기존 Q-7/Q-2 탑승). Q-7 우선순위 낮아 실 데이터 도착 후 진행 — speculative mock 선구현 안 함.
 
 ### 2.21 카테고리 enum 인라인 정의 정리 (로그 형식)
 
@@ -364,7 +364,7 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - **검증**: 고객 SSAFY 문서에 웹 라벨/section_code 요구 **0건**(grep) → 본 결정 권위 = 팀 ADR-030 단독(고객 강제 아님). backend frontend-API(`inventory_repo.find_sections*`)는 `section_code` 미노출(AI settings-sync `internal.py`에만) — ADR-030 "프론트=name+code" 대비 backend 미반영 확인.
 - **결정**: 프론트 **`section_name (section_code)` 병기**. section_code 미수신이라 **`S-${section_id}` 파생 폴백**(`sectionCode ?? 'S-'+id`) — ADR-030 DDL 기본값 `CONCAT('S-',section_id)`과 동일값이라 현 표시 정확. backend가 추후 응답에 넣으면 **프론트 수정 0으로 자동 정합**.
 - **적용 범위**: 03-3 SectionDetail hero 타이틀 / 03-2 ZoneDetail 섹션타일·선택패널·Recent Events selected. (alert 메시지/로그 = backend 텍스트 그대로 — 통일 안 함)
-- **backend 요청**: `backend_followup_queue.md Q-4` 등록(우선순위 낮음 — 파생값=기본값 일치라 무차단. backend가 section_code 커스텀 운영 시에만 필수).
+- **backend 요청**: `backend_followup_request.md Q-4` 등록(우선순위 낮음 — 파생값=기본값 일치라 무차단. backend가 section_code 커스텀 운영 시에만 필수).
 - **잔여 트리거**: backend가 section_code를 `S-{id}` 아닌 **커스텀**으로 운영 시 Q-4 노출 필수화(폴백이 자동 실필드 전환, 추가작업 0). 다국어 통일 시 라벨 포맷 재검토.
 
 ### 2.44 SSAFY §8 Section 드래그 설정 UI — Post-MVP 이연 (2026-05-16 등록)
@@ -386,7 +386,7 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - **검증**: 고객 SSAFY §8 (line 418 "section 영역 드래그 + 현재 장비 좌표 저장", line 432 "section 드래그 설정")은 **고객 요청 맞음**. 단 고객이 *카메라-드래그 전제는 본인 오해라며 철회*. backend `image_roi` = **MVP 제외 확정**(`06_pending_tasks:517`). 좌표 `x_mm/y_mm/z_mm` = HW 실측 전 NULL(`06_pending_tasks:207/789`). section = `02_data.sql` admin seed 로 이미 동작.
 - **결정**: 드래그 캔버스 아닌 **좌표/식별자 폼**으로 **mock-first 풀구현**(가짜 아님 — 실 폼·검증·흐름, 데이터만 mock). `SectionRegisterModal.js` 신규 + `zoneApi.createSection` + `mockCreateSection`. 진입 = 03-2 Zone Detail 헤더 `+ 섹션 등록` 버튼, **OPS_MANAGER·SUPER_ADMIN 게이트**(섹션=인프라 셋업). 필드: zone(고정)·section_name·section_no(필수) / section_code(미지정 시 S-{no})·x/y/z_mm·camera_id(선택, HW 실측 전 비움). build✓.
 - **즉시연결 준비**: backend 회신 시 `zoneApi.createSection` 의 `http.post` 한 줄만 실 endpoint·계약으로 — UI/검증/계약 변경 0. (계약: `{zone_id, section_name, section_no, section_code?, x_mm?, y_mm?, z_mm?, camera_id?}`)
-- **backend 요청**: `backend_followup_queue.md` **Q-6 등록**(2026-05-19, BK 결정 — 큐에 적음). 협의 톤 — 필수 구현 아님 + endpoint·계약 확정 + **"원안의 *드래그 시점 현재 장비좌표 자동 저장*"을 현 구현은 좌표 수동입력으로 대체**한 갭을 명시해 backend에 더 나은 방식 의견 요청.
+- **backend 요청**: `backend_followup_request.md` **Q-6 등록**(2026-05-19, BK 결정 — 큐에 적음). 협의 톤 — 필수 구현 아님 + endpoint·계약 확정 + **"원안의 *드래그 시점 현재 장비좌표 자동 저장*"을 현 구현은 좌표 수동입력으로 대체**한 갭을 명시해 backend에 더 나은 방식 의견 요청.
 - **잔여 트리거**: backend section 등록 endpoint/계약 회신 시 실 연결(코드 1줄). HW 실측 완료 시 좌표 실값.
 
 ### 2.45 SSAFY §6 Scan 수동 트리거 (2026-05-16 등록)
@@ -597,7 +597,7 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 |---|---|---|
 | **§2.2** alerts status 콤마 묶음 | 백엔드 **미반영** (답장 없음). `alerts.py:26` 여전히 단일 `Literal`. | frontend 2회 호출 우회로 **종결 처리** (기능 영향 0). 백엔드 답장/여유 시 재확인 후보 — 지금은 우회 영구 가정 |
 | **§2.5** password_reset 500 | 백엔드 **코드/DDL ✅** (`admin.py:153/165` + `01_ddl.sql:370`). 단 **prod DB 런타임 반영 미검증** | 검증 주체: ① 1차 = 백엔드 (prod MySQL `SHOW TABLES LIKE 'password_reset_requests'` / `DESC users`) ② 2차 = frontend BK 가 실 API 모드(`VITE_USE_MOCK=false`)로 password reset 호출 → 500 재현 안 되는지. 검증 전까지 실 API 모드 graceful 유지 |
-| **§2.8** socket.io emit | **양측 코드 배선 검증 완료** (backend `changestream.py` emit + frontend `socket.js` 리스너). frontend 단독 런타임 검증 **불가**(코드 확인: `register_inbound:556` 선행 Mongo `batches` 요구 → admin Swagger 생성 불가 + 실배포 seed 0건) | **backend 핸드오프 = `backend_followup_queue.md Q-5`** (seed 환경서 `db.inventory_events.insertOne` 1줄 → emit 발화 확인). **현재 = backend 회신 대기 보류** (frontend 추가 조치 0). 회신 시 종결 |
+| **§2.8** socket.io emit | **양측 코드 배선 검증 완료** (backend `changestream.py` emit + frontend `socket.js` 리스너). frontend 단독 런타임 검증 **불가**(코드 확인: `register_inbound:556` 선행 Mongo `batches` 요구 → admin Swagger 생성 불가 + 실배포 seed 0건) | **backend 핸드오프 = `backend_followup_request.md Q-5`** (seed 환경서 `db.inventory_events.insertOne` 1줄 → emit 발화 확인). **현재 = backend 회신 대기 보류** (frontend 추가 조치 0). 회신 시 종결 |
 
 **문서 처리**: 반영 6건은 audit findings 에 "반영 상태" 표시 후 `agreements/` 로 이동 (파일 이동은 BK 수행). 미해결 3건(위 표)은 본 §2.51 로 추적 잔존.
 
@@ -1085,7 +1085,7 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] backend 실제(정정): body `{sku_id, section_id, adjusted_qty, reason}` · 감소 전용(delta>0 거절, 증가는 /inventory/inbound) · 감소분 batch FEFO 자동 차감 · event `picking`+`detected_by=user`(JWT)+`reason`
 - [x] 결정: ① 위치=P2(SKU Detail 헤더 Refill 옆 `[✎ 재고 보정]` 보조버튼, 헤더 수치 불변) ② 입력=절대값·감소 전용(현재 초과 시 inline 차단+New Inbound 유도) ③ 사유 필수 ④ mock=current_qty 감소 mutate, events synthetic 재생성
 - [x] 산출물: AdjustStockModal.js(신규)·inventoryApi.adjustStock(`POST /inventory/manual`)·mockAdjustStock·SkuDetailPage 배선·i18n `skuDetail.adjust.*`. build✓ (2026-05-18, 코드 실재 확인)
-- 증가 정정 UX 의도 = backend_followup_queue.md Q-3 (동작 무관). 반영: checklist line 179/258/259
+- 증가 정정 UX 의도 = backend_followup_request.md Q-3 (동작 무관). 반영: checklist line 179/258/259
 
 ### 3.48 `GET /inventory/events?section_id=` 실 API type 정합 (2026-05-17 확정)
 
