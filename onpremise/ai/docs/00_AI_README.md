@@ -1,4 +1,4 @@
-# AI Part Handover README
+﻿# AI README
 
 AI 파트는 카메라 또는 테스트 영상을 입력으로 받아 사람 접근, MediaPipe pose 기반 후보 섹션(candidate section), VLM 분석 결과를 결합해 최종 이벤트(final event)를 생성하는 모듈입니다.
 
@@ -517,7 +517,7 @@ logs/runs/2026-05-19_01-10-24_01_baseline/
 - 후보 섹션 계산 디버깅
 - VLM fallback 여부 확인
 
-### recordings/*.mp4
+### recordings/\*.mp4
 
 plotter session/event 단위로 저장된 영상입니다.
 
@@ -527,19 +527,19 @@ plotter session/event 단위로 저장된 영상입니다.
 person_primary_011048.mp4
 ```
 
-### results/person_primary_*.txt
+### results/person*primary*\*.txt
 
 VLM raw response 텍스트입니다.
 
-### results/person_primary_*.json
+### results/person*primary*\*.json
 
 VLM response에서 추출/정규화한 JSON 결과입니다.
 
-### results/*_candidate_merge.json
+### results/\*\_candidate_merge.json
 
 MediaPipe 후보 섹션, VLM 후보 섹션, overlap 후보 섹션을 병합한 중간 결과입니다.
 
-### results/*_final_event.json
+### results/\*\_final_event.json
 
 최종 이벤트(final event) 결과입니다.
 
@@ -625,7 +625,12 @@ config/calibration_loader.py
     {
       "id": "plotter-001",
       "type": "plotter",
-      "points": [[100, 100], [400, 100], [400, 400], [100, 400]]
+      "points": [
+        [100, 100],
+        [400, 100],
+        [400, 400],
+        [100, 400]
+      ]
     }
   ],
   "sections": [
@@ -633,7 +638,12 @@ config/calibration_loader.py
       "id": "S-1",
       "type": "section",
       "plotter_id": "plotter-001",
-      "points": [[120, 120], [220, 120], [220, 220], [120, 220]]
+      "points": [
+        [120, 120],
+        [220, 120],
+        [220, 220],
+        [120, 220]
+      ]
     }
   ],
   "camera_resolution": {
@@ -747,13 +757,28 @@ evaluation 실행:
 
 추가 문서는 다음 파일을 우선 참고합니다.
 
-- [AI Execution Guide](AI_EXECUTION_GUIDE.md)
+추천 읽기 순서:
+
+- 처음 실행: [Quick Start](01_quick_start.md), [Command Guide](03_command_guide.md)
+- 구조 이해: [AI Pipeline](02_ai_pipeline.md), [Calibration Guide](06_calibration_guide.md)
+- 운영/디버깅: [Logging and Outputs](04_logging_and_outputs.md), [Troubleshooting](05_troubleshooting.md)
+- 평가/모니터링/실험: [Evaluation Guide](07_evaluation_guide.md), [Monitoring Guide](08_monitoring_guide.md), [Experiment Guide](09_experiment_guide.md)
+
+- [Quick Start](01_quick_start.md)
+- [AI Pipeline](02_ai_pipeline.md)
+- [Command Guide](03_command_guide.md)
+- [Logging and Outputs](04_logging_and_outputs.md)
+- [Troubleshooting](05_troubleshooting.md)
+- [Calibration Guide](06_calibration_guide.md)
+- [Evaluation Guide](07_evaluation_guide.md)
+- [Monitoring Guide](08_monitoring_guide.md)
+- [Experiment Guide](09_experiment_guide.md)
+- [Archived AI Execution Guide](archive/AI_EXECUTION_GUIDE.md)
 - [GPU Setup](GPU_SETUP.md)
 - [Evaluation README](../evaluation/README.md)
-- [AI API Spec](ai_api_spec_final_2.md)
-- [Section Candidate Score Guide](section_candidate_score_guide_ver1(2026.04.29).md)
-- [VLM 후보 섹션 추출](VLM을 사용한 후보섹션 추출.md)
-- [Quick Start](01_quick_start.md)
+- [Archived Section Candidate Score Guide](<archive/section_candidate_score_guide_ver1(2026.04.29).md>)
+- [Archived VLM Candidate Section Guide](<archive/VLM을 사용한 후보섹션 추출.md>)
+- [Archived AI Code Structure Guide ver3](<archive/AI 코드 구조 설명서_ver3(2026.05.01).md>)
 
 ## 20. Known Issues / 주의사항
 
