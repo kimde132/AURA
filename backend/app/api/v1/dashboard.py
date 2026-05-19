@@ -15,7 +15,7 @@ from app.core.deps import (
     get_mysql_session,
 )
 from app.models.common import SuccessResponse
-from app.models.inventory import FlowKpiResponse
+from app.models.inventory import FlowKpiResponse, ValidityKpiResponse
 from app.repositories.admin_repo import AdminRepository
 from app.repositories.alerts_repo import AlertsRepository
 from app.repositories.expiry_repo import ExpiryRepository
@@ -68,7 +68,7 @@ async def get_outbound(
     return SuccessResponse(data=data)
 
 
-@router.get("/validity", response_model=SuccessResponse)
+@router.get("/validity", response_model=SuccessResponse[ValidityKpiResponse])
 async def get_validity(
     zone_id: str | None = None,
     compare_to: Literal["prev_day", "prev_week", "prev_month", "prev_period"] | None = None,

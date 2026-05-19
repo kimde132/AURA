@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
-from app.models.inventory import FlowKpiResponse
+from app.models.inventory import FlowKpiResponse, ValidityKpiResponse
 from app.repositories.interfaces.admin_repo_interface import AdminRepositoryInterface
 from app.repositories.interfaces.alerts_repo_interface import AlertsRepositoryInterface
 from app.repositories.interfaces.expiry_repo_interface import ExpiryRepositoryInterface
@@ -91,7 +91,7 @@ class DashboardService(DashboardServiceInterface):
         site_id: str,
         zone_id: str | None = None,
         compare_to: str | None = None,
-    ) -> dict[str, Any]:
+    ) -> ValidityKpiResponse:
         # alert_settings에서 expiry_warning threshold_value 조회 → base_days
         base_days = 30
         try:
@@ -118,13 +118,13 @@ class DashboardService(DashboardServiceInterface):
         # delta_count: compare_to 기준점 이후 신규 expiry alert 수
         delta_count = await self._count_new_expiry_alerts(site_id, compare_to)
 
-        return {
-            "total_risk_count": critical + warning,
-            "critical_count": critical,
-            "warning_count": warning,
-            "delta_count": delta_count,
-            "base_days": base_days,
-        }
+        return ValidityKpiResponse(
+            total_risk_count=critical + warning,
+            critical_count=critical,
+            warning_count=warning,
+            delta_count=delta_count,
+            base_days=base_days,
+        )
 
     async def _count_new_expiry_alerts(
         self, site_id: str, compare_to: str | None

@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Any
 
-from app.models.inventory import FlowKpiResponse
+from app.models.inventory import FlowKpiResponse, ValidityKpiResponse
 
 
 class DashboardServiceInterface(ABC):
@@ -21,7 +21,7 @@ class DashboardServiceInterface(ABC):
         site_id: str,
         zone_id: str | None = None,
         compare_to: str | None = None,
-    ) -> dict[str, Any]: ...
+    ) -> ValidityKpiResponse: ...
 
     @abstractmethod
     async def get_capacity(
