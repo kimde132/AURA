@@ -15,7 +15,7 @@
    - "slot" 이라는 데이터 모델만 남고 실제로는 칸 단위로 측정한 적이 없음
 
 2. 기업 분석 서버도 section 단위 결과 반환
-   - enterprise_integration_spec.md 기준 분석 서버는 section 단위 응답
+   - `docs/api/legacy/enterprise_integration_spec.md` 기준 분석 서버는 section 단위 응답
    - target_slot_id 등 일부 슬롯스러운 필드명이 있었으나 실제로는
      "스캔 시 감지 항목의 임시 ID (item_id)" 로 의미가 잡힘
    - slot 과 item_id 가 다른 개념인데 동일 용어로 혼용됐음
@@ -193,7 +193,7 @@ slot_id 별칭 유지 (응답에 둘 다 노출)
 |---|---|---|
 | ADR-011 / ADR-018 | "화면 최소 단위 = section" 정책의 데이터 모델 정합 | 본 ADR 과 정합 |
 | ADR-014 / ADR-015 | section 단위 플로터 담당 / 타이머 — 데이터 모델도 section 으로 통일 | 본 ADR 과 정합 |
-| enterprise_integration_spec.md | item_id 정의 (스캔 임시 ID) 원천 | 외부 명세 |
+| `docs/api/legacy/enterprise_integration_spec.md` | item_id 정의 (스캔 임시 ID) 원천 | 외부 명세 (legacy) |
 | `infra/mysql/init/01_ddl.sql` | slots DROP + capacity_settings 컬럼 변경 | 본 ADR 에서 수행 |
 | `infra/mongodb/init-indexes.js` | batches/inventory_events/scan_logs 인덱스 변경 | 본 ADR 에서 수행 |
 | `backend/app/**/*.py` | 약 20개 파일 slot_id → section_id (인터페이스·서비스·repo·모델·API) | 본 ADR 에서 수행 |

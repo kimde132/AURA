@@ -18,6 +18,7 @@ skus
   + sku_name_en VARCHAR(200) NULL  (다국어)
   + warning_days INT NULL          (SKU별 유통기한 경고 임계값, NULL=alert_settings 사용)
   + critical_days INT NULL         (SKU별 유통기한 위험 임계값, NULL=alert_settings 사용)
+  - width_mm / depth_mm / height_mm  (ADR-025 갱신 2026-05-19 영구 폐기, 컬럼 제거 — depth 기반 수량 계산 폐기)
 
 capacity_settings
   capacity → standard_qty (컬럼명 변경)
@@ -137,8 +138,8 @@ detection_metrics → AI 감지 메트릭 (TTL 30일)
 ### scan_items 도큐먼트 구조 (v2 — save_status 추가)
 ```json
 {
-  "scan_id": "scan_abc123",
-  "section_id": "sec-A1",
+  "scan_id": 1716098400000,
+  "section_id": 1,
   "item_id": 1,
   "sku_id": "sku-001",
   "barcode": "8801234567890",
@@ -165,7 +166,7 @@ detection_metrics → AI 감지 메트릭 (TTL 30일)
 {
   "site_id": "site-001",
   "zone_id": "zone-A",
-  "section_id": "sec-A1",
+  "section_id": 1,
   "sku_id": "sku-001",
   "batches": [
     {

@@ -185,6 +185,12 @@ POST /internal/ai/settings-sync       → AI 서버 calibration body 수신 → 
 GET  /internal/sections/{section_id}  → DCA section 좌표 조회 (ADR-047)
                                          응답: {section_id, section_no, x_mm, y_mm, z_mm}
                                          무인증 (/internal/* 정책 일관)
+POST /internal/scan/{scan_id}/image   → 스캔 이미지 업로드 (multipart, AI 서버/DCA → BE)
+                                         요청: file=<JPEG bytes>, site_id, captured_at?
+                                         처리: S3 PUT (key=scan-images/{scan_id}/{uuid}.{ext})
+                                              + MySQL image_assets INSERT
+                                         (scan_image_upload_dca.md 보강 시 section_id/frame_id form 추가 예정)
+                                         무인증 (/internal/* 정책 일관)
 ```
 
 ---
@@ -226,7 +232,7 @@ POST /move          → 현재 위치 기준 미세 이동 (큐 게이팅 적용
 POST /stop         → 즉시 정지 + z_home + homing 시퀀스 (큐 미경유)
 GET  /get-position → 현재 XY 위치 조회
                      응답: {p_x: float, p_y: float, bool: bool}
-                     ※ Z축은 Jetson 펌웨어 SSoT — 응답에 미포함 (mqtt_api.md §9-7)
+                     ※ Z축은 Jetson 펌웨어 SSoT — 응답에 미포함 (docs/api/mqtt/protocol.md §3-7)
 ```
 > `/move-z` 엔드포인트 폐기. Z축 이동은 `/move` direction=FRONT/BACK으로 통합 (ADR-039).  
 > `/z-home` HTTP 엔드포인트 없음. z_home은 /stop 및 /shot-image 내부에서 자동 호출.
