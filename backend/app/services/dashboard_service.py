@@ -4,6 +4,18 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
+from app.models.inventory import (
+    CapacityAlertSummary,
+    CapacityKpiResponse,
+    CapacityScopeSummary,
+    FlowKpiResponse,
+    TopAttentionItem,
+    TopItem,
+    TopItemsResponse,
+    ValidityKpiResponse,
+    ValidityListItem,
+    ValidityListResponse,
+)
 from app.repositories.interfaces.admin_repo_interface import AdminRepositoryInterface
 from app.repositories.interfaces.alerts_repo_interface import AlertsRepositoryInterface
 from app.repositories.interfaces.expiry_repo_interface import ExpiryRepositoryInterface
@@ -46,10 +58,10 @@ class DashboardService(DashboardServiceInterface):
         self.alerts_repo = alerts_repo
         self.admin_repo = admin_repo
 
-    async def get_inbound(self, site_id: str, **kwargs: Any) -> dict[str, Any]:
+    async def get_inbound(self, site_id: str, **kwargs: Any) -> FlowKpiResponse:
         return await self._flow_kpi(site_id, "replenishment", **kwargs)
 
-    async def get_outbound(self, site_id: str, **kwargs: Any) -> dict[str, Any]:
+    async def get_outbound(self, site_id: str, **kwargs: Any) -> FlowKpiResponse:
         return await self._flow_kpi(site_id, "picking", **kwargs)
 
     async def _flow_kpi(
@@ -60,7 +72,7 @@ class DashboardService(DashboardServiceInterface):
         start_date: datetime | None = None,
         end_date: datetime | None = None,
         compare_to: str | None = None,
-    ) -> dict[str, Any]:
+    ) -> FlowKpiResponse:
         end_date = end_date or datetime.now(timezone.utc)
         start_date = start_date or end_date - timedelta(days=7)
 
@@ -79,18 +91,18 @@ class DashboardService(DashboardServiceInterface):
             if prev["units"] > 0:
                 change_rate = round((current["units"] - prev["units"]) / prev["units"], 4)
 
-        return {
-            "cases": current["cases"],
-            "units": current["units"],
-            "change_rate": change_rate,
-        }
+        return FlowKpiResponse(
+            cases=int(current["cases"]),
+            units=int(current["units"]),
+            change_rate=change_rate,
+        )
 
     async def get_validity(
         self,
         site_id: str,
         zone_id: str | None = None,
         compare_to: str | None = None,
-    ) -> dict[str, Any]:
+    ) -> ValidityKpiResponse:
         # alert_settings에서 expiry_warning threshold_value 조회 → base_days
         base_days = 30
         try:
@@ -117,13 +129,13 @@ class DashboardService(DashboardServiceInterface):
         # delta_count: compare_to 기준점 이후 신규 expiry alert 수
         delta_count = await self._count_new_expiry_alerts(site_id, compare_to)
 
-        return {
-            "total_risk_count": critical + warning,
-            "critical_count": critical,
-            "warning_count": warning,
-            "delta_count": delta_count,
-            "base_days": base_days,
-        }
+        return ValidityKpiResponse(
+            total_risk_count=critical + warning,
+            critical_count=critical,
+            warning_count=warning,
+            delta_count=delta_count,
+            base_days=base_days,
+        )
 
     async def _count_new_expiry_alerts(
         self, site_id: str, compare_to: str | None
@@ -151,7 +163,7 @@ class DashboardService(DashboardServiceInterface):
         site_id: str,
         zone_id: str | None = None,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> CapacityKpiResponse:
         docs = await self.inventory_repo.find_batch_documents(site_id, zone_id=zone_id)
         capacity_rows = await self.inventory_repo.find_capacity_settings(site_id)
         sku_ids = list({d["sku_id"] for d in docs})
@@ -173,7 +185,7 @@ class DashboardService(DashboardServiceInterface):
         sum_min, sum_std = 0, 0
         below_count, total_shortage = 0, 0
         urgent_count = 0
-        attention: list[dict[str, Any]] = []
+        attention: list[TopAttentionItem] = []
 
         for sku_id, current in qty_per_sku.items():
             sku = sku_map.get(sku_id, {})
@@ -191,33 +203,32 @@ class DashboardService(DashboardServiceInterface):
 
             if status not in ("normal", "overstock"):
                 z_id = zone_per_sku.get(sku_id, "")
-                attention.append({
-                    "sku_id": sku_id,
-                    "display_name": _display_name(sku, lang),
-                    "stock_status": status,
-                    "current_qty": current,
-                    "standard_qty": std_qty,
-                    "capacity_rate": round(rate, 4),
-                    "section_id": section_per_sku.get(sku_id, ""),
-                    "section_name": section_per_sku.get(sku_id, ""),
-                    "zone_id": z_id,
-                    "zone_name": zone_name_map.get(z_id, z_id),
-                })
+                raw_sec = section_per_sku.get(sku_id)
+                attention.append(TopAttentionItem(
+                    sku_id=sku_id,
+                    display_name=_display_name(sku, lang),
+                    stock_status=status,
+                    current_qty=current,
+                    standard_qty=std_qty,
+                    capacity_rate=round(rate, 4),
+                    section_id=int(raw_sec) if raw_sec else 0,
+                    section_name=str(raw_sec) if raw_sec else "",
+                    zone_id=z_id,
+                    zone_name=zone_name_map.get(z_id, z_id),
+                ))
 
-        attention.sort(key=lambda x: (_STATUS_RANK[x["stock_status"]], x["capacity_rate"]))
+        attention.sort(key=lambda x: (_STATUS_RANK[x.stock_status], x.capacity_rate))
 
         standard_coverage = round(sum_min / sum_std, 4) if sum_std else 0.0
-        return {
-            "scope_summary": {
-                "standard_coverage": standard_coverage,
-                "below_baseline_count": below_count,
-                "total_shortage_qty": total_shortage,
-            },
-            "alert_summary": {
-                "urgent_count": urgent_count,
-            },
-            "top_attention_list": attention,
-        }
+        return CapacityKpiResponse(
+            scope_summary=CapacityScopeSummary(
+                standard_coverage=standard_coverage,
+                below_baseline_count=below_count,
+                total_shortage_qty=total_shortage,
+            ),
+            alert_summary=CapacityAlertSummary(urgent_count=urgent_count),
+            top_attention_list=attention,
+        )
 
     async def get_top_items(
         self,
@@ -227,7 +238,7 @@ class DashboardService(DashboardServiceInterface):
         end_date: datetime | None = None,
         limit: int = 5,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> TopItemsResponse:
         end_date = end_date or datetime.now(timezone.utc)
         start_date = start_date or end_date - timedelta(days=7)
 
@@ -244,21 +255,21 @@ class DashboardService(DashboardServiceInterface):
         skus = await self.inventory_repo.find_skus_by_ids(sku_ids)
         sku_map = {s["sku_id"]: s for s in skus}
 
-        def _to_items(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        def _to_items(rows: list[dict[str, Any]]) -> list[TopItem]:
             return [
-                {
-                    "sku_id": r["_id"],
-                    "display_name": _display_name(sku_map.get(r["_id"], {}), lang),
-                    "quantity": int(r["quantity"]),
-                    "rank": idx + 1,
-                }
+                TopItem(
+                    sku_id=r["_id"],
+                    display_name=_display_name(sku_map.get(r["_id"], {}), lang),
+                    quantity=int(r["quantity"]),
+                    rank=idx + 1,
+                )
                 for idx, r in enumerate(rows)
             ]
 
-        return {
-            "inbound": _to_items(inbound_rows),
-            "outbound": _to_items(outbound_rows),
-        }
+        return TopItemsResponse(
+            inbound=_to_items(inbound_rows),
+            outbound=_to_items(outbound_rows),
+        )
 
     async def get_validity_list(
         self,
@@ -266,7 +277,7 @@ class DashboardService(DashboardServiceInterface):
         zone_id: str | None = None,
         limit: int = 5,
         lang: str = "ko",
-    ) -> dict[str, Any]:
+    ) -> ValidityListResponse:
         today_dt = _today_dt()
         rows = await self.expiry_repo.find_unwound_batches(
             site_id, zone_id=zone_id,
@@ -279,23 +290,23 @@ class DashboardService(DashboardServiceInterface):
         zones = await self.inventory_repo.find_zones(site_id)
         zone_name_map = {z["zone_id"]: z["zone_name"] for z in zones}
 
-        items: list[dict[str, Any]] = []
+        items: list[ValidityListItem] = []
         for r in rows:
             days = max(_days_remaining(r.get("expiry_date"), today_dt), 0)
             z_id = r.get("zone_id", "")
-            section_id = r.get("section_id", "")
-            items.append({
-                "sku_id": r["sku_id"],
-                "display_name": _display_name(sku_map.get(r["sku_id"], {}), lang),
-                "section_id": section_id,
-                "section_name": section_id,
-                "zone_id": z_id,
-                "zone_name": zone_name_map.get(z_id, z_id),
-                "days_remaining": days,
-                "batch_qty": int(r.get("qty", 0)),
-                "status": _classify_expiry(_days_remaining(r.get("expiry_date"), today_dt)),
-            })
-        return {"items": items}
+            raw_sec = r.get("section_id")
+            items.append(ValidityListItem(
+                sku_id=r["sku_id"],
+                display_name=_display_name(sku_map.get(r["sku_id"], {}), lang),
+                section_id=int(raw_sec) if raw_sec else 0,
+                section_name=str(raw_sec) if raw_sec else "",
+                zone_id=z_id,
+                zone_name=zone_name_map.get(z_id, z_id),
+                days_remaining=days,
+                batch_qty=int(r.get("qty", 0)),
+                status=_classify_expiry(_days_remaining(r.get("expiry_date"), today_dt)),
+            ))
+        return ValidityListResponse(items=items)
 
 
 def _today_dt() -> datetime:
