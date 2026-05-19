@@ -643,6 +643,13 @@ export default {
   'companies.toast.editStructure':    'Facility structure editing is not available yet. It will be supported in a future update.',
   'companies.toast.addCompany':       'Adding a company is not available yet. It will be supported in a future update.',
 
+  // ─── 08 AI Monitoring Console (Grafana 진입점) ──
+  'aiConsole.title':         'AI Monitoring Console',
+  'aiConsole.subtitle':      'Device, model, and system monitoring.',
+  'aiConsole.delegated':     'AI and system monitoring is provided through the Grafana dashboard.',
+  'aiConsole.openGrafana':   'Open Grafana',
+  'aiConsole.notConfigured': 'The monitoring dashboard is not configured in this environment yet.',
+
   // ─── User Management — disable / enable confirm modal ──
   'users.disable.titleDisable':  'Disable User',
   'users.disable.titleEnable':   'Enable User',

@@ -129,4 +129,15 @@
 
 ---
 
+## Q-10. `/inventory/events` 응답에 SKU 표시명 denormalize — 같은 화면 FEFO 와 일관 (협의 · 즉시 변경 아님)
+
+> 부담 드리려는 게 아니라, **같은 화면 좌우가 비대칭이라** 정합을 여쭙는 협의입니다. frontend 는 회신 없어도 graceful 하게 이미 동작합니다.
+
+- **위치/상황**: 03-2 Zone Detail 하단(R-1 `Recent Zone Events`) + 03-3 Section Detail `Recent Events` 가 `GET /inventory/events` 사용. 그런데 `inventory_events` 스키마(followup **Q-5** 확정)는 `sku_id`만, **상품명 없음**. 반면 **같은 03-2 화면 좌측 FEFO 카드**(`GET /expiry/fefo/by-zone`)는 `sku_name` 반환(audit findings §202-208 = `analytics_service.py` 검증 패턴). → 한 화면에서 **좌(FEFO=상품명) / 우(이벤트=`sku-001`) 비대칭**.
+- **현재 frontend 처리(graceful)**: 이벤트 SKU 칸 = `sku_id` 표시 + 클릭 시 `#/inventory/sku-detail?id=` 이동(이름 몰라도 진입 가능). FEFO = `sku_name ?? sku_id링크 ?? '—'` 방어. 회신 무관 동작·데모 정상(mock 은 이름 표시).
+- **확인 요청 (의견 부탁)**: `GET /inventory/events` 응답 item 에 SKU 표시명 denormalize 가능한지? 명칭은 **`display_name`**(backend_inventory_agreements §naming 수렴 합의 정합) 우선, backend 편의상 `sku_name` 도 수용 가능. 어렵다면 최소한 **FEFO 와 동일 필드명/유무로 일관**만 맞춰 주셔도 좌우 대칭은 해결됨.
+- **frontend 측**: 회신 시 렌더 `?? skuName` 우선 1줄로 이름 표시 전환(UI/계약 변경 0). 미회신이어도 현 `sku_id` 링크 유지.
+- **출처/추적**: work_plan §10.4 R-1 · post_mvp_backlog #15 · followup Q-5(inventory_events 스키마) · backend_inventory_agreements §naming 수렴 · audit findings §202-208(FEFO=`sku_name` 근거)
+- **우선순위**: **낮음 · 데모 비차단**(mock 이름 정상). 실 API 시 좌우 비대칭 미관 정합 목적. 2026-05-19 BK 결정(post_mvp 이연 → 큐 정식 추가).
+
 ## (이후 항목 여기 누적)

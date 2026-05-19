@@ -600,6 +600,13 @@ export default {
   'companies.toast.editStructure':    '시설 구조 편집은 아직 지원되지 않습니다. 추후 업데이트에서 제공될 예정입니다.',
   'companies.toast.addCompany':       '회사 추가는 아직 지원되지 않습니다. 추후 업데이트에서 제공될 예정입니다.',
 
+  // ─── 08 AI 모니터링 콘솔 (Grafana 진입점) ──
+  'aiConsole.title':         'AI 모니터링 콘솔',
+  'aiConsole.subtitle':      '장비 · 모델 · 시스템 모니터링.',
+  'aiConsole.delegated':     'AI 및 시스템 모니터링은 Grafana 대시보드에서 제공됩니다.',
+  'aiConsole.openGrafana':   'Grafana 열기',
+  'aiConsole.notConfigured': '이 환경에서는 모니터링 대시보드가 아직 구성되지 않았습니다.',
+
   // ─── User Management — disable / enable confirm modal ──
   'users.disable.titleDisable':   '계정 비활성화',
   'users.disable.titleEnable':    '계정 활성화',

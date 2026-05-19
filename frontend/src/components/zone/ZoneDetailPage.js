@@ -391,7 +391,13 @@ function renderFefoCard(fefo) {
             ${violations.map((v) => `
               <li class="zone-detail-fefo-row">
                 <span class="zone-detail-fefo-time">${escapeHtml((v.createdAt ?? '').replace('T', ' ').slice(0, 16) || '—')}</span>
-                <span class="zone-detail-fefo-sku">${escapeHtml(v.skuName ?? '')}</span>
+                <span class="zone-detail-fefo-sku">${
+                  v.skuName
+                    ? escapeHtml(v.skuName)
+                    : (v.skuId ?? v.sku_id)
+                      ? `<a href="#/inventory/sku-detail?id=${encodeURIComponent(v.skuId ?? v.sku_id)}">${escapeHtml(v.skuId ?? v.sku_id)}</a>`
+                      : '—'
+                }</span>
                 <span class="zone-detail-fefo-sec text-muted">${escapeHtml(tf('zoneDetail.fefo.section', { n: v.sectionId ?? '—' }))}</span>
               </li>`).join('')}
           </ul>`}
@@ -431,7 +437,12 @@ function renderZoneEventRow(ev) {
     <tr>
       <td>${escapeHtml(formatHM(ev.occurredAt ?? ev.createdAt))}</td>
       <td>${escapeHtml(getEventLabel(ev.eventType ?? ev.event_type))}</td>
-      <td>${escapeHtml(ev.displayName ?? ev.skuId ?? ev.sku_id ?? '—')}</td>
+      <td>${(() => {
+        const sid = ev.skuId ?? ev.sku_id;
+        return sid
+          ? `<a href="#/inventory/sku-detail?id=${encodeURIComponent(sid)}">${escapeHtml(sid)}</a>`
+          : '—';
+      })()}</td>
       <td>${delta > 0 ? '+' : ''}${Number(delta).toLocaleString()}</td>
     </tr>
   `;
