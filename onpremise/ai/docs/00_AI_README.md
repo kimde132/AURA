@@ -1,4 +1,4 @@
-﻿# AI README
+﻿# AI_README
 
 AI 파트는 카메라 또는 테스트 영상을 입력으로 받아 사람 접근, MediaPipe pose 기반 후보 섹션(candidate section), VLM 분석 결과를 결합해 최종 이벤트(final event)를 생성하는 모듈입니다.
 
