@@ -1,10 +1,30 @@
 # ADR-046: Mock 모드 제어 — 런타임 전환 + 시나리오 선택
 
 ## 날짜
-2026-05-18
+2026-05-18 (최초) · 2026-05-19 (데모용 시나리오 3개로 축소)
 
 ## 상태
 확정
+
+## 2026-05-19 갱신 — 데모용 시나리오 3개로 축소
+
+기존 시나리오 6개는 QA 커버리지 목적이었으나 데모 시연을 위해 핵심 흐름 3개로 축소·재정의한다.
+
+### 새 시나리오 3개
+1. **즉시 성공 (재고 증가)** — overview 1회로 3개 confirmed → SECTION_FINISH. 재고 갱신 흐름 시연.
+2. **retry 흐름 (XY + Z 이동)** — overview(MOVE_RIGHT 20mm) → retry(MOVE_FRONT 15mm) → overview(SECTION_FINISH 모두 성공). 우리 retry 분기 정합 plan(`scan_queue_retry_branch_alignment.md`)을 그대로 시연.
+3. **멀티 섹션 데모** — section_id별 다른 SKU·아이템 반환. 데모 운영자가 두 섹션을 차례로 등록하면 각각 다른 데이터로 SECTION_FINISH. 자동 sections 순회·마지막 home은 별도 작업.
+
+### 변경 이유
+- 기존 6개 중 일부(SCENARIO_2의 `next_action == "RETRY"` 등)는 retry 분기 정합 이후 사용되지 않는 흐름이라 데모 가치 ↓
+- 데모 흐름은 *정상 성공 / 재시도 후 성공 / 다중 섹션* 세 가지가 핵심 — 6개는 불필요
+- HTML UI도 시나리오 3개로 단순화해 시연 시 명확성 ↑
+
+### 영향
+- `app/mock/scenarios.py` — `_SCENARIO_MAP`을 `SCENARIO_1`/`SCENARIO_2`/`SCENARIO_3` 3개로 교체
+- `app/static/mock_control.html` — 카드 UI로 재디자인, 시나리오 3개 + 흐름 시각화
+- `mock_state.py` — 기본값 `SCENARIO_1` 그대로 유지
+- 기존 시나리오 4/5/6 본문은 git history에 보존, master에서는 제거
 
 ## 배경
 
