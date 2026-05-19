@@ -15,6 +15,7 @@ from app.core.deps import (
     get_mysql_session,
 )
 from app.models.common import SuccessResponse
+from app.models.inventory import FlowKpiResponse
 from app.repositories.admin_repo import AdminRepository
 from app.repositories.alerts_repo import AlertsRepository
 from app.repositories.expiry_repo import ExpiryRepository
@@ -33,7 +34,7 @@ def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> DashboardServic
     )
 
 
-@router.get("/inbound", response_model=SuccessResponse)
+@router.get("/inbound", response_model=SuccessResponse[FlowKpiResponse])
 async def get_inbound(
     zone_id: str | None = None,
     start_date: datetime | None = None,
@@ -50,7 +51,7 @@ async def get_inbound(
     return SuccessResponse(data=data)
 
 
-@router.get("/outbound", response_model=SuccessResponse)
+@router.get("/outbound", response_model=SuccessResponse[FlowKpiResponse])
 async def get_outbound(
     zone_id: str | None = None,
     start_date: datetime | None = None,

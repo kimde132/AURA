@@ -5,13 +5,15 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Any
 
+from app.models.inventory import FlowKpiResponse
+
 
 class DashboardServiceInterface(ABC):
     @abstractmethod
-    async def get_inbound(self, site_id: str, **kwargs: Any) -> dict[str, Any]: ...
+    async def get_inbound(self, site_id: str, **kwargs: Any) -> FlowKpiResponse: ...
 
     @abstractmethod
-    async def get_outbound(self, site_id: str, **kwargs: Any) -> dict[str, Any]: ...
+    async def get_outbound(self, site_id: str, **kwargs: Any) -> FlowKpiResponse: ...
 
     @abstractmethod
     async def get_validity(

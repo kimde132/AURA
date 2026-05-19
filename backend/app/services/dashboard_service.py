@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
+from app.models.inventory import FlowKpiResponse
 from app.repositories.interfaces.admin_repo_interface import AdminRepositoryInterface
 from app.repositories.interfaces.alerts_repo_interface import AlertsRepositoryInterface
 from app.repositories.interfaces.expiry_repo_interface import ExpiryRepositoryInterface
@@ -46,10 +47,10 @@ class DashboardService(DashboardServiceInterface):
         self.alerts_repo = alerts_repo
         self.admin_repo = admin_repo
 
-    async def get_inbound(self, site_id: str, **kwargs: Any) -> dict[str, Any]:
+    async def get_inbound(self, site_id: str, **kwargs: Any) -> FlowKpiResponse:
         return await self._flow_kpi(site_id, "replenishment", **kwargs)
 
-    async def get_outbound(self, site_id: str, **kwargs: Any) -> dict[str, Any]:
+    async def get_outbound(self, site_id: str, **kwargs: Any) -> FlowKpiResponse:
         return await self._flow_kpi(site_id, "picking", **kwargs)
 
     async def _flow_kpi(
@@ -60,7 +61,7 @@ class DashboardService(DashboardServiceInterface):
         start_date: datetime | None = None,
         end_date: datetime | None = None,
         compare_to: str | None = None,
-    ) -> dict[str, Any]:
+    ) -> FlowKpiResponse:
         end_date = end_date or datetime.now(timezone.utc)
         start_date = start_date or end_date - timedelta(days=7)
 
@@ -79,11 +80,11 @@ class DashboardService(DashboardServiceInterface):
             if prev["units"] > 0:
                 change_rate = round((current["units"] - prev["units"]) / prev["units"], 4)
 
-        return {
-            "cases": current["cases"],
-            "units": current["units"],
-            "change_rate": change_rate,
-        }
+        return FlowKpiResponse(
+            cases=int(current["cases"]),
+            units=int(current["units"]),
+            change_rate=change_rate,
+        )
 
     async def get_validity(
         self,
