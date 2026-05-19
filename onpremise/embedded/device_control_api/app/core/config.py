@@ -49,6 +49,14 @@ class Settings(BaseSettings):
     # 임시값 3.0초. 실측 후 .env로 튜닝 가능 (Z_SETTLE_SEC=...).
     Z_SETTLE_SEC: float = 3.0
 
+    # 스캔 루프 안정화·정책 상수 (dca_magic_numbers_to_env plan 적용)
+    XY_SETTLE_SEC: float = 5.0           # goto_sec 후 XY 이동 안정화 (큰 섹션 이동 시 튜닝)
+    Z_HOME_SETTLE_SEC: float = 2.0       # z_home 후 안정화 (snap 직후)
+    XY_MOVE_SETTLE_SEC: float = 5.0      # XY move() 후 재촬영 전 안정화
+    OVERVIEW_Z_MM: float = 30.0          # overview 촬영 Z 높이 (mm)
+    SCAN_MAX_ITERATIONS: int = 20        # next_action 분기 루프 최대
+    BACKEND_UPLOAD_TIMEOUT_SEC: float = 5.0  # BE 이미지 업로드 타임아웃
+
     # JWT — Section CRUD 엔드포인트 인증
     # 빈 문자열이면 인증 스킵 (개발/Mock 환경). 운영 시 클라우드 백엔드 SECRET_KEY와 일치 필요.
     JWT_SECRET: str = ""

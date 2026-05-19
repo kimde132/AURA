@@ -182,15 +182,6 @@ class SectionDetailSkuItem(BaseModel):
     fefo_status: FefoStatus
 
 
-class ScanSummary(BaseModel):
-    """FE Q-2: section detail 응답의 최근 FINISHED scan_session 요약."""
-    section_total_quantity: int
-    identified_quantity: int
-    unknown_quantity: int
-    last_scan_at: datetime | None = None
-    scan_delta: int | None = None
-
-
 class SectionDetailResponse(BaseModel):
     section_id: int
     section_name: str
@@ -203,7 +194,14 @@ class SectionDetailResponse(BaseModel):
     stock_status: StockStatus
     skus: list[SectionDetailSkuItem]
     open_alert_count: int
-    scan_summary: ScanSummary | None = None
+    # FE Q-2 (audit F6-1): 최근 FINISHED scan_session 요약 — 평탄 5 필드.
+    # scan_summary nested에서 평탄화 (FE SectionDetailPage가 detail에 직접 접근).
+    # 이력 없으면 5 필드 모두 None.
+    section_total_quantity: int | None = None
+    identified_quantity: int | None = None
+    unknown_quantity: int | None = None
+    last_scan_at: datetime | None = None
+    scan_delta: int | None = None
 
 
 # ---------- GET /inventory/stock/{sku_id}/trend ----------

@@ -10,10 +10,14 @@ backend/app/
     analytics.py, alerts.py, monitoring.py, admin.py
     events.py, internal.py, scans.py, scope.py, router.py
   services/        → 비즈니스 로직
-    interfaces/    → ABC 인터페이스 (11개)
+    interfaces/    → ABC 인터페이스 (13개)
   repositories/    → DB 접근
     interfaces/    → ABC 인터페이스 (9개, ScanRepository 포함)
-  models/          → Pydantic 스키마
+  models/          → Pydantic 스키마 (도메인별 12 파일 + common)
+    common.py      → SuccessResponse(BaseModel, Generic[T])
+    admin.py, alerts.py, analytics.py, auth.py
+    events.py, expiry.py, internal.py, inventory.py
+    monitoring.py, scans.py, scope.py
   core/
     config.py      → pydantic-settings, URL 조립
     database.py    → MongoDB/MySQL/Redis 연결 (app.state 방식)
@@ -27,8 +31,42 @@ backend/app/
 ```
 
 ## 총 파일 수
-- Python 파일: 약 80개
-- 엔드포인트: 62개 (health 1 + API 61)
+- Python 파일: 약 95개
+- 엔드포인트: 78개 (health 1 + API 77)
+
+### endpoint 분포 (도메인별)
+| router | endpoint 수 |
+|---|---|
+| admin | 18 |
+| inventory | 12 |
+| internal (DCA·AI) | 12 |
+| analytics | 6 |
+| dashboard | 6 |
+| monitoring | 6 |
+| auth | 5 |
+| expiry | 5 |
+| alerts | 4 |
+| events | 1 |
+| scans | 1 |
+| scope | 1 |
+
+## 응답 컨벤션 — `SuccessResponse[T]` Generic
+
+전 도메인(events 제외) 응답은 다음 wrapper로 통일 (`models/common.py`):
+
+```python
+class SuccessResponse(BaseModel, Generic[T]):
+    success: bool = True
+    data: T | None = None
+    message: str | None = None
+```
+
+router에 `response_model=SuccessResponse[ModelXxx]` 명시 + service가 BaseModel 인스턴스 직접 반환. 0~4차 PR로 69 endpoint 전환 완료 (2026-05-20).
+
+### 예외
+- `events`: 외부 디바이스(카메라) 호출, 응답이 `ZoneAccessEventResponse({success, message})` 단순 BaseModel (래핑 미적용 — 호환 보존)
+- `internal/sections/*`: DCA 호출, `SuccessResponse` 래핑 없이 dict/list 직반환 (DCA `SectionResponse` 호환). `response_model`은 `InternalSectionResponse`로 명시
+- 8건의 `data=None` mutation(logout, password change, grant/revoke permissions, capacity PATCH 등): `SuccessResponse` 비명시 유지
 
 ## 주요 설정
 ```python
@@ -69,8 +107,11 @@ InternalService: 스캔 절대값 기반 재고 갱신 구현 완료 (ADR-041/04
   → GS1-128 AI(01) GTIN 추출, AI(17) 유통기한 추출
   → (section_id, sku_id, expiry_date) batch 단위
 /internal/* 무인증 (네트워크 신뢰 가정, 향후 API Key/mTLS 도입 예정)
+/internal/sections는 INNER JOIN plotter_sections — plotter 매핑 있는 section만 노출
+  (audit F1-1, 2026-05-20). zone-only section은 /admin/sections로만 관리.
 session.commit()이 service 레이어에 있음
 수동 트리거 제거됨 (/internal/trigger/*)
+운영자 수동 스캔: POST /scans (JWT 필수, super_admin/ops_manager/field_manager)
 ```
 
 ## Device Control API 구조 (온프레미스)

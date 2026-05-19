@@ -289,7 +289,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         result = await self.session.execute(
             text("""
                 SELECT sku_id, sku_code, sku_name, sku_name_en, category, unit,
-                       width_mm, depth_mm, height_mm, safety_stock, is_active
+                       safety_stock, is_active
                 FROM skus WHERE sku_id = :sku_id
             """),
             {"sku_id": sku_id},
@@ -301,8 +301,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         if not sku_ids:
             return []
         stmt = text("""
-            SELECT sku_id, sku_code, sku_name, sku_name_en, category, unit,
-                   width_mm, depth_mm, height_mm, safety_stock
+            SELECT sku_id, sku_code, sku_name, sku_name_en, category, unit, safety_stock
             FROM skus WHERE sku_id IN :sku_ids
         """).bindparams(bindparam("sku_ids", expanding=True))
         result = await self.session.execute(stmt, {"sku_ids": list(sku_ids)})
@@ -311,8 +310,7 @@ class InventoryRepository(InventoryRepositoryInterface):
     async def get_sku_by_code(self, site_id: str, sku_code: str) -> dict[str, Any] | None:
         result = await self.session.execute(
             text("""
-                SELECT sku_id, sku_code, sku_name, sku_name_en,
-                       safety_stock, width_mm, depth_mm, height_mm
+                SELECT sku_id, sku_code, sku_name, sku_name_en, safety_stock
                 FROM skus WHERE site_id = :site_id AND sku_code = :sku_code
             """),
             {"site_id": site_id, "sku_code": sku_code},
@@ -323,8 +321,7 @@ class InventoryRepository(InventoryRepositoryInterface):
     async def get_sku_by_barcode(self, site_id: str, barcode: str) -> dict[str, Any] | None:
         result = await self.session.execute(
             text("""
-                SELECT sku_id, sku_code, sku_name, sku_name_en,
-                       safety_stock, width_mm, depth_mm, height_mm
+                SELECT sku_id, sku_code, sku_name, sku_name_en, safety_stock
                 FROM skus WHERE site_id = :site_id AND barcode = :barcode
             """),
             {"site_id": site_id, "barcode": barcode},

@@ -159,9 +159,6 @@ class AdminService(AdminServiceInterface):
             sku_name=row["sku_name"],
             category=row.get("category"),
             unit=row.get("unit"),
-            width_mm=float(row["width_mm"]) if row.get("width_mm") is not None else None,
-            depth_mm=float(row["depth_mm"]) if row.get("depth_mm") is not None else None,
-            height_mm=float(row["height_mm"]) if row.get("height_mm") is not None else None,
             safety_stock=int(row["safety_stock"]),
             is_active=bool(row["is_active"]),
         )
@@ -186,9 +183,6 @@ class AdminService(AdminServiceInterface):
             "sku_name": sku_data["sku_name"],
             "category": sku_data.get("category"),
             "unit": sku_data.get("unit"),
-            "width_mm": sku_data.get("width_mm"),
-            "depth_mm": sku_data.get("depth_mm"),
-            "height_mm": sku_data.get("height_mm"),
             "safety_stock": sku_data.get("safety_stock", 0),
         })
         await self.repo.session.commit()

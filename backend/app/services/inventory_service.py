@@ -17,7 +17,6 @@ from app.models.inventory import (
     RefillRequestCreateResponse,
     RefillRequestItem,
     RefillRequestListResponse,
-    ScanSummary,
     SectionBatches,
     SectionDetailResponse,
     SectionDetailSkuItem,
@@ -376,9 +375,9 @@ class InventoryService(InventoryServiceInterface):
         }
 
         open_alert_count = await self.repo.count_open_alerts_for_section(site_id, section_id)
-        # FE Q-2: section detail 응답에 scan 요약 4값 + last_scan_at 포함
-        scan_summary_dict = await self.repo.find_latest_section_scan_summary(site_id, section_id)
-        scan_summary = ScanSummary(**scan_summary_dict) if scan_summary_dict else None
+        # FE Q-2 (audit F6-1): scan_summary 평탄화 — repo dict를 SectionDetailResponse 평탄 필드로 직접 매핑.
+        # 이력 없으면 5 필드 모두 None.
+        scan_summary_dict = await self.repo.find_latest_section_scan_summary(site_id, section_id) or {}
 
         skus_out: list[SectionDetailSkuItem] = []
         for d in docs:
@@ -412,7 +411,11 @@ class InventoryService(InventoryServiceInterface):
             stock_status=_classify_stock(sec_total, sec_standard),
             skus=skus_out,
             open_alert_count=open_alert_count,
-            scan_summary=scan_summary,  # FE Q-2: 최근 scan 요약. 이력 없으면 None
+            section_total_quantity=scan_summary_dict.get("section_total_quantity"),
+            identified_quantity=scan_summary_dict.get("identified_quantity"),
+            unknown_quantity=scan_summary_dict.get("unknown_quantity"),
+            last_scan_at=scan_summary_dict.get("last_scan_at"),
+            scan_delta=scan_summary_dict.get("scan_delta"),
         )
 
     async def create_refill_requests(

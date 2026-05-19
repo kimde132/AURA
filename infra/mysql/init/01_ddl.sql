@@ -143,9 +143,8 @@ CREATE TABLE IF NOT EXISTS skus (
   category     VARCHAR(100),
   unit         VARCHAR(50),
 
-  width_mm     DECIMAL(8,2),
-  depth_mm     FLOAT        NULL COMMENT 'SKU 깊이(mm), Post-MVP depth 수량 계산용',
-  height_mm    DECIMAL(8,2),
+  -- ADR-025(2026-05-19) depth 기반 수량 계산 영구 폐기 → 물리치수 컬럼 제거 (erd_followup F1)
+  --   width_mm / depth_mm / height_mm 컬럼 삭제됨
 
   barcode       VARCHAR(100)  NULL,                 -- 바코드 (분석 서버 → SKU 매핑용)
   is_temp       BOOLEAN       NOT NULL DEFAULT FALSE, -- 미등록 바코드 자동 생성 임시 SKU
