@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import get_mysql_session, require_roles
 from app.models.admin import (
     AdminUsersResponse,
+    CapacitySettingsResponse,
     CreateSectionAdminRequest,
     CreateSkuRequest,
     CreateSkuResponse,
@@ -207,7 +208,10 @@ async def complete_password_reset_request(
 
 # ===== capacity_settings =====
 
-@router.get("/capacity-settings", response_model=SuccessResponse)
+@router.get(
+    "/capacity-settings",
+    response_model=SuccessResponse[CapacitySettingsResponse],
+)
 async def list_capacity_settings(
     sku_id: str | None = None,
     user: dict = Depends(_authz),

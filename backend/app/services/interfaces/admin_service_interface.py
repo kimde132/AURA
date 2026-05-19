@@ -6,6 +6,7 @@ from typing import Any
 
 from app.models.admin import (
     AdminUsersResponse,
+    CapacitySettingsResponse,
     CreateSkuResponse,
     CreateUserResponse,
     ResetPasswordResponse,
@@ -68,7 +69,7 @@ class AdminServiceInterface(ABC):
     @abstractmethod
     async def list_capacity_settings(
         self, site_id: str, sku_id: str | None = None
-    ) -> dict[str, Any]: ...
+    ) -> CapacitySettingsResponse: ...
 
     @abstractmethod
     async def update_capacity(

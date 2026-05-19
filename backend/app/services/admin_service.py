@@ -11,6 +11,8 @@ from app.core.security import hash_password
 from app.models.admin import (
     AdminUserItem,
     AdminUsersResponse,
+    CapacitySettingItem,
+    CapacitySettingsResponse,
     CreateSectionAdminRequest,
     CreateSkuResponse,
     CreateUserResponse,
@@ -191,11 +193,20 @@ class AdminService(AdminServiceInterface):
 
     # ===== capacity =====
 
+    def _to_capacity_item(self, row: dict[str, Any]) -> CapacitySettingItem:
+        return CapacitySettingItem(
+            sku_id=row["sku_id"],
+            sku_name=row["sku_name"],
+            section_id=row.get("section_id"),
+            standard_qty=int(row["standard_qty"]),
+            updated_at=row["updated_at"],
+        )
+
     async def list_capacity_settings(
         self, site_id: str, sku_id: str | None = None
-    ) -> dict[str, Any]:
+    ) -> CapacitySettingsResponse:
         items = await self.repo.find_capacity_settings(site_id, sku_id=sku_id)
-        return {"items": items}
+        return CapacitySettingsResponse(items=[self._to_capacity_item(r) for r in items])
 
     async def update_capacity(
         self,
