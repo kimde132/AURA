@@ -17,6 +17,7 @@ from app.models.admin import (
     SectionAdminItem,
     SectionAdminListResponse,
     UpdateSectionAdminRequest,
+    UserPermissionsResponse,
     ZonePermission,
 )
 from app.repositories.interfaces.admin_repo_interface import AdminRepositoryInterface
@@ -119,9 +120,14 @@ class AdminService(AdminServiceInterface):
 
     # ===== zone_permissions =====
 
-    async def get_user_permissions(self, user_id: str) -> dict[str, Any]:
+    async def get_user_permissions(self, user_id: str) -> UserPermissionsResponse:
         zones = await self.repo.find_user_zone_permissions(user_id)
-        return {"user_id": user_id, "zone_permissions": zones}
+        return UserPermissionsResponse(
+            user_id=user_id,
+            zone_permissions=[
+                ZonePermission(zone_id=z["zone_id"], zone_name=z["zone_name"]) for z in zones
+            ],
+        )
 
     async def grant_zone_permissions(
         self, user_id: str, zone_ids: list[str], granted_by: str

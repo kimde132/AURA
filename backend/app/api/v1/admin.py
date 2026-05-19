@@ -18,6 +18,7 @@ from app.models.admin import (
     UpdateCapacityRequest,
     UpdateSectionAdminRequest,
     UpdateUserRequest,
+    UserPermissionsResponse,
 )
 from app.models.common import SuccessResponse
 from app.repositories.admin_repo import AdminRepository
@@ -95,7 +96,10 @@ async def update_user(
 
 # ===== zone_permissions =====
 
-@router.get("/users/{user_id}/permissions", response_model=SuccessResponse)
+@router.get(
+    "/users/{user_id}/permissions",
+    response_model=SuccessResponse[UserPermissionsResponse],
+)
 async def get_user_permissions(
     user_id: str,
     user: dict = Depends(_authz),

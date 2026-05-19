@@ -8,6 +8,7 @@ from app.models.admin import (
     AdminUsersResponse,
     CreateUserResponse,
     ResetPasswordResponse,
+    UserPermissionsResponse,
 )
 
 
@@ -36,7 +37,7 @@ class AdminServiceInterface(ABC):
     # ===== zone_permissions =====
 
     @abstractmethod
-    async def get_user_permissions(self, user_id: str) -> dict[str, Any]: ...
+    async def get_user_permissions(self, user_id: str) -> UserPermissionsResponse: ...
 
     @abstractmethod
     async def grant_zone_permissions(
