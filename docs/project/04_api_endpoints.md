@@ -60,11 +60,15 @@ GET  /inventory/stock                                  → 재고 현황 (search
 GET  /inventory/stock/{sku_id}                         → 단건 SKU 재고 조회
 GET  /inventory/stock/{sku_id}/trend                   → 일자별 잔량 시계열 (period=7d|30d)
 GET  /inventory/zones/{zone_id}/sections               → section 카드 그리드
-                                                         응답: section_name, total_qty, standard_qty,
+                                                         응답: section_name, section_code, total_qty, standard_qty,
                                                                capacity_rate, stock_status, sku_count
 GET  /inventory/zones/{zone_id}/sections/{section_id} → section 사이드 패널
-                                                         응답: total_qty, standard_qty, capacity_rate,
-                                                               stock_status, skus[], open_alert_count
+                                                         응답: section_code, total_qty, standard_qty, capacity_rate,
+                                                               stock_status, skus[], open_alert_count,
+                                                               section_total_quantity, identified_quantity,
+                                                               unknown_quantity, last_scan_at, scan_delta
+                                                         (Q-2: 최근 FINISHED scan 요약 평탄화 — F6-1 정합)
+GET  /inventory/events/{event_id}/snapshots          → scan_id 기반 image_assets presigned URL 목록
 GET  /inventory/batches                                → 배치 목록
 GET  /inventory/events                                 → 재고 이벤트 이력
 POST /inventory/manual                                 → 수동 재고 조정
