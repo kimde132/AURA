@@ -182,8 +182,10 @@ function render(zoneId) {
     <div class="zone-detail-body">
       <div class="zone-detail-main">
         ${renderSectionLayout(zoneId, sections, sectionDetail.sectionId)}
-        ${renderFefoCard(fefo)}
-        ${renderRecentEvents(recentEvents)}
+        <div class="zone-detail-zonewide-grid">
+          ${renderFefoCard(fefo)}
+          ${renderRecentEvents(recentEvents)}
+        </div>
       </div>
       ${selected
         ? renderSectionPanel(zoneId, selected, sectionDetail.isLoading)

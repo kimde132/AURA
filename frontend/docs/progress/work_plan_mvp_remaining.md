@@ -439,6 +439,7 @@ backend 1번 호출/확인이면 끝 (BK + 1행위):
 - 규모: frontend ~0.5턴 (events api zone 필터 + 렌더 + i18n + ADR-033 event_type 매핑 §11.2 동선 겹침).
 - **✅ 구현 완료 (2026-05-19)**: `zoneApi.fetchZoneEvents`(기존 `/inventory/events`에 `zone_id` 필터, backend 신규 0) · `mockZoneEvents`(zone→section 병합·occurred_at desc) · `zoneStore.recentEvents` 슬라이스+`fetchRecentEvents` · `ZoneDetailPage.renderRecentEvents` placeholder→zone 이벤트 테이블(03-3 패턴 재사용, 4열 Time/Event/SKU/Change, action/snapshot 열 제외=overview 성격) · i18n `zoneDetail.events.title`→"Recent Zone Events/최근 구역 이벤트" · Phase6 socket refetch 포함. build✓. 잔여: `zoneDetail.events.selected/selectFirst/placeholder` i18n 키 dead(무해, 정리 선택). 검증=BK dev.
 - **[이벤트 트리거] R-1 해소 시 → ⑥ F-008 카드 배치 재검토**: R-1(=`Recent Zone Events`, zone 집계)이 구현되면 zone-scope 통일로 "scope 혼선" 무효 → F-008 카드를 **2a(풀폭 스택) → Recent Zone Events 와 좌우 split** 전환 재검토. R-1 미구현 동안은 **2a 유지**(빈 placeholder 옆 배치 금지).
+- **✅ 트리거 해소 (2026-05-19)**: R-1 구현됨 → BK 검토 후 **옵션2(반응형 2열 split) 채택·구현**. `.zone-detail-main` 안 FEFO+Recent Zone Events를 `.zone-detail-zonewide-grid`(grid `1fr 1fr`)로 래핑, `.zone-detail-body`와 동일 1100px 브레이크포인트서 함께 1열 스택(중간 깨짐 방지). 옵션1(스택)/옵션3(항상2열) 비교 후 "넓은 화면 균등 + 좁으면 안전 스택" 사유로 옵션2. build✓. 검증=BK dev.
 
 ---
 

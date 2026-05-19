@@ -4387,6 +4387,17 @@ code, pre {
   gap: 1rem;
   min-width: 0;
 }
+/* R-1+F-008: zone-scope 카드(FEFO·Recent Zone Events) 반응형 2열 split.
+   .zone-detail-body 와 동일 1100px 브레이크포인트 → 함께 스택(중간 깨짐 방지). */
+.zone-detail-zonewide-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+.zone-detail-zonewide-grid > * { min-width: 0; }
+@media (max-width: 1100px) {
+  .zone-detail-zonewide-grid { grid-template-columns: 1fr; }
+}
 
 .zone-detail-card {
   background: #fff;
@@ -4454,7 +4465,7 @@ code, pre {
   font-size: 0.85rem;
 }
 
-/* F-008 구역별 FEFO 준수율 카드 (풀폭 2a) */
+/* F-008 구역별 FEFO 준수율 카드 (zone-scope 2열 split, 반응형) */
 .zone-detail-fefo-summary {
   display: flex;
   align-items: flex-end;
