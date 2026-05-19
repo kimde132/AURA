@@ -29,12 +29,13 @@ flowchart LR
     AI -->|"/event/access, /scan-queue"| DCA
     AI -.->|"/get-position"| DCA
     AI -->|"/internal/ai/settings-sync"| BE
-    AI -->|"/internal/scan/{id}/image"| BE
     DCA <-->|"MQTT"| Mosquitto
     Mosquitto <-->|"MQTT"| Jetson
     Jetson -->|"/internal/snap"| DCA
     DCA -->|"/analyze/overview, /retry"| SSS
+    DCA -->|"/internal/scan/{scan_id}/image"| BE
     DCA -->|"/internal/scan/result"| BE
+    DCA -->|"/internal/scan/state"| BE
     DCA -->|"/events/access relay"| BE
     DCA -->|"/internal/sections"| BE
     BE <--> MongoDB
@@ -54,7 +55,8 @@ flowchart LR
 | BE ↔ MySQL | SKU·섹션·구역·유저 등 정형 데이터 CRUD |
 | BE ↔ MongoDB | 스캔 결과·재고 이벤트·배치 데이터 저장 |
 | BE ↔ Redis | JWT 블랙리스트, 알림 상태 캐시 |
-| AI → BE `/internal/scan/{id}/image` | 스캔 캡처 이미지 업로드 (BE가 S3에 PUT, image_assets row 생성) |
+| DCA → BE `/internal/scan/{scan_id}/image` | 스캔 캡처 이미지 업로드 (motion_service에서 fire-and-forget, BE가 S3 PUT + image_assets INSERT — `scan_image_upload_dca.md`) |
+| DCA → BE `/internal/scan/state` | 스캔 진행 단계 push (accepted/moving/scanning/analyzing/finished/error, ADR-039) |
 | BE → S3 PUT image | image_assets.s3_url에 key 저장 |
 | FE -.-> S3 GET | inventory 응답의 presigned URL로 이미지 직접 다운로드 |
 | FE → DCA `/move, /set-position, /shot-image` | 대시보드 수동 플로터 제어 / 섹션 캘리브레이션 |
