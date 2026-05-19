@@ -78,13 +78,12 @@ DROP TABLE IF EXISTS capacity_settings;
 DROP TABLE IF EXISTS plotter_sections;
 DROP TABLE IF EXISTS sections;
 
+-- sections: plotter 무관 zone 단위 마스터 (정규화 — section_no/plotter_id는 plotter_sections로 이전)
 CREATE TABLE sections (
   section_id   INT          NOT NULL AUTO_INCREMENT,
   section_name VARCHAR(100) NOT NULL COMMENT '표시용 이름 (자유롭게 설정)',
   section_code VARCHAR(20)  NOT NULL COMMENT 'AI 서버 영상 임베딩용 짧은 코드 (ADR-030)',
-  section_no   INT          NOT NULL COMMENT '임베디드 goto_sec.num 매핑용',
   zone_id      VARCHAR(36)  NOT NULL,
-  plotter_id   VARCHAR(50)  NULL,
   x_mm         DECIMAL(7,1) NULL COMMENT '장비 X 좌표(mm, 소수점 1자리)',
   y_mm         DECIMAL(7,1) NULL COMMENT '장비 Y 좌표(mm, 소수점 1자리)',
   z_mm         DECIMAL(7,1) NULL COMMENT '장비 Z 좌표(mm, 소수점 1자리)',
@@ -95,7 +94,6 @@ CREATE TABLE sections (
   updated_at   DATETIME     NULL ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (section_id),
   UNIQUE KEY uq_section_code (section_code),
-  UNIQUE KEY uq_section_no_plotter (section_no, plotter_id),
   FOREIGN KEY (zone_id) REFERENCES zones(zone_id)
 );
 
@@ -115,16 +113,19 @@ CREATE TABLE IF NOT EXISTS plotters (
 );
 
 -- ============================================================
--- 5. plotter_sections — 플로터-Section N:M 매핑
--- priority: 낮을수록 우선순위 높음 (동일 plotter 내에서만 의미)
+-- 5. plotter_sections — 플로터-Section N:M 매핑 (ADR-015 정규화)
+-- section_no: 임베디드 goto_sec.num 매핑값. plotter 시점 식별자라 본 테이블에 위치.
+-- priority:   낮을수록 우선순위 높음 (동일 section을 여러 plotter가 담당 시).
 -- ============================================================
 CREATE TABLE IF NOT EXISTS plotter_sections (
   plotter_id VARCHAR(36) NOT NULL,
   section_id INT         NOT NULL,
+  section_no INT         NOT NULL COMMENT '임베디드 goto_sec.num 매핑용 (plotter 시점 식별자)',
   priority   INT         NOT NULL DEFAULT 1,
   created_at DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
   PRIMARY KEY (plotter_id, section_id),
+  UNIQUE KEY uq_plotter_section_no (plotter_id, section_no),
   FOREIGN KEY (plotter_id) REFERENCES plotters(plotter_id),
   FOREIGN KEY (section_id) REFERENCES sections(section_id)
 );

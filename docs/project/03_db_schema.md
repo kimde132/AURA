@@ -18,6 +18,7 @@ skus
   + sku_name_en VARCHAR(200) NULL  (다국어)
   + warning_days INT NULL          (SKU별 유통기한 경고 임계값, NULL=alert_settings 사용)
   + critical_days INT NULL         (SKU별 유통기한 위험 임계값, NULL=alert_settings 사용)
+  + is_temp BOOLEAN NOT NULL DEFAULT FALSE  (미등록 바코드 자동 생성 임시 SKU 플래그)
   - width_mm / depth_mm / height_mm  (ADR-025 갱신 2026-05-19 영구 폐기, 컬럼 제거 — depth 기반 수량 계산 폐기)
 
 capacity_settings
@@ -34,21 +35,23 @@ slots (제거, ADR-020)
   → section_id 가 재고 관리 최소 단위
 ```
 
-### sections 테이블 구조
+### sections 테이블 구조 (ADR-015 정규화, 2026-05-19)
 ```
 section_id   INT          PK AUTO_INCREMENT  -- SSS section_id 전달용 (DB PK)
 section_name VARCHAR(100) NOT NULL           -- 표시용
-section_no   INT          NOT NULL           -- goto_sec.num 매핑용 (임베디드 이동 번호)
+section_code VARCHAR(20)  NOT NULL UK        -- AI 임베딩용 짧은 코드 S-N (ADR-030)
 zone_id      VARCHAR(36)  NOT NULL FK → zones
-plotter_id   VARCHAR(50)  NULL               -- 담당 플로터
 x_mm         DECIMAL(7,1) NULL               -- 절대 좌표 X (mm)
 y_mm         DECIMAL(7,1) NULL               -- 절대 좌표 Y (mm)
 z_mm         DECIMAL(7,1) NULL               -- Z 오프셋 (NULL이면 move_z 스킵)
 camera_id    VARCHAR(50)  NULL               -- 담당 고정 카메라
+last_scanned_at DATETIME  NULL               -- NULL=초기 스캔 (ADR-042)
+is_active    BOOLEAN      NOT NULL DEFAULT TRUE
 created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 updated_at   DATETIME     NULL ON UPDATE CURRENT_TIMESTAMP
 
-주의: image_roi_x1/y1/x2/y2, site_id, description, shelf_depth_mm, is_active 미포함 (Deprecated)
+정규화: section_no, plotter_id는 plotter_sections로 이전 (ADR-015 N:M 완전 표현).
+미포함 (Deprecated): image_roi_x1/y1/x2/y2, site_id, description, shelf_depth_mm
 ```
 
 ### camera_roi_mappings 테이블 구조 (현행)
@@ -77,16 +80,17 @@ created_at    DATETIME
 updated_at    DATETIME
 ```
 
-### plotter_sections 테이블 구조
+### plotter_sections 테이블 구조 (ADR-015 정규화)
 ```
-id          BIGINT       PK (AUTO_INCREMENT)
-plotter_id  VARCHAR(36)  FK → plotters
-section_id  INT          FK → sections
+plotter_id  VARCHAR(36)  PK_FK → plotters
+section_id  INT          PK_FK → sections
+section_no  INT          NOT NULL    -- 임베디드 goto_sec.num (plotter 시점 식별자)
 priority    INT          NOT NULL DEFAULT 1
                          -- 동일 Section 다수 플로터 담당 시 우선순위
 created_at  DATETIME
 
-UNIQUE KEY (plotter_id, section_id)
+PRIMARY KEY (plotter_id, section_id)
+UNIQUE KEY uq_plotter_section_no (plotter_id, section_no)
 ```
 
 ### alert_settings 초기값

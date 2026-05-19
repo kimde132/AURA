@@ -14,15 +14,23 @@ ADR-041 절대값 reconcile은 `(section_id, sku_id)` 단위로 batch 비교를 
 
 ## 결정
 
-### batch unique key 확정
-`batches` 컬렉션의 unique key를 다음으로 확정한다.
-```
-(site_id, section_id, sku_id, expiry_date)
-```
+### batch 단위 = (section_id, sku_id, expiry_date) — *임베디드 entry 단위*
 
-- 같은 `expiry_date`로 들어온 같은 SKU → `qty` 합산
-- 다른 `expiry_date` → 별도 batch row
-- `expiry_date == null`도 허용 (GS1-128이 아닌 일반 바코드 대응) — null도 하나의 키 값으로 취급
+본 ADR이 정의하는 "batch"는 **`batches` 도큐먼트 안의 `batches[]` 임베디드 배열 entry 단위**다. 도큐먼트 자체의 unique 키는 별개.
+
+| 수준 | 단위 | 위치 |
+|---|---|---|
+| **MongoDB doc** | `(site_id, section_id, sku_id)` UNIQUE | `batches` 컬렉션 doc 한 행 |
+| **임베디드 batch entry** | `(section_id, sku_id, expiry_date)` 논리 단위 | doc 안의 `batches[]` 배열 element |
+
+즉:
+- 한 섹션의 한 SKU = `batches` 컬렉션의 doc 1개
+- 그 doc의 `batches[]` 안에 expiry_date별 entry 분리
+- 같은 `expiry_date` 추가 입고 → 해당 entry의 `qty` 합산
+- 다른 `expiry_date` 입고 → 새 entry 추가
+- `expiry_date == null` 허용 (GS1-128이 아닌 일반 바코드 대응)
+
+MongoDB 인덱스(`init-indexes.js`)는 doc 단위 unique `(site_id, section_id, sku_id)`만 강제하면 충분 — 임베디드 entry 분리는 BE reconcile 로직(`internal_service.process_scan_result`) 책임.
 
 ### 입고 시점 추적
 - batch에는 `received_at` 같은 입고 시각 필드를 두지 않는다.

@@ -36,15 +36,16 @@ VALUES
   ('zone-B', 'site-001', 'Zone B', '의약품 보관 구역 B', TRUE);
 
 -- ============================================================
--- 3. sections — 각 Zone당 2개 (section_id: INT AUTO_INCREMENT, section_no: goto_sec.num 매핑)
--- section_code: AI 서버 영상 임베딩용 짧은 코드 (ADR-030), CONCAT('S-', section_no) 기본값
+-- 3. sections — 각 Zone당 2개 (section_id: INT AUTO_INCREMENT, plotter 무관 마스터)
+-- section_code: AI 서버 영상 임베딩용 짧은 코드 (ADR-030)
+-- section_no/plotter_id는 plotter_sections에서 관리 (정규화)
 -- ============================================================
-INSERT INTO sections (section_name, section_code, section_no, zone_id, plotter_id)
+INSERT INTO sections (section_name, section_code, zone_id)
 VALUES
-  ('SEC-A1', 'S-1', 1, 'zone-A', 'plotter-001'),
-  ('SEC-A2', 'S-2', 2, 'zone-A', 'plotter-001'),
-  ('SEC-B1', 'S-3', 3, 'zone-B', 'plotter-001'),
-  ('SEC-B2', 'S-4', 4, 'zone-B', 'plotter-001');
+  ('SEC-A1', 'S-1', 'zone-A'),
+  ('SEC-A2', 'S-2', 'zone-A'),
+  ('SEC-B1', 'S-3', 'zone-B'),
+  ('SEC-B2', 'S-4', 'zone-B');
 
 -- ============================================================
 -- 4. plotters — 플로터 1대 (개발/테스트용)
@@ -55,10 +56,14 @@ VALUES
 
 -- ============================================================
 -- 5. plotter_sections — plotter-001이 전체 Section 담당
--- priority 순서대로 (낮을수록 우선순위 높음), section_id: INT
+-- section_no: 임베디드 goto_sec.num (section_code 'S-N'의 N과 일치)
+-- priority:   낮을수록 우선순위 높음
 -- ============================================================
-INSERT INTO plotter_sections (plotter_id, section_id, priority)
-SELECT 'plotter-001', section_id, section_no
+INSERT INTO plotter_sections (plotter_id, section_id, section_no, priority)
+SELECT 'plotter-001',
+       section_id,
+       CAST(SUBSTRING(section_code, 3) AS UNSIGNED) AS section_no,
+       CAST(SUBSTRING(section_code, 3) AS UNSIGNED) AS priority
 FROM sections
 WHERE plotter_id = 'plotter-001'
 ORDER BY section_no;
