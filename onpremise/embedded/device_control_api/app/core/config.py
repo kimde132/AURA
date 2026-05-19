@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     DELAY_SECONDS: float = 5.0
     NOISE_DELTA_THRESHOLD: int = 1
 
+    # Z 이동 후 모터 안정화 대기 (sec) — 임베팀 흔들림 보고로 도입.
+    # Jetson move_z 응답은 PWM 송출 완료 시점이라 물리적 안정화 보증 없음.
+    # 임시값 3.0초. 실측 후 .env로 튜닝 가능 (Z_SETTLE_SEC=...).
+    Z_SETTLE_SEC: float = 3.0
+
     # JWT — Section CRUD 엔드포인트 인증
     # 빈 문자열이면 인증 스킵 (개발/Mock 환경). 운영 시 클라우드 백엔드 SECRET_KEY와 일치 필요.
     JWT_SECRET: str = ""
