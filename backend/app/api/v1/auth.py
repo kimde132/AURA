@@ -9,6 +9,7 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_mysql_session, get_redis
+from app.models.auth import LoginResponse, MeResponse, PasswordResetRequestResponse
 from app.models.common import SuccessResponse
 from app.repositories.admin_repo import AdminRepository
 from app.services.auth_service import AuthService
@@ -30,7 +31,7 @@ class PasswordResetRequestCreate(BaseModel):
     username_or_email: str
 
 
-@router.post("/login", response_model=SuccessResponse)
+@router.post("/login", response_model=SuccessResponse[LoginResponse])
 async def login(
     req: LoginRequest,
     session: AsyncSession = Depends(get_mysql_session),
@@ -76,7 +77,10 @@ async def change_password(
     return SuccessResponse(data=None)
 
 
-@router.post("/password-reset-requests", response_model=SuccessResponse)
+@router.post(
+    "/password-reset-requests",
+    response_model=SuccessResponse[PasswordResetRequestResponse],
+)
 async def create_password_reset_request(
     req: PasswordResetRequestCreate,
     session: AsyncSession = Depends(get_mysql_session),
@@ -87,7 +91,7 @@ async def create_password_reset_request(
     return SuccessResponse(data=data)
 
 
-@router.get("/me", response_model=SuccessResponse)
+@router.get("/me", response_model=SuccessResponse[MeResponse])
 async def get_me(
     user: dict = Depends(get_current_user),
     session: AsyncSession = Depends(get_mysql_session),

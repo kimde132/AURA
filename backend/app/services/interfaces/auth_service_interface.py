@@ -3,12 +3,13 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import Any
+
+from app.models.auth import LoginResponse, MeResponse, PasswordResetRequestResponse
 
 
 class AuthServiceInterface(ABC):
     @abstractmethod
-    async def login(self, username: str, password: str) -> dict[str, Any]: ...
+    async def login(self, username: str, password: str) -> LoginResponse: ...
 
     @abstractmethod
     async def logout(
@@ -24,7 +25,9 @@ class AuthServiceInterface(ABC):
     ) -> None: ...
 
     @abstractmethod
-    async def get_me(self, user_id: str) -> dict[str, Any]: ...
+    async def get_me(self, user_id: str) -> MeResponse: ...
 
     @abstractmethod
-    async def create_password_reset_request(self, username_or_email: str) -> dict[str, Any]: ...
+    async def create_password_reset_request(
+        self, username_or_email: str
+    ) -> PasswordResetRequestResponse: ...
