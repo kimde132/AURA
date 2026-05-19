@@ -53,6 +53,20 @@ class ScanRepository(ScanRepositoryInterface):
             {"scan_id": scan_id}, projection
         )
 
+    async def find_latest_finished_sessions_for_section(
+        self, site_id: str, section_id: int, limit: int = 2
+    ) -> list[dict[str, Any]]:
+        """섹션의 FINISHED 상태 scan_session을 최신순으로 N개 반환 (FE Q-2).
+
+        first element = 최신, second = 이전 (이전 scan 대비 변화량 계산용).
+        """
+        cursor = self.db.scan_sessions.find(
+            {"site_id": site_id, "section_id": section_id, "status": "FINISHED"},
+            sort=[("finished_at", -1)],
+            limit=limit,
+        )
+        return await cursor.to_list(length=limit)
+
     async def push_scan_state(
         self, scan_id: int, entry: dict[str, Any], session_fields: dict[str, Any]
     ) -> None:

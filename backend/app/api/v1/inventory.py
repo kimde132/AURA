@@ -162,6 +162,7 @@ async def get_events(
     page: int = 1,
     limit: int = 20,
     user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
     session: AsyncSession = Depends(get_mysql_session),
 ):
@@ -170,6 +171,7 @@ async def get_events(
         section_id=section_id, event_type=event_type,
         start_date=start_date, end_date=end_date,
         page=page, limit=min(limit, 100),
+        lang=lang,
     )
     return SuccessResponse(data=data)
 

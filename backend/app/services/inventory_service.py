@@ -232,6 +232,7 @@ class InventoryService(InventoryServiceInterface):
         end_date: datetime | None = None,
         page: int = 1,
         limit: int = 20,
+        lang: str = "ko",
     ) -> dict[str, Any]:
         skip = max(page - 1, 0) * limit
         events = await self.repo.find_inventory_events(
@@ -245,9 +246,12 @@ class InventoryService(InventoryServiceInterface):
         )
         sku_ids = list({e["sku_id"] for e in events if e.get("sku_id")})
         skus = await self.repo.find_skus_by_ids(sku_ids)
-        sku_map = {s["sku_id"]: s["sku_name"] for s in skus}
+        sku_map = {s["sku_id"]: s for s in skus}
+        # FE Q-10: display_name denormalize (FEFO와 일관). sku_name도 함께 유지(하위 호환).
         for e in events:
-            e["sku_name"] = sku_map.get(e.get("sku_id"), e.get("sku_id", ""))
+            sku = sku_map.get(e.get("sku_id"), {})
+            e["display_name"] = _resolve_display_name(sku, lang) if sku else e.get("sku_id", "")
+            e["sku_name"] = sku.get("sku_name") if sku else e.get("sku_id", "")
         return {"items": events, "total_count": total, "page": page, "limit": limit}
 
     async def get_zone_sections(
@@ -289,6 +293,7 @@ class InventoryService(InventoryServiceInterface):
             items.append({
                 "section_id": sec_id,
                 "section_name": sec["section_name"],
+                "section_code": sec.get("section_code"),  # FE Q-4 (ADR-030)
                 "total_qty": total_qty,
                 "standard_qty": standard_qty,
                 "capacity_rate": round(capacity_rate, 4),
@@ -321,6 +326,8 @@ class InventoryService(InventoryServiceInterface):
         }
 
         open_alert_count = await self.repo.count_open_alerts_for_section(site_id, section_id)
+        # FE Q-2: section detail 응답에 scan 요약 4값 + last_scan_at 포함
+        scan_summary = await self.repo.find_latest_section_scan_summary(site_id, section_id)
 
         skus_out = []
         for d in docs:
@@ -345,6 +352,7 @@ class InventoryService(InventoryServiceInterface):
         return {
             "section_id": section_id,
             "section_name": section["section_name"],
+            "section_code": section.get("section_code"),  # FE Q-4 (ADR-030)
             "zone_id": zone_id,
             "zone_name": section.get("zone_name"),
             "total_qty": sec_total,
@@ -353,6 +361,7 @@ class InventoryService(InventoryServiceInterface):
             "stock_status": _classify_stock(sec_total, sec_standard),
             "skus": skus_out,
             "open_alert_count": open_alert_count,
+            "scan_summary": scan_summary,  # FE Q-2: 최근 scan 4값 + last_scan_at + scan_delta. 이력 없으면 null
         }
 
     async def create_refill_requests(

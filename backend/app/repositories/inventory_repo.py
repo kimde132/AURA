@@ -387,10 +387,10 @@ class InventoryRepository(InventoryRepositoryInterface):
     # ===== MySQL: sections =====
 
     async def find_sections(self, site_id: str) -> list[dict[str, Any]]:
-        """sections + zones JOIN 으로 section_id → 이름·zone 매핑 조회."""
+        """sections + zones JOIN. section_code 포함 (ADR-030 정합, FE Q-4)."""
         result = await self.session.execute(
             text("""
-                SELECT s.section_id, s.section_name,
+                SELECT s.section_id, s.section_name, s.section_code,
                        s.zone_id,    z.zone_name
                 FROM sections s
                 JOIN zones z ON z.zone_id = s.zone_id
@@ -406,7 +406,7 @@ class InventoryRepository(InventoryRepositoryInterface):
     ) -> list[dict[str, Any]]:
         result = await self.session.execute(
             text("""
-                SELECT s.section_id, s.section_name,
+                SELECT s.section_id, s.section_name, s.section_code,
                        s.zone_id,    z.zone_name
                 FROM sections s
                 JOIN zones z ON z.zone_id = s.zone_id
@@ -425,6 +425,36 @@ class InventoryRepository(InventoryRepositoryInterface):
             "target.section_id": section_id,
             "status": {"$in": ["pending", "in_process"]},
         })
+
+    async def find_latest_section_scan_summary(
+        self, site_id: str, section_id: int
+    ) -> dict[str, Any] | None:
+        """섹션의 가장 최근 FINISHED scan_session 요약 (FE Q-2).
+
+        반환: {section_total_quantity, identified_quantity, unknown_quantity,
+               last_scan_at, scan_delta} 또는 None (scan 이력 없음).
+        scan_delta는 직전 scan 대비 section_total_quantity 차이 (이전 scan 부재 시 None).
+        """
+        docs = await self.db.scan_sessions.find(
+            {"site_id": site_id, "section_id": section_id, "status": "FINISHED"},
+            sort=[("finished_at", -1)],
+            limit=2,
+        ).to_list(length=2)
+        if not docs:
+            return None
+        latest = docs[0]
+        latest_total = int(latest.get("section_total_quantity") or 0)
+        scan_delta: int | None = None
+        if len(docs) > 1:
+            prev_total = int(docs[1].get("section_total_quantity") or 0)
+            scan_delta = latest_total - prev_total
+        return {
+            "section_total_quantity": latest_total,
+            "identified_quantity": int(latest.get("identified_quantity") or 0),
+            "unknown_quantity": int(latest.get("unknown_quantity") or 0),
+            "last_scan_at": latest.get("finished_at"),
+            "scan_delta": scan_delta,
+        }
 
     # ===== MongoDB: trend =====
 
