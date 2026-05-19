@@ -104,6 +104,7 @@ class AnalysisServerReal(AnalysisServerInterface):
         target_item_id: int,
         retry_count: int,
         image_data: bytes,
+        frame_id: int = 0,
         x_mm: Optional[float] = None,
         y_mm: Optional[float] = None,
         z_mm: Optional[float] = None,
@@ -128,6 +129,7 @@ class AnalysisServerReal(AnalysisServerInterface):
             "section_id": str(section_id),
             "target_item_id": str(target_item_id),
             "retry_count": str(retry_count),
+            "frame_id": str(frame_id),
         }
         if x_mm is not None:
             data["x_mm"] = str(x_mm)
