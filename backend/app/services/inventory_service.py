@@ -317,6 +317,7 @@ class InventoryService(InventoryServiceInterface):
                 detected_by=e.get("detected_by", ""),
                 created_at=e["created_at"],
                 batches_affected=_normalize_batches_affected(e.get("batches_affected")),
+                scan_id=e.get("scan_id"),
             ))
         return InventoryEventsResponse(
             items=items, total_count=total, page=page, limit=limit,
