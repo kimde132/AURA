@@ -28,7 +28,7 @@
 
 import { alertsStore } from '../../store/alertsStore.js';
 import { appStore } from '../../store/appStore.js';
-import { alertDisplay } from '../alerts/alertDisplay.js';
+import { alertDisplay, getAlertDrillHref } from '../alerts/alertDisplay.js';
 import { t, tf } from '../../core/i18n/index.js';
 
 const PANEL_ID = 'aura-alert-center';
@@ -173,11 +173,12 @@ function handleClick(e) {
   const item = e.target.closest('[data-action="open-alert"]');
   if (item) {
     const alertId = item.dataset.alertId;
+    // alert_type 별 drill 대상으로 직행 (stock→SKU, expiry/fefo→Validity, abnormal→Section, 그 외→AlertList)
+    const alert = alertsStore.getState().summary?.items?.find((a) => a.alertId === alertId);
     closeAlertCenter();
-    // AlertList로 이동 + focusId로 modal 자동 열기 (AlertList가 query param 지원 필요)
-    window.location.hash = alertId
-      ? `#/alerts?focusId=${encodeURIComponent(alertId)}`
-      : '#/alerts';
+    window.location.hash = alert
+      ? getAlertDrillHref(alert)
+      : (alertId ? `#/alerts?focusId=${encodeURIComponent(alertId)}` : '#/alerts');
     return;
   }
 }

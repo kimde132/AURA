@@ -77,6 +77,12 @@ export const routes = {
     component: () => import('../components/operationalStats/OperationalStatsPage.js'),
     requiresAuth: true, requiresRoles: [ROLE.OPS_MANAGER], requiresScope: null, layout: 'app',
   },
+  // 07-R 운영 리포트 (P1+P2 결정형 + T3 LLM gated 진입점) — 현재 stub
+  // #/operational-stats/report?period=today|7d|30d|month
+  '/operational-stats/report': {
+    component: () => import('../components/operationalStats/OperationalStatsReportPage.js'),
+    requiresAuth: true, requiresRoles: [ROLE.OPS_MANAGER], requiresScope: null, layout: 'app',
+  },
 
   // ─── 08 AI Monitoring Console — ai_monitor 전용 ─────
   '/ai-console': {

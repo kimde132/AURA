@@ -1,9 +1,14 @@
-# MVP 잔여 작업 계획 — 2026-05-16 ~ 05-18 (2일)
+# MVP 잔여 작업 계획 — 2026-05-16 ~ 05-18 (2일) · 🗂️ **ARCHIVED 2026-05-19**
 
-> 작성: 2026-05-16
-> 목적: Phase 6 완료 시점에 frontend가 손대야 할 미구현/보완 항목을 페이지별 / 시급도별로 한 곳에 모은 작업 큐.
-> 출처: `page_data_requirements_checklist.md` (F-ID 추적), `pending_design_decisions.md` §2.42~§2.47, SSAFY 연동 §6, `06_pending_tasks.md` (backend) 종합.
-> 단일 진실 위치: 본 문서. 작업 진입 시 본 문서 체크리스트 갱신.
+> ✅ **스프린트 종료·§8 흡수 완료 (2026-05-19).** 본 문서는 2일 sprint backlog 였고 그 역할을 마쳤습니다. **지금부터 단일 진실은 아래 평소 추적 문서들** — 본 work_plan 은 *경위 추적용 archive*(참고)이며 신규 작업 진입의 기준 아님:
+> - 확정/반영 → `page_data_requirements_checklist.md` (반영 상태)
+> - 결정 보류 → `pending_design_decisions.md` §2.x
+> - Post-MVP 이연 → `architecture/api_feedback/post_mvp_backlog.md` §1
+> - backend 전달 → `architecture/api_feedback/requests/backend_followup_request.md`
+>
+> 종료 요약은 §7 참조. (그룹 A·C 전부 완료 / B-1 완료·B-3 backend대기 / D=Post-MVP 로드맵 / §9 결정잔여=pending 추적)
+>
+> ─ 작성: 2026-05-16 · 목적(원): Phase 6 후 frontend 미구현/보완 항목 sprint 큐. 출처: checklist·pending §2.42~§2.47·SSAFY §6·06_pending_tasks.
 
 ## 0. 작업 원칙 (2일 timeline 한정)
 
@@ -274,27 +279,26 @@ B-3:      backend 결정 대기. F-017 작업 진입 전 확인 필요
 
 ---
 
-## 7. 진척 체크리스트 (작업 진입 시 갱신)
+## 7. 진척 체크리스트 — ✅ **2026-05-19 스프린트 종료 (§8 흡수 완료)**
 
-### 그룹 A
-- [ ] 02-1 SKU List 컬럼 보강 (F-009 / F-011)
-- [ ] 02-2 SKU Detail 수동 보정 UI (F-014)
-- [ ] 03-3 Section Detail KPI 4개 (§6.5)
-- [ ] 03-3 Section Detail UNKNOWN 표시 (§2.46)
-- [ ] 04 Validity 격리 / 출고 차단 (F-004)
-- [ ] 07 Op Stats F-017 히트맵 (backend 의존)
+> ⚠️ 본 §7 박스는 2일 sprint 추적용이었음. **단일 진실 = `page_data_requirements_checklist.md`(반영 상태) / `pending_design_decisions.md`(§2.x) / `post_mvp_backlog.md`(§1)**. 아래는 종료 시점 요약(참고용).
+
+### 그룹 A — ✅ 전부 완료 (§12.2 ①~⑦, 2026-05-18)
+- [x] 02-1 F-009/F-011 · 02-2 F-014 · 03-3 §6.5 KPI · 03-3 §2.46 UNKNOWN · 04 F-004 · F-008 · 07 F-017
 
 ### 그룹 B
-- [ ] B-1 snapshot 제안서 BK 전달
-- [ ] B-2 device_api_coordination_note BK 전달
-- [ ] B-3 dwell_time_sec backend 결정 대기
+- [x] B-1 snapshot — 구현 완료 (2026-05-19 코드 검증: fetchEventSnapshots·SnapshotModal·eye 버튼)
+- [x] B-2 device_api note — agreement 흡수·원본 삭제 완료
+- [ ] B-3 dwell_time_sec — **backend-side 결정 대기** (FE 무관·비차단; ⑦ F-017은 accessCount로 구현)
 
-### 그룹 C (결정 가능 시점에)
-- [ ] C-1 section 라벨 정책 결정
-- [ ] C-2 ~ C-5 검토
+### 그룹 C — ✅ C-1~C-5 전부 RESOLVED (2026-05-18~19)
+- [x] C-1 라벨 · C-2 섹션등록 mock-first · C-3 스캔트리거 mock-first · C-4 retry(MVP제외) · C-5 abnormal_access(mock-first)
 
-### 그룹 D (Post-MVP 사이클)
-- [ ] D-1 ~ D-5 기획 재진입
+### + 후속 (2026-05-19) — ✅ 완료
+- [x] R-1 Recent Zone Events · F-008 반응형 2열 split · SKU/FEFO sku_id 폴백·링크 · 전역 alert i18n · followup queue→`requests/` 정식 요청 문서 승격
+
+### 그룹 D — Post-MVP (발표 "로드맵" 슬라이드 行, 코드 아님)
+- [ ] D-1 ~ D-5 다음 기획 사이클
 
 ---
 
@@ -313,7 +317,9 @@ B-3:      backend 결정 대기. F-017 작업 진입 전 확인 필요
 
 ---
 
-## 9. 부록 — 마감 (2026-05-21) 전 MVP 범위 결정 잔여 9건
+## 9. 부록 — 마감 (2026-05-21) 전 MVP 범위 결정 잔여 9건 · ✅ **9/9 전부 종결 (2026-05-19)**
+
+> ✅ **전건 종결.** §2.2·§2.14·§2.15·§2.37·§2.38·§2.43 = 사전 해소(C-1 등) / §2.40·§2.36·§2.13 = 2026-05-19 §9(a) 일괄 결정 A로 종결. **공통 결론: 9건 모두 frontend 신규 작업 0** — (i) 이미 구현·결정됨 or (ii) backend/타팀 정책 영역(FE 무관, Post-MVP `post_mvp_backlog #16·#17·#18`). 단일 진실 = pending §2.x RESOLVED / post_mvp / checklist. 마감 결정 잔여 **없음**.
 
 > **분류 원칙 (BK 2026-05-16 명시)**: "발표 시 인지 가능" 같은 임의 기준 ❌. **프로젝트 마감 2026-05-21** 기준으로, MVP 범위에서 코드/문서/UX 에 영향이 남아있는 §2.x 결정 잔여 항목만 모은 부록.
 >
@@ -326,13 +332,13 @@ B-3:      backend 결정 대기. F-017 작업 진입 전 확인 필요
 | § | 항목 | 미결정 핵심 | 마감 전 영향 | 결정 트리거 / 다음 액션 |
 |---|---|---|---|---|
 | §2.2 | Heading / 현재 위치 표시 | 좌측 navbar active vs 상단 노란색 영역 페이지 제목 중복 정리 | 페이지마다 제목/Scope breadcrumb 표시 불일치 — 데모 시 화면 일관성 ↓ | BK 가 "상단 = Scope breadcrumb only / 본문 = 페이지 업무명" 권장안 채택 여부 확정 → TopBar/PageHeader 조정 1턴 |
-| §2.13 | picking/placing 이벤트 Alert 승격 조건 | 일반 이벤트가 Alert 로 승격되는 예외 룰 (e.g. 단시간 다량 picking) | Alert 룰 placeholder 상태 — 데모 시연 시 "왜 안 뜨지?" 질문 가능 | backend 룰 엔진 정합 (Settings rule placeholder 와 함께 결정). 결정만 내리면 frontend 영향 없음 (백엔드 발사 + Phase 6 socket 흡수) |
+| §2.13 ✅**종결** | 이벤트 Alert 승격 기준 | ~~승격 룰값~~ | — | ✅ **2026-05-19 종결**: FE 잔여 0 — 승격 룰값=backend 룰엔진+운영정책(타팀)→`post_mvp #18`, confidence 미표시(C-4·§2.46 정합), timeline 현 구현 확정. pending §2.13 RESOLVED |
 | §2.14 | Alert 상세 snapshot 필수 여부 | Alert detail 에서 snapshot 필수 표시 / optional 표시 / 없이 표시 | §2.42 snapshot 협의 결과에 종속 — backend 회신 도착 시 함께 결정 | §2.42 backend 회신 도착 후 frontend 결정. 회신 전엔 결정 불가 |
 | §2.15 | Field Requests placeholder vs 실 데이터 | Ops Manager 의 Field Requests 카드 — placeholder UI 만 / 실 데이터 연동 | Ops Manager Dashboard 1 카드 — 데모 시 빈 카드 / placeholder 텍스트 노출 | BK 가 "placeholder 유지" 확정만 하면 작업 0턴 (현재 상태 그대로). 실 데이터 연동 결정 시 backend `/inventory/refill-requests?status=pending&assignee=*` 합의 필요 — 마감 전 비현실적 |
-| §2.36 | Edit User Modal 수정 가능 필드 확장 | 현재 email 1개만 수정 가능. `display_name` 추가 여부 | 10-3 User Detail UX — email 하나만 보이면 "이게 다야?" 인상 | `backend_account_agreements §3.4` display_name 컬럼 회신 도착 후 결정. 회신 도착 시 frontend 1턴. 미도착이면 현 상태 유지 (email only) |
+| §2.36 ✅**종결** | Edit User Modal 수정 필드 | ~~display_name 추가 여부~~ | — | ✅ **2026-05-19 종결**: MVP=email-only 확정(FE 이미 backend 계약 정합 구현, 코드 0). display_name 확장=backend §3.4 종속 → `post_mvp_backlog #17`. pending §2.36 RESOLVED |
 | §2.37 | TopBar Scope Breadcrumb depth | 페이지별 scope depth 분기 (현재 10/11 만 `scopeLevels: ['customer']`) | 07 Operational Stats / 09 Account Profile depth 미정 — 페이지 진입 시 breadcrumb 위계가 다른 페이지와 다르게 보일 수 있음 | 07 (warehouse vs zone) / 09 (hide vs 그대로) 결정만 내리면 `routes.js` scopeLevels 메타 1줄씩 |
 | §2.38 | Password Reset 큐 처리 흐름 | 큐 노출 위치 (A 별도 화면 / B User Detail 패널 / C 둘 다) + 처리 UX | 10 User Management 진입 시 backend 신설된 `/admin/users/password-reset-requests` 가 frontend 미연결 — pending count chip 노출 X | BK 결정 (§2.38.1 A/B/C 중 1택). A 결정 시 신규 페이지 1턴, B 결정 시 User Detail 패널 보강 0.5턴, C 결정 시 1.5턴 |
-| §2.40 | Op Stats KPI Trend 기간 필터 | Period selector (Today/7d/30d/Month) ↔ Chart.js X축 길이 정합 | 07 페이지 데모 시 30d 선택해도 7개 점만 그려질 가능성 — 시각 부정합 | backend `/analytics/summary` 응답이 period 별 다른 `kpi.days[]` 길이를 반환하는지 확인 (Swagger / 직접 호출). 확인만 끝나면 frontend Chart.js 갱신 0.5턴 |
+| §2.40 ✅**종결** | Op Stats KPI Trend 기간 필터 | ~~Period↔enum 부정합~~ | — | ✅ **2026-05-19 종결**: enum 부정합=§3.40 해소 / 잔여 3 polish=`post_mvp_backlog #16`(발표후·비차단). pending §2.40 MVP 종결 명시 |
 | §2.43 | section 표시 라벨 정책 (ADR-030 후속) | section_no(1) / section_name("Section A1") / section_code("S-1") 중 어디서 무엇 표시 | 현재 frontend 는 `sectionName` 만 사용. AI / 임베디드 / SSS 팀 통신과 표기 불일치 시 데모 중 "왜 다르지?" 발생 가능 | 다른 팀 (AI / 임베디드 / SSS) 합의. BK 가 표기 통일 합의 가져오면 frontend 1턴. 합의 못하면 현 sectionName 유지 (현 상태도 깨지진 않음) |
 
 ### 9.2 마감 전 처리 가능성 매트릭스
@@ -410,10 +416,10 @@ backend 1번 호출/확인이면 끝 (BK + 1행위):
 | F-019 Section Events 라벨 | `getEventLabel()` + snapshot 버튼(line 349/353) | ✅ **stale → 반영** | checklist 갱신 완료 (ADR-033 신규 event_type 라벨 커버 점검만 미세) |
 | F-002 위험품목 3단계 | 색상 ✅ / "기준일 설정 UI" ❌ | △ 미세 잔여 | 기준일 UI = 06 Alert Settings 영역 |
 | F-005/006 FEFO | `complianceRate` bar ✅ (명세는 "도넛") | △ 형태 차이 | 기능 OK, 도넛↔bar 형태는 후순위 |
-| F-010 Zone+Ctrl+F | Section tile 시각화 ✅ / Ctrl+F ❌ | △ 미세 잔여 | Ctrl+F 품목 검색 단축키 미완 |
+| F-010 Zone+Ctrl+F | Section tile 시각화 ✅ / Ctrl+F 의도 미구현 | ✅ **MVP 제외 결정 (2026-05-20, BK + backend 합의)** | Ctrl+F SKU 빠른검색 = **SKU List 검색 흐름으로 대체** 결정. 미세 잔여 아님 — 의도된 제외. 브라우저 기본 Ctrl+F 텍스트 검색은 동작 |
 | **F-008 ROI FEFO** | ZoneDetailPage `fefo`/`roi` 0건 | ❌ **진짜 미완** | **그룹 A 편입 후보 (BK 판단)** |
 
-→ **진짜 미완 = F-008 (03-2 Zone Detail ROI FEFO 준수율) 1건.** 미세 잔여 3건(F-002 기준일UI→06 / F-005·6 도넛 형태 / F-010 Ctrl+F)은 후순위. F-001/F-019 → checklist "반영" 갱신 완료.
+→ **진짜 미완 = F-008 (03-2 Zone Detail ROI FEFO 준수율) 1건.** ✅ F-008 = 2026-05-19 R-1/F-008 split 으로 완료. 미세 잔여 = **2건(F-002 기준일UI / F-005·6 도넛 형태)** — 후순위·비차단. **F-010 Ctrl+F = MVP 제외 결정 (2026-05-20, SKU List 흐름 대체)** — 미세 잔여 아님(의도 제외). F-001/F-019 → checklist "반영" 갱신 완료.
 
 ### 10.4 Placeholder 전수 점검 (2026-05-18)
 

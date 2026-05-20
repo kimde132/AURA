@@ -21,6 +21,8 @@
  *  - sort_by, order (default: created_at desc)
  */
 
+import { localizeTarget } from './_i18n.js';
+
 // ─── envelope 헬퍼 ───────────────────────────────────────
 const envelope = (data) => ({ success: true, data, message: null });
 
@@ -249,7 +251,7 @@ export function mockAlerts(params = {}) {
   const in_process_count = ALERT_MASTER.filter((a) => a.status === 'in_process').length;
   const critical_count   = ALERT_MASTER.filter((a) => a.severity === 'critical').length;
 
-  let items = ALERT_MASTER.map((a) => ({ ...a, target: { ...a.target } }));
+  let items = ALERT_MASTER.map((a) => ({ ...a, target: { ...a.target } })).map(localizeTarget);
 
   // filter
   if (params.sku_id)     items = items.filter((a) => a.target.sku_id === params.sku_id);
@@ -260,8 +262,8 @@ export function mockAlerts(params = {}) {
     items = items.filter((a) => statuses.includes(a.status));
   }
   if (params.alert_type) {
-    const types = String(params.alert_type).split(',').map((s) => s.trim());
-    items = items.filter((a) => types.includes(a.alert_type));
+    // 실 BE(alerts_repo) 정합 — 단일 정확일치(콤마 분해 안 함)
+    items = items.filter((a) => a.alert_type === params.alert_type);
   }
   if (params.severity) {
     const sevs = String(params.severity).split(',').map((s) => s.trim());

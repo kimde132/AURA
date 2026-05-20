@@ -38,9 +38,11 @@ import {
 const ROOT_ID    = 'validity-list-root';
 const PAGE_LIMIT = 10;
 
-// Filter / Sort 옵션 — 라벨은 i18n 키로 동적 로드.
-const STATUS_FILTER_VALUES = ['all', 'expired', 'critical', 'warning', 'normal', 'fefo_violation'];
-const SORT_OPTION_VALUES   = ['expiry_date', 'qty', 'sku_id'];
+// Filter / Sort 옵션 — 실 BE /expiry/batches 정합
+//   status: BE Literal 5종(all 은 미전송). fefo_violation 옵션은 BE 미지원이라 제거.
+//   sort: BE = expiry_asc | expiry_desc 만. sort_by 는 expiry_date 1개 + order 토글로 방향.
+const STATUS_FILTER_VALUES = ['all', 'expired', 'critical', 'warning', 'normal'];
+const SORT_OPTION_VALUES   = ['expiry_date'];
 
 const STATUS_BADGE = {
   expired:  'bg-danger',
@@ -50,12 +52,19 @@ const STATUS_BADGE = {
 };
 // status label은 i18n validity.status.* 사용 (lang 변경 시 자동 번역).
 
+// URL `#/validity?sku_id=…` 진입 시 그 SKU 로 자동 필터 (알림 → 만료 batch drill 용)
+function readSkuIdFromHash() {
+  const qs = window.location.hash.split('?')[1];
+  return qs ? new URLSearchParams(qs).get('sku_id') : null;
+}
+
 export default function ValidityListPage() {
   let search   = '';
   let status   = 'all';
   let sortBy   = 'expiry_date';
   let order    = 'asc';
   let page     = 1;
+  let pinnedSkuId = readSkuIdFromHash();   // 알림 drill 진입 시 sku_id, 일반 진입은 null
   let debounceTimer = null;
 
   let unsubStore    = null;
@@ -67,13 +76,13 @@ export default function ValidityListPage() {
   let changeHandler = null;
 
   function buildQuery() {
-    const q = { page, limit: PAGE_LIMIT, sort_by: sortBy, order };
-    if (search.trim()) q.search = search.trim();
-    if (status === 'fefo_violation') {
-      q.fefo_violation = true;
-    } else if (status !== 'all') {
-      q.status = status;
-    }
+    const q = { page, limit: PAGE_LIMIT };
+    // 실 BE 정합: sort=expiry_asc|expiry_desc (sort_by/order 분리 미지원)
+    q.sort = order === 'desc' ? 'expiry_desc' : 'expiry_asc';
+    // status: 단일 Literal (BE), 'all' 은 미전송. search 는 BE 미지원 → render 의 client-side 필터.
+    if (status !== 'all') q.status = status;
+    // 알림 drill 진입 시 SKU 핀 필터 (BE /expiry/batches 의 sku_id param)
+    if (pinnedSkuId) q.sku_id = pinnedSkuId;
     // scope filter
     const scopeZone = scopeStore.getState().zoneId;
     if (scopeZone) q.zone_id = scopeZone;
@@ -82,6 +91,13 @@ export default function ValidityListPage() {
 
   function refetch() {
     validityStore.fetchList(buildQuery());
+  }
+
+  // 마운트 / scope 변경 시 — batches + risk-items 병렬 1회. 그 외(필터/정렬/페이지)는 refetch()만.
+  function refetchInitial() {
+    const zoneId = scopeStore.getState().zoneId;
+    validityStore.fetchList(buildQuery());
+    validityStore.fetchRiskSummary(zoneId);
   }
 
   function rerender() {
@@ -158,10 +174,10 @@ export default function ValidityListPage() {
 
       // Phase 6: inventory_update 수신 시 현재 query로 refetch (debounce)
       unsubSocket = subscribeInventoryRefetch(() => refetch());
-      // scope 변경 시 page=1 reset + refetch
-      unsubScope = scopeStore.subscribe(() => { page = 1; refetch(); });
+      // scope 변경 시 page=1 reset + 마운트와 동일하게 batches+risk 둘 다 갱신
+      unsubScope = scopeStore.subscribe(() => { page = 1; refetchInitial(); });
 
-      refetch();
+      refetchInitial();
     },
 
     destroy() {
@@ -188,8 +204,18 @@ function render(state, ctx) {
   const root = document.getElementById(ROOT_ID);
   if (!root) return;
 
-  const { list } = state;
+  const { list, risk } = state;
   const { isLoading, error, receivedAt } = list;
+
+  // 검색은 실 BE 미지원 → 가져온 페이지 내 client-side 필터(AlertList 와 동일 선례)
+  const query = ctx.search.trim().toLowerCase();
+  const filteredItems = query
+    ? (list.items ?? []).filter((b) =>
+        (b.skuId      || '').toLowerCase().includes(query) ||
+        (b.skuName    || b.displayName || '').toLowerCase().includes(query) ||
+        (b.batchId    || '').toLowerCase().includes(query))
+    : (list.items ?? []);
+  const filteredList = { ...list, items: filteredItems };
 
   root.innerHTML = `
     <header class="validity-list-header">
@@ -202,16 +228,16 @@ function render(state, ctx) {
       </span>
     </header>
 
-    ${renderChips(list, ctx)}
+    ${renderChips(risk, ctx)}
     ${renderToolbar(ctx)}
 
     <div class="validity-list-main">
       ${error
         ? renderError(error)
-        : isLoading && list.items.length === 0
+        : isLoading && filteredList.items.length === 0
           ? renderLoading()
-          : renderTable(list)}
-      ${list.items.length > 0 ? renderPagination(list) : ''}
+          : renderTable(filteredList)}
+      ${filteredList.items.length > 0 ? renderPagination(filteredList) : ''}
     </div>
   `;
 }
@@ -234,7 +260,8 @@ function renderError(err) {
   `;
 }
 
-function renderChips(list, ctx) {
+function renderChips(risk, ctx) {
+  const s = risk?.summary ?? { expiredCount: 0, criticalCount: 0, warningCount: 0 };
   const chip = (key, count, tone, icon) => `
     <button type="button"
             class="validity-chip validity-chip-${tone} ${ctx.status === key ? 'is-active' : ''}"
@@ -246,12 +273,12 @@ function renderChips(list, ctx) {
       </div>
     </button>
   `;
+  // 칩 3종 — fefo_violation 칩은 BE 에 행별 fefo 데이터 없음(`/expiry/batches` 미반환) → 제거
   return `
     <div class="validity-list-chips">
-      ${chip('expired',         list.expiredCount,       'danger',  'block')}
-      ${chip('critical',        list.criticalCount,      'danger',  'error')}
-      ${chip('warning',         list.warningCount,       'warning', 'warning')}
-      ${chip('fefo_violation',  list.fefoViolationCount, 'danger',  'priority_high')}
+      ${chip('expired',  s.expiredCount,  'danger',  'block')}
+      ${chip('critical', s.criticalCount, 'danger',  'error')}
+      ${chip('warning',  s.warningCount,  'warning', 'warning')}
     </div>
   `;
 }
@@ -333,16 +360,15 @@ function renderRow(b) {
         <div class="validity-cell-d-day ${dDayCls}">${escapeHtml(dDay)}</div>
       </td>
       <td>
-        <div class="fw-semibold">${escapeHtml(b.displayName ?? '')}</div>
+        <div class="fw-semibold">${escapeHtml(b.skuName ?? b.displayName ?? '')}</div>
         <div class="text-muted small">${escapeHtml(b.skuId ?? '')}</div>
       </td>
       <td><code>${escapeHtml(b.batchId ?? '')}</code></td>
       <td>${(b.qty ?? 0).toLocaleString()} ${escapeHtml(t('validity.row.units'))}</td>
-      <td class="text-muted small">${escapeHtml(b.zoneName ?? '—')} / ${escapeHtml(b.sectionName ?? '—')}</td>
+      <td class="text-muted small">${escapeHtml(b.sectionId != null ? `Sec ${b.sectionId}` : '—')}</td>
       <td>
         <span class="badge ${badge}">${escapeHtml(label)}</span>
         ${b.status === 'expired' ? `<span class="badge validity-hold-badge ms-1">${escapeHtml(t('validity.badge.hold'))}</span>` : ''}
-        ${b.fefoViolation ? `<span class="badge validity-fefo-badge ms-1">FEFO</span>` : ''}
       </td>
     </tr>
   `;

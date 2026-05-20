@@ -24,7 +24,7 @@ import { dashboardStore } from '../../store/dashboardStore.js';
 import { appStore } from '../../store/appStore.js';
 import { scopeStatusStore } from '../../store/scopeStatusStore.js';
 import { subscribeInventoryRefetch } from '../../core/socket.js';
-import { t } from '../../core/i18n/index.js';
+import { t, tf } from '../../core/i18n/index.js';
 
 const ROOT_ID = 'zone-overview-root';
 
@@ -193,9 +193,10 @@ function buildAttentionByZone(items) {
 function getZonePrimaryLine(zone) {
   const below = Number(zone.belowStandardSkuCount ?? 0);
   const lowSections = Number(zone.lowStockSectionCount ?? 0);
-  if (below > 0) return `${below} ${below === 1 ? 'SKU' : 'SKUs'} below standard`;
+  if (below > 0) return tf('zoneOverview.card.skuBelowStandard', { n: below });
+  // "low stock section(s)" 는 BK 지시로 영어 유지 (loanword '섹션' 도입 보류)
   if (lowSections > 0) return `${lowSections} low stock ${lowSections === 1 ? 'section' : 'sections'}`;
-  return '0 open stock issues';
+  return t('zoneOverview.card.noStockIssue');
 }
 
 function formatSectionCount(sectionCount) {
@@ -206,9 +207,9 @@ function formatSectionCount(sectionCount) {
 function getZoneAttentionLine(zone, item) {
   if (item) {
     const qty = Number(item.currentQty ?? 0).toLocaleString();
-    return `${item.displayName ?? item.skuId} · ${qty} units`;
+    return `${item.displayName ?? item.skuId} · ${tf('zoneOverview.card.unitsSuffix', { qty })}`;
   }
-  if (zone.status === 'normal') return 'Normal stock condition';
+  if (zone.status === 'normal') return t('zoneOverview.card.normalCondition');
   return '';
 }
 
@@ -279,10 +280,10 @@ function renderAttentionRow(row) {
 }
 
 function getAttentionIssueLabel(row) {
-  if (row.stockStatus === 'out_of_stock') return 'Below standard';
-  if (row.stockStatus === 'critical') return 'Stockout warning';
-  if (row.stockStatus === 'warning' || row.stockStatus === 'watch') return 'Approaching low';
-  return 'Review needed';
+  if (row.stockStatus === 'out_of_stock') return t('zoneOverview.attention.issue.belowStandard');
+  if (row.stockStatus === 'critical') return t('zoneOverview.attention.issue.stockoutWarning');
+  if (row.stockStatus === 'warning' || row.stockStatus === 'watch') return t('zoneOverview.attention.issue.approachingLow');
+  return t('zoneOverview.attention.issue.reviewNeeded');
 }
 
 function getIssueClass(status) {

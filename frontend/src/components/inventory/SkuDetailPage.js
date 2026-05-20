@@ -644,7 +644,7 @@ function renderEventsTable(items) {
             <th>${escapeHtml(t('skuDetail.events.col.timestamp'))}</th>
             <th class="text-end">${escapeHtml(t('skuDetail.events.col.adjustment'))}</th>
             <th class="text-end">${escapeHtml(t('skuDetail.events.col.finalBalance'))}</th>
-            <th>${escapeHtml(t('skuDetail.events.col.status'))}</th>
+            <th>${escapeHtml(t('skuDetail.events.col.fefo'))}</th>
           </tr>
         </thead>
         <tbody>
@@ -656,19 +656,20 @@ function renderEventsTable(items) {
 }
 
 function renderEventRow(ev) {
-  const adj = ev.adjustment ?? 0;
+  const adj = ev.deltaQty ?? 0;
   const adjCls = adj > 0 ? 'is-positive' : adj < 0 ? 'is-negative' : '';
   const adjText = adj > 0 ? `+${adj.toLocaleString()}` : adj.toLocaleString();
   const eventTypeLabel = t('skuDetail.events.type.' + ev.eventType) || ev.eventType;
-  const statusLabel    = t('skuDetail.events.status.' + ev.status) || ev.status;
-  const statusCls = `is-status-${ev.status ?? 'pending'}`;
+  const fefoOk    = ev.fefoCompliant !== false;   // true/undefined→준수, false→위반
+  const fefoLabel = fefoOk ? t('skuDetail.events.fefo.compliant') : t('skuDetail.events.fefo.violated');
+  const fefoBadge = fefoOk ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger';
   return `
     <tr>
       <td class="fw-semibold">${escapeHtml(eventTypeLabel)}</td>
-      <td class="text-muted small">${escapeHtml(formatRelative(ev.occurredAt))}</td>
+      <td class="text-muted small">${escapeHtml(formatRelative(ev.createdAt))}</td>
       <td class="text-end sku-detail-events-adj ${adjCls}">${escapeHtml(adjText)}</td>
-      <td class="text-end">${ev.finalBalance != null ? ev.finalBalance.toLocaleString() : '—'}</td>
-      <td><span class="badge sku-detail-events-status ${statusCls}">${escapeHtml(statusLabel)}</span></td>
+      <td class="text-end">${ev.afterQty != null ? ev.afterQty.toLocaleString() : '—'}</td>
+      <td><span class="badge ${fefoBadge}">${escapeHtml(fefoLabel)}</span></td>
     </tr>
   `;
 }

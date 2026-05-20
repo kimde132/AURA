@@ -38,7 +38,6 @@ import { alertDisplay } from './alertDisplay.js';
 import {
   ALERT_TYPE_CATEGORY,
   CATEGORY_META,
-  CATEGORY_TO_ALERT_TYPES,
   STATUS_META,
   SEVERITY_META,
 } from './alertConstants.js';
@@ -89,12 +88,8 @@ export default function AlertListPage() {
     const q = { page, limit: PAGE_LIMIT, sort_by: sortBy, order };
     if (search.trim()) q.search = search.trim();
 
-    // Type 카테고리 → backend alert_type list 전개
-    if (type !== 'all') {
-      const types = CATEGORY_TO_ALERT_TYPES[type] ?? [];
-      if (types.length > 0) q.alert_type = types.join(',');
-      else q.alert_type = type;   // 빈 매핑 카테고리는 자체를 그대로 (backend가 받으면 0 결과)
-    }
+    // Type 카테고리는 backend 로 보내지 않음 — BE alert_type 은 granular 단일정확 매칭이라
+    //   카테고리(다중 type)를 표현 불가. 화면 직전 client-side 로 거름(sortItemsForView 선례와 동일).
     if (severity !== 'all') q.severity = severity;
     // status: backend는 단일 Literal만 받음 (콤마 묶음 미지원).
     //   'all'은 status 생략 — backend 전체 반환 (cancelled 포함).
@@ -233,7 +228,11 @@ function render(state, ctx) {
   //   sortBy=severity: SEVERITY_RANK desc → created_at desc
   //   sortBy=created_at: created_at order만 적용 (backend가 이미 desc로 반환)
   //   페이지 가로지르는 정렬 정합성은 보장 X — "자주 본다" 전제로 page 1 안에 모임.
-  const sortedItems = sortItemsForView(list.items ?? [], ctx);
+  // Type 카테고리 필터 — client-side (buildQuery 가 alert_type 미전송, BE 단일정확 우회)
+  const byCategory = ctx.type === 'all'
+    ? (list.items ?? [])
+    : (list.items ?? []).filter((a) => (ALERT_TYPE_CATEGORY[a.alertType] ?? null) === ctx.type);
+  const sortedItems = sortItemsForView(byCategory, ctx);
   const filteredList = { ...list, items: sortedItems };
 
   root.innerHTML = `

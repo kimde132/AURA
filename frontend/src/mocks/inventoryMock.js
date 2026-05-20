@@ -26,6 +26,8 @@
  *  · GET /inventory/stock/{sku_id}  — 단건 (신설 요청 §3.3, mock에서 simulate)
  */
 
+import { dn, koName, localizeRow } from './_i18n.js';
+
 // ─── envelope 헬퍼 ───────────────────────────────────────
 const envelope = (data) => ({ success: true, data, message: null });
 
@@ -148,9 +150,9 @@ const SKU_MASTER = [
   },
 ];
 
-// 본 mock의 category / uom은 현재 영어 단일 (2026-05-15). KO 모드에서도 영어 표시.
-//   backend는 Accept-Language 헤더로 sku_name_en vs sku_name_ko 분기 (auth_service.py:88).
-//   mock 측 i18n 동일 분기는 Post-MVP backlog 참고 (post_mvp_backlog.md).
+// display_name 은 _i18n.js localizeRow 로 ko/en 분기 (B안 2026-05-20). category / uom 은
+// 현재 영어 단일 — KO 모드에서도 영어 표시. backend는 Accept-Language 헤더로
+// sku_name_en vs sku_name 분기 (inventory_service.py:657 _resolve_display_name).
 
 // ─── row enrich — derived 필드 추가 ─────────────────────
 function enrichRow(raw) {
@@ -167,7 +169,7 @@ function enrichRow(raw) {
 // 목록 + filter / sort / pagination 시뮬레이트
 //   query: search, status, sort_by, order, zone_id, section_id, page, limit
 export function mockInventoryStock(params = {}) {
-  let items = SKU_MASTER.map(enrichRow);
+  let items = SKU_MASTER.map(enrichRow).map(localizeRow);
 
   // search filter (sku_id 또는 display_name 부분 일치)
   if (params.search) {
@@ -229,7 +231,7 @@ export function mockInventoryStockDetail(skuId) {
     return { success: false, data: null, message: `SKU not found: ${skuId}` };
   }
   return envelope({
-    ...enrichRow(raw),
+    ...localizeRow(enrichRow(raw)),
     location_label: `${raw.zone_name} / ${raw.section_name}`,
   });
 }
@@ -327,7 +329,7 @@ export function mockInventoryBatches(skuId) {
     items.push({
       batch_id:     `LOT-${skuId.slice(-3).toUpperCase()}${i + 1}`,
       sku_id:       skuId,
-      display_name: raw.display_name,
+      display_name: dn(koName(skuId) ?? raw.display_name, raw.display_name),
       expiry_date:  expiryDate.toISOString().slice(0, 10),
       days_remaining: daysFromBase,
       qty:          lotQty,
@@ -344,10 +346,9 @@ export function mockInventoryBatches(skuId) {
 }
 
 // ─── GET /inventory/events?sku_id={sku_id} ──────────────
-// 02-2 SKU Detail Recent Stock Events용 (Phase 4 placeholder fill)
-//   wireframe 정합: 5종 event_type 표 (Outbound picked / Refill requested /
-//                 Manual correction / Inbound received / ...) + Timestamp / Adjustment / Final Balance / Status
-//   backend `/inventory/events?sku_id={id}&limit=...` (`inventory.py:138`) 정합
+// 02-2 SKU Detail Recent Stock Events — 실 BE inventory_events doc 미러
+//   event_type ∈ {picking, replenishment}, {before/after/delta}_qty, fefo_compliant, detected_by, created_at
+//   (FE 표: 유형 / 시각 / 증감(delta) / 최종(after) / FEFO. 구 status 칼럼은 BE에 개념 없어 FEFO로 대체)
 export function mockInventoryEvents(skuId, limit = 10) {
   const raw = SKU_MASTER.find((r) => r.sku_id === skuId);
   if (!raw) {
@@ -356,43 +357,36 @@ export function mockInventoryEvents(skuId, limit = 10) {
   const seed = hashCode(skuId + '-events');
   const rand = mulberry32(seed);
   const now = Date.now();
-  // 5종 event_type 풀
-  const types = ['outbound_picked', 'refill_requested', 'manual_correction', 'inbound_received'];
-  const statusByType = {
-    outbound_picked:   'completed',
-    refill_requested:  'processing',
-    manual_correction: 'verified',
-    inbound_received:  'completed',
-  };
+  const types = ['picking', 'replenishment'];   // 실 BE event_type 2종 정합
   const items = [];
   let runningQty = raw.current_qty;
   for (let i = 0; i < limit; i += 1) {
-    const typeIdx = Math.floor(rand() * types.length);
-    const eventType = types[typeIdx];
-    let adjustment;
-    if (eventType === 'outbound_picked') adjustment = -Math.max(1, Math.round(rand() * 15));
-    else if (eventType === 'inbound_received') adjustment = Math.round(20 + rand() * 30);
-    else if (eventType === 'refill_requested') adjustment = Math.round(20 + rand() * 30);
-    else adjustment = Math.round((rand() - 0.5) * 10);
-
+    const eventType = types[Math.floor(rand() * types.length)];
+    const delta = eventType === 'picking'
+      ? -Math.max(1, Math.round(rand() * 15))
+      : Math.round(20 + rand() * 30);
     const beforeQty = runningQty;
-    runningQty = Math.max(runningQty + adjustment, 0);
-    // 시간: 10분~24시간 전 sliding
+    runningQty = Math.max(runningQty + delta, 0);
+    // 시간: 10분~48시간 전 sliding
     const minutesAgo = Math.round(10 + rand() * (60 * 24 * 2));
-    const occurredAt = new Date(now - minutesAgo * 60_000).toISOString();
+    const createdAt = new Date(now - minutesAgo * 60_000).toISOString();
     items.push({
-      event_id:     `evt-${skuId}-${i + 1}`,
-      sku_id:       skuId,
-      event_type:   eventType,
-      adjustment,
-      final_balance: runningQty,
-      before_qty:   beforeQty,
-      status:       statusByType[eventType] ?? 'completed',
-      occurred_at:  occurredAt,
+      event_id:       `evt-${skuId}-${i + 1}`,
+      sku_id:         skuId,
+      sku_name:       dn(koName(skuId) ?? raw.display_name, raw.display_name),
+      zone_id:        raw.zone_id,
+      section_id:     raw.section_id,
+      event_type:     eventType,
+      before_qty:     beforeQty,
+      after_qty:      runningQty,
+      delta_qty:      delta,
+      fefo_compliant: rand() > 0.15,   // 대부분 준수, 일부 위반(FEFO 뱃지 다양성)
+      detected_by:    eventType === 'picking' ? 'scanner' : 'operator',
+      created_at:     createdAt,
     });
   }
-  // 최신순 정렬 (occurredAt desc)
-  items.sort((a, b) => new Date(b.occurred_at) - new Date(a.occurred_at));
+  // 최신순 정렬 (created_at desc — 실 BE repo .sort("created_at", -1) 정합)
+  items.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   return envelope({
     items,
     total_count: items.length,
@@ -577,7 +571,7 @@ export function mockListRefillRequests(params = {}) {
     : REFILL_REQUESTS.slice();
 
   const start = (page - 1) * limit;
-  const items = filtered.slice(start, start + limit);
+  const items = filtered.slice(start, start + limit).map(localizeRow);
 
   return envelope({ items, total_count: filtered.length });
 }

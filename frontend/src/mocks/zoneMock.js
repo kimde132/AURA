@@ -19,7 +19,17 @@
  *    mock에서는 단건 응답에도 직접 박음 (backend §3.3 옵션 B 흡수 시 자연 정합)
  */
 
+import { dn, koName, localizeRow } from './_i18n.js';
+
 const envelope = (data) => ({ success: true, data, message: null });
+
+// FEFO 위반 row 는 sku_id 없이 sku_name(영문)만 보유 — _i18n.KO_NAMES 대신 영문명 키 매핑.
+const FEFO_KO_BY_EN = {
+  'Aspirin 500mg':     '아스피린 500mg',
+  'Ibuprofen 200mg':   '이부프로펜 200mg',
+  'Paracetamol 500mg': '파라세타몰 500mg',
+  'Amoxicillin 250mg': '아목시실린 250mg',
+};
 
 // ─── /scope/zones 응답 ──────────────────────────────────
 //   backend scope_service.py:83-90와 동일 schema
@@ -144,7 +154,8 @@ export function mockZoneEvents(zoneId) {
   const items = (ZONE_SECTION_IDS[zoneId] ?? [])
     .flatMap((sid) => SECTION_EVENTS[sid] ?? [])
     .sort((a, b) => new Date(b.occurred_at) - new Date(a.occurred_at))
-    .slice(0, 5);
+    .slice(0, 5)
+    .map(localizeRow);
   return envelope({ items });
 }
 
@@ -223,7 +234,7 @@ export function mockZoneFefo(zoneId) {
   const now = Date.now();
   const violations = cfg.violations.map((v) => ({
     event_id:   v.event_id,
-    sku_name:   v.sku_name,
+    sku_name:   dn(FEFO_KO_BY_EN[v.sku_name] ?? v.sku_name, v.sku_name),
     section_id: v.section_id,
     created_at: new Date(now - v.mins_ago * 60000).toISOString(),
   }));
@@ -303,7 +314,7 @@ export function mockZoneSectionDetail(zoneId, sectionId) {
     capacity_rate: s.standard_qty > 0 ? Number((s.current_qty / s.standard_qty).toFixed(4)) : 0,
     stock_status:  classifyStock(s.current_qty, s.standard_qty),
     fefo_status:   s.fefo_status,
-  }));
+  })).map(localizeRow);
 
   // open_alert_count — mock은 section 단위로 임의값 (Phase 6 socket / alerts 연결 시 정합)
   const openAlertCountMap = {
@@ -329,7 +340,7 @@ export function mockZoneSectionDetail(zoneId, sectionId) {
     unknown_quantity:       2,
     delta_vs_prev_scan:     -3,
     last_scan_at:           '2026-05-15T14:20:00+09:00',
-    recent_events: SECTION_EVENTS[sectionId] ?? [],
+    recent_events: (SECTION_EVENTS[sectionId] ?? []).map(localizeRow),
     related_alerts: SECTION_ALERTS[sectionId] ?? [],
   });
 }

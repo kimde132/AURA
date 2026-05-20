@@ -51,7 +51,7 @@ const PAGE_LIMIT = 10;
 const STATUS_OPTION_VALUES = ['all', 'out_of_stock', 'critical', 'warning', 'watch', 'normal', 'overstock'];
 
 // Sort 옵션 — layout outline §02-1 (MVP 3종). 방향은 별도 토글 버튼.
-const SORT_OPTION_VALUES = ['capacity_rate', 'sku_id', 'current_qty'];
+const SORT_OPTION_VALUES = ['capacity_rate', 'display_name', 'current_qty'];
 
 export default function SkuListPage() {
   // ── 로컬 UI 상태 ────────────────────────────────────────

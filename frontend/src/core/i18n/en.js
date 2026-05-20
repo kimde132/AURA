@@ -191,6 +191,7 @@ export default {
 
   // ─── 07 Operational Stats ───────────────────────────────
   'opStats.title':       'Operational Stats',
+  'opStats.generateReport': 'Generate Report',
   'opStats.loading':     'Loading operational stats…',
   'opStats.errorTitle':  'Failed to load operational stats.',
   'opStats.noData':      'No data.',
@@ -522,7 +523,7 @@ export default {
   'skuList.statusFilter.overstock':     'Above standard',
 
   'skuList.sort.capacity_rate': 'Capacity rate',
-  'skuList.sort.sku_id':        'SKU ID',
+  'skuList.sort.display_name':  'SKU Name',
   'skuList.sort.current_qty':   'Current qty',
 
   'skuList.toolbar.searchPlaceholder': 'Search SKU ID or name',
@@ -686,6 +687,14 @@ export default {
   'zoneOverview.attention.col.capacity': 'Capacity',
   'zoneOverview.attention.col.location': 'Location',
   'zoneOverview.attention.col.status':   'Status',
+  'zoneOverview.attention.issue.belowStandard':     'Below standard',
+  'zoneOverview.attention.issue.stockoutWarning':   'Stockout warning',
+  'zoneOverview.attention.issue.approachingLow':    'Approaching low',
+  'zoneOverview.attention.issue.reviewNeeded':      'Review needed',
+  'zoneOverview.card.skuBelowStandard': '{n} SKUs below standard',
+  'zoneOverview.card.noStockIssue':     '0 open stock issues',
+  'zoneOverview.card.unitsSuffix':      '{qty} units',
+  'zoneOverview.card.normalCondition':  'Normal stock condition',
 
   // ─── 03-2 Zone Detail ──────────────────────────────────
   'zoneDetail.title':            'Zone Detail',
@@ -846,16 +855,12 @@ export default {
   'validity.statusFilter.critical':       'Critical',
   'validity.statusFilter.warning':        'Warning',
   'validity.statusFilter.normal':         'Normal',
-  'validity.statusFilter.fefo_violation': 'FEFO Violation',
 
-  'validity.sort.expiry_date': 'Expiry asc',
-  'validity.sort.qty':         'Qty',
-  'validity.sort.sku_id':      'SKU ID',
+  'validity.sort.expiry_date': 'Expiry',
 
   'validity.chip.expired':        'Expired',
   'validity.chip.critical':       'Critical',
   'validity.chip.warning':        'Warning',
-  'validity.chip.fefo_violation': 'FEFO Violation',
 
   'validity.toolbar.searchPlaceholder': 'Search SKU, product, or batch…',
   'validity.toolbar.searchAria':        'Search',
@@ -952,16 +957,11 @@ export default {
   'skuDetail.events.col.timestamp': 'Timestamp',
   'skuDetail.events.col.adjustment':'Adjustment',
   'skuDetail.events.col.finalBalance':'Final Balance',
-  'skuDetail.events.col.status':    'Status',
-  'skuDetail.events.type.outbound_picked':   'Outbound picked',
-  'skuDetail.events.type.refill_requested':  'Refill requested',
-  'skuDetail.events.type.manual_correction': 'Manual correction',
-  'skuDetail.events.type.inbound_received':  'Inbound received',
-  'skuDetail.events.type.scan_failure':      'Scan failure',
-  'skuDetail.events.status.completed':       'Completed',
-  'skuDetail.events.status.processing':      'Processing',
-  'skuDetail.events.status.verified':        'Verified',
-  'skuDetail.events.status.pending':         'Pending',
+  'skuDetail.events.col.fefo':      'FEFO',
+  'skuDetail.events.type.picking':       'Picking',
+  'skuDetail.events.type.replenishment': 'Replenishment',
+  'skuDetail.events.fefo.compliant':     'Compliant',
+  'skuDetail.events.fefo.violated':      'Violated',
 
   // ─── Inventory status (empty for derived zone tile) ────
   'inventory.status.empty': 'Empty',
