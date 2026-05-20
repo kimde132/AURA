@@ -61,16 +61,18 @@ async def _z_home_safe(jetson, label: str) -> None:
     """z_home 실패해도 스캔 계속. 누적 오차 리셋 목적."""
     try:
         await jetson.z_home()
-    except Exception:
-        log.error("[scan_section] z_home 실패 (%s) — 계속 진행", label, exc_info=True)
+    except Exception as e:
+        log.warning("[scan_section] z_home 실패 (%s) — 계속 진행 (%s: %s)",
+                    label, type(e).__name__, e)
 
 
 async def _move_z_safe(jetson, direction: str, dist: float, label: str) -> None:
     """move_z 실패해도 스캔 계속."""
     try:
         await jetson.move_z(direction, dist)
-    except Exception:
-        log.error("[scan_section] move_z %s %.1fmm 실패 (%s) — 계속 진행", direction, dist, label, exc_info=True)
+    except Exception as e:
+        log.warning("[scan_section] move_z %s %.1fmm 실패 (%s) — 계속 진행 (%s: %s)",
+                    direction, dist, label, type(e).__name__, e)
 
 
 async def _run_post_recapture_analysis(
@@ -365,11 +367,13 @@ async def _run_scan(
     finally:
         # 스캔 종료 후 home 복귀 — 정상·예외 모든 경로에서 보장.
         # home 실패는 시연 영향 X로 흡수 (다음 ENTER 시 z_home + goto_sec이 재정의).
+        # MQTT 연결 끊김(rc=4)·Jetson 응답 없음(timeout)은 운영 환경 일시 문제로 traceback 생략.
         try:
             await jetson.home()
             log.info("[run_scan] home 복귀 완료 scan_id=%d", scan_id)
-        except Exception:
-            log.warning("[run_scan] home 복귀 실패 scan_id=%d — 무시", scan_id, exc_info=True)
+        except Exception as e:
+            log.warning("[run_scan] home 복귀 실패 scan_id=%d — 무시 (%s: %s)",
+                        scan_id, type(e).__name__, e)
     return {"scan_id": scan_id, "sections": sections, "plotter_id": plotter_id}
 
 

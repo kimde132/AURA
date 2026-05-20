@@ -131,8 +131,11 @@ class MotionService:
         await self._process_overview_items(scan_id, section_id, response)
 
         if response.next_action in ("MOVE_FRONT", "MOVE_BACK"):
+            # scan_queue 규약: snap 직후 항상 z_home → current_z=0 보장.
+            # MQTT plotter/res 응답에 z 절대값이 안 오므로 DCA가 추적해야 하는데,
+            # z_home 보장이 더 단순·안전. _handle_z_action 안에서 z=0 가정.
             await self._handle_z_action(
-                response.next_action, response.next_action_mm, z_mm, section_id
+                response.next_action, response.next_action_mm, section_id
             )
         elif response.next_action in _FINISH_ACTIONS:
             await self._handle_section_finish(scan_id, section_id, effective_zone_id, response)
@@ -199,7 +202,7 @@ class MotionService:
 
         if response.next_action in ("MOVE_FRONT", "MOVE_BACK"):
             await self._handle_z_action(
-                response.next_action, response.next_action_mm, z_mm, section_id
+                response.next_action, response.next_action_mm, section_id
             )
         elif response.next_action in _FINISH_ACTIONS:
             await self._handle_section_finish(scan_id, section_id, effective_zone_id, response)
@@ -212,47 +215,35 @@ class MotionService:
         self,
         next_action: str,
         next_action_mm: float,
-        current_z: Optional[float],
         section_id: int,
     ) -> None:
         """MOVE_FRONT/MOVE_BACK next_action을 Z축 이동으로 실행.
 
-        MOVE_FRONT: Z 감소 (overview → close-up). Z < 0 clamp.
-        MOVE_BACK:  Z 증가 (close-up → overview 복귀).
-        이동 후 self.settings.Z_SETTLE_SEC(기본 3.0) 으로 안정화 대기.
+        전제: scan_queue 규약으로 매 snap 직후 항상 z_home이 호출돼 z=0 보장.
+        MQTT plotter/res 응답에 z 절대값이 안 오므로 DCA의 current_z 추적이 무의미했음.
+        z=0 가정으로 단순화 (2026-05-20).
+
+        MOVE_FRONT: z=0 상태에서는 -z 방향 이동 불가 (Jetson "target out of range" 거부).
+                    이동 생략하고 다음 분기로 진입.
+        MOVE_BACK:  +z dist 이동. dist <= 0이면 생략.
         """
-        z = current_z
-        if z is None and self._section_service is not None:
-            try:
-                sec = await self._section_service.get_section(section_id)
-                z = sec.z_mm
-            except Exception:
-                log.warning(
-                    "Z 이동 중 section %d z_mm 조회 실패 — 이동 생략", section_id
-                )
-                return
-        if z is None:
-            log.warning(
-                "Z 이동 중 current_z 불명 section_id=%d — 이동 생략", section_id
+        if next_action == "MOVE_FRONT":
+            log.info(
+                "MOVE_FRONT: z=0 상태 (snap 후 z_home 규약) — 이동 생략 section_id=%d",
+                section_id,
             )
             return
 
-        if next_action == "MOVE_FRONT":
-            # Z를 줄이는 방향. z=0 미만으로 내려가지 않도록 clamp.
-            dist = min(next_action_mm, z)
-            if dist <= 0:
-                log.info("MOVE_FRONT: 이미 Z=0, 이동 생략 (current_z=%.1f)", z)
-                return
-            direction = "-z"
-        else:  # MOVE_BACK
-            dist = next_action_mm
-            direction = "+z"
-
-        log.info(
-            "Z 이동: %s dir=%s dist=%.1fmm current_z=%.1f",
-            next_action, direction, dist, z,
-        )
-        await self.jetson.move_z(direction, dist)
+        # MOVE_BACK
+        dist = next_action_mm
+        if dist <= 0:
+            log.warning(
+                "MOVE_BACK: dist<=0 — 이동 생략 section_id=%d (dist=%.1f)",
+                section_id, dist,
+            )
+            return
+        log.info("Z 이동: MOVE_BACK +z %.1fmm section_id=%d (current_z=0)", dist, section_id)
+        await self.jetson.move_z("+z", dist)
         await asyncio.sleep(self.settings.Z_SETTLE_SEC)  # Z 이동 후 안정화 대기 (임베팀 흔들림 보고)
 
     # ── 아이템 처리 (유지) ────────────────────────────────────────────────
