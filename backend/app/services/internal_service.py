@@ -374,7 +374,11 @@ class InternalService(InternalServiceInterface):
         """(sku_id, identified, log_reason, expiry_date) 반환.
 
         expiry_date: SSS 값 우선, None 이면 바코드 AI(17) fallback.
-        log_reason: None=정상 | "auto_created_sku"=임시 SKU 생성 | None+identified=False=매핑 실패
+        log_reason: None=정상 | "sku_mapping_failed"=매칭 실패
+
+        2026-05-20: create_temp_sku auto-create 폐기. SSS가 OCR/barcode 인식 실패한
+        결과를 임시 SKU(`tmp-xxxx`/`미등록-xxxx`)로 적재해 batches·inventory_events에
+        잡 데이터가 폭증하던 문제 차단. 매칭 실패는 scan_logs에만 기록.
         """
         raw_barcode = item.get("barcode") or ""
         barcode = _extract_gtin(raw_barcode)
@@ -387,8 +391,8 @@ class InternalService(InternalServiceInterface):
         if sku:
             return sku["sku_id"], True, None, expiry_date
 
-        sku_id = await self.inventory_repo.create_temp_sku(site_id, barcode)
-        return sku_id, True, "auto_created_sku", expiry_date
+        # 매칭 실패 — 임시 SKU 생성하지 않음. 호출자가 unknown 처리 (scan_logs만 적재).
+        return None, False, "sku_mapping_failed", expiry_date
 
     async def _log_failure(
         self,
