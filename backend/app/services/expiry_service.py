@@ -260,12 +260,22 @@ def _today_dt() -> datetime:
 
 
 def _days_remaining(expiry: Any, today_dt: datetime) -> int:
+    """expiry_date(datetime/date/string/None) → 남은 일수.
+
+    None·invalid 입력 시 0 반환 (방어). 호출자가 _classify로 status 산정 시
+    0 → expired 처리되므로 안전 fallback.
+    """
+    if expiry is None:
+        return 0
     if isinstance(expiry, datetime):
         expiry_d = expiry.date()
     elif isinstance(expiry, date):
         expiry_d = expiry
     else:
-        expiry_d = date.fromisoformat(str(expiry)[:10])
+        try:
+            expiry_d = date.fromisoformat(str(expiry)[:10])
+        except (ValueError, TypeError):
+            return 0
     return (expiry_d - today_dt.date()).days
 
 
