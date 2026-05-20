@@ -163,7 +163,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | F-005 | FEFO 준수율 시각화 (도넛 차트) | 운영 | MVP | 07 Operational Stats KPI | wireframe §12 | 부분 반영 | 도넛 차트 + 기간 필터 (일/주/월) |
 | F-006 | FEFO 위반 현황 조회 (Bar 차트) | 운영 | MVP | 07 Operational Stats, 04 Validity Tracking | wireframe §12 | 부분 반영 | 구역별/SKU별 위반 Bar 차트, 클릭 시 상세 |
 | F-007 | FEFO 위반 알림 | 운영, 현장 | MVP | 05 Alert List (`fefo_violation`) | ADR-013, internal_service.py:427 | 반영 | F-030 위반 판정 → 알림 전달 흐름 명시. **backend 구현 완료** |
-| F-008 | 구역별(ROI) FEFO 준수율 조회 | 운영, 현장 | MVP | 03 Zone Detail, 07 Operational Stats | page_layout §8 | **반영 (2026-05-18)** | 03-2 Zone Detail 풀폭 `Zone FEFO Compliance` 카드 — 준수율% + 위반건수 + 위반 이력 시간순 top5(시각·SKU·Sec). `zoneStore.fefo` + mock/실API `GET /expiry/fefo/by-zone` 정합. (07 Op Stats 측 F-005/006 도넛/Bar는 별도) |
+| F-008 | 구역별(ROI) FEFO 준수율 조회 | 운영, 현장 | MVP | 03 Zone Detail, 07 Operational Stats | page_layout §8 | **반영 (2026-05-18)** | 03-2 Zone Detail `Zone FEFO Compliance` 카드 — 준수율% + 위반건수 + 위반 이력 top5. `zoneStore.fefo` + mock/실API `GET /expiry/fefo/by-zone` 정합. **[2026-05-19] R-1 Recent Zone Events 동반 → FEFO 카드와 반응형 2열 split(≤1100px 스택). FEFO 위반 SKU = `skuName ?? sku_id 링크 ?? '—'` 방어(실 API sku_id-only 대비, `followup Q-10`)**. (07 Op Stats 측 F-005/006 도넛/Bar는 별도) |
 
 ### 3.2 재고 관리 (F-009 ~ F-014) — MVP
 
@@ -192,7 +192,7 @@ MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상�
 | F-019 | 운영 이벤트 로그 조회 | 운영, AI 모니터링 | MVP | 03-3 Section Detail Events, 05 Alert List, 08 AI Console System Logs | ADR-033, wireframe §13 | **반영** | **5개 카테고리 분리** (재고변동/행동/AI성능/시스템·HW/사용자관리) — 운영자는 1·2·5번, AI 모니터링은 3·4번. **event_type 재정의 (ADR-033)**: `PLOTTER_ENTER` / `PLOTTER_EXIT` / `ZONE_EXIT` (`ZONE_ENTER` 제거). **2026-05-17 정밀검증: SectionDetailPage `getEventLabel()` + snapshot 버튼 구현 확인 → "반영". ADR-033 신규 event_type(PLOTTER_*) 라벨 커버 여부만 미세 점검 잔여 (work_plan §10.3)** |
 | F-020 | KPI 대시보드 (재고정확도/FEFO/AI탐지정확도) | 운영, 슈퍼어드민 | MVP | 07 Operational Stats KPI 카드 | wireframe §12 | 반영 | 일/주/월 단위 통계 그래프. Phase 5.5 frontend 진입 완료 (2026-05-15) |
 | F-021 | 소비 패턴 예측 + 사전 알림 (PyTorch 시계열) | 운영 | Post-MVP | 07 Operational Stats Decision Candidates, 05 Alert List | wireframe §12 | 보류 | F-009 금월 예상 소모량 컬럼 활성화 트리거 |
-| F-022 | 이상행동 감지 + 알림 (무단접근/반복방문/체류초과) | 운영, 현장 | Post-MVP | 05 Alert List (`abnormal_access`), 08 AI Console Detection 패널 | wireframe §10, §13 | 보류 | F-032 MediaPipe 연동 후 정확도 향상. **현재 backend는 `abnormal_access` alert_type 미발사** (`alertConstants.js` 매핑 비어 있음) |
+| F-022 | 이상행동 감지 + 알림 (무단접근/반복방문/체류초과) | 운영, 현장 | Post-MVP (FE 시연 ✅) | 05 Alert List (`abnormal_access`), 08 AI Console Detection 패널 | wireframe §10, §13 | **FE mock-first 시연 반영 (C-5, 2026-05-19)** | alertsMock `abnormal_access` 2건 + AlertDetailModal 스냅샷 블록 + `alertConstants` Type 매핑 채움(구 "비어 있음" 해소) + 전역 alert i18n. **실 연결 = Post-MVP**: backend ML 이상행동 감지 + 고정카메라 S3 이미지 (`post_mvp_backlog #2/#15`·`followup Q-10`). F-032 MediaPipe 후 정확도 향상 |
 | F-023 | 자동 발주 문서 생성 | 운영 | Post-MVP | 07 Operational Stats Refill Candidates | wireframe §12 | 보류 | F-021 트리거, PurchaseOrder 자동 생성 |
 | F-024 | 발주 승인 워크플로 | 운영, 슈퍼어드민 | Post-MVP | 07 Operational Stats Request List | wireframe §12 | 보류 | 검토 → 승인/거부/부분 수정 승인 |
 
@@ -583,10 +583,10 @@ SKU 식별 실패: 2개
 | MongoDB Change Stream + Socket.io | **backend 완료**, frontend Phase 6 진입 예정 (alert + inventory_update 채널) | Step B 인프라 코딩 (socket.io-client, toast, 종형 벨, 드롭다운) |
 | 차트 라이브러리 | Chart.js 4.5 단일 확정. Phase 5.1~5.7 진입 완료 | F-017 히트맵 Chart.js 호환 여부 점검 |
 | F-004 격리/출고 차단 UI | **반영 (2026-05-18)** | 04 Validity expired row 옅은빨강 + `출고 차단/Hold` 뱃지 (파생 표시, 동작 무변경) |
-| F-017 Zone 히트맵 | 미반영 + `dwell_time_sec` backend 미저장 | backend EventsService 저장 정책 결정 (`06_pending_tasks ⬜`) |
+| F-017 Zone 히트맵 | **반영 (2026-05-18 — 본문 §3.3 F-017 참조)** | Zone Activity = `accessCount` 비율폭 색타일(backend 추가 불필요). `dwell_time_sec` 는 별도 = B-3 backend-side 결정 대기(Post-MVP·FE 무관) |
 | NF-015 최초 비밀번호 강제 변경 | MVP 제외 | 09 Account Profile에서 선택 변경 |
-| **SSAFY §8 Section 드래그 설정** | 누락 / image_roi 컬럼 Deprecated | Post-MVP 이연 권장 (`pending §2.44`) |
-| **SSAFY §6 Scan 시작·종료** | 누락 / ADR-029 자동 흐름과 충돌 | 수동 트리거 필요성 확인 후 결정 (`pending §2.45`) |
+| **SSAFY §8 Section 등록** | ✅ **C-2 RESOLVED (2026-05-19)** — 드래그 전제 고객 철회·image_roi MVP제외 → 좌표·식별자 폼 mock-first 풀구현 | 실 endpoint·계약 = `followup Q-6`(후속 device 회차). `pending §2.44` RESOLVED |
+| **SSAFY §6 Scan 수동 트리거** | ✅ **C-3 완료 (2026-05-19)** — ADR-029→ADR-039 충돌 해소·backend 계약 확정(`POST /api/v1/scans`+`scan_state`) → FE mock-first 구현(Rescan Now+가드) | ship 시 2줄 플립. `followup Q-7/Q-8`. `pending §2.45` RESOLVED |
 | **SSAFY §2-3 UNKNOWN 수량 표시** | **반영 (2026-05-18)** | 03-3 Last Scan 패널 `Unidentified` 옆 인라인 `▲ recheck needed` (unknown>0 시). row/banner 비채택 — §3.46 |
 | **SSAFY §17 Retry / 실패 항목** | 누락 / Grafana 위임 가능 여부 미확정 | 운영자 권한이 봐야 하는지 결정 (`pending §2.47`) |
 | **SSAFY §22.1 section_total/identified/unknown 검산** | 03-3 Section Detail KPI에 4 필드 미반영 | backend `/sections/{section_id}` 응답 필드 확인 → frontend 추가 |

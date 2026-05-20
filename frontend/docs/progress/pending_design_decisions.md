@@ -213,6 +213,8 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 
 ### 2.13 재고 이벤트와 Alert 승격 기준
 
+**[2026-05-19 RESOLVED — §9 (a) 결정 A, BK]**: **frontend 잔여 0.** (a) 일반→Alert *승격 룰값* = backend 룰엔진 + 운영/사업 정책(타팀) 영역. 프론트는 기존 Alert 파이프(Phase6 socket+Alert List)로 backend 발사분을 무조건 흡수 — **코드 0, 프론트가 정할 사안 아님** → `post_mvp_backlog #18`. (b) 이벤트 confidence 표시 = **미표시 확정**(C-4 Grafana위임·MVP제외 / §2.46 UNKNOWN 최소마커와 정합). (c) 타임라인 범위 = **현 구현 확정**(Section/Zone 5건·SKU 10건·Stock Trend 3개월 F-012, 전체이력 전용페이지=`post_mvp #10`). 현행 분류(일반=이력 / Alert=backend 발사 Phase6 흡수) MVP 확정. §9.1 §2.13 ✅종결.
+
 > 현재 방향: picking / placing / count change는 Section Detail 이벤트 이력으로, abnormal access / abnormal motion / stock shortage / validity risk / device issue는 Alerts로 표시.
 
 - [ ] picking/placing 같은 일반 이벤트가 Alert로 승격되는 예외 조건
@@ -306,6 +308,8 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 
 ### 2.36 10 Edit User Modal — 수정 가능 필드 확장 검토 (2026-05-12)
 
+**[2026-05-19 RESOLVED — §9 (a) 결정 A, BK]**: **MVP = email-only 확정.** frontend 이미 구현·정합 완료(EditUserModal: Email 입력 / username·role read-only / is_active=별도 Disable 버튼 / `PATCH /admin/users/{id}` = backend `UpdateUserRequest` email+is_active와 1:1). **코드·UI 변경 0** — 만들 것 없음. `display_name` 등 확장은 backend `account_agreements §3.4`(display_name 컬럼) 회신 종속 → **Post-MVP**(`post_mvp_backlog #17`). §9.1 §2.36 ✅종결. 회신 도착 시 모달 입력칸+표시+mock 일괄 신설(+1턴).
+
 **현재**: backend `UpdateUserRequest`는 `email`, `is_active`만 허용. `is_active`는 Disable User 버튼이 별도 담당이므로 본 modal에서 의미 있는 수정 필드는 email 1개. `username` / `role` 수정 불가.
 
 **확장 후보**:
@@ -329,6 +333,8 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - `backend_account_agreements §3.4` display_name 컬럼 추가
 
 ### 2.40 07 Operational Stats KPI Trend — 잔여 시각 polish (2026-05-15 등록, 2026-05-19 압축)
+
+**[2026-05-19 MVP 종결 — §9 (a) 결정 A, BK]**: 결정부(period↔enum 부정합)는 §3.40 으로 **이미 해소·종결**. 남은 3건은 *순수 시각 polish · MVP 비차단 · 발표 후 frontend 후속*(backend 떠넘김 아님) → **마감 결정 잔여 아님**. `post_mvp_backlog #16` 으로 인덱스, work_plan §9.1 §2.40 행 ✅종결 처리. 본 §2.40 = 발표 후 polish 추적 보존 용도로만 잔존(아래).
 
 **enum 부정합 = 해소 확인 (2026-05-19 · §3.40)**: 본 항목이 우려한 frontend `period(today/7d/30d/month)` ↔ backend enum(`daily/weekly/monthly`) 불일치는 `operationalStatsApi.js` 가 period → `start_date/end_date` 변환 + 유효 `period:'daily'` 전송으로 **이미 해소**(파일 "단일 책임" 명시, 코드 검증). backend 422/enum 충돌 없음. 차트 렌더·기간변경 refetch **동작함**.
 
