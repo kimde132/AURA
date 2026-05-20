@@ -241,14 +241,15 @@ async def _scan_section(
         if next_action in ("MOVE_FRONT", "MOVE_BACK"):
             dist = response.next_action_mm or 0.0
             if dist <= 0:
-                # next_action_mm == 0 with MOVE_* — SSS 응답 이상. 안전 종료.
+                # 2026-05-21 Z 서보모터 분리 임시 — Jetson move_z 응답 dist=0이 정상 케이스가 됨.
+                # 기존 abort 정책(z 서보 정상 동작 전제) 우회. SECTION_FINISH로 우아하게 종료.
+                # 부품 복구 후 원복 — docs/plan/z_motor_temp_clamp.md 참조.
                 log.warning(
-                    "[scan_section] next_action=%s with next_action_mm=0 — abort. section_id=%d frame_id=%d",
+                    "[scan_section] next_action=%s next_action_mm=0 (Z 서보 분리 임시) — "
+                    "SECTION_FINISH로 우회 section_id=%d frame_id=%d",
                     next_action, section_id, frame_id,
                 )
-                await _emit("error", error_message=f"next_action_mm=0 with {next_action}")
-                await motion_svc._handle_section_finish(scan_id, section_id, zone_id, response)
-                return
+                break  # SECTION_FINISH 정상 break 경로
             # _handle_z_action이 execute_analyze_overview 내부에서 move_z + Z_SETTLE_SEC 완료.
             # 해당 Z 위치에서 재촬영 후 z_home.
             log.info("[scan_section] %s — 재촬영 section_id=%d", next_action, section_id)
