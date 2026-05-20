@@ -29,6 +29,7 @@ import {
   mockEventSnapshots,
   mockZoneFefo,
   mockZoneEvents,
+  mockSectionEvents,
   mockCreateSection,
 } from '../mocks/zoneMock.js';
 
@@ -98,6 +99,14 @@ export async function fetchZoneSectionDetail(zoneId, sectionId) {
       relatedAlerts: detail.relatedAlerts ?? [],
     },
   };
+}
+
+// ─── GET /inventory/events?section_id=&page=&limit= (Section Events 모달) ──
+//   backend InventoryEventsResponse 그대로 사용 (BE limit max 100, default 20).
+export function fetchSectionEvents(sectionId, { page = 1, limit = 20 } = {}) {
+  const sectionIdInt = toIntOrRaw(sectionId);
+  if (USE_MOCK) return fromMock(mockSectionEvents(sectionIdInt, page, limit));
+  return http.get('/inventory/events', { section_id: sectionIdInt, page, limit });
 }
 
 // ─── GET /inventory/events/{event_id}/snapshots ─────────

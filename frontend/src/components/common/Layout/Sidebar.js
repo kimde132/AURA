@@ -13,6 +13,7 @@
  */
 
 import { authStore } from '../../../store/authStore.js';
+import { appStore } from '../../../store/appStore.js';
 import { t } from '../../../core/i18n/index.js';
 import { MENU_BY_ROLE } from '../../../constants/menu.js';
 
@@ -109,15 +110,20 @@ function render() {
   `;
 }
 
+let unsubApp = null;
+
 export function mountSidebar() {
   render();
   unsubAuth?.();
+  unsubApp?.();
   unsubAuth = authStore.subscribe(render);
+  unsubApp  = appStore.subscribe(render);   // lang 변경 시 메뉴 라벨 새 언어로 rerender
   window.addEventListener('hashchange', render);
 }
 
 export function unmountSidebar() {
   unsubAuth?.();
-  unsubAuth = null;
+  unsubApp?.();
+  unsubAuth = unsubApp = null;
   window.removeEventListener('hashchange', render);
 }

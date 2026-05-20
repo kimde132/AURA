@@ -32,7 +32,8 @@
 
 import { operationalStatsStore } from '../../store/operationalStatsStore.js';
 import { appStore } from '../../store/appStore.js';
-import { t, tf } from '../../core/i18n/index.js';
+import { t } from '../../core/i18n/index.js';
+import { formatMonthDayHM } from '../../core/format.js';
 import { createChartCanvas } from '../common/ChartCanvas.js';
 import { listRefillRequests } from '../../api/inventoryApi.js';
 import {
@@ -605,7 +606,10 @@ function renderZoneHeatStrip(items) {
 }
 
 function renderZoneActivity(zoneAccess) {
-  const items = zoneAccess?.items ?? [];
+  // zoneName 알파벳순 — BE 응답 순서 보장 없어 FE 표현 계층에서 정렬 (heat strip + table 동시 적용)
+  const items = [...(zoneAccess?.items ?? [])].sort((a, b) =>
+    String(a.zoneName ?? a.zoneId ?? '').localeCompare(String(b.zoneName ?? b.zoneId ?? ''))
+  );
 
   return `
     <article class="op-stats-card op-stats-zone-activity">
@@ -663,7 +667,7 @@ function renderRecentEvents(events) {
               <li class="op-stats-events-item">
                 <span class="op-stats-events-type op-stats-events-type-${escapeHtml(ev.eventType ?? 'default')}">${escapeHtml(eventTypeLabel(ev.eventType))}</span>
                 <span class="op-stats-events-msg">${escapeHtml(ev.message ?? '')}</span>
-                <span class="op-stats-events-time text-muted small">${escapeHtml(formatRelative(ev.occurredAt))}</span>
+                <span class="op-stats-events-time text-muted small">${escapeHtml(formatMonthDayHM(ev.occurredAt))}</span>
               </li>
             `).join('')}
           </ul>
@@ -684,17 +688,6 @@ function formatHM(ms) {
   if (!ms) return '—';
   const d = new Date(ms);
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-}
-
-function formatRelative(iso) {
-  if (!iso) return '—';
-  const diff = Date.now() - new Date(iso).getTime();
-  const min = Math.floor(diff / 60000);
-  if (min < 1)  return t('alertList.relative.justNow');
-  if (min < 60) return tf('alertList.relative.minutes', { n: min });
-  const hr = Math.floor(min / 60);
-  if (hr < 24)  return tf('alertList.relative.hours', { n: hr });
-  return tf('alertList.relative.days', { n: Math.floor(hr / 24) });
 }
 
 function pad2(n) { return n < 10 ? `0${n}` : `${n}`; }

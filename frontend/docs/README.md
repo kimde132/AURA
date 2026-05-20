@@ -13,7 +13,6 @@ frontend/docs/
 ├─ progress/                          ← 1) 진행 추적 (단일 진실, 항상 갱신)
 │  ├─ page_data_requirements_checklist.md  ← F-ID/NF-ID 단일 진실
 │  ├─ pending_design_decisions.md          ← 결정 대기 / 확정 이력
-│  ├─ work_plan_mvp_remaining.md           ← 2일 sprint (2026-05-16~18)
 │  ├─ implementation_status.md             ← 설계 대비 구현 상태
 │  └─ version_history.md                   ← V0/V1/V2 버전 요약
 │
@@ -45,9 +44,9 @@ frontend/docs/
 ## 머리속 모델 — 3개만 기억하면 됨
 
 ```
-① 어디까지 했나?   → progress/page_data_requirements_checklist.md
-② 이건 결정해야 함 → progress/pending_design_decisions.md
-③ 지금 뭐 해야 함  → progress/work_plan_mvp_remaining.md  (2일 sprint)
+① 어디까지 했나?     → progress/page_data_requirements_checklist.md
+② 이건 결정해야 함   → progress/pending_design_decisions.md
+③ Post-MVP 회색지대 → architecture/api_feedback/post_mvp_backlog.md
 ```
 
 나머지(specs / architecture / wireframes)는 reference. 필요할 때 찾아가는 형태.
@@ -58,7 +57,6 @@ frontend/docs/
 |---|---|
 | [progress/page_data_requirements_checklist.md](./progress/page_data_requirements_checklist.md) | F-ID/NF-ID 요구사항 반영 여부 체크 (단일 진실) |
 | [progress/pending_design_decisions.md](./progress/pending_design_decisions.md) | 설계 결정 대기 / 확정 이력 (§2.x 대기, §3.x 확정) |
-| [progress/work_plan_mvp_remaining.md](./progress/work_plan_mvp_remaining.md) | 2일 sprint backlog (발표 전 작업 큐). 2026-05-18 종료 후 흡수 후 archive |
 | [progress/implementation_status.md](./progress/implementation_status.md) | 설계 대비 frontend 구현 상태 추적 |
 | [progress/version_history.md](./progress/version_history.md) | V0 / V1 / V2 버전 요약 |
 
@@ -95,7 +93,7 @@ frontend/docs/
 
 ## 운영 우선순위
 
-1. **지금 작업**: `progress/work_plan_mvp_remaining.md` (2일 sprint)
+1. **지금 작업**: `progress/page_data_requirements_checklist.md` + `progress/pending_design_decisions.md`
 2. **설계 판단**: `specs/role_based_ia.md`, `specs/page_*`, `specs/metric_definitions.md`, `progress/pending_design_decisions.md`
 3. **API 연동 판단**: `architecture/api_connection_plan.md`, `architecture/ui_api_mapping.md`, `architecture/api_feedback/`
 4. **운영 결정 단일 진실**: `specs/metric_definitions.md` (임계값 / enum / 화면 표시 라벨)

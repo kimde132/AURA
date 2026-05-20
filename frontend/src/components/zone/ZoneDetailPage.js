@@ -32,6 +32,7 @@ import { appStore } from '../../store/appStore.js';
 import { scopeStatusStore } from '../../store/scopeStatusStore.js';
 import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { t, tf } from '../../core/i18n/index.js';
+import { formatMonthDayHM } from '../../core/format.js';
 import { authStore } from '../../store/authStore.js';
 import { ROLE } from '../../constants/roles.js';
 import { createSection } from '../../api/zoneApi.js';
@@ -196,7 +197,13 @@ function render(zoneId) {
 
 // ─── Section Layout (left main) ────────────────────────
 function renderSectionLayout(zoneId, sectionsSlice, selectedSectionId) {
-  const { isLoading, error, items } = sectionsSlice;
+  const { isLoading, error } = sectionsSlice;
+  // sectionCode (S-1, S-2, S-3 …) 의 숫자 부분 오름차순 — BE 응답 순서 보장 없어 FE 표현 계층에서 정렬
+  const items = [...(sectionsSlice.items ?? [])].sort((a, b) => {
+    const na = Number(String(a.sectionCode ?? '').match(/\d+/)?.[0] ?? a.sectionId ?? 0);
+    const nb = Number(String(b.sectionCode ?? '').match(/\d+/)?.[0] ?? b.sectionId ?? 0);
+    return na - nb;
+  });
 
   if (error) {
     return `
@@ -445,7 +452,7 @@ function renderZoneEventRow(ev) {
   const delta = ev.qtyDelta ?? ev.deltaQty ?? 0;
   return `
     <tr>
-      <td>${escapeHtml(formatHM(ev.occurredAt ?? ev.createdAt))}</td>
+      <td>${escapeHtml(formatMonthDayHM(ev.occurredAt ?? ev.createdAt))}</td>
       <td>${escapeHtml(getEventLabel(ev.eventType ?? ev.event_type))}</td>
       <td>${(() => {
         const sid = ev.skuId ?? ev.sku_id;

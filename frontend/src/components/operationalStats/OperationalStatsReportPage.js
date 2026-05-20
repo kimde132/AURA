@@ -19,6 +19,7 @@ import { appStore } from '../../store/appStore.js';
 import { t } from '../../core/i18n/index.js';
 import { fetchOperationalStatsSummary } from '../../api/operationalStatsApi.js';
 import { fetchInventoryStockTrend } from '../../api/inventoryApi.js';
+import { linearRegression } from '../../utils/forecast.js';
 
 const ROOT_ID = 'op-stats-report-root';
 const PERIOD_VALUES = ['today', '7d', '30d', 'month'];
@@ -229,28 +230,7 @@ async function buildForecasts(summary) {
   return results.filter((r) => r.status === 'fulfilled' && r.value).map((r) => r.value);
 }
 
-function linearRegression(points) {
-  const n = points.length;
-  const sumX = points.reduce((s, p) => s + p.x, 0);
-  const sumY = points.reduce((s, p) => s + p.y, 0);
-  const meanX = sumX / n;
-  const meanY = sumY / n;
-  let num = 0, den = 0;
-  for (const p of points) {
-    num += (p.x - meanX) * (p.y - meanY);
-    den += (p.x - meanX) ** 2;
-  }
-  const slope = den === 0 ? 0 : num / den;
-  const intercept = meanY - slope * meanX;
-  let ssTot = 0, ssRes = 0;
-  for (const p of points) {
-    ssTot += (p.y - meanY) ** 2;
-    const yHat = slope * p.x + intercept;
-    ssRes += (p.y - yHat) ** 2;
-  }
-  const rSquared = ssTot === 0 ? 1 : Math.max(0, 1 - ssRes / ssTot);
-  return { slope, intercept, rSquared };
-}
+// linearRegression — 공용 헬퍼 `utils/forecast.js` 에서 import (SKU Detail 차트와 공유).
 
 // ─── 렌더 ───────────────────────────────────────────────
 
@@ -458,6 +438,9 @@ function renderForecastSection(forecasts) {
   if (!forecasts || forecasts.length === 0) {
     return sectionCard(t('opStatsReport.section.forecast'), `<div class="text-muted">${escapeHtml(t('opStatsReport.empty.forecast'))}</div>`);
   }
+  // 신뢰도(R²) 컬럼 제거 (BK 2026-05-20): 섹션 상단 disclaimer 가 이미 "추정치" 표시하고,
+  //   안전장치(R²<0.3 등)로 불신할 행은 이미 거른 상태 → 행별 신뢰도 뱃지는 중복.
+  //   `formatConfidence`/관련 i18n 키는 향후 부활 가능성 대비 dormant 유지.
   return sectionCard(t('opStatsReport.section.forecast'), `
     <p class="text-muted small mb-2">${escapeHtml(t('opStatsReport.forecast.note'))}</p>
     <div class="table-responsive">
@@ -468,7 +451,6 @@ function renderForecastSection(forecasts) {
             <th class="text-end">${escapeHtml(t('opStatsReport.col.currentQty'))}</th>
             <th class="text-end">${escapeHtml(t('opStatsReport.col.dailyConsumption'))}</th>
             <th class="text-end">${escapeHtml(t('opStatsReport.col.daysToStockout'))}</th>
-            <th class="text-end">${escapeHtml(t('opStatsReport.col.confidence'))}</th>
           </tr>
         </thead>
         <tbody>
@@ -482,7 +464,6 @@ function renderForecastSection(forecasts) {
                   : f.dailyConsumption.toFixed(2)
               }</td>
               <td class="text-end">${formatStockoutDays(f)}</td>
-              <td class="text-end">${formatConfidence(f.rSquared, f.note)}</td>
             </tr>
           `).join('')}
         </tbody>
@@ -578,14 +559,14 @@ function downloadCsv(state) {
   });
 
   pushSection(t('opStatsReport.section.forecast'));
-  rows.push([t('opStatsReport.col.sku'), t('opStatsReport.col.currentQty'), t('opStatsReport.col.dailyConsumption'), t('opStatsReport.col.daysToStockout'), t('opStatsReport.col.confidence')]);
+  // 신뢰도(R²) 컬럼 제거 — 표 표시와 일치 (BK 2026-05-20)
+  rows.push([t('opStatsReport.col.sku'), t('opStatsReport.col.currentQty'), t('opStatsReport.col.dailyConsumption'), t('opStatsReport.col.daysToStockout')]);
   (state.forecasts || []).forEach((f) => {
     rows.push([
       f.displayName,
       numOr(f.current, 0),
       f.dailyConsumption === 0 ? '—' : f.dailyConsumption.toFixed(2),
       f.daysToStockout == null ? '—' : f.daysToStockout.toFixed(1),
-      f.rSquared == null ? '—' : f.rSquared.toFixed(2),
     ]);
   });
 

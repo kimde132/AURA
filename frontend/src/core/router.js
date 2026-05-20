@@ -86,6 +86,13 @@ async function handleRoute() {
 
 export const router = {
   init() {
+    // path 가 / 가 아닌 상태로 진입한 경우 (e.g. nginx SPA fallback 으로 /inventory/skus 가
+    // path 에 박힌 채 hash 만 사용) URL 외관 정리. hash 라우팅 동작 자체는 무관.
+    // /api/ 는 dev proxy 등 BE 경로 가능성 있어 예외.
+    if (window.location.pathname !== '/' && !window.location.pathname.startsWith('/api/')) {
+      const hashPart = window.location.hash || '#/dashboard';
+      window.history.replaceState(null, '', '/' + hashPart);
+    }
     window.addEventListener('hashchange', handleRoute);
     window.addEventListener('popstate', handleRoute);
     handleRoute();

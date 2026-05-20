@@ -22,6 +22,7 @@ import { t, tf } from '../../core/i18n/index.js';
 import { createRefillRequest, adjustStock } from '../../api/inventoryApi.js';
 import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { stockStatusBadgeClass } from '../../utils/statusDisplay.js';
+import { buildForecastFromTrend } from '../../utils/forecast.js';
 import { createChartCanvas } from '../common/ChartCanvas.js';
 import { Chart as ChartJS } from 'chart.js';
 import {
@@ -65,7 +66,13 @@ export default function SkuDetailPage({ params } = {}) {
     trendChart = createChartCanvas({
       id: TREND_CHART_ID,
       type: 'line',
-      data:    () => buildTrendData(skuDetailStore.getState().trend.items),
+      data:    () => {
+        const st = skuDetailStore.getState();
+        const tr = st.trend;
+        // C reconcile: trend 마지막 snapshot 이 실시간 current_qty 와 다를 수 있어
+        //   (trend = 일자 집계, current_qty = 실시간). 차트 끝과 라벨·헤더 카드 일치 위해 후자 우선.
+        return buildTrendData(tr.items, tr.period, st.data?.detail?.currentQty);
+      },
       options: () => buildTrendOptions(),
     });
     trendChart.mount();
@@ -473,29 +480,93 @@ const TREND_OVERLAY_PLUGIN = {
 // 등록 (Chart.js 전역). DashboardPage의 datalabelRight와 같은 패턴.
 ChartJS.register(TREND_OVERLAY_PLUGIN);
 
-function buildTrendData(items) {
-  return {
-    labels: items.map((r) => r.date),
-    datasets: [{
-      label: t('skuDetail.trend.qtyLabel'),
-      data: items.map((r) => r.qty),
-      borderColor: getTrendColor(),
-      backgroundColor: getTrendFillColor(),
-      borderWidth: 2,
-      tension: 0.3,
-      pointRadius: 2,
-      pointHoverRadius: 5,
-      fill: true,
+// C reconcile (BK 2026-05-20): trend 마지막 snapshot 이 실시간 current_qty 와 다를 수 있어
+//   차트 끝/라벨/헤더카드 일치 위해 마지막 점 qty 를 real-time current 로 교체.
+//   회귀 입력도 자동으로 새 anchor 기반 — 예측이 진짜 current 에서 시작.
+function reconcileItemsWithCurrent(items, currentQty) {
+  if (
+    currentQty == null || !Number.isFinite(Number(currentQty)) ||
+    !Array.isArray(items) || items.length === 0 ||
+    items[items.length - 1]?.qty === currentQty
+  ) return items;
+  const out = items.slice();
+  out[out.length - 1] = { ...out[out.length - 1], qty: Number(currentQty) };
+  return out;
+}
+
+function buildTrendData(items, period, currentQty) {
+  const reconciled = reconcileItemsWithCurrent(items, currentQty);
+
+  const labels = reconciled.map((r) => r.date);
+  const data   = reconciled.map((r) => r.qty);
+  const datasets = [{
+    label: t('skuDetail.trend.qtyLabel'),
+    data,
+    borderColor: getTrendColor(),
+    backgroundColor: getTrendFillColor(),
+    borderWidth: 2,
+    tension: 0.3,
+    pointRadius: 2,
+    pointHoverRadius: 5,
+    fill: true,
+    spanGaps: true,
+  }];
+
+  // T2 추세선 오버레이 — 7d 차트=1일 / 30d 차트=3일 (BK 2026-05-20)
+  //   두 컨텍스트 의미 통일: 차트도 *부족 임박* 신호 (감소 추세만).
+  //   리포트 §5 표보다 R² 살짝 완화(0.15) — 약한 감소 추세도 캐치.
+  //   stockout 임박 시 0 지점에서 끝. 라벨 없이 회색 faint 점선만.
+  const projectionDays = period === '30d' ? 3 : 1;
+  const fc = buildForecastFromTrend(reconciled, projectionDays, {
+    minRSquared: 0.15,
+    // allowIncreasing 기본값(false) — 증가 추세는 actionable value 약해 비표시
+  });
+  if (fc.visible && fc.projection && fc.projection.length > 0) {
+    // 실측 마지막 점 = 점선 시작점(연결되어 자연스럽게 이어지도록).
+    const baseLen = data.length;
+    const projData = Array(baseLen - 1).fill(null);
+    projData.push(data[baseLen - 1]);           // anchor 점 (실측 마지막 = 진짜 current)
+    fc.projection.forEach((p) => projData.push(p.y));
+    const projLabels = [...labels];
+    const lastDate = reconciled[reconciled.length - 1]?.date;
+    for (let i = 1; i <= fc.projection.length; i += 1) {
+      projLabels.push(addDaysLabel(lastDate, i));
+    }
+    datasets.push({
+      label: t('skuDetail.trend.forecastLabel'),
+      data: projData,
+      borderColor: 'rgba(156, 163, 175, 0.7)',   // 회색 (Tailwind gray-400 #9ca3af, 70% opacity) — 주석성
+      backgroundColor: 'transparent',
+      borderWidth: 1.5,
+      borderDash: [3, 5],                         // 더 faint dash
+      tension: 0.1,
+      pointRadius: 0,
+      pointHoverRadius: 3,
+      fill: false,
       spanGaps: true,
-    }],
-  };
+    });
+    return { labels: projLabels, datasets };
+  }
+
+  return { labels, datasets };
+}
+
+function addDaysLabel(lastDate, plusN) {
+  if (!lastDate) return `+${plusN}d`;
+  const d = new Date(lastDate);
+  if (Number.isNaN(d.getTime())) return `+${plusN}d`;
+  d.setDate(d.getDate() + plusN);
+  const pad = (n) => (n < 10 ? '0' + n : '' + n);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 function buildTrendOptions() {
   const detail = skuDetailStore.getState().data?.detail ?? {};
   const standardQty = detail.standardQty;
   const trend = skuDetailStore.getState().trend;
-  const currentValue = trend.items?.[trend.items.length - 1]?.qty ?? detail.currentQty;
+  // 실시간 current_qty 우선 — 차트의 reconcile 된 마지막 점과 라벨 일치 (BK 2026-05-20).
+  //   trend 마지막 snapshot 은 일자 집계라 오늘 추가 picking 미반영 가능성 → 헤더카드 = 차트 = 라벨 통일.
+  const currentValue = detail.currentQty ?? trend.items?.[trend.items.length - 1]?.qty;
   return {
     maintainAspectRatio: false,
     responsive: true,

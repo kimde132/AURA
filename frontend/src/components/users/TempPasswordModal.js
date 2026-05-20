@@ -16,6 +16,8 @@
  */
 
 import { Modal as BootstrapModal } from 'bootstrap';
+import { t } from '../../core/i18n/index.js';
+import { appStore } from '../../store/appStore.js';
 
 export const TEMP_PASSWORD_MODAL_ID = 'temp-password-modal';
 
@@ -23,6 +25,7 @@ let _container    = null;
 let _modalEl      = null;
 let _bsModal      = null;
 let _clickHandler = null;
+let _unsubApp     = null;
 let _state        = initialState();
 
 function initialState() {
@@ -44,14 +47,18 @@ export function mountTempPasswordModal() {
 
   _clickHandler = (e) => handleClick(e);
   _container.addEventListener('click', _clickHandler);
+
+  // lang 변경 시 열려있는 모달 즉시 새 언어로 재페인트
+  _unsubApp = appStore.subscribe(paintContent);
 }
 
 export function unmountTempPasswordModal() {
   if (!_container) return;
   if (_clickHandler) _container.removeEventListener('click', _clickHandler);
+  _unsubApp?.();
   _bsModal?.dispose();
   _container.remove();
-  _container = _modalEl = _bsModal = _clickHandler = null;
+  _container = _modalEl = _bsModal = _clickHandler = _unsubApp = null;
   _state = initialState();
 }
 
@@ -99,29 +106,29 @@ function renderContent(state) {
   return `
     <div class="modal-header border-0 pb-0">
       <button type="button" class="btn-close ms-auto"
-              data-bs-dismiss="modal" aria-label="Close"></button>
+              data-bs-dismiss="modal" aria-label="${escapeHtml(t('users.tempPwd.close'))}"></button>
     </div>
 
     <div class="modal-body text-center pt-0">
       <div class="temp-pwd-icon">
         <span class="material-symbols-outlined">lock_reset</span>
       </div>
-      <h4 class="temp-pwd-title" id="${TEMP_PASSWORD_MODAL_ID}-title">Password reset</h4>
-      <p class="text-muted small mb-3">A new temporary password has been issued.</p>
+      <h4 class="temp-pwd-title" id="${TEMP_PASSWORD_MODAL_ID}-title">${escapeHtml(t('users.tempPwd.title'))}</h4>
+      <p class="text-muted small mb-3">${escapeHtml(t('users.tempPwd.subtitle'))}</p>
 
       <div class="add-user-credentials text-start">
-        <div class="add-user-credentials-label">LOGIN CREDENTIALS</div>
+        <div class="add-user-credentials-label">${escapeHtml(t('users.tempPwd.credentialsLabel'))}</div>
         <dl class="add-user-credentials-row">
-          <dt>Username</dt>
+          <dt>${escapeHtml(t('users.tempPwd.username'))}</dt>
           <dd>${escapeHtml(state.username) || '—'}</dd>
         </dl>
         <dl class="add-user-credentials-row">
-          <dt>Temp Password</dt>
+          <dt>${escapeHtml(t('users.tempPwd.tempPassword'))}</dt>
           <dd>
             <code class="add-user-temp-pwd">${escapeHtml(state.temporaryPassword) || '—'}</code>
             <button type="button" class="btn btn-sm btn-link p-0 ms-1 align-baseline"
                     data-action="temp-pwd-copy"
-                    aria-label="Copy temporary password">
+                    aria-label="${escapeHtml(t('users.tempPwd.copyAria'))}">
               <span class="material-symbols-outlined" style="font-size:1rem;">content_copy</span>
             </button>
           </dd>
@@ -129,13 +136,14 @@ function renderContent(state) {
       </div>
 
       <p class="text-muted small fst-italic mt-3 mb-0">
-        Copy and deliver this password to the user directly. It will not be shown again.
+        ${escapeHtml(t('users.tempPwd.note'))}
       </p>
     </div>
 
-    <div class="modal-footer">
+    <div class="px-4 pb-4">
+      <!-- .modal-footer 의 flex+gap 마진 + border-top 조합이 우측 시각 불균형 유발 → 단순 padding div 로 교체 -->
       <button type="button" class="btn btn-warning w-100"
-              data-bs-dismiss="modal">Close</button>
+              data-bs-dismiss="modal">${escapeHtml(t('users.tempPwd.close'))}</button>
     </div>
   `;
 }
