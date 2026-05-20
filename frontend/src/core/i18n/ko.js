@@ -647,6 +647,10 @@ export default {
   'zoneOverview.attention.issue.stockoutWarning':   '재고 위험',
   'zoneOverview.attention.issue.approachingLow':    '재고 주의',
   'zoneOverview.attention.issue.reviewNeeded':      '검토 필요',
+  'zoneOverview.card.skuBelowStandard': '{n}개 기준 미달',
+  'zoneOverview.card.noStockIssue':     '재고 이슈 없음',
+  'zoneOverview.card.unitsSuffix':      '{qty}개',
+  'zoneOverview.card.normalCondition':  '재고 상태 정상',
 
   // ─── 03-2 Zone Detail ──────────────────────────────────
   'zoneDetail.title':            'Zone 상세',

@@ -52,12 +52,19 @@ const STATUS_BADGE = {
 };
 // status label은 i18n validity.status.* 사용 (lang 변경 시 자동 번역).
 
+// URL `#/validity?sku_id=…` 진입 시 그 SKU 로 자동 필터 (알림 → 만료 batch drill 용)
+function readSkuIdFromHash() {
+  const qs = window.location.hash.split('?')[1];
+  return qs ? new URLSearchParams(qs).get('sku_id') : null;
+}
+
 export default function ValidityListPage() {
   let search   = '';
   let status   = 'all';
   let sortBy   = 'expiry_date';
   let order    = 'asc';
   let page     = 1;
+  let pinnedSkuId = readSkuIdFromHash();   // 알림 drill 진입 시 sku_id, 일반 진입은 null
   let debounceTimer = null;
 
   let unsubStore    = null;
@@ -74,6 +81,8 @@ export default function ValidityListPage() {
     q.sort = order === 'desc' ? 'expiry_desc' : 'expiry_asc';
     // status: 단일 Literal (BE), 'all' 은 미전송. search 는 BE 미지원 → render 의 client-side 필터.
     if (status !== 'all') q.status = status;
+    // 알림 drill 진입 시 SKU 핀 필터 (BE /expiry/batches 의 sku_id param)
+    if (pinnedSkuId) q.sku_id = pinnedSkuId;
     // scope filter
     const scopeZone = scopeStore.getState().zoneId;
     if (scopeZone) q.zone_id = scopeZone;

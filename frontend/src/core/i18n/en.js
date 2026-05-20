@@ -690,6 +690,10 @@ export default {
   'zoneOverview.attention.issue.stockoutWarning':   'Stockout warning',
   'zoneOverview.attention.issue.approachingLow':    'Approaching low',
   'zoneOverview.attention.issue.reviewNeeded':      'Review needed',
+  'zoneOverview.card.skuBelowStandard': '{n} SKUs below standard',
+  'zoneOverview.card.noStockIssue':     '0 open stock issues',
+  'zoneOverview.card.unitsSuffix':      '{qty} units',
+  'zoneOverview.card.normalCondition':  'Normal stock condition',
 
   // ─── 03-2 Zone Detail ──────────────────────────────────
   'zoneDetail.title':            'Zone Detail',

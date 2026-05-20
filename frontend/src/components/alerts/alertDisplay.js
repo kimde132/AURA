@@ -39,3 +39,32 @@ export function alertDisplay(a) {
     message: tf(`alert.tpl.${type}.msg`, params),
   };
 }
+
+// ─── 알림 row 클릭 시 어디로 drill 할지 — alert_type + target 기반 ─
+//   AlertCenter 벨 드롭다운에서 사용 (토스트 onClick 은 현행 `/alerts?focusId` 유지 — BK 결정).
+//   매핑:
+//     stock_* / out_of_stock                → SKU Detail (?id={skuId})
+//     expiry_* / fefo_violation             → Validity Tracking (?sku_id={skuId})  ※ BE 가 이미 sku_id filter 지원
+//     abnormal_access                       → Section Detail (?zone=…&id={sectionId})
+//     device_issue / unknown / target 누락 → AlertList fallback (?focusId={alertId})
+export function getAlertDrillHref(alert) {
+  const type = alert?.alertType;
+  const g = alert?.target ?? {};
+
+  // Stock 계열 → SKU Detail
+  if (g.skuId && (type === 'out_of_stock' || type?.startsWith?.('stock_'))) {
+    return `#/inventory/sku-detail?id=${encodeURIComponent(g.skuId)}`;
+  }
+  // Expiry / FEFO 계열 → Validity Tracking 필터
+  if (g.skuId && (type?.startsWith?.('expiry_') || type === 'fefo_violation')) {
+    return `#/validity?sku_id=${encodeURIComponent(g.skuId)}`;
+  }
+  // 비정상 접근 → Section Detail
+  if (type === 'abnormal_access' && g.zoneId && g.sectionId) {
+    return `#/zone/section?zone=${encodeURIComponent(g.zoneId)}&id=${encodeURIComponent(g.sectionId)}`;
+  }
+  // Fallback — AlertList focus
+  return alert?.alertId
+    ? `#/alerts?focusId=${encodeURIComponent(alert.alertId)}`
+    : '#/alerts';
+}

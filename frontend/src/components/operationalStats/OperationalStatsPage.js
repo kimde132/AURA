@@ -45,6 +45,7 @@ import { scopeStore } from '../../store/scopeStore.js';
 const ROOT_ID = 'operational-stats-root';
 const KPI_TREND_CHART_ID   = 'op-stats-kpi-trend-chart';
 const CONSUMPTION_CHART_ID = 'op-stats-consumption-chart';
+const COMPLIANCE_DONUT_CHART_ID = 'op-stats-compliance-donut';
 
 const PERIOD_VALUES = ['today', '7d', '30d', 'month'];
 
@@ -59,6 +60,7 @@ export default function OperationalStatsPage() {
   // Chart instance들 — rerender 시 destroy → 새 canvas mount 사이클 (Dashboard 5.2 패턴 동일)
   let kpiTrendChart    = null;
   let consumptionChart = null;
+  let complianceDonutChart = null;
 
   function buildParams() {
     const q = { period };
@@ -76,12 +78,14 @@ export default function OperationalStatsPage() {
     // canvas DOM 갱신 전에 기존 chart instance 정리 (Dashboard 5.2 패턴)
     kpiTrendChart?.destroy();
     consumptionChart?.destroy();
-    kpiTrendChart = consumptionChart = null;
+    complianceDonutChart?.destroy();
+    kpiTrendChart = consumptionChart = complianceDonutChart = null;
 
     render(operationalStatsStore.getState(), { period });
 
     mountKpiTrendChart();
     mountConsumptionChart();
+    mountComplianceDonutChart();
   }
 
   function mountKpiTrendChart() {
@@ -112,6 +116,37 @@ export default function OperationalStatsPage() {
       options: () => buildConsumptionOptions(),
     });
     consumptionChart.mount();
+  }
+
+  function mountComplianceDonutChart() {
+    const state = operationalStatsStore.getState();
+    const fefo  = state.data?.stats?.fefoWatch;  // ← 경로 수정: data.stats.fefoWatch
+    if (!fefo || fefo.complianceRate == null) return;
+    if (!document.getElementById(COMPLIANCE_DONUT_CHART_ID)) return;
+    const pct = Math.max(0, Math.min(100, fefo.complianceRate * 100));
+    complianceDonutChart = createChartCanvas({
+      id: COMPLIANCE_DONUT_CHART_ID,
+      type: 'doughnut',
+      data: () => ({
+        labels: ['Compliant', 'Remaining'],
+        datasets: [{
+          data: [pct, Math.max(0, 100 - pct)],
+          backgroundColor: ['#d40511', '#e9ecef'],  // DHL red vs 회색 — 강한 대비
+          borderColor: '#fff',
+          borderWidth: 2,
+          cutout: '60%',           // Chart.js v4 권장 위치 = dataset 내부
+        }],
+      }),
+      options: () => ({
+        responsive: false,
+        maintainAspectRatio: false,
+        plugins: {
+          legend:  { display: false },
+          tooltip: { enabled: false },
+        },
+      }),
+    });
+    complianceDonutChart.mount();
   }
 
   return {
@@ -157,7 +192,8 @@ export default function OperationalStatsPage() {
     destroy() {
       kpiTrendChart?.destroy();
       consumptionChart?.destroy();
-      kpiTrendChart = consumptionChart = null;
+      complianceDonutChart?.destroy();
+      kpiTrendChart = consumptionChart = complianceDonutChart = null;
       unsubStore?.();
       unsubApp?.();
       unsubStore = unsubApp = null;
@@ -256,8 +292,6 @@ function renderOperationalSignals(stats, outboundFreq) {
   const issue = fefo.latestIssue ?? {};
   const compliancePct = fefo.complianceRate != null
     ? `${(fefo.complianceRate * 100).toFixed(1)}%` : '—';
-  const barWidth = fefo.complianceRate != null
-    ? Math.round(fefo.complianceRate * 100) : 0;
 
   return `
     <article class="op-stats-card op-stats-signals">
@@ -284,24 +318,26 @@ function renderOperationalSignals(stats, outboundFreq) {
 
         <div class="op-stats-signals-right">
           <div class="op-stats-signals-section-label">${escapeHtml(t('opStats.signals.fefoWatch'))}</div>
-          <div class="op-stats-fefo-rate-row">
-            <span class="op-stats-fefo-rate-label">${escapeHtml(t('opStats.signals.compliance'))}</span>
-            <span class="op-stats-fefo-rate-value">${compliancePct}</span>
-          </div>
-          <div class="op-stats-fefo-rate-bar">
-            <div class="op-stats-fefo-rate-bar-fill" style="width: ${barWidth}%"></div>
-          </div>
-          <div class="op-stats-fefo-detail-row">
-            <div class="op-stats-fefo-chip op-stats-fefo-chip-violations">
-              <span class="op-stats-fefo-chip-label">${escapeHtml(t('opStats.signals.violations'))}</span>
-              <span class="op-stats-fefo-chip-value">${fefo.violations ?? 0}</span>
+          <div class="op-stats-fefo-grid">
+            <div class="op-stats-fefo-donut">
+              <canvas id="${COMPLIANCE_DONUT_CHART_ID}" width="128" height="128"></canvas>
+              <div class="op-stats-fefo-donut-center">
+                <span class="op-stats-fefo-donut-pct">${compliancePct}</span>
+                <span class="op-stats-fefo-donut-label">${escapeHtml(t('opStats.signals.compliance'))}</span>
+              </div>
             </div>
-            <div class="op-stats-fefo-chip">
-              <span class="op-stats-fefo-chip-label">${escapeHtml(t('opStats.signals.latestIssue'))}</span>
-              <span class="op-stats-fefo-chip-value">
-                ${escapeHtml(issue.skuId ?? '—')}
-                ${issue.zoneName ? `<span class="op-stats-fefo-chip-zone">${escapeHtml(issue.zoneName)}</span>` : ''}
-              </span>
+            <div class="op-stats-fefo-chips-col">
+              <div class="op-stats-fefo-chip op-stats-fefo-chip-violations">
+                <span class="op-stats-fefo-chip-label">${escapeHtml(t('opStats.signals.violations'))}</span>
+                <span class="op-stats-fefo-chip-value">${fefo.violations ?? 0}</span>
+              </div>
+              <div class="op-stats-fefo-chip">
+                <span class="op-stats-fefo-chip-label">${escapeHtml(t('opStats.signals.latestIssue'))}</span>
+                <span class="op-stats-fefo-chip-value">
+                  ${escapeHtml(issue.skuId ?? '—')}
+                  ${issue.zoneName ? `<span class="op-stats-fefo-chip-zone">${escapeHtml(issue.zoneName)}</span>` : ''}
+                </span>
+              </div>
             </div>
           </div>
         </div>
