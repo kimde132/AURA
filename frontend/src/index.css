@@ -5044,6 +5044,10 @@ code, pre {
   vertical-align: middle;
 }
 .section-detail-events-table tbody tr:last-child td { border-bottom: none; }
+
+/* Section Events 모달 한정 — 행 padding 0.8x 축소 (스크롤 없이 10행 표시) */
+#section-events-modal .section-detail-events-table thead th { padding: 0.6rem 0.8rem; }
+#section-events-modal .section-detail-events-table tbody td { padding: 0.66rem 0.8rem; }
 .section-detail-icon-btn {
   display: inline-flex;
   align-items: center;
@@ -5055,6 +5059,22 @@ code, pre {
   color: var(--aura-dhl-red, #d40511);
 }
 .section-detail-icon-btn .material-symbols-outlined { font-size: 1.2rem !important; }
+
+/* Snapshot 모달 — 원본 해상도(여러 MP) 가 모달 폭/높이를 넘기지 않도록 핏 */
+.snapshot-modal-body { padding: 1rem; }
+.snapshot-modal-figure { margin: 0; }
+.snapshot-modal-figure + .snapshot-modal-figure { margin-top: 0.75rem; }
+.snapshot-modal-img {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;   /* 모달 viewport 세로 70% 까지만 — header/footer 잘림 방지 */
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.snapshot-modal-caption { margin-top: 0.4rem; text-align: center; }
+.snapshot-modal-status { display: flex; align-items: center; justify-content: center; padding: 2rem 0; }
 
 @media (max-width: 1100px) {
   .section-detail-hero {

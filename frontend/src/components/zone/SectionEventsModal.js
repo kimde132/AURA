@@ -24,7 +24,7 @@ import { formatMonthDayHM } from '../../core/format.js';
 import { openSnapshotModal } from './SnapshotModal.js';
 
 export const SECTION_EVENTS_MODAL_ID = 'section-events-modal';
-const DEFAULT_LIMIT = 20;
+const DEFAULT_LIMIT = 10;   // 모달 viewport 스크롤 없이 한 페이지 표시 가능한 행 수
 
 let _container    = null;
 let _modalEl      = null;
@@ -161,7 +161,7 @@ function renderShell() {
   return `
     <div class="modal fade" id="${SECTION_EVENTS_MODAL_ID}" tabindex="-1"
          aria-labelledby="${SECTION_EVENTS_MODAL_ID}-title" aria-hidden="true">
-      <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-dialog modal-lg modal-dialog-centered">
         <div class="modal-content" id="${SECTION_EVENTS_MODAL_ID}-content"></div>
       </div>
     </div>
