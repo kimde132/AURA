@@ -386,7 +386,7 @@ function renderFefoCard(fefo) {
       </div>
 
       ${vcount === 0
-        ? `<div class="text-muted small mt-2">${escapeHtml(t('zoneDetail.fefo.none'))}</div>`
+        ? renderEmptyState('verified', 'zoneDetail.fefo.none')
         : `<ul class="zone-detail-fefo-list">
             ${violations.map((v) => `
               <li class="zone-detail-fefo-row">
@@ -405,6 +405,16 @@ function renderFefoCard(fefo) {
   `;
 }
 
+// 빈 상태 공용 — SectionDetailPage 와 동일 패턴(부트스트랩 유틸만, 신규 CSS 0)
+function renderEmptyState(icon, i18nKey) {
+  return `
+    <div class="text-center text-muted py-4">
+      <span class="material-symbols-outlined d-block mb-2" style="font-size:2rem;opacity:0.4;">${icon}</span>
+      <div class="small">${escapeHtml(t(i18nKey))}</div>
+    </div>
+  `;
+}
+
 // ─── Recent Section Events ─────────────────────────────
 // R-1: zone 단위 집계 Recent Zone Events (03-3 events 렌더 패턴 재사용, zone-scope)
 function renderRecentEvents(slice) {
@@ -415,7 +425,7 @@ function renderRecentEvents(slice) {
         <h2 class="h6 fw-bold mb-0">${escapeHtml(t('zoneDetail.events.title'))}</h2>
       </header>
       ${events.length === 0
-        ? `<div class="text-muted small">${escapeHtml(t('sectionDetail.events.empty'))}</div>`
+        ? renderEmptyState('history', 'sectionDetail.events.empty')
         : `<table class="section-detail-events-table">
             <thead>
               <tr>
@@ -439,9 +449,11 @@ function renderZoneEventRow(ev) {
       <td>${escapeHtml(getEventLabel(ev.eventType ?? ev.event_type))}</td>
       <td>${(() => {
         const sid = ev.skuId ?? ev.sku_id;
+        const label = ev.displayName ?? sid;  // Q-10: display_name 우선, sku_id 폴백
+        if (!label) return '—';
         return sid
-          ? `<a href="#/inventory/sku-detail?id=${encodeURIComponent(sid)}">${escapeHtml(sid)}</a>`
-          : '—';
+          ? `<a href="#/inventory/sku-detail?id=${encodeURIComponent(sid)}">${escapeHtml(label)}</a>`
+          : escapeHtml(label);
       })()}</td>
       <td>${delta > 0 ? '+' : ''}${Number(delta).toLocaleString()}</td>
     </tr>

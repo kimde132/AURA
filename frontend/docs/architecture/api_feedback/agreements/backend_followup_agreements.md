@@ -258,3 +258,29 @@ BE에서 BE↔DCA↔AI↔FE 7 흐름 contract 정합 검증(audit) 진행 결과
 
 - BE audit 본문: `docs/plan/integration_flow_audit.md` (BE repo)
 - 결정 ADR: ADR-030(section identifier), ADR-039(SSS integration), ADR-033(event_type)
+
+---
+
+## 원 요청 흡수 요약 (Frontend → Backend, snapshot)
+
+> 본 agreement 가 이제 단일 진실. 아래는 원 요청(`requests/backend_followup_request.md`, 2026-05-17~05-19 작성, BK)의 Q별 **프론트 측 배경·요청 톤**을 응축한 스냅샷. **원본 삭제는 BK 수행**(snapshot_agreements §4 패턴 동일). 후속 협의 필요 시 신규 request 별도 작성.
+
+**원 요청 톤(공통)**: FE 가 모든 화면을 mock-first 로 먼저 완성한 상태에서 발견·정리. 데모/마감 비차단(mock 폴백 보유). 단 "안 막힘 ≠ 안 해도 됨" — 실 연결·운영엔 backend 구현/회신 필요. "이렇게 해주세요" 가 아닌 **"현재 FE 상태 + backend 현황 중요성 + 선택지"** 형태로 요청.
+
+**Q별 응축**:
+
+| Q | FE 측 배경·요청 톤 | 우선순위 |
+|---|---|---|
+| Q-1 | 실배포 breadcrumb 4단계→site 단일 축소(`/auth/me` customer_ids null). FE 임시 분기로 site 폴백 동작 중. 부탁 = 운영 DB seed만(코드/스키마 무변경). | 낮음·비차단 |
+| Q-2 | SSAFY §22-1 scan 요약 4값. FE mock-first 완성, 실 API 경로 회신 의존. 선택지 A(detail에 포함)·B(별도 endpoint), backend 편의 우선. | 비차단 |
+| Q-3 | F-014 수동 보정 `delta>0` 거절 동작 — FE는 inline 차단·"New Inbound" 안내 적용. 의도 질문(별도 +정정 경로 계획 여부). | 낮음·문구 정합용 |
+| Q-4 | ADR-030 "프론트=name+code" 정합용 section_code 응답 부탁. FE 는 `S-${id}` 파생 폴백으로 화면 정상(DDL 기본값과 동일). backend 커스텀 운영 계획 시에만 필수. | 낮음·무차단 |
+| Q-5 | socket 양측 코드 배선 검증 완료. 운영 환경 1줄 `inventory_events.insertOne(...)` emit 발화 확인만 부탁(별도 seed 요구 아님). | 낮음·비차단 |
+| Q-6 | SSAFY §8 section 등록 mock-first 풀구현(03-2 모달, OPS/SUPER 게이트). 실 endpoint·계약 + "현재 장비좌표 자동 저장" 가능성 협의. payload 출발 제안 = `{zone_id, section_name, section_no, section_code?, x/y/z_mm?, camera_id?}`. | 중·필수 아님 |
+| Q-7 | scan 트리거 계약은 이미 확정·FE mock-first 완성. 단순 *배포 시점* 가벼운 핑. | 낮음·결정 요청 아님 |
+| Q-8 | #1 audit 발견: `_MANUAL_TRIGGER_ROLES = {operation_admin, site_admin}` ↔ 현 4역할(super/ops/field/ai) 불일치 → ship 시점 전원 403. FE 인가 영역 아님. Q-7 동반 처리 부탁. | 낮음·ship-time |
+| Q-9 | Company Management Post-MVP 메모. 지금 부탁 0 — multi-tenant 사업 요구 시점에 ②(편집) 정식 논의 후보. multi-warehouse 응답 형태(`warehouses[]`+`operator.scope[]`)면 FE 표시 자동 정합. | 최하·완전 무관 |
+| Q-10 | events SKU 칸이 `sku_id` 만 와서 같은 화면 FEFO(`sku_name`) 와 좌우 비대칭. `display_name` denormalize 또는 FEFO 와 동일 필드명/유무로 일관 부탁(둘 중 하나). 필수 아님 — 미관 정합 목적. | 낮음·비차단 |
+| Q-11 | 08 AI Monitoring 보류 건. AI측 입장·인프라 흔적까지 같이 정리해 방안 A(Pushgateway 재사용)·B(POST→DB→API) 제안. 결정·구현은 팀/서버담당자·AI측. FE 코드 0. | 낮음·제안 |
+
+**흡수 완료.** 원본 `requests/backend_followup_request.md` 는 본 문서로 단일화 → BK 삭제. 본 agreement = FE↔BE 양측 합의·맥락 단일 진실.

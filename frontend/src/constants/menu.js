@@ -26,7 +26,8 @@ export const MENU_BY_ROLE = Object.freeze({
     { type: 'item',  i18nKey: 'nav.validity',         path: '/validity',        icon: 'event_busy' },
     { type: 'group', i18nKey: 'nav.alerts',           icon: 'notifications', children: [
       { i18nKey: 'nav.alertList',     path: '/alerts' },
-      { i18nKey: 'nav.alertSettings', path: '/alerts/settings' },
+      // nav.alertSettings 제거 (2026-05-20) — `/admin/capacity-settings` 는 BE 가
+      //   `require_roles("super_admin","ops_manager")` 라 field_manager 403. 메뉴 사전 차단.
     ]},
   ],
 

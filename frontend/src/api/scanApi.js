@@ -15,7 +15,7 @@ import { toCamel } from '../core/normalize.js';
 import { mockTriggerScan } from '../mocks/scanMock.js';
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
-export const SCAN_API_BACKEND_READY = false;
+export const SCAN_API_BACKEND_READY = true;
 
 function fromMock(env) {
   return Promise.resolve({
