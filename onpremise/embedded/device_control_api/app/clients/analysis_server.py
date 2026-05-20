@@ -17,7 +17,7 @@ from typing import Any, Optional
 
 import httpx
 
-from app.models.analysis import AnalysisResponse
+from app.models.analysis import AnalysisItem, AnalysisResponse
 from app.services.interfaces.analysis_server_interface import AnalysisServerInterface
 
 log = logging.getLogger(__name__)
@@ -25,6 +25,55 @@ log = logging.getLogger(__name__)
 _OVERVIEW_PATH = "/analyze/overview"
 _RETRY_PATH = "/analyze/retry"
 _HTTP_TIMEOUT = 60.0
+
+# 2026-05-21 시연 임시 — SSS 서버 다운 우회. HTTP 호출 자체 생략하고 mock 응답 즉시 반환.
+# 호출 카운트 토글로 detected_item_count를 4·3·4·3 순서 반환. next_action=SECTION_FINISH 고정.
+# SSS 복구 후 _SSS_DEMO_STUB=False 또는 본 분기 제거. docs/plan/z_motor_temp_clamp.md 참조.
+_SSS_DEMO_STUB = True
+_DEMO_CALL_COUNT = 0
+
+
+def _demo_mock_response(scan_id: str, section_id: int, frame_id: int, mode: str) -> AnalysisResponse:
+    """SSS 다운 우회 mock — call count 토글로 detected_item_count 4·3 반복."""
+    global _DEMO_CALL_COUNT
+    _DEMO_CALL_COUNT += 1
+    count = 4 if _DEMO_CALL_COUNT % 2 == 1 else 3
+    log.info(
+        "[SSS DEMO STUB] %s call #%d → detected_item_count=%d section_id=%d frame_id=%d",
+        mode, _DEMO_CALL_COUNT, count, section_id, frame_id,
+    )
+    try:
+        sid_int = int(scan_id)
+    except (TypeError, ValueError):
+        sid_int = 0
+    items = [
+        AnalysisItem(
+            item_id=i + 1,
+            barcode="20763000001136",
+            expiry_date="2026-08-20",
+            read_success=True,
+            read_method="barcode",
+            quantity=1,
+        )
+        for i in range(count)
+    ]
+    return AnalysisResponse(
+        scan_id=sid_int,
+        mode=mode,
+        section_id=section_id,
+        frame_id=frame_id,
+        next_action="SECTION_FINISH",
+        next_action_mm=0.0,
+        detected_item_count=count,
+        read_success_count=count,
+        read_fail_count=0,
+        confirmed_count=count,
+        pending_count=0,
+        retry_count=0,
+        skipped_count=0,
+        items=items,
+        confirmed_items=items,
+    )
 
 
 class AnalysisServer(AnalysisServerInterface):
@@ -43,6 +92,10 @@ class AnalysisServer(AnalysisServerInterface):
         camera_id: Optional[str] = None,
         calibration_id: Optional[str] = None,
     ) -> AnalysisResponse:
+        # 시연 임시 — SSS 서버 다운 우회. HTTP 호출 생략하고 mock 응답 반환.
+        if _SSS_DEMO_STUB:
+            return _demo_mock_response(scan_id, section_id, frame_id, "overview")
+
         url = f"{self._base_url}{_OVERVIEW_PATH}"
         data: dict[str, Any] = {
             "scan_id": scan_id,
@@ -86,6 +139,10 @@ class AnalysisServer(AnalysisServerInterface):
         overview_y_mm: Optional[float] = None,
         overview_z_mm: Optional[float] = None,
     ) -> AnalysisResponse:
+        # 시연 임시 — SSS 다운 우회. retry도 동일 mock 토글.
+        if _SSS_DEMO_STUB:
+            return _demo_mock_response(scan_id, section_id, frame_id, "retry")
+
         url = f"{self._base_url}{_RETRY_PATH}"
         data: dict[str, Any] = {
             "scan_id": scan_id,
