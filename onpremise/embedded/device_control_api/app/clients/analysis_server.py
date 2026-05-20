@@ -19,8 +19,6 @@ from typing import Any, Optional
 
 import httpx
 
-from app.core.mock_state import get_scenario, increment_call, is_mock_enabled
-from app.mock.scenarios import get_mock_response
 from app.models.analysis import AnalysisResponse
 from app.services.interfaces.analysis_server_interface import AnalysisServerInterface
 
@@ -46,7 +44,7 @@ def resolve_sss_url(mode: str, override_url: str = "") -> str:
         url = _SSS_MODE_URLS["local"]
     return url
 
-class AnalysisServerReal(AnalysisServerInterface):
+class AnalysisServer(AnalysisServerInterface):
     def __init__(self, base_url: str) -> None:
         self._base_url = base_url.rstrip("/")
 
@@ -62,15 +60,6 @@ class AnalysisServerReal(AnalysisServerInterface):
         camera_id: Optional[str] = None,
         calibration_id: Optional[str] = None,
     ) -> AnalysisResponse:
-        if is_mock_enabled():
-            try:
-                sid = int(scan_id)
-            except (TypeError, ValueError):
-                sid = hash(scan_id) % 100000
-            call_count = increment_call(sid)
-            log.info("Mock analyze_overview scan_id=%s call_count=%d", scan_id, call_count)
-            return get_mock_response(get_scenario(), "overview", call_count, scan_id=sid, section_id=section_id)
-
         url = f"{self._base_url}{_OVERVIEW_PATH}"
         data: dict[str, Any] = {
             "scan_id": scan_id,
@@ -114,15 +103,6 @@ class AnalysisServerReal(AnalysisServerInterface):
         overview_y_mm: Optional[float] = None,
         overview_z_mm: Optional[float] = None,
     ) -> AnalysisResponse:
-        if is_mock_enabled():
-            try:
-                sid = int(scan_id)
-            except (TypeError, ValueError):
-                sid = hash(scan_id) % 100000
-            call_count = increment_call(sid)
-            log.info("Mock analyze_retry scan_id=%s call_count=%d", scan_id, call_count)
-            return get_mock_response(get_scenario(), "retry", call_count, scan_id=sid, section_id=section_id)
-
         url = f"{self._base_url}{_RETRY_PATH}"
         data: dict[str, Any] = {
             "scan_id": scan_id,

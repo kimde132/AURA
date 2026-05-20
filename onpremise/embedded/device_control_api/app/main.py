@@ -42,4 +42,4 @@ async def mqtt_timeout_handler(_request: Request, exc: TimeoutError) -> JSONResp
 
 @app.get("/")
 async def health_check() -> dict[str, str]:
-    return {"status": "ok", "mode": "mock" if settings.DEVICE_MOCK_MODE else "live"}
+    return {"status": "ok", "mode": "live"}

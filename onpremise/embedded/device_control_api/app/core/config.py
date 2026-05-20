@@ -24,9 +24,6 @@ class Settings(BaseSettings):
     MQTT_USERNAME: str = "s302"
     MQTT_PASSWORD: str = "1"
 
-    # Mock 토글: true 면 MQTT/Jetson/분석서버 Mock 구현체 주입
-    DEVICE_MOCK_MODE: bool = True
-
     # 클라우드 백엔드 — 스캔 결과 POST 대상
     BACKEND_URL: str = "http://backend:8000"
     SITE_ID: str = "site-001"
@@ -35,9 +32,8 @@ class Settings(BaseSettings):
     # 고정 카메라 장치 식별자 — /events/access relay 시 camera_id 필드에 사용
     CAMERA_ID: str = "fixed-camera-01"
 
-    # 분석 서버 (SSS) — Mock/Real 토글 및 URL 전환 (ADR-039)
-    ANALYSIS_MOCK_MODE: bool = True
-    SSS_MODE: str = "local"       # "local" (GPU EC2) | "enterprise" (기업 SSS)
+    # 분석 서버 (SSS) — ADR-039. Mock 분기 폐기, Real 단일.
+    SSS_MODE: str = "enterprise"  # "enterprise" (paymentinapp.iptime.org:9000) | "local" (GPU EC2)
     SSS_BASE_URL: str = ""        # 직접 지정 시 SSS_MODE 무시 (선택)
 
     # ADR-014 딜레이 정책
