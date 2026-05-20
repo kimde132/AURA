@@ -2,11 +2,9 @@ shelf:
   width: 430
   height: 620
 sections:
-  - name: A
+  - name: 2
     x: 200
-    y: 0
-    z: 0
-  - name: B
-    x: 200
-    y: 340
-    z: 0
+    y: 30
+  - name: 1
+    x: 205
+    y: 360

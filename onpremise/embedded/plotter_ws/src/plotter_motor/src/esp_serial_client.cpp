@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <termios.h>
 #include <unistd.h>
+#include <sys/ioctl.h>
 
 #include <cerrno>
 #include <chrono>
@@ -66,7 +67,7 @@ bool EspSerialClient::open(const std::string & device, int baud)
   tty.c_iflag &= ~(IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR | IGNCR | ICRNL);
   tty.c_oflag &= ~OPOST;
 
-  // non-blocking reads (poll loop으로 timeout 처리)
+  // non-blocking reads — reader_loop 가 in_waiting 폴링.
   tty.c_cc[VMIN] = 0;
   tty.c_cc[VTIME] = 0;
 
@@ -77,11 +78,14 @@ bool EspSerialClient::open(const std::string & device, int baud)
     return false;
   }
 
-  // ESP32 부팅 + USB-Serial 안정화 대기
+  // ESP32 부팅 + USB-Serial 안정화 대기 (펌웨어 v5 자동 호밍은 ~7초 더 필요하나
+  // 그건 호출자가 별도 sleep 으로 처리. 여기서는 부트로더 안정화만).
   std::this_thread::sleep_for(std::chrono::milliseconds(2000));
-  // 부팅 메시지(READY, HELP 등) 비우기
   tcflush(fd_, TCIOFLUSH);
-  rx_buffer_.clear();
+
+  // reader thread 시작.
+  reader_running_ = true;
+  reader_thread_ = std::thread(&EspSerialClient::reader_loop, this);
 
   RCLCPP_INFO(logger_, "EspSerialClient opened %s @ %d", device.c_str(), baud);
   return true;
@@ -89,6 +93,9 @@ bool EspSerialClient::open(const std::string & device, int baud)
 
 void EspSerialClient::close()
 {
+  reader_running_ = false;
+  queue_cv_.notify_all();
+  if (reader_thread_.joinable()) reader_thread_.join();
   if (fd_ >= 0) {
     ::close(fd_);
     fd_ = -1;
@@ -107,33 +114,72 @@ bool EspSerialClient::write_line(const std::string & line)
   return true;
 }
 
-bool EspSerialClient::read_line(std::string & line, int timeout_ms)
+// "OK Z_*", "INFO Z_*", "ERR_Z*" 형식 라인 식별.
+// 통합 펌웨어(motor_servo_bridge_dm542_v5) 에서 Z 측 응답에 Z_ / ERR_Z prefix 통일.
+bool EspSerialClient::is_z_prefix_line(const std::string & line)
 {
-  auto start = std::chrono::steady_clock::now();
-  while (true) {
-    auto pos = rx_buffer_.find('\n');
-    if (pos != std::string::npos) {
-      line = rx_buffer_.substr(0, pos);
-      if (!line.empty() && line.back() == '\r') line.pop_back();
-      rx_buffer_.erase(0, pos + 1);
-      return true;
+  return line.rfind("OK Z_", 0) == 0 ||
+         line.rfind("INFO Z_", 0) == 0 ||
+         line.rfind("ERR_Z", 0) == 0;
+}
+
+// XY 리미트 스위치 이벤트 / 응답 라인 식별.
+//   "EVT LIMIT_HIT axis=X-"   (mid-motion 트리거, 펌웨어 ISR push)
+//   "EVT LIMIT_CLEAR axis=X-" (트리거 해제 edge)
+//   "OK LIMITS x=0 y=0"       (LIMITS_INFO 쿼리 응답)
+//   "ERR LIMIT_WIRING ..."    (부팅 sanity check 실패)
+bool EspSerialClient::is_limit_prefix_line(const std::string & line)
+{
+  return line.rfind("EVT LIMIT_", 0) == 0 ||
+         line.rfind("OK LIMITS", 0) == 0 ||
+         line.rfind("ERR LIMIT_", 0) == 0;
+}
+
+void EspSerialClient::reader_loop()
+{
+  using namespace std::chrono_literals;
+  std::string buf;
+  while (reader_running_.load()) {
+    if (fd_ < 0) { std::this_thread::sleep_for(50ms); continue; }
+
+    int n_waiting = 0;
+    if (ioctl(fd_, FIONREAD, &n_waiting) < 0) {
+      std::this_thread::sleep_for(20ms);
+      continue;
+    }
+    if (n_waiting <= 0) {
+      std::this_thread::sleep_for(10ms);
+      continue;
     }
 
-    auto now = std::chrono::steady_clock::now();
-    int elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-                    now - start).count();
-    if (elapsed >= timeout_ms) return false;
+    char tmp[256];
+    int to_read = n_waiting > static_cast<int>(sizeof(tmp))
+                  ? static_cast<int>(sizeof(tmp)) : n_waiting;
+    ssize_t got = ::read(fd_, tmp, to_read);
+    if (got <= 0) continue;
+    buf.append(tmp, static_cast<size_t>(got));
 
-    char buf[256];
-    ssize_t n = ::read(fd_, buf, sizeof(buf));
-    if (n > 0) {
-      rx_buffer_.append(buf, n);
-    } else if (n < 0 && errno != EAGAIN && errno != EWOULDBLOCK) {
-      RCLCPP_ERROR(logger_, "serial read err: %s", std::strerror(errno));
-      return false;
-    } else {
-      // n == 0 (no data) 또는 EAGAIN: 5ms 쉬고 재시도
-      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    while (true) {
+      auto nl = buf.find('\n');
+      if (nl == std::string::npos) break;
+      std::string line = buf.substr(0, nl);
+      buf.erase(0, nl + 1);
+      if (!line.empty() && line.back() == '\r') line.pop_back();
+      if (line.empty()) continue;
+
+      // prefix 라우팅: Z 라인 → z_callback, LIMIT 라인 → limit_callback,
+      // 그 외 → XY 응답 큐.
+      if (is_z_prefix_line(line)) {
+        if (z_callback_) z_callback_(line);
+      } else if (is_limit_prefix_line(line)) {
+        if (limit_callback_) limit_callback_(line);
+      } else {
+        {
+          std::lock_guard<std::mutex> lock(queue_mutex_);
+          line_queue_.push(line);
+        }
+        queue_cv_.notify_one();
+      }
     }
   }
 }
@@ -141,10 +187,16 @@ bool EspSerialClient::read_line(std::string & line, int timeout_ms)
 bool EspSerialClient::send_command(const std::string & cmd,
                                    std::string & response, int timeout_ms)
 {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::lock_guard<std::mutex> write_lock(write_mutex_);
   if (fd_ < 0) {
     response = "ERR not_open";
     return false;
+  }
+
+  // 이전 stale 라인 폐기 (이전 명령 후 도착한 부팅 메시지 등).
+  {
+    std::lock_guard<std::mutex> lock(queue_mutex_);
+    while (!line_queue_.empty()) line_queue_.pop();
   }
 
   if (!write_line(cmd)) {
@@ -152,24 +204,21 @@ bool EspSerialClient::send_command(const std::string & cmd,
     return false;
   }
 
-  auto start = std::chrono::steady_clock::now();
+  auto deadline = std::chrono::steady_clock::now() +
+                  std::chrono::milliseconds(timeout_ms);
   while (true) {
-    auto now = std::chrono::steady_clock::now();
-    int elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-                    now - start).count();
-    int remaining = timeout_ms - elapsed;
-    if (remaining <= 0) {
-      response = "ERR timeout";
-      return false;
+    std::unique_lock<std::mutex> lock(queue_mutex_);
+    if (line_queue_.empty()) {
+      if (queue_cv_.wait_until(lock, deadline) == std::cv_status::timeout) {
+        response = "ERR timeout";
+        return false;
+      }
     }
+    if (line_queue_.empty()) continue;
+    std::string line = line_queue_.front();
+    line_queue_.pop();
+    lock.unlock();
 
-    std::string line;
-    if (!read_line(line, remaining)) {
-      response = "ERR timeout";
-      return false;
-    }
-
-    // OK/ERR 시작 줄을 응답으로 처리. 그 외는 로깅 후 계속 대기.
     if (line.rfind("OK", 0) == 0) {
       response = line;
       return true;
@@ -178,13 +227,13 @@ bool EspSerialClient::send_command(const std::string & cmd,
       response = line;
       return false;
     }
-    RCLCPP_DEBUG(logger_, "[esp] %s", line.c_str());
+    RCLCPP_DEBUG(logger_, "[esp absorb] %s", line.c_str());
   }
 }
 
 bool EspSerialClient::send_no_reply(const std::string & cmd)
 {
-  std::lock_guard<std::mutex> lock(mutex_);
+  std::lock_guard<std::mutex> lock(write_mutex_);
   if (fd_ < 0) return false;
   return write_line(cmd);
 }

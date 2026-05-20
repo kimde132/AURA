@@ -1,0 +1,34 @@
+/**:
+  ros__parameters:
+    # 시리얼은 plotter_motor_node 가 단독 점유. 본 노드는 /plotter/z_cmd_raw
+    # /plotter/z_resp_raw ROS topic 으로만 통신. (명세: docs/mqtt_z_api.md §8)
+
+    # 부팅 후 펌웨어 자동 호밍 + USB-Serial 안정화 대기 시간 (sec).
+    # 펌웨어 abort 윈도우 3s + 자동 호밍 doHoming() < 6s + 마진.
+    boot_settle_s: 7.0
+
+    # ─── 캘리브 속도 ─────────────────────────────────────────────
+    # 펌웨어 기본값과 동일. 노드 부팅 시 SET_RATE 로 ESP32 동기화.
+    rate_mm_per_s: 28.85
+
+    # ─── timeout (sec) ──────────────────────────────────────────
+    # 펌웨어 HOMING_TIMEOUT_MS(6s) + 시리얼 왕복 마진.
+    z_home_timeout_s: 8.0
+    # move_z 응답 대기 = dist/rate + margin.
+    move_timeout_margin_s: 1.0
+    # 즉시 응답 명령(INFO/STOP/SET_RATE) 의 시리얼 응답 대기.
+    immediate_response_timeout_s: 2.0
+
+    # ─── MQTT ──────────────────────────────────────────────────
+    # plotter_mqtt 와 같은 broker. cmd 토픽 공유 (라우터의 unsupported action
+    # 응답이 우리 Z 응답과 같은 T_ID 로 충돌할 수 있는데, 검증 단계에는 라우터
+    # 미가동이라 OK. 운용 통합 시 라우터 측에서 Z 액션 forward 분기 추가 필요).
+    # 운영 broker (mqtt_api.md §3). 로컬 개발 시 launch arg 로 localhost override.
+    mqtt_broker: "k14s302.p.ssafy.io"
+    mqtt_port: 1883
+    mqtt_username: "s302"
+    mqtt_password: "1"
+    mqtt_client_id: "plotter_zservo"
+    mqtt_cmd_topic: "plotter/cmd"
+    mqtt_res_topic: "plotter/res"
+    mqtt_keepalive_s: 30

@@ -9,7 +9,6 @@
 #include "geometry_msgs/msg/point_stamped.hpp"
 #include "rclcpp/executors/multi_threaded_executor.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "std_msgs/msg/float64.hpp"
 #include "std_srvs/srv/trigger.hpp"
 
 #include "plotter_section/section_store.hpp"
@@ -24,6 +23,7 @@ namespace pi = plotter_section_interfaces;
 using namespace plotter_section;
 using namespace std::chrono_literals;
 
+// XY 전용 섹션 노드. Z축 이동/제어는 별도 노드에서 담당.
 class PlotterSectionNode : public rclcpp::Node
 {
 public:
@@ -35,20 +35,16 @@ public:
       "/home/s302/S14P31S302/onpremise/embedded/plotter_ws/src/plotter_section/config/sections.yaml");
     declare_parameter<bool>("autosave", true);
 
-    // goto 시퀀스 (XY 도달 폴링 + Z 이동 시간)
+    // goto 시퀀스 (XY 도달 폴링)
     declare_parameter<double>("goto_tol_mm", 1.0);
     declare_parameter<double>("goto_settle_s", 2.0);
     declare_parameter<double>("goto_timeout_s", 60.0);
-    declare_parameter<double>("z_rate_mm_per_s", 4.0);
-    declare_parameter<double>("z_post_settle_s", 0.3);
 
     config_path_ = get_parameter("config_path").as_string();
     autosave_ = get_parameter("autosave").as_bool();
     goto_tol_mm_ = get_parameter("goto_tol_mm").as_double();
     goto_settle_s_ = get_parameter("goto_settle_s").as_double();
     goto_timeout_s_ = get_parameter("goto_timeout_s").as_double();
-    z_rate_mm_per_s_ = get_parameter("z_rate_mm_per_s").as_double();
-    z_post_settle_s_ = get_parameter("z_post_settle_s").as_double();
 
     if (store_.load(config_path_)) {
       RCLCPP_INFO(
@@ -62,14 +58,22 @@ public:
     }
 
     cmd_pub_ = create_publisher<geometry_msgs::msg::Point>("/plotter/cmd_xy", 10);
-    cmd_z_pub_ = create_publisher<std_msgs::msg::Float64>("/plotter/cmd_z", 10);
+
+    // on_goto 는 서비스 콜백 안에서 최대 goto_timeout_s 동안 blocking 폴링.
+    // state_sub_ 가 같은 MutuallyExclusive 그룹이면 on_goto 실행 중 state 콜백이
+    // 절대 호출되지 않아 current_x_/y_ 가 업데이트되지 않으므로 반드시 별도 그룹.
+    auto state_cbg = create_callback_group(
+      rclcpp::CallbackGroupType::MutuallyExclusive);
+    rclcpp::SubscriptionOptions state_sub_opts;
+    state_sub_opts.callback_group = state_cbg;
     state_sub_ = create_subscription<geometry_msgs::msg::PointStamped>(
       "/plotter/state", 10,
       [this](const geometry_msgs::msg::PointStamped::SharedPtr m) {
         current_x_.store(m->point.x);
         current_y_.store(m->point.y);
         state_received_.store(true);
-      });
+      },
+      state_sub_opts);
 
     add_srv_ = create_service<pi::srv::AddSection>(
       "/section/add",
@@ -113,7 +117,7 @@ private:
     const std::shared_ptr<pi::srv::AddSection::Request> req,
     std::shared_ptr<pi::srv::AddSection::Response> res)
   {
-    Section s{req->name, req->x, req->y, req->z};
+    Section s{req->name, req->x, req->y};
     auto err = store_.add(s);
     if (err) {
       res->success = false;
@@ -126,8 +130,8 @@ private:
     maybe_save();
     RCLCPP_INFO(
       get_logger(),
-      "add %s: x=%.2f y=%.2f z=%.2f",
-      s.name.c_str(), s.x, s.y, s.z);
+      "add %s: x=%.2f y=%.2f",
+      s.name.c_str(), s.x, s.y);
   }
 
   void on_remove(
@@ -146,12 +150,13 @@ private:
     RCLCPP_INFO(get_logger(), "remove %s", req->name.c_str());
   }
 
-  // goto 시퀀스 (동기, multi-threaded executor 가정):
+  // goto 시퀀스 (XY 전용, multi-threaded executor 가정):
   //   1) cmd_xy publish (x, y)
   //   2) /plotter/state 폴링으로 XY 도달 (±goto_tol_mm) 확인
   //   3) goto_settle_s 안정화 대기
-  //   4) z > 0이면 cmd_z publish (+s.z) → distance/rate + z_post_settle_s 대기
-  //   5) 응답
+  //   4) 응답
+  //
+  // Z 이동은 본 노드 책임 아님 (Z 제어 노드가 별도 트리거).
   //
   // 실패 조건:
   //   - 섹션 없음
@@ -174,8 +179,8 @@ private:
     p.z = 0.0;  // XY 토픽이라 z 필드는 무시됨
     cmd_pub_->publish(p);
     RCLCPP_INFO(get_logger(),
-      "goto %s -> XY=(%.2f, %.2f), then Z+=%.2f mm",
-      req->name.c_str(), s->x, s->y, s->z);
+      "goto %s -> XY=(%.2f, %.2f)",
+      req->name.c_str(), s->x, s->y);
 
     // ----- 2) XY 도달 폴링 -----
     auto t_start = now();
@@ -196,7 +201,6 @@ private:
       res->message = "XY arrival timeout";
       res->x = s->x;
       res->y = s->y;
-      res->z = s->z;
       RCLCPP_WARN(get_logger(),
         "goto %s timed out before XY arrival", req->name.c_str());
       return;
@@ -206,23 +210,10 @@ private:
     std::this_thread::sleep_for(
       std::chrono::duration<double>(goto_settle_s_));
 
-    // ----- 4) Z 이동 (z > 0일 때만) -----
-    if (s->z > 0.0 && z_rate_mm_per_s_ > 0.0) {
-      std_msgs::msg::Float64 z_msg;
-      z_msg.data = s->z;  // +z = 카메라 빠짐
-      cmd_z_pub_->publish(z_msg);
-      double z_wait_s = s->z / z_rate_mm_per_s_ + z_post_settle_s_;
-      RCLCPP_INFO(get_logger(),
-        "  XY reached, Z+= %.2f mm (wait %.2fs)", s->z, z_wait_s);
-      std::this_thread::sleep_for(
-        std::chrono::duration<double>(z_wait_s));
-    }
-
     res->success = true;
     res->message = "arrived at " + req->name;
     res->x = s->x;
     res->y = s->y;
-    res->z = s->z;
   }
 
   void on_list(
@@ -234,7 +225,6 @@ private:
       m.name = s.name;
       m.x = s.x;
       m.y = s.y;
-      m.z = s.z;
       res->sections.push_back(m);
     }
   }
@@ -283,8 +273,6 @@ private:
   double goto_tol_mm_{1.0};
   double goto_settle_s_{2.0};
   double goto_timeout_s_{60.0};
-  double z_rate_mm_per_s_{4.0};
-  double z_post_settle_s_{0.3};
 
   // /plotter/state 캐시 (atomic — state 콜백과 goto 콜백이 다른 스레드)
   std::atomic<double> current_x_{0.0};
@@ -292,7 +280,6 @@ private:
   std::atomic<bool> state_received_{false};
 
   rclcpp::Publisher<geometry_msgs::msg::Point>::SharedPtr cmd_pub_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr cmd_z_pub_;
   rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr state_sub_;
   rclcpp::Service<pi::srv::AddSection>::SharedPtr add_srv_;
   rclcpp::Service<pi::srv::RemoveSection>::SharedPtr remove_srv_;

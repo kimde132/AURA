@@ -29,7 +29,6 @@ bool SectionStore::load(const std::string & path)
       s.name = node["name"].as<std::string>();
       s.x = node["x"].as<double>();
       s.y = node["y"].as<double>();
-      s.z = node["z"] ? node["z"].as<double>(0.0) : 0.0;
       sections_.push_back(s);
     }
   }
@@ -54,7 +53,6 @@ bool SectionStore::save(const std::string & path) const
         << YAML::Key << "name" << YAML::Value << s.name
         << YAML::Key << "x"    << YAML::Value << s.x
         << YAML::Key << "y"    << YAML::Value << s.y
-        << YAML::Key << "z"    << YAML::Value << s.z
         << YAML::EndMap;
   }
   out << YAML::EndSeq;
