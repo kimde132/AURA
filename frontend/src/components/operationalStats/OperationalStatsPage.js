@@ -605,7 +605,10 @@ function renderZoneHeatStrip(items) {
 }
 
 function renderZoneActivity(zoneAccess) {
-  const items = zoneAccess?.items ?? [];
+  // zoneName 알파벳순 — BE 응답 순서 보장 없어 FE 표현 계층에서 정렬 (heat strip + table 동시 적용)
+  const items = [...(zoneAccess?.items ?? [])].sort((a, b) =>
+    String(a.zoneName ?? a.zoneId ?? '').localeCompare(String(b.zoneName ?? b.zoneId ?? ''))
+  );
 
   return `
     <article class="op-stats-card op-stats-zone-activity">

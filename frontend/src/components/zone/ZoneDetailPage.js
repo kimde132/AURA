@@ -196,7 +196,13 @@ function render(zoneId) {
 
 // ─── Section Layout (left main) ────────────────────────
 function renderSectionLayout(zoneId, sectionsSlice, selectedSectionId) {
-  const { isLoading, error, items } = sectionsSlice;
+  const { isLoading, error } = sectionsSlice;
+  // sectionCode (S-1, S-2, S-3 …) 의 숫자 부분 오름차순 — BE 응답 순서 보장 없어 FE 표현 계층에서 정렬
+  const items = [...(sectionsSlice.items ?? [])].sort((a, b) => {
+    const na = Number(String(a.sectionCode ?? '').match(/\d+/)?.[0] ?? a.sectionId ?? 0);
+    const nb = Number(String(b.sectionCode ?? '').match(/\d+/)?.[0] ?? b.sectionId ?? 0);
+    return na - nb;
+  });
 
   if (error) {
     return `
