@@ -331,6 +331,7 @@ export default {
 
   // ─── 07 Operational Stats ───────────────────────────────
   'opStats.title':       '운영 통계',
+  'opStats.generateReport': '리포트 생성',
   'opStats.loading':     '운영 통계를 불러오는 중…',
   'opStats.errorTitle':  '운영 통계를 불러오지 못했습니다.',
   'opStats.noData':      '데이터 없음',

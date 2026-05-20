@@ -221,6 +221,12 @@ function render(state, ctx) {
       <h1 class="h3 fw-bold mb-0">${escapeHtml(t('opStats.title'))}</h1>
       <div class="op-stats-controls">
         ${renderPeriodSelector(ctx.period)}
+        <a class="btn btn-warning btn-sm ms-2"
+           href="#/operational-stats/report?period=${ctx.period}"
+           data-action="generate-report">
+          <span class="material-symbols-outlined align-middle me-1">summarize</span>
+          ${escapeHtml(t('opStats.generateReport'))}
+        </a>
       </div>
     </header>
 

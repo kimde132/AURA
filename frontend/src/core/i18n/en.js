@@ -191,6 +191,7 @@ export default {
 
   // ─── 07 Operational Stats ───────────────────────────────
   'opStats.title':       'Operational Stats',
+  'opStats.generateReport': 'Generate Report',
   'opStats.loading':     'Loading operational stats…',
   'opStats.errorTitle':  'Failed to load operational stats.',
   'opStats.noData':      'No data.',
