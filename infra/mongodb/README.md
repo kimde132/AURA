@@ -2,15 +2,41 @@
 
 MongoDB 초기화·시드·마이그레이션 스크립트 모음.
 
-## 파일 목록
+## 폴더 구조
+
+```
+infra/mongodb/
+├── init-replica.js          # Replica Set 자동 초기화 (마운트)
+├── init-indexes.js          # 컬렉션 인덱스 (수동 1회)
+├── init-data.js             # 시연용 시드 (수동 1회, dev 환경)
+├── seed_s3_images.md        # S3 이미지 + image_assets 정합 가이드
+├── README.md                # 본 파일
+└── migrations/              # 1회성 운영 마이그레이션 보존
+    ├── migrate_alerts_status.js
+    └── 20260520_scan_id_int_unify.js
+```
+
+## 파일 용도
 
 | 파일 | 용도 | 실행 시점 |
 |---|---|---|
-| `init-replica.js` | Replica Set rs0 초기화 (Change Stream 사용 위해 필수) | **컨테이너 첫 부팅 자동** (`docker-entrypoint-initdb.d/`에 마운트 — `docker-compose.yml`) |
+| `init-replica.js` | Replica Set rs0 초기화 (Change Stream 필수) | **컨테이너 첫 부팅 자동** (`docker-entrypoint-initdb.d/` 마운트) |
 | `init-indexes.js` | 9개 컬렉션 인덱스 생성 | 컨테이너 부팅 후 **수동 1회** |
-| `init-data.js` | 시연용 초기 시드 (`02_data.sql`과 정합) | 컨테이너 부팅 + 인덱스 생성 후 **수동 1회** (dev 환경) |
-| `migrate_alerts_status.js` | 1회 마이그레이션 — alerts.status 4단계 도입 (ADR-019) | 적용 완료 — 이력 보존용 |
-| `20260520_scan_id_int_unify.js` | 1회 마이그레이션 — scan_id string → int 통일 (erd_followup F7) | 운영 적용 대기 (dev 재초기화 시 불요) |
+| `init-data.js` | 시연용 초기 시드 (`02_data.sql`과 정합) | 인덱스 생성 후 **수동 1회** (dev 환경) |
+| `migrations/*` | 1회성 운영 DB 변환 스크립트 — 기존 historical 데이터 대상 | 운영 EC2에서 **1회**만. dev 재초기화 시 불요 |
+
+## ⚠️ dev 재초기화 시 마이그레이션 재실행 불요
+
+`docker volume rm`으로 새 볼륨에서 부팅하면:
+- `init-data.js`가 이미 최신 포맷(scan_id int, alerts 4단계 status 등)으로 시드
+- `migrations/*`는 *기존 운영 데이터를 변환*하는 용도 — 새 볼륨엔 변환 대상 없음
+
+| 마이그레이션 | 변환 대상 | 새 볼륨 |
+|---|---|---|
+| `migrate_alerts_status.js` | 이전 status 포맷 alerts | init-data가 새 포맷으로 적재 — NOOP |
+| `20260520_scan_id_int_unify.js` | string scan_id historical doc | init-data 모두 int — NOOP |
+
+→ dev 재초기화 시 절차에 마이그레이션 실행 단계 **없음**.
 
 ## dev EC2 재초기화 절차
 
@@ -70,14 +96,14 @@ sudo docker exec mongodb mongosh aura --quiet \
 
 ## 마이그레이션 파일 운영 적용
 
-`migrate_*.js` 또는 `YYYYMMDD_*.js` 형태는 **1회성 운영 마이그레이션**:
+`migrations/` 폴더의 파일은 **1회성 운영 마이그레이션**:
 - 적용 후 폐기 가능 (git history 보존)
-- 본 폴더에 남겨두는 동안은 운영 적용 여부 추적 가능
-- 새 마이그레이션 신설 시 파일명: `YYYYMMDD_<설명>.js`
+- 폴더에 남겨두는 동안은 운영 적용 여부 추적 가능
+- 새 마이그레이션 신설 시 파일명: `migrations/YYYYMMDD_<설명>.js`
 
 ```bash
 # 운영 EC2에서 1회 실행 예시
 sudo docker exec -i mongodb mongosh aura --quiet \
   -u admin -p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin \
-  < infra/mongodb/20260520_scan_id_int_unify.js
+  < infra/mongodb/migrations/20260520_scan_id_int_unify.js
 ```
