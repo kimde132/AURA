@@ -115,7 +115,7 @@ export function fetchEventSnapshots(eventId) {
 // READY 가드: backend 가 endpoint 구현·계약 확정 전까지 prod(VITE_USE_MOCK=false)
 //   에서도 **무조건 mock** 반환 → 미구현 endpoint 호출 에러 0.
 //   backend ship 시 SECTION_CREATE_BACKEND_READY = true 한 줄만 → 실 연결(UI 변경 0).
-const SECTION_CREATE_BACKEND_READY = false;
+const SECTION_CREATE_BACKEND_READY = true;
 
 export function createSection(payload) {
   if (USE_MOCK || !SECTION_CREATE_BACKEND_READY) {
@@ -125,7 +125,8 @@ export function createSection(payload) {
     }
     return fromMock(env);
   }
-  return http.post(`/inventory/zones/${encodeURIComponent(payload.zone_id)}/sections`, payload);
+  // backend_followup_agreements Q-6: 실 endpoint = `POST /api/v1/admin/sections`(권한 super+ops)
+  return http.post('/admin/sections', payload);
 }
 
 // ─── GET /expiry/fefo/by-zone (03-2 Zone Detail F-008 구역별 FEFO 준수율) ─

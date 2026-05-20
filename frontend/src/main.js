@@ -18,6 +18,7 @@ import { router } from './core/router.js';
 import { appStore } from './store/appStore.js';
 import { authStore } from './store/authStore.js';
 import { alertsStore } from './store/alertsStore.js';
+import { scanStore } from './store/scanStore.js';
 import { initSocket, disconnectSocket } from './core/socket.js';
 import { mountToastContainer } from './components/common/Toast.js';
 import { mountPermissionNoticeContainer } from './components/common/PermissionNotice.js';
@@ -39,6 +40,7 @@ function wireSocketToAuth() {
   // 부팅 시점에 이미 로그인 상태였으면 즉시 wire up
   if (prevSiteId) {
     alertsStore.startSocket();           // socket bus에 alert 핸들러 등록
+    scanStore.wireSocket();              // socket bus에 scan_state 핸들러 등록 (멱등)
     initSocket(prevSiteId);              // 실제 socket 연결 (mock 모드면 no-op)
     alertsStore.fetchSummary();          // TopBar 종형 벨 뱃지 초기 카운트 채움
   }
@@ -52,10 +54,12 @@ function wireSocketToAuth() {
       disconnectSocket();
       alertsStore.stopSocket();
       alertsStore.reset();
+      scanStore.reset();                 // scan_state 구독 해제 + 상태 초기화
     }
     if (nextSiteId) {
       // 로그인 또는 다른 siteId로 전환
       alertsStore.startSocket();
+      scanStore.wireSocket();
       initSocket(nextSiteId);
       alertsStore.fetchSummary();
     }

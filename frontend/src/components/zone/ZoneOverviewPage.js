@@ -230,9 +230,19 @@ function renderAttentionList(items, isLoading, error) {
   `;
 }
 
+// 빈 상태 공용 — Section/Zone DetailPage 와 동일 패턴(부트스트랩 유틸만, 신규 CSS 0)
+function renderEmptyState(icon, i18nKey) {
+  return `
+    <div class="text-center text-muted py-4">
+      <span class="material-symbols-outlined d-block mb-2" style="font-size:2rem;opacity:0.4;">${icon}</span>
+      <div class="small">${escapeHtml(t(i18nKey))}</div>
+    </div>
+  `;
+}
+
 function renderAttentionTable(items) {
   if (!items || items.length === 0) {
-    return `<div class="text-muted small">${escapeHtml(t('zoneOverview.attention.empty'))}</div>`;
+    return renderEmptyState('task_alt', 'zoneOverview.attention.empty');
   }
   const shown = items.slice(0, 5);
   return `

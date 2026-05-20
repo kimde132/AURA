@@ -280,9 +280,19 @@ function renderBody(zoneId, sectionId, detail, selectedSkuIds) {
   `;
 }
 
+// 빈 상태 공용 — 중앙정렬 + 큰 아이콘 + muted 텍스트(부트스트랩 유틸만, 신규 CSS 0)
+function renderEmptyState(icon, i18nKey) {
+  return `
+    <div class="text-center text-muted py-4">
+      <span class="material-symbols-outlined d-block mb-2" style="font-size:2rem;opacity:0.4;">${icon}</span>
+      <div class="small">${escapeHtml(t(i18nKey))}</div>
+    </div>
+  `;
+}
+
 function renderSkuList(skus, selectedSkuIds, allEligibleSelected) {
   if (skus.length === 0) {
-    return `<div class="text-muted small">${escapeHtml(t('sectionDetail.skus.empty'))}</div>`;
+    return renderEmptyState('inventory_2', 'sectionDetail.skus.empty');
   }
 
   return `
@@ -340,7 +350,7 @@ function renderSkuRow(sku, selectedSkuIds) {
 //   데이터 = mock-first. 실 API 경로는 backend_followup_queue Q-2.
 function renderInfo(detail) {
   const n = (v) => (v ?? 0).toLocaleString();
-  const delta = detail.deltaVsPrevScan ?? 0;
+  const delta = detail.scanDelta ?? 0;  // backend_followup_agreements Q-2 audit 평탄화 정합
   const scanAt = (detail.lastScanAt ?? '').replace('T', ' ').slice(0, 16) || '—';
   return `
     <dl class="section-detail-info-list">
@@ -372,7 +382,7 @@ function renderInfo(detail) {
 
 function renderRelatedAlerts(alerts, zoneId, sectionId) {
   if (!alerts.length) {
-    return `<div class="text-muted small">${escapeHtml(t('sectionDetail.relatedAlerts.empty'))}</div>`;
+    return renderEmptyState('notifications_off', 'sectionDetail.relatedAlerts.empty');
   }
   return `
     <div class="section-detail-alert-list">
@@ -391,7 +401,7 @@ function renderRelatedAlerts(alerts, zoneId, sectionId) {
 
 function renderEvents(events) {
   if (!events.length) {
-    return `<div class="text-muted small">${escapeHtml(t('sectionDetail.events.empty'))}</div>`;
+    return renderEmptyState('history', 'sectionDetail.events.empty');
   }
   return `
     <table class="section-detail-events-table">
@@ -417,7 +427,13 @@ function renderEventRow(event) {
     <tr>
       <td>${escapeHtml(formatHM(event.occurredAt ?? event.createdAt))}</td>
       <td>${escapeHtml(getEventLabel(event.eventType ?? event.event_type))}</td>
-      <td>${escapeHtml(event.displayName ?? event.skuId ?? event.sku_id ?? t('sectionDetail.events.multiple'))}</td>
+      <td>${(() => {
+        const sid = event.skuId ?? event.sku_id;
+        const label = event.displayName ?? sid ?? t('sectionDetail.events.multiple');
+        return sid
+          ? `<a href="#/inventory/sku-detail?id=${encodeURIComponent(sid)}">${escapeHtml(label)}</a>`
+          : escapeHtml(label);
+      })()}</td>
       <td>${delta > 0 ? '+' : ''}${Number(delta).toLocaleString()}</td>
       <td>
         ${(event.scanId ?? event.scan_id) != null ? `
