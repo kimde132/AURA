@@ -48,6 +48,11 @@ export function mountSnapshotModal() {
 
   _clickHandler = (e) => handleClick(e);
   _container.addEventListener('click', _clickHandler);
+
+  // 다른 모달 위에 열릴 때 z-index reset (다음 단독 오픈 대비)
+  _modalEl.addEventListener('hidden.bs.modal', () => {
+    _modalEl.style.zIndex = '';
+  });
 }
 
 export function unmountSnapshotModal() {
@@ -65,6 +70,20 @@ export async function openSnapshotModal(eventId) {
   _state = { loading: true, eventId, snapshots: [], error: null };
   paintContent();
   _bsModal?.show();
+
+  // 다른 모달 위에 열린 경우 z-index bump — Bootstrap 5는 stacked modal 자동 처리 안 함
+  // (이 모달은 SectionEventsModal 의 snapshot 버튼에서 호출됨)
+  requestAnimationFrame(() => {
+    const visibleModals = document.querySelectorAll('.modal.show');
+    if (visibleModals.length > 1) {
+      _modalEl.style.zIndex = '1070';
+      const backdrops = document.querySelectorAll('.modal-backdrop.show');
+      const last = backdrops[backdrops.length - 1];
+      if (last) last.style.zIndex = '1065';
+    } else {
+      _modalEl.style.zIndex = '';
+    }
+  });
 
   try {
     const res = await fetchEventSnapshots(eventId);
