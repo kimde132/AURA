@@ -5,11 +5,12 @@ global:
   evaluation_interval: 15s
 
 scrape_configs:
-  # Backend API 메트릭
-  - job_name: "backend"
-    static_configs:
-      - targets: ["backend:8000"]
-    metrics_path: "/metrics"
+  # Backend API 메트릭 — ADR-009 Pushgateway 방식이라 직접 폴링 미사용.
+  # BE에 /metrics endpoint 없음. prometheus_fastapi_instrumentator 도입 시 재활성화.
+  # - job_name: "backend"
+  #   static_configs:
+  #     - targets: ["backend:8000"]
+  #   metrics_path: "/metrics"
 
   # MongoDB exporter (추후 mongo-exporter 컨테이너 추가 시 활성화)
   # - job_name: "mongodb"
