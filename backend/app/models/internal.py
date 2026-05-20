@@ -23,7 +23,7 @@ class ScanItem(BaseModel):
     confidence: float | None = None
     read_success: bool
     quantity: int = 1
-    expiry_date: date | None = None
+    expiry_date: str | None = None   # 'YYYY-MM-DD' (expiry_date_string_unify plan)
     read_method: str | None = None
     reason: str | None = None
     retry_count: int = 0
@@ -63,9 +63,9 @@ class FefoViolation(BaseModel):
     section_id: int
     sku_id: str
     expected_batch_id: str
-    expected_expiry: date
+    expected_expiry: str   # 'YYYY-MM-DD' (expiry_date_string_unify)
     actual_batch_id: str
-    actual_expiry: date
+    actual_expiry: str
     detected_at: datetime
 
 

@@ -17,7 +17,7 @@ class ExpiryBatchItem(BaseModel):
     sku_name: str
     section_id: int
     batch_id: str
-    expiry_date: date
+    expiry_date: str   # 'YYYY-MM-DD' (expiry_date_string_unify plan)
     days_remaining: int
     qty: int
     status: ExpiryStatus
@@ -77,8 +77,8 @@ class FefoViolation(BaseModel):
     section_id: int
     zone_id: str
     violation_type: str
-    expected_expiry: date | None = None      # batches_affected 비어있을 때 None
-    actual_expiry: date | None = None
+    expected_expiry: str | None = None      # 'YYYY-MM-DD' (expiry_date_string_unify). batches_affected 비어있을 때 None
+    actual_expiry: str | None = None
     created_at: datetime
 
 
