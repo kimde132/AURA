@@ -4,7 +4,7 @@
 2026-05-21
 
 ## 상태
-**임시 적용 중 (4단계)** — 부품 복구·SSS 복구·시연 종료 후 원복 필요. 본 plan은 원복 시점에 삭제.
+**임시 적용 중 (5단계)** — 부품 복구·SSS 복구·시연 종료 후 원복 필요. 본 plan은 원복 시점에 삭제.
 
 ## 배경
 
@@ -20,6 +20,9 @@
 4. **(05-21 4차, SSS 서버 다운)** DCA `AnalysisServer.analyze_overview`/`analyze_retry`에서
    HTTP 호출 자체 생략하고 mock 응답 즉시 반환. detected_item_count는 호출 카운트 토글로
    4·3·4·3 반복. next_action=SECTION_FINISH 고정.
+5. **(05-21 5차, Last Scan Information 갱신 안 됨)** BE `find_latest_section_scan_summary`에서
+   section 1·2는 "항상 방금 스캔됨" 강제 + 카운트 토글 (DCA STUB과 정합).
+   `last_scan_at`을 KST tz-aware로 변경 (시연 환경 timezone 일관).
 
 ## 결정
 
@@ -212,6 +215,13 @@ if next_action in ("MOVE_FRONT", "MOVE_BACK"):
 SSS 복구 확인: 호출 시 정상 HTTP 응답이 와야. 운영 로그에서
 `SSS analyze_overview scan_id=...` 라인 보이고 `[SSS DEMO STUB]` 라인 안 보이면 OK.
 
+### 1-C3. inventory_repo Last Scan Information mock 원복 (5단계)
+
+`backend/app/repositories/inventory_repo.py`에서:
+- `_KST`, `_DEMO_LAST_SCAN_SECTIONS`, `_DEMO_LAST_SCAN_CALL` 상수 제거
+- `find_latest_section_scan_summary`의 `if section_id in _DEMO_LAST_SCAN_SECTIONS:` 분기 제거
+- (선택) `last_scan_at`의 KST 변환도 원복 — UTC 그대로 반환할지 KST tz-aware 유지할지 정책 결정 (FE 표시 협의)
+
 ### 1-D. 운영 데이터 정리 (선택)
 
 박스 4개의 capacity_settings·batches를 시연 분산 상태에서 운영 정합 형태로 되돌릴지
@@ -251,7 +261,8 @@ rm docs/plan/z_motor_temp_clamp.md
 - `632c20f` Z 모터 임시 보호 — move_z 발행을 (+z, 1mm)로 강제 (1단계)
 - `f0b2050` scan_queue Z dist=0 검증 우회 (2단계)
 - `3dab14c` _map_sku section_id 강제 매핑 + DEMO_SECTION_TO_SKU dict (3단계)
-- 본 변경 (4단계): DCA AnalysisServer SSS HTTP 우회 + detected_item_count 4·3 토글
+- `2a99f1a` DCA AnalysisServer SSS HTTP 우회 + detected_item_count 4·3 토글 (4단계)
+- 본 변경 (5단계): inventory_repo Last Scan Information mock + KST tz
 
 ## 관련 문서
 

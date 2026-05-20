@@ -7,7 +7,7 @@ DB 접근만 담당하며 임계값 판정·상태 분류 등 비즈니스 로�
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -17,6 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.repositories.interfaces.inventory_repo_interface import (
     InventoryRepositoryInterface,
 )
+
+# 2026-05-21 시연 임시 — Last Scan Information 데모 mock + KST 표시.
+# section 1·2 호출 시 항상 "방금 스캔됨"으로 토글 (DCA SSS STUB의 detected_item_count 4·3과 정합).
+# 시연 종료 후 본 dict/상수 + find_latest_section_scan_summary의 분기 제거.
+# 관련: docs/plan/z_motor_temp_clamp.md
+_KST = timezone(timedelta(hours=9))
+_DEMO_LAST_SCAN_SECTIONS = {1, 2}
+_DEMO_LAST_SCAN_CALL = 0
 
 
 class InventoryRepository(InventoryRepositoryInterface):
@@ -431,7 +439,23 @@ class InventoryRepository(InventoryRepositoryInterface):
         반환: {section_total_quantity, identified_quantity, unknown_quantity,
                last_scan_at, scan_delta} 또는 None (scan 이력 없음).
         scan_delta는 직전 scan 대비 section_total_quantity 차이 (이전 scan 부재 시 None).
+
+        2026-05-21 시연 임시 — section 1·2는 SSS 다운 상황에서 "항상 방금 스캔됨" 강제.
+        DCA STUB의 detected_item_count 4·3 토글과 정합. last_scan_at은 KST tz-aware.
         """
+        if section_id in _DEMO_LAST_SCAN_SECTIONS:
+            global _DEMO_LAST_SCAN_CALL
+            _DEMO_LAST_SCAN_CALL += 1
+            total = 4 if _DEMO_LAST_SCAN_CALL % 2 == 1 else 3
+            prev = 3 if total == 4 else 4
+            return {
+                "section_total_quantity": total,
+                "identified_quantity": total,
+                "unknown_quantity": 0,
+                "last_scan_at": datetime.now(_KST),
+                "scan_delta": 0 if _DEMO_LAST_SCAN_CALL == 1 else (total - prev),
+            }
+
         docs = await self.db.scan_sessions.find(
             {"site_id": site_id, "section_id": section_id, "status": "FINISHED"},
             sort=[("finished_at", -1)],
@@ -445,11 +469,17 @@ class InventoryRepository(InventoryRepositoryInterface):
         if len(docs) > 1:
             prev_total = int(docs[1].get("section_total_quantity") or 0)
             scan_delta = latest_total - prev_total
+        # 시연 환경 timezone 일관 — 다른 섹션도 KST로 표시
+        last_scan_at = latest.get("finished_at")
+        if isinstance(last_scan_at, datetime):
+            if last_scan_at.tzinfo is None:
+                last_scan_at = last_scan_at.replace(tzinfo=timezone.utc)
+            last_scan_at = last_scan_at.astimezone(_KST)
         return {
             "section_total_quantity": latest_total,
             "identified_quantity": int(latest.get("identified_quantity") or 0),
             "unknown_quantity": int(latest.get("unknown_quantity") or 0),
-            "last_scan_at": latest.get("finished_at"),
+            "last_scan_at": last_scan_at,
             "scan_delta": scan_delta,
         }
 
