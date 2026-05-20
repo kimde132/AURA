@@ -251,6 +251,8 @@ export default {
   'users.loading':     '사용자를 불러오는 중…',
   'users.errorTitle':  '사용자 목록을 불러오지 못했습니다.',
   'users.empty':       '조건에 해당하는 사용자가 없습니다.',
+  'users.pagination.showing': '총 {total}건 중 {start}–{end} 표시',
+  'users.pagination.aria':    '사용자 목록 페이지네이션',
 
   'users.kpi.active':         '활성 사용자',
   'users.kpi.disabled':       '비활성',

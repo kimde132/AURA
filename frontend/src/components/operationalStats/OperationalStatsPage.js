@@ -467,10 +467,12 @@ function buildKpiTrendOptions() {
         ticks:  { font: { size: 11 } },
       },
       y: {
-        min: 0,
+        // 값이 보통 90%+ 영역에 모여 있어 0~100 스케일에선 직선처럼 보임.
+        // 75~100 로 확대해 추이가 잘 보이도록 함.
+        min: 75,
         max: 100,
         ticks: {
-          stepSize: 25,
+          stepSize: 5,
           callback: (val) => val + '%',
           font: { size: 11 },
         },
@@ -567,12 +569,12 @@ function buildConsumptionOptions() {
 }
 
 function getConsumptionColor() {
-  const root = document.documentElement;
-  return getComputedStyle(root).getPropertyValue('--aura-dhl-red').trim() || '#d40511';
+  // 연한 노란색 — KPI red 와 차별화 (BK 결정 2026-05-21)
+  return '#fde68a';
 }
 
 function getConsumptionColorHover() {
-  return '#a40410';
+  return '#fcd34d';
 }
 
 // ─── Zone Activity (CONFIRMED → Confirm Rate derive) ───

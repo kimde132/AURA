@@ -48,7 +48,7 @@ import {
 } from './AlertDetailModal.js';
 
 const ROOT_ID    = 'alert-list-root';
-const PAGE_LIMIT = 10;
+const PAGE_LIMIT = 7;
 
 // Filter 옵션 — 라벨은 i18n 키로 동적 로드
 //   - Status chip 4종: all / pending / in_process / completed (cancelled는 chip 미노출, all에서만 보임)

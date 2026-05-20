@@ -36,7 +36,7 @@ import {
 } from './ValidityDetailModal.js';
 
 const ROOT_ID    = 'validity-list-root';
-const PAGE_LIMIT = 10;
+const PAGE_LIMIT = 7;
 
 // Filter / Sort 옵션 — 실 BE /expiry/batches 정합
 //   status: BE Literal 5종(all 은 미전송). fefo_violation 옵션은 BE 미지원이라 제거.

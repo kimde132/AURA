@@ -110,6 +110,8 @@ export default {
   'users.loading':  'Loading users…',
   'users.errorTitle': 'Failed to load users.',
   'users.empty':    'No users match the current filter.',
+  'users.pagination.showing': 'Showing {start} to {end} of {total} results',
+  'users.pagination.aria':    'User list pagination',
 
   'users.kpi.active':         'Active Users',
   'users.kpi.disabled':       'Disabled',
