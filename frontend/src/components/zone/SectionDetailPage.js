@@ -9,6 +9,7 @@ import { zoneStore } from '../../store/zoneStore.js';
 import { appStore } from '../../store/appStore.js';
 import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { t, tf } from '../../core/i18n/index.js';
+import { formatMonthDayHM } from '../../core/format.js';
 import { createRefillRequest } from '../../api/inventoryApi.js';
 import {
   mountRefillModal,
@@ -20,6 +21,11 @@ import {
   unmountSnapshotModal,
   openSnapshotModal,
 } from './SnapshotModal.js';
+import {
+  mountSectionEventsModal,
+  unmountSectionEventsModal,
+  openSectionEventsModal,
+} from './SectionEventsModal.js';
 import { scanStore } from '../../store/scanStore.js';
 import { authStore } from '../../store/authStore.js';
 import { ROLE } from '../../constants/roles.js';
@@ -60,6 +66,7 @@ export default function SectionDetailPage({ params } = {}) {
 
       mountRefillModal({ onSubmit: createRefillRequest });
       mountSnapshotModal();
+      mountSectionEventsModal();
       unsubStore = zoneStore.subscribe(() => render(zoneId, sectionId, selectedSkuIds));
       unsubApp = appStore.subscribe(() => { render(zoneId, sectionId, selectedSkuIds); zoneStore.selectSection(zoneId, sectionId); });   // lang: UI + section 재요청
       unsubScan = scanStore.subscribe(() => render(zoneId, sectionId, selectedSkuIds)); // C-3 scan_state
@@ -116,6 +123,12 @@ export default function SectionDetailPage({ params } = {}) {
         if (snapBtn) {
           const eid = snapBtn.dataset.eventId;
           if (eid) openSnapshotModal(eid);
+          return;
+        }
+
+        const eventsAll = e.target.closest('[data-action="open-events-modal"]');
+        if (eventsAll) {
+          openSectionEventsModal({ zoneId, sectionId });
         }
       };
       document.getElementById(ROOT_ID)?.addEventListener('click', clickHandler);
@@ -134,6 +147,7 @@ export default function SectionDetailPage({ params } = {}) {
       selectedSkuIds = new Set();
       unmountRefillModal();
       unmountSnapshotModal();
+      unmountSectionEventsModal();
       zoneStore.reset();
     },
   };
@@ -252,9 +266,10 @@ function renderBody(zoneId, sectionId, detail, selectedSkuIds) {
         <article class="section-detail-card">
           <header class="section-detail-card-header">
             <h2>${escapeHtml(t('sectionDetail.events.title'))}</h2>
-            <a href="#/zone/section?zone=${encodeURIComponent(zoneId)}&id=${encodeURIComponent(sectionId)}" class="section-detail-card-link">
+            <button type="button" class="section-detail-card-link"
+                    data-action="open-events-modal">
               ${escapeHtml(t('sectionDetail.events.viewAll'))}
-            </a>
+            </button>
           </header>
           ${renderEvents(detail.recentEvents ?? [])}
         </article>
@@ -351,7 +366,7 @@ function renderSkuRow(sku, selectedSkuIds) {
 function renderInfo(detail) {
   const n = (v) => (v ?? 0).toLocaleString();
   const delta = detail.scanDelta ?? 0;  // backend_followup_agreements Q-2 audit 평탄화 정합
-  const scanAt = (detail.lastScanAt ?? '').replace('T', ' ').slice(0, 16) || '—';
+  const scanAt = formatMonthDayHM(detail.lastScanAt);   // BK 2026-05-20 C1: MM-DD HH:MM 로 통일
   return `
     <dl class="section-detail-info-list">
       <div>
@@ -425,7 +440,7 @@ function renderEventRow(event) {
   const delta = event.qtyDelta ?? event.deltaQty ?? 0;
   return `
     <tr>
-      <td>${escapeHtml(formatHM(event.occurredAt ?? event.createdAt))}</td>
+      <td>${escapeHtml(formatMonthDayHM(event.occurredAt ?? event.createdAt))}</td>
       <td>${escapeHtml(getEventLabel(event.eventType ?? event.event_type))}</td>
       <td>${(() => {
         const sid = event.skuId ?? event.sku_id;

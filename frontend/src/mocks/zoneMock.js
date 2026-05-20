@@ -146,6 +146,24 @@ function findSectionEventById(eventId) {
   return null;
 }
 
+// ─── GET /inventory/events?section_id=&page=&limit= (Section Events 모달) ──
+//   backend InventoryEventsResponse 미러: { items, total_count, page, limit }.
+//   sectionId → SECTION_EVENTS 매칭 후 occurred_at desc, page slicing.
+export function mockSectionEvents(sectionId, page = 1, limit = 20) {
+  const sid = Number(sectionId);
+  const all = (SECTION_EVENTS[sid] ?? [])
+    .slice()
+    .sort((a, b) => new Date(b.occurred_at) - new Date(a.occurred_at));
+  const start = Math.max(0, (page - 1) * limit);
+  const items = all.slice(start, start + limit).map(localizeRow);
+  return envelope({
+    items,
+    total_count: all.length,
+    page,
+    limit,
+  });
+}
+
 // ─── GET /inventory/events?zone_id= (R-1 Recent Zone Events) ──
 //   zone 단위 집계 overview. backend 동일 endpoint (03-3=section_id, 여기=zone_id).
 //   mock: zone→section 매핑으로 SECTION_EVENTS 병합 후 occurred_at desc.

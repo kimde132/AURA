@@ -24,6 +24,8 @@
 
 import { Modal as BootstrapModal } from 'bootstrap';
 import { http } from '../../core/http.js';
+import { t } from '../../core/i18n/index.js';
+import { appStore } from '../../store/appStore.js';
 
 export const PASSWORD_CHANGE_MODAL_ID = 'password-change-modal';
 
@@ -35,6 +37,7 @@ let _bsModal      = null;
 let _clickHandler = null;
 let _submitHandler = null;
 let _inputHandler  = null;
+let _unsubApp      = null;
 let _state        = initialState();
 
 function initialState() {
@@ -73,6 +76,9 @@ export function mountPasswordChangeModal() {
     _state = initialState();
     paintContent();
   });
+
+  // lang 변경 시 열려있는 모달 즉시 새 언어로 재페인트
+  _unsubApp = appStore.subscribe(paintContent);
 }
 
 export function unmountPasswordChangeModal() {
@@ -80,10 +86,11 @@ export function unmountPasswordChangeModal() {
   if (_clickHandler)  _container.removeEventListener('click',  _clickHandler);
   if (_submitHandler) _container.removeEventListener('submit', _submitHandler);
   if (_inputHandler)  _container.removeEventListener('input',  _inputHandler);
+  _unsubApp?.();
   _bsModal?.dispose();
   _container.remove();
   _container = _modalEl = _bsModal = null;
-  _clickHandler = _submitHandler = _inputHandler = null;
+  _clickHandler = _submitHandler = _inputHandler = _unsubApp = null;
   _state = initialState();
 }
 
@@ -116,12 +123,12 @@ function handleInput(e) {
 
 function validate() {
   const { currentPassword, newPassword, confirmPassword } = _state;
-  if (!currentPassword) return 'Please enter your current password.';
-  if (!newPassword)     return 'Please enter a new password.';
-  if (!confirmPassword) return 'Please confirm the new password.';
-  if (newPassword.length < 8) return 'New password must be at least 8 characters.';
-  if (newPassword === currentPassword) return 'New password must differ from the current password.';
-  if (newPassword !== confirmPassword) return 'New password and confirmation do not match.';
+  if (!currentPassword) return t('account.pwdChange.err.noCurrent');
+  if (!newPassword)     return t('account.pwdChange.err.noNew');
+  if (!confirmPassword) return t('account.pwdChange.err.noConfirm');
+  if (newPassword.length < 8) return t('account.pwdChange.err.tooShort');
+  if (newPassword === currentPassword) return t('account.pwdChange.err.sameAsCurrent');
+  if (newPassword !== confirmPassword) return t('account.pwdChange.err.mismatch');
   return null;
 }
 
@@ -156,11 +163,11 @@ async function handleSubmit(e) {
   } catch (e2) {
     _state.submitting = false;
     if (e2?.status === 401) {
-      _state.error = 'Current password is incorrect.';
+      _state.error = t('account.pwdChange.err.currentIncorrect');
     } else if (e2?.status === 400) {
-      _state.error = e2?.body?.message ?? 'New password does not meet policy.';
+      _state.error = e2?.body?.message ?? t('account.pwdChange.err.policy');
     } else {
-      _state.error = e2?.body?.message ?? e2?.message ?? 'Failed to change password.';
+      _state.error = e2?.body?.message ?? e2?.message ?? t('account.pwdChange.err.generic');
     }
     paintContent();
   }
@@ -194,28 +201,28 @@ function renderForm(state) {
   return `
     <form data-form="password-change" novalidate>
       <div class="modal-header">
-        <h5 class="modal-title" id="${PASSWORD_CHANGE_MODAL_ID}-title">Change Password</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"
+        <h5 class="modal-title" id="${PASSWORD_CHANGE_MODAL_ID}-title">${escapeHtml(t('account.pwdChange.title'))}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${escapeHtml(t('common.close'))}"
                 ${state.submitting ? 'disabled' : ''}></button>
       </div>
       <div class="modal-body">
         <div class="mb-3">
-          <label for="pwd-change-current" class="form-label small">Current Password</label>
+          <label for="pwd-change-current" class="form-label small">${escapeHtml(t('account.pwdChange.currentLabel'))}</label>
           <input type="password" id="pwd-change-current" class="form-control"
                  data-field="current" autocomplete="current-password"
                  value="${escapeHtml(state.currentPassword)}"
                  ${state.submitting ? 'disabled' : ''} required />
         </div>
         <div class="mb-3">
-          <label for="pwd-change-new" class="form-label small">New Password</label>
+          <label for="pwd-change-new" class="form-label small">${escapeHtml(t('account.pwdChange.newLabel'))}</label>
           <input type="password" id="pwd-change-new" class="form-control"
                  data-field="new" autocomplete="new-password"
                  value="${escapeHtml(state.newPassword)}"
                  ${state.submitting ? 'disabled' : ''} required />
-          <div class="form-text">At least 8 characters. Must differ from the current password.</div>
+          <div class="form-text">${escapeHtml(t('account.pwdChange.hint'))}</div>
         </div>
         <div class="mb-2">
-          <label for="pwd-change-confirm" class="form-label small">Confirm New Password</label>
+          <label for="pwd-change-confirm" class="form-label small">${escapeHtml(t('account.pwdChange.confirmLabel'))}</label>
           <input type="password" id="pwd-change-confirm" class="form-control"
                  data-field="confirm" autocomplete="new-password"
                  value="${escapeHtml(state.confirmPassword)}"
@@ -227,11 +234,11 @@ function renderForm(state) {
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"
-                ${state.submitting ? 'disabled' : ''}>Cancel</button>
+                ${state.submitting ? 'disabled' : ''}>${escapeHtml(t('common.cancel'))}</button>
         <button type="submit" class="btn btn-danger" ${state.submitting ? 'disabled' : ''}>
           ${state.submitting
-            ? `<span class="spinner-border spinner-border-sm me-2" role="status"></span>Saving…`
-            : 'Change Password'}
+            ? `<span class="spinner-border spinner-border-sm me-2" role="status"></span>${escapeHtml(t('account.pwdChange.saving'))}`
+            : escapeHtml(t('account.pwdChange.submit'))}
         </button>
       </div>
     </form>
@@ -241,20 +248,21 @@ function renderForm(state) {
 function renderSubmitted() {
   return `
     <div class="modal-header border-0 pb-0">
-      <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="Close"></button>
+      <button type="button" class="btn-close ms-auto" data-bs-dismiss="modal" aria-label="${escapeHtml(t('common.close'))}"></button>
     </div>
     <div class="modal-body text-center pt-0">
       <div class="password-reset-success-icon">
         <span class="material-symbols-outlined">check_circle</span>
       </div>
-      <h5 class="mt-2 mb-2 fw-bold">Password changed.</h5>
+      <h5 class="mt-2 mb-2 fw-bold">${escapeHtml(t('account.pwdChange.success'))}</h5>
       <p class="text-muted small mb-0">
-        Use your new password the next time you sign in.
+        ${escapeHtml(t('account.pwdChange.successDetail'))}
       </p>
     </div>
-    <div class="modal-footer border-0">
+    <div class="px-4 pb-4">
+      <!-- .modal-footer 의 우측 흰영역 회피 패턴 (TempPasswordModal 과 동일) -->
       <button type="button" class="btn btn-warning w-100" data-action="pwd-change-done">
-        Done
+        ${escapeHtml(t('account.pwdChange.done'))}
       </button>
     </div>
   `;

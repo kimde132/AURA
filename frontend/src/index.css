@@ -4905,6 +4905,10 @@ code, pre {
   text-decoration: none;
   font-size: 0.88rem;
   font-weight: 600;
+  background: transparent;   /* button 으로 사용 시 default UA 스타일 제거 */
+  border: 0;
+  padding: 0;
+  cursor: pointer;
 }
 .section-detail-card-link:hover { text-decoration: underline; }
 

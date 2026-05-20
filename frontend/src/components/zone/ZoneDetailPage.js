@@ -32,6 +32,7 @@ import { appStore } from '../../store/appStore.js';
 import { scopeStatusStore } from '../../store/scopeStatusStore.js';
 import { subscribeInventoryRefetch } from '../../core/socket.js';
 import { t, tf } from '../../core/i18n/index.js';
+import { formatMonthDayHM } from '../../core/format.js';
 import { authStore } from '../../store/authStore.js';
 import { ROLE } from '../../constants/roles.js';
 import { createSection } from '../../api/zoneApi.js';
@@ -451,7 +452,7 @@ function renderZoneEventRow(ev) {
   const delta = ev.qtyDelta ?? ev.deltaQty ?? 0;
   return `
     <tr>
-      <td>${escapeHtml(formatHM(ev.occurredAt ?? ev.createdAt))}</td>
+      <td>${escapeHtml(formatMonthDayHM(ev.occurredAt ?? ev.createdAt))}</td>
       <td>${escapeHtml(getEventLabel(ev.eventType ?? ev.event_type))}</td>
       <td>${(() => {
         const sid = ev.skuId ?? ev.sku_id;
