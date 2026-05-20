@@ -73,6 +73,9 @@ const ROOT_ID = 'user-list-root';
 const ROLE_FILTER_VALUES   = ['all', 'field_manager', 'ops_manager', 'super_admin', 'ai_monitor'];
 const STATUS_FILTER_VALUES = ['all', 'active', 'disabled'];
 
+// Client-side 페이지네이션 — 캡쳐 시 한 페이지에 떨어지게 함 (백엔드 page 미사용).
+const PAGE_LIMIT = 7;
+
 // 라벨은 i18n users.roleFilter.* / users.statusFilter.* 사용 — lang 변경 자동 번역.
 
 export default function UserListPage() {
@@ -82,9 +85,10 @@ export default function UserListPage() {
   let inputHandler  = null;
   let changeHandler = null;
   let debounceTimer = null;
+  let page = 1;   // 클라이언트 페이지 인덱스 — 필터 변경 시 1로 리셋
 
   function rerender() {
-    render(usersStore.getState());
+    render(usersStore.getState(), { page });
   }
 
   return {
@@ -142,6 +146,17 @@ export default function UserListPage() {
 
       // ── delegated click ────────────────────────────────
       clickHandler = async (e) => {
+        // Pagination
+        const pageBtn = e.target.closest('[data-action="page"]');
+        if (pageBtn) {
+          const next = Number(pageBtn.dataset.page);
+          if (Number.isFinite(next) && next >= 1 && next !== page) {
+            page = next;
+            rerender();
+          }
+          return;
+        }
+
         // Add User
         const addBtn = e.target.closest('[data-action="add-user"]');
         if (addBtn) { openAddUserModal(); return; }
@@ -246,6 +261,7 @@ export default function UserListPage() {
         if (!target) return;
         if (debounceTimer) clearTimeout(debounceTimer);
         debounceTimer = setTimeout(() => {
+          page = 1;
           usersStore.fetchList({ search: target.value });
         }, 200);
       };
@@ -254,9 +270,9 @@ export default function UserListPage() {
       // ── delegated change — role / status select ────────
       changeHandler = (e) => {
         const roleSel = e.target.closest('[data-action="filter-role"]');
-        if (roleSel) { usersStore.fetchList({ role: roleSel.value }); return; }
+        if (roleSel) { page = 1; usersStore.fetchList({ role: roleSel.value }); return; }
         const statusSel = e.target.closest('[data-action="filter-status"]');
-        if (statusSel) { usersStore.fetchList({ status: statusSel.value }); return; }
+        if (statusSel) { page = 1; usersStore.fetchList({ status: statusSel.value }); return; }
       };
       root?.addEventListener('change', changeHandler);
 
@@ -292,11 +308,18 @@ function userOf(userId) {
 }
 
 // ─── render ──────────────────────────────────────────────
-function render(state) {
+function render(state, ctx = { page: 1 }) {
   const root = document.getElementById(ROOT_ID);
   if (!root) return;
 
   const { list, selected, filters } = state;
+
+  // 페이지 슬라이싱 — 백엔드는 전체 반환, FE에서만 자른다.
+  const total = list.items.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT));
+  const safePage = Math.min(Math.max(1, ctx.page), totalPages);
+  const startIdx = (safePage - 1) * PAGE_LIMIT;
+  const visibleItems = list.items.slice(startIdx, startIdx + PAGE_LIMIT);
 
   root.innerHTML = `
     <header class="user-mgmt-header">
@@ -322,7 +345,10 @@ function render(state) {
               <div class="spinner-border text-warning" role="status"></div>
               <span class="ms-2 text-muted">${escapeHtml(t('users.loading'))}</span>
             </div>
-          ` : renderUserTable(list.items, selected.userId, state.resetQueue?.items ?? [])}
+          ` : `
+            ${renderUserTable(visibleItems, selected.userId, state.resetQueue?.items ?? [])}
+            ${total > PAGE_LIMIT ? renderPagination(safePage, totalPages, total, startIdx) : ''}
+          `}
         </div>
       </div>
 
@@ -444,6 +470,49 @@ function userRow(u, isSelected, pendingResets) {
 function shortId(userId) {
   if (!userId) return '';
   return userId.replace(/^user-/, '').toUpperCase().slice(0, 8);
+}
+
+// ─── Pagination ─────────────────────────────────────────
+// 클라이언트 사이드 — 백엔드 page 미사용. AlertList 의 buildPageNumbers 패턴 동일.
+function renderPagination(page, pages, total, startIdx) {
+  const start = total === 0 ? 0 : startIdx + 1;
+  const end   = Math.min(total, startIdx + PAGE_LIMIT);
+  return `
+    <div class="user-mgmt-pagination">
+      <div class="user-mgmt-pagination-info text-muted small">
+        ${escapeHtml(tf('users.pagination.showing', { start, end, total }))}
+      </div>
+      <nav aria-label="${escapeHtml(t('users.pagination.aria'))}">
+        <ul class="pagination pagination-sm mb-0">
+          <li class="page-item ${page === 1 ? 'disabled' : ''}">
+            <button type="button" class="page-link" data-action="page" data-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>‹</button>
+          </li>
+          ${buildPageNumbers(page, pages).map((p) => p === '…' ? `
+            <li class="page-item disabled"><span class="page-link">…</span></li>
+          ` : `
+            <li class="page-item ${p === page ? 'active' : ''}">
+              <button type="button" class="page-link" data-action="page" data-page="${p}">${p}</button>
+            </li>
+          `).join('')}
+          <li class="page-item ${page >= pages ? 'disabled' : ''}">
+            <button type="button" class="page-link" data-action="page" data-page="${page + 1}" ${page >= pages ? 'disabled' : ''}>›</button>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  `;
+}
+
+function buildPageNumbers(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = new Set([1, total, current, current - 1, current + 1]);
+  const sorted = [...pages].filter((p) => p >= 1 && p <= total).sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    out.push(sorted[i]);
+    if (i < sorted.length - 1 && sorted[i + 1] - sorted[i] > 1) out.push('…');
+  }
+  return out;
 }
 
 // ─── Detail panel ───────────────────────────────────────
