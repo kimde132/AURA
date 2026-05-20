@@ -21,6 +21,7 @@
 
 import { createStore } from '../core/createStore.js';
 import { fetchValidityBatches, fetchExpiryRiskItems } from '../api/validityApi.js';
+import { appStore } from './appStore.js';
 
 const initialList = {
   items:      [],
@@ -50,10 +51,12 @@ const inner = createStore({
 });
 
 async function fetchList(params = {}) {
+  const startLang = appStore.getState().lang;
   const state = inner.getState();
   inner.setState({ list: { ...state.list, isLoading: true, error: null, params } });
   try {
     const res = await fetchValidityBatches(params);
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     const d = res.data ?? {};
     inner.setState({
       list: {

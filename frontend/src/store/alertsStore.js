@@ -25,6 +25,7 @@ import { fetchAlerts, updateAlertStatus } from '../api/alertsApi.js';
 import { subscribeSocket } from '../core/socket.js';
 import { showToast } from '../components/common/Toast.js';
 import { alertDisplay } from '../components/alerts/alertDisplay.js';
+import { appStore } from './appStore.js';
 import { t } from '../core/i18n/index.js';
 
 const SUMMARY_PREVIEW_LIMIT = 10;   // AlertCenter dropdown은 최근 3개 사용, 여유분 보관
@@ -61,12 +62,14 @@ const inner = createStore({
 let _unsubAlertSocket = null;
 
 async function fetchList(params = {}) {
+  const startLang = appStore.getState().lang;
   const state = inner.getState();
   inner.setState({
     list: { ...state.list, isLoading: true, error: null, params },
   });
   try {
     const res = await fetchAlerts(params);
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     const d = res.data ?? {};
     inner.setState({
       list: {

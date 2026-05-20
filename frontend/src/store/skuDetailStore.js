@@ -24,6 +24,7 @@ import {
 } from '../api/inventoryApi.js';
 import { fetchValidityBatches } from '../api/validityApi.js';
 import { fetchAlerts } from '../api/alertsApi.js';
+import { appStore } from './appStore.js';
 
 const initialTrend = {
   isLoading:  false,
@@ -70,6 +71,7 @@ async function fetchDetail(skuId) {
     inner.setState({ isLoading: false, error: new Error('SKU ID가 필요합니다.'), data: null, skuId: null });
     return;
   }
+  const startLang = appStore.getState().lang;
   inner.setState({ isLoading: true, error: null, skuId });
 
   // Promise.allSettled — detail은 critical, alerts는 graceful (backend가 sku_id filter에서 500 가능).
@@ -78,6 +80,7 @@ async function fetchDetail(skuId) {
     fetchInventoryStockDetail(skuId),
     fetchAlerts({ sku_id: skuId, limit: 20 }),
   ]);
+  if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
 
   if (detailResult.status === 'rejected') {
     inner.setState({ isLoading: false, error: detailResult.reason });
@@ -104,11 +107,13 @@ async function fetchDetail(skuId) {
 //   (평면 row + days_remaining 포함. /inventory/batches 는 섹션그룹 중첩이라 부적합. FE↔실BE 정합)
 async function fetchBatches(skuId) {
   if (!skuId) return;
+  const startLang = appStore.getState().lang;
   inner.setState({
     batches: { ...inner.getState().batches, isLoading: true, error: null, skuId },
   });
   try {
     const res = await fetchValidityBatches({ sku_id: skuId });
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     inner.setState({
       batches: {
         isLoading:  false,
@@ -126,11 +131,13 @@ async function fetchBatches(skuId) {
 // Phase 4 placeholder fill (2026-05-15) — Recent Stock Events용 events
 async function fetchEvents(skuId, limit = 10) {
   if (!skuId) return;
+  const startLang = appStore.getState().lang;
   inner.setState({
     events: { ...inner.getState().events, isLoading: true, error: null, skuId },
   });
   try {
     const res = await fetchInventoryEvents(skuId, limit);
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     inner.setState({
       events: {
         isLoading:  false,

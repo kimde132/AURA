@@ -972,6 +972,7 @@ export default {
   'alertSettings.loading': 'Loading settings…',
   'alertSettings.errorTitle': 'Failed to load alert settings.',
   'alertSettings.errorUnknown': 'Unknown error',
+  'alertSettings.empty':       'No alert settings to display.',
 
   'alertSettings.thresholds.title': 'Stock Thresholds',
   'alertSettings.thresholds.col.sku': 'SKU',

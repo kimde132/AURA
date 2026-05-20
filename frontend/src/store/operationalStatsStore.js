@@ -14,6 +14,7 @@
 
 import { createStore } from '../core/createStore.js';
 import { fetchOperationalStatsSummary } from '../api/operationalStatsApi.js';
+import { appStore } from './appStore.js';
 
 const initialState = {
   isLoading:  false,
@@ -26,9 +27,11 @@ const initialState = {
 const inner = createStore({ ...initialState });
 
 async function fetchSummary(params = {}) {
+  const startLang = appStore.getState().lang;
   inner.setState({ isLoading: true, error: null, params });
   try {
     const summary = await fetchOperationalStatsSummary(params);
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     inner.setState({
       isLoading:  false,
       error:      null,

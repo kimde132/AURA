@@ -84,7 +84,7 @@ export default function ZoneDetailPage({ params } = {}) {
       }
 
       unsubStore = zoneStore.subscribe(() => render(zoneId));
-      unsubApp   = appStore.subscribe(() => render(zoneId));   // lang 변경 자동 리렌더
+      unsubApp   = appStore.subscribe(() => { render(zoneId); zoneStore.fetchSections(zoneId); zoneStore.fetchFefo(zoneId); zoneStore.fetchRecentEvents(zoneId); });   // lang: UI + 3 endpoint 재요청
       unsubScope = scopeStatusStore.subscribe(() => render(zoneId));   // hidden pending overlay
       // Phase 6: inventory_update 수신 시 sections + scope 카운트 refetch
       unsubSocket = subscribeInventoryRefetch(() => {

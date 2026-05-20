@@ -880,6 +880,7 @@ export default {
   'alertSettings.loading': '설정을 불러오는 중…',
   'alertSettings.errorTitle': '알림 설정을 불러오지 못했습니다.',
   'alertSettings.errorUnknown': '알 수 없는 오류',
+  'alertSettings.empty':       '표시할 알림 설정이 없습니다.',
 
   'alertSettings.thresholds.title': '재고 임계값',
   'alertSettings.thresholds.col.sku': 'SKU',

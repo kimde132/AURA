@@ -61,7 +61,7 @@ export default function ZoneOverviewPage() {
     mount() {
       unsubZone = zoneStore.subscribe(rerender);
       unsubDashboard = dashboardStore.subscribe(rerender);
-      unsubApp = appStore.subscribe(rerender);   // lang 변경 자동 리렌더
+      unsubApp = appStore.subscribe(() => { rerender(); zoneStore.fetchOverview(); dashboardStore.fetchSummary(); });   // lang: UI + overview + capacity 재요청
       unsubScope = scopeStatusStore.subscribe(rerender);   // hidden pending alert overlay
       rerender();
 

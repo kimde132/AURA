@@ -18,6 +18,7 @@
 
 import { createStore } from '../core/createStore.js';
 import { fetchInventoryStock } from '../api/inventoryApi.js';
+import { appStore } from './appStore.js';
 
 const initialState = {
   isLoading:  false,
@@ -30,9 +31,11 @@ const initialState = {
 const inner = createStore(initialState);
 
 async function fetchList(params = {}) {
+  const startLang = appStore.getState().lang;
   inner.setState({ isLoading: true, error: null, params });
   try {
     const result = await fetchInventoryStock(params);
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     inner.setState({
       isLoading:  false,
       error:      null,
