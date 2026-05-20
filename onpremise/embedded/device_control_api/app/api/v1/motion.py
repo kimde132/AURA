@@ -18,14 +18,15 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/event", tags=["scan"])
 
 # PLOTTER_EXIT → 클라우드 ZONE_EXIT 로 relay. PLOTTER_ENTER 는 relay 생략.
+# ADR-033(2026-05-21 보강): AI 단일 source 가정 — ZONE_EXIT 수신 정의 제거.
+# 외부 장비 도입 시 재정의 필요.
 _RELAY_MAP: dict[str, str] = {
     "PLOTTER_EXIT": "ZONE_EXIT",
-    "ZONE_EXIT":    "ZONE_EXIT",
 }
 
 
 class AccessEvent(BaseModel):
-    event_type: Literal["PLOTTER_ENTER", "PLOTTER_EXIT", "ZONE_EXIT"]
+    event_type: Literal["PLOTTER_ENTER", "PLOTTER_EXIT"]
     camera_id: str
     plotter_id: str | None = None
     current_person_count: int = 0
