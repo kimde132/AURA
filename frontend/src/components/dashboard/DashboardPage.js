@@ -109,7 +109,7 @@ export default function DashboardPage() {
 
     mount() {
       unsubStore = dashboardStore.subscribe(rerender);
-      unsubApp   = appStore.subscribe(rerender);   // lang 변경 시 자동 리렌더
+      unsubApp   = appStore.subscribe(() => { rerender(); dashboardStore.fetchSummary(buildPeriodQuery(activePeriod, customRange)); });   // lang: UI + 6 endpoint 재요청
       rerender();
 
       const root = document.getElementById(ROOT_ID);

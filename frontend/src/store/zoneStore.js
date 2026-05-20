@@ -22,6 +22,7 @@ import {
   fetchZoneFefo,
   fetchZoneEvents,
 } from '../api/zoneApi.js';
+import { appStore } from './appStore.js';
 
 const initialState = {
   overview: {
@@ -71,11 +72,13 @@ const inner = createStore({
 
 // ─── 03-1 Zone Overview ───────────────────────────────────
 async function fetchOverview() {
+  const startLang = appStore.getState().lang;
   inner.setState({
     overview: { ...inner.getState().overview, isLoading: true, error: null },
   });
   try {
     const res = await fetchZoneOverview();
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     inner.setState({
       overview: {
         zones:      res.data?.zones ?? [],
@@ -94,11 +97,13 @@ async function fetchOverview() {
 // ─── 03-2 Zone Detail — Section grid ─────────────────────
 async function fetchSections(zoneId) {
   if (!zoneId) return;
+  const startLang = appStore.getState().lang;
   inner.setState({
     sections: { ...initialState.sections, zoneId, isLoading: true },
   });
   try {
     const res = await fetchZoneSections(zoneId);
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     inner.setState({
       sections: {
         zoneId,
@@ -118,11 +123,13 @@ async function fetchSections(zoneId) {
 // ─── 03-2 panel / 03-3 Section Detail ────────────────────
 async function selectSection(zoneId, sectionId) {
   if (!zoneId || !sectionId) return;
+  const startLang = appStore.getState().lang;
   inner.setState({
     sectionDetail: { ...initialState.sectionDetail, zoneId, sectionId, isLoading: true },
   });
   try {
     const res = await fetchZoneSectionDetail(zoneId, sectionId);
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     inner.setState({
       sectionDetail: {
         zoneId,
@@ -147,11 +154,13 @@ function clearSelectedSection() {
 // ─── 03-2 Zone Detail — F-008 구역별 FEFO 준수율 ─────────
 async function fetchFefo(zoneId) {
   if (!zoneId) return;
+  const startLang = appStore.getState().lang;
   inner.setState({
     fefo: { ...initialState.fefo, zoneId, isLoading: true },
   });
   try {
     const res = await fetchZoneFefo(zoneId);
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     inner.setState({
       fefo: {
         zoneId,
@@ -171,11 +180,13 @@ async function fetchFefo(zoneId) {
 // ─── 03-2 Zone Detail — R-1 Recent Zone Events ───────────
 async function fetchRecentEvents(zoneId) {
   if (!zoneId) return;
+  const startLang = appStore.getState().lang;
   inner.setState({
     recentEvents: { ...initialState.recentEvents, zoneId, isLoading: true },
   });
   try {
     const res = await fetchZoneEvents(zoneId);
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     inner.setState({
       recentEvents: {
         zoneId,

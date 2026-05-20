@@ -61,7 +61,7 @@ export default function SectionDetailPage({ params } = {}) {
       mountRefillModal({ onSubmit: createRefillRequest });
       mountSnapshotModal();
       unsubStore = zoneStore.subscribe(() => render(zoneId, sectionId, selectedSkuIds));
-      unsubApp = appStore.subscribe(() => render(zoneId, sectionId, selectedSkuIds));
+      unsubApp = appStore.subscribe(() => { render(zoneId, sectionId, selectedSkuIds); zoneStore.selectSection(zoneId, sectionId); });   // lang: UI + section 재요청
       unsubScan = scanStore.subscribe(() => render(zoneId, sectionId, selectedSkuIds)); // C-3 scan_state
       // Phase 6: inventory_update 수신 시 현재 section refetch (debounce)
       unsubSocket = subscribeInventoryRefetch(() => zoneStore.selectSection(zoneId, sectionId));

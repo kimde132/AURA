@@ -96,7 +96,7 @@ export default function SkuListPage() {
 
     mount() {
       unsubStore = skuListStore.subscribe(rerender);
-      unsubApp   = appStore.subscribe(rerender);  // lang 변경 시 자동 리렌더
+      unsubApp   = appStore.subscribe(() => { rerender(); refetch(); });  // lang: UI + BE 데이터 새 Accept-Language 재요청
       // Phase 6: inventory_update 수신 시 현재 query로 refetch (debounce)
       unsubSocket = subscribeInventoryRefetch(() => refetch());
       // scope (TopBar zone) 변경 시 자동 page=1 reset + refetch

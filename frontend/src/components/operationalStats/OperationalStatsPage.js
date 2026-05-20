@@ -154,7 +154,7 @@ export default function OperationalStatsPage() {
 
     mount() {
       unsubStore = operationalStatsStore.subscribe(rerender);
-      unsubApp   = appStore.subscribe(rerender);   // lang 변경 자동 리렌더
+      unsubApp   = appStore.subscribe(() => { rerender(); refetch(); });   // lang: UI + BE 데이터 재요청
       rerender();
 
       const root = document.getElementById(ROOT_ID);

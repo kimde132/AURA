@@ -70,7 +70,8 @@ export default function AlertSettingsPage() {
     mount() {
       const rerender = () => render(alertSettingsStore.getState());
       unsubStore = alertSettingsStore.subscribe(rerender);
-      unsubApp   = appStore.subscribe(rerender);
+      // lang 변경 시 UI 즉시 갱신 + BE 데이터 새 Accept-Language 로 재요청
+      unsubApp   = appStore.subscribe(() => { rerender(); alertSettingsStore.fetchAll(); });
       rerender();
 
       const root = document.getElementById(ROOT_ID);
@@ -161,7 +162,7 @@ function render(state) {
         ? renderLoading()
         : hasData
           ? renderBody(state)
-          : ''}
+          : renderEmptyState('inventory_2', 'alertSettings.empty')}
   `;
 }
 
@@ -179,6 +180,16 @@ function renderError(err) {
     <div class="alert alert-danger m-4" role="alert">
       <strong>${escapeHtml(t('alertSettings.errorTitle'))}</strong>
       <div class="small mt-1">${escapeHtml(err?.message ?? t('alertSettings.errorUnknown'))}</div>
+    </div>
+  `;
+}
+
+// 빈 상태 공용 — 다른 페이지(SectionDetail/ZoneDetail/ZoneOverview)와 동일 패턴
+function renderEmptyState(icon, i18nKey) {
+  return `
+    <div class="text-center text-muted py-4">
+      <span class="material-symbols-outlined d-block mb-2" style="font-size:2rem;opacity:0.4;">${icon}</span>
+      <div class="small">${escapeHtml(t(i18nKey))}</div>
     </div>
   `;
 }

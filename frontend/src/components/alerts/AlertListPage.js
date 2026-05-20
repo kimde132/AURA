@@ -126,7 +126,7 @@ export default function AlertListPage() {
 
       mountAlertDetailModal();
       unsubStore = alertsStore.subscribe(rerender);
-      unsubApp   = appStore.subscribe(rerender);   // lang 변경 시 자동 리렌더
+      unsubApp   = appStore.subscribe(() => { rerender(); refetch(); });   // lang: UI + BE 데이터 재요청
       // scope (TopBar zone) 변경 시 page=1 reset + refetch
       unsubScope = scopeStore.subscribe(() => { page = 1; refetch(); });
       rerender();

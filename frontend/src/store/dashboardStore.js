@@ -21,6 +21,7 @@
 import { createStore } from '../core/createStore.js';
 import { fetchDashboardSummary } from '../api/dashboardApi.js';
 import { subscribeInventoryRefetch } from '../core/socket.js';
+import { appStore } from './appStore.js';
 
 const inner = createStore({
   isLoading:  false,
@@ -35,10 +36,12 @@ let lastParams = null;
 let socketCleanup = null;
 
 async function fetchSummary(params) {
+  const startLang = appStore.getState().lang;
   lastParams = params;
   inner.setState({ isLoading: true, error: null });
   try {
     const summary = await fetchDashboardSummary(params);
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     const { receivedAt, ...data } = summary;
     inner.setState({
       isLoading:  false,

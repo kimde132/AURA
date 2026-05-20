@@ -110,7 +110,7 @@ export default function ValidityListPage() {
     mount() {
       mountValidityDetailModal();
       unsubStore = validityStore.subscribe(rerender);
-      unsubApp   = appStore.subscribe(rerender);   // lang 변경 자동 리렌더
+      unsubApp   = appStore.subscribe(() => { rerender(); refetch(); });   // lang: UI + 데이터 재요청 (risk-items 카운트는 lang 무관)
       rerender();
 
       const root = document.getElementById(ROOT_ID);

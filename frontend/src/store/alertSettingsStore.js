@@ -25,6 +25,7 @@ import {
   fetchAlertRules,
   updateAlertRule,
 } from '../api/alertSettingsApi.js';
+import { appStore } from './appStore.js';
 
 const initialState = {
   isLoading:    false,
@@ -42,12 +43,14 @@ const initialState = {
 const inner = createStore({ ...initialState });
 
 async function fetchAll(params) {
+  const startLang = appStore.getState().lang;
   inner.setState({ isLoading: true, error: null });
   try {
     const [thr, rls] = await Promise.all([
       fetchStockThresholds(params),
       fetchAlertRules(),
     ]);
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     inner.setState({
       isLoading:       false,
       error:           null,

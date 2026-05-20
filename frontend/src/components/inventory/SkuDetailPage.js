@@ -76,7 +76,7 @@ export default function SkuDetailPage({ params } = {}) {
 
     mount() {
       unsubStore = skuDetailStore.subscribe(rerender);
-      unsubApp   = appStore.subscribe(rerender);   // lang 변경 자동 리렌더
+      unsubApp   = appStore.subscribe(() => { rerender(); skuDetailStore.fetchDetail(skuId); skuDetailStore.fetchBatches(skuId); skuDetailStore.fetchEvents(skuId); });   // lang: UI + 데이터 재요청
       rerender();
 
       mountRefillModal({
