@@ -275,6 +275,37 @@ class PipelinePlotterFlowTest(unittest.TestCase):
             [{"section_codes": ["S-1", "S-2", "S-3"], "plotter_id": "plotter-001"}],
         )
 
+    def test_vlm_final_event_sends_scan_queue_when_vlm_candidates_empty(self):
+        device_client = _DummyDeviceClient()
+        pipeline = self._build_pipeline(detections=[], sections=[], device_client=device_client)
+        pending = {
+            "event_id": "event-overlap",
+            "event_info": {"event_id": "event-overlap", "plotter_id": "plotter-001"},
+            "pose_candidate_sections": [],
+            "pose_candidate_dicts": [],
+        }
+        merge_result = {
+            "vlm_result": {
+                "action": "pickup",
+                "candidate_sections": [],
+                "occlusion_level": "high",
+                "search_strategy": "scan_overlap_area",
+                "confidence": 0.45,
+            },
+            "vlm_candidate_sections": [],
+            "overlap_sections": ["S-1", "S-2"],
+            "final_candidate_sections": ["S-1", "S-2"],
+            "merge_strategy": "scan_overlap_area",
+            "vlm_used_for_final_candidates": True,
+        }
+
+        pipeline._finalize_pending_event(pending, merge_result=merge_result)
+
+        self.assertEqual(
+            device_client.scan_queues,
+            [{"section_codes": ["S-1", "S-2"], "plotter_id": "plotter-001"}],
+        )
+
     def test_scan_queue_is_not_sent_twice_for_same_event_id(self):
         device_client = _DummyDeviceClient()
         pipeline = self._build_pipeline(detections=[], sections=[], device_client=device_client)
