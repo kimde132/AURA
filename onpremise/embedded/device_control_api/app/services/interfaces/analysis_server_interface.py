@@ -23,7 +23,8 @@ class AnalysisServerInterface(ABC):
     ) -> AnalysisResponse:
         """Overview 촬영 이미지 분석.
 
-        next_action: SECTION_FINISH | RETRY | NEXT_AREA | MOVE_*
+        next_action: SECTION_FINISH | MOVE_FRONT | MOVE_BACK | MOVE_LEFT | MOVE_RIGHT | MOVE_UP | MOVE_DOWN | NEXT_AREA | MOVE_RIGHT_SECTION | MOVE_UP_SECTION
+        retry 의도는 retry_target_ids 필드로 표현 (ADR-039).
         """
         ...
 

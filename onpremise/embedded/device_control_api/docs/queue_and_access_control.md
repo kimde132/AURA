@@ -236,17 +236,19 @@ if await get_person_count(plotter_id) == 0:
 
 ---
 
-## 7. Mock 모드와 Real 모드 차이
+## 7. 운영 구성 (ADR-046 폐기 후)
 
-| 항목 | Mock 모드 (`DEVICE_MOCK_MODE=true`) | Real 모드 |
-|------|-------------------------------------|---------|
-| person_count 캐시 | asyncio dict (`_counts`) | 동일 (ADR-047: 외부 캐시 없음) |
-| MQTT 발행 | `MqttPublisherMock` (로그만 기록) | `MqttPublisherReal` (Mosquitto 브로커) |
-| Jetson 응답 | `JetsonClientMock` (즉시 가짜 응답) | `JetsonClientReal` (MQTT plotter/res 대기) |
-| 큐 동작 | 동일 (`asyncio.Queue` 동일하게 작동) | 동일 |
+Mock/Real 모드 토글은 박멸됨 (2026-05-20). 운영은 단일 클라이언트 구성으로만 동작.
 
-Mock 모드에서도 큐 게이팅 로직은 완전히 동일하게 동작합니다.
-`POST /event/access`로 PLOTTER_ENTER를 보내면 큐 대기가 실제로 걸립니다.
+| 컴포넌트 | 클래스 (`app/clients/`) | 비고 |
+|------|------|------|
+| person_count 캐시 | `QueueService._counts` | asyncio dict, ADR-047 (외부 캐시 없음) |
+| MQTT 발행 | `MqttPublisher` | Mosquitto 브로커 연결 |
+| Jetson 응답 | `JetsonClient` | MQTT `plotter/res` T_ID 매칭 |
+| 분석 서버 | `AnalysisServer` | enterprise SSS (`paymentinapp.iptime.org:9000`) HTTP multipart |
+
+큐 게이팅 로직은 운영 환경에서 즉시 동작합니다.
+`POST /event/access`로 PLOTTER_ENTER를 보내면 큐 대기가 걸립니다.
 
 ---
 

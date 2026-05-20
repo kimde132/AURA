@@ -9,7 +9,7 @@ from typing import Any
 
 from fastapi import Request
 
-from app.clients.analysis_server import AnalysisServer, resolve_sss_url
+from app.clients.analysis_server import AnalysisServer
 from app.clients.jetson_client import JetsonClient
 from app.clients.mqtt_publisher import MqttPublisher
 from app.core.config import Settings
@@ -29,9 +29,8 @@ async def build_services(settings: Settings) -> dict[str, Any]:
     scan_repo = ScanRepositoryMemory()
     site_config = SiteConfig()
 
-    sss_url = resolve_sss_url(settings.SSS_MODE, settings.SSS_BASE_URL)
-    log.info("AnalysisServer mode=%s url=%s", settings.SSS_MODE, sss_url)
-    analysis = AnalysisServer(sss_url)
+    log.info("AnalysisServer url=%s", settings.SSS_BASE_URL)
+    analysis = AnalysisServer(settings.SSS_BASE_URL)
 
     mqtt = MqttPublisher(
         settings.MQTT_BROKER_HOST, settings.MQTT_BROKER_PORT,

@@ -73,10 +73,10 @@ MQTT_BROKER_HOST=mosquitto
 # Device Control API 전용
 MQTT_USERNAME=s302
 MQTT_PASSWORD=1
-DEVICE_MOCK_MODE=false
-ANALYSIS_MOCK_MODE=false  # ADR-046: 런타임 전환으로 대체됨 (레거시, 현재 미사용)
+# SSS_BASE_URL — ADR-039 enterprise (paymentinapp.iptime.org:9000) 기본값. override 필요할 때만 .env에 명시
 BACKEND_URL=http://backend:8000  # ADR-047: section 좌표 등은 BE REST API로 조회
 # ADR-047: MYSQL_*, REDIS_* 환경변수 제거됨 (DCA 직접 접근 폐기)
+# 2026-05-20: DEVICE_MOCK_MODE / ANALYSIS_MOCK_MODE 변수 폐기 (real/mock 박멸, ADR-046 폐기)
 ```
 
 ## DB 접속 정보
