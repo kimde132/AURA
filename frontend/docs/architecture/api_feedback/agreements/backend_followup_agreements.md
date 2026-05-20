@@ -203,3 +203,58 @@ FE의 렌더 `?? skuName` 우선 1줄 전환만 하시면 됩니다.
 - 회신 작성: 2026-05-19
 - 본 PR 머지 시점: TBD
 - 추가 문의·재논의 필요 시 본 파일에 갱신 또는 `requests/`에 신규 항목 추가
+
+---
+
+## 2026-05-21 후속 — 통합 flow audit 결과 FE 협의 사항 3건
+
+BE에서 BE↔DCA↔AI↔FE 7 흐름 contract 정합 검증(audit) 진행 결과, FE 측 변경이 필요한 3건 발견. 모두 **1~수 줄 변경**이며 BE는 이미 준비 완료. FE 팀 협의 부탁드립니다.
+
+### F3-1 + F4-2 — 수동 스캔 트리거 실연결 (한 묶음)
+
+**현 상태**: BE는 `POST /scans` ship 완료(2026-05-20 Q-7), 그러나 FE는 mock 모드 고정으로 BE 미호출.
+
+| 위치 | 현재 | 필요 변경 |
+|---|---|---|
+| `frontend/src/api/scanApi.js:18` | `export const SCAN_API_BACKEND_READY = false;` | `true`로 변경 (코드 주석에 "ship 시 한 줄" 명시) |
+| `frontend/src/store/scanStore.js:62` `wireSocket()` | 정의됨, 호출 없음 (dormant) | 앱 초기화 시점에 `scanStore.wireSocket()` 호출 활성화 |
+
+**확인 사항**: 활성화 후 운영 환경에서 `POST /scans` 응답 `{scan_id, section_id, status: "accepted"}` 수신 + Socket.io `scan_state` 단계별 push 정상 수신 확인.
+
+### F6-1 잔여 — section detail scan_summary 필드명 정합
+
+**BE 처리 완료**: `SectionDetailResponse` 응답 구조를 nested `scan_summary` 객체 → **평탄 5 필드**로 변경 (2026-05-21 머지 예정).
+
+**FE 변경 필요 1줄**:
+
+| 위치 | 현재 | 필요 변경 |
+|---|---|---|
+| `frontend/src/components/zone/SectionDetailPage.js:362` | `detail.deltaVsPrevScan` | `detail.scanDelta` (BE 필드명 `scan_delta` 정합) |
+
+**BE 응답 형태 (camelCase 변환 후)**:
+```js
+{
+  data: {
+    sectionId, sectionName, sectionCode,  // 기존 필드
+    ...,
+    sectionTotalQuantity,   // ← FE detail.sectionTotalQuantity로 평탄 접근 가능 (변경 없음)
+    identifiedQuantity,
+    unknownQuantity,
+    lastScanAt,
+    scanDelta,              // ← 이 필드명만 FE detail.deltaVsPrevScan에서 detail.scanDelta로 변경
+  }
+}
+```
+
+다른 4 필드(`sectionTotalQuantity`/`identifiedQuantity`/`unknownQuantity`/`lastScanAt`)는 FE 코드가 이미 평탄 접근하므로 BE 평탄화 후 자동 작동.
+
+### 진행 안내
+
+- **BE 측 변경 모두 머지 후 협의 예정**: 2026-05-21 audit fix MR 머지 후 FE 작업 진행하시면 됩니다.
+- F3-1·F4-2 활성화로 운영에서 처음 실제 BE/DCA 흐름이 작동하게 됩니다. 활성화 직후 BE 로그(`POST /api/v1/scans`)·socket emit 빈도 확인 권장.
+- 회신·재논의는 본 파일 또는 `requests/`에 추가해 주세요.
+
+### 참고 docs
+
+- BE audit 본문: `docs/plan/integration_flow_audit.md` (BE repo)
+- 결정 ADR: ADR-030(section identifier), ADR-039(SSS integration), ADR-033(event_type)

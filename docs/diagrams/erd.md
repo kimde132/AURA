@@ -101,9 +101,6 @@ erDiagram
         INT safety_stock
         INT warning_days "NULL=alert_settings 기본"
         INT critical_days "NULL=alert_settings 기본"
-        DECIMAL width_mm "F1 — 폐기 결정 ADR-025"
-        FLOAT depth_mm "F1 — 폐기 결정 ADR-025"
-        DECIMAL height_mm "F1 — 폐기 결정 ADR-025"
     }
     users {
         VARCHAR user_id PK
@@ -336,13 +333,13 @@ ERD 작성 중 코드와 ADR·docs 사이 다음 불일치가 보입니다. 사�
 
 | # | 위치 | 발견 | 영향 |
 |---|---|---|---|
-| **F1** | `01_ddl.sql:145-147` | `skus.width_mm` / `depth_mm` / `height_mm` 컬럼이 여전히 존재. ADR-025 갱신(2026-05-19)에서 영구 폐기 결정 + BE 코드/DDL 제거가 작성자 단독 후속 작업으로 명시되었으나 DDL은 아직 미반영. | 🟡 ADR과 코드 불일치 — 후속 작업 진행 필요 |
+| **F1** | ~~`01_ddl.sql:145-147`~~ | ~~`skus.width_mm` / `depth_mm` / `height_mm` 컬럼~~ → **해소됨 (2026-05-20)**: DDL/seed/BE 코드에서 3 컬럼 제거 + `infra/mysql/migrations/20260520_skus_drop_physical_dimensions.sql` 운영 마이그레이션 추가. ADR-025 정합 완료. | ✅ 컬럼 제거 적용 |
 | **F2** | ~~ADR-044 vs init-indexes.js~~ | 재검토 결과 **불일치 아님**. ADR-044가 정의한 batch 단위는 *임베디드 entry 단위*(`batches[]` 배열 element)이고, MongoDB doc 수준 unique `(site_id, section_id, sku_id)`는 init-indexes.js와 정합. ADR-044 본문에 doc vs 임베디드 구분 추가로 해소. | ✅ 본문 보강 완료 |
 | **F3** | ~~`01_ddl.sql:87`~~ | ~~`sections.plotter_id` 비정규화·FK 제약 없음~~ → **해소됨 (2026-05-19)**: `section_no`/`plotter_id`를 `plotter_sections`로 이전. ADR-015 N:M 완전 표현. plan: `docs/plan/sections_normalization.md` | ✅ 정규화 적용 |
 | **F4** | ~~`01_ddl.sql` plotter_id 타입~~ | F3 정규화 작업으로 `sections.plotter_id` 컬럼 자체가 제거되어 **자동 해소**. plotters / camera_roi_mappings / plotter_sections 모두 VARCHAR(36)으로 통일. | ✅ F3로 자동 해소 |
 | **F5** | `01_ddl.sql:278-288` | `image_assets.reference_id VARCHAR(100)` 단일 컬럼. scan_image_upload plan에서 S3 key에 `section_id`/`frame_id`를 임베드하는 방향으로 결정. DDL 변경 없음(설계 의도). 다만 DDL/실 운영상 컬럼 추가가 필요해질 가능성 있음 — plan §7 후속. | 🟢 의도된 상태, 추가 처리는 미래 |
 | **F6** | ~~`01_ddl.sql:150` skus.is_temp 미명시~~ | **해소됨 (2026-05-19)**: `03_db_schema.md` skus 주요 변경사항에 `is_temp` 한 줄 추가. | ✅ 문서 보강 완료 |
-| **F7** | scan_sessions 도큐먼트 | `scan_id` 타입이 BE 코드(`scan_repo.create_scan_session(scan_id_str, ...)`)에서 string으로 다뤄짐. 그러나 우리 정합 결정(ADR-030/result.md C1)은 int 통일. MongoDB는 BigInt/string 양쪽 가능하지만 일관성 필요. | 🟡 타입 일관성 — BE 코드 확인 필요 |
+| **F7** | ~~scan_sessions 도큐먼트~~ | ~~`scan_id` 타입 string/int 혼재~~ → **해소됨 (2026-05-20)**: DCA `motion_service`·`scan_repo_memory`·헬퍼 시그니처를 int로 통일 (SSS analysis 호출 시점만 `str(scan_id)` 명시). BE 측 이미 int 정합. `infra/mongodb/20260520_scan_id_int_unify.js` 운영 마이그레이션 추가. ADR-028/030 정합. | ✅ int 통일 적용 |
 
 ## 5. 변경 이력
 
@@ -351,3 +348,4 @@ ERD 작성 중 코드와 ADR·docs 사이 다음 불일치가 보입니다. 사�
 | 2026-05-19 | 초안 작성 — MySQL 20 테이블 + MongoDB 9 컬렉션. 정합 이슈 F1~F7 발견 |
 | 2026-05-19 | F3 해소 — sections 정규화 적용. section_no/plotter_id를 plotter_sections로 이전 |
 | 2026-05-19 | F2/F4/F6 해소 — ADR-044 본문 보강(doc vs 임베디드), F3 정규화로 F4 자동 해소, 03_db_schema skus 변경사항 is_temp 추가 |
+| 2026-05-20 | F1/F7 해소 — skus 물리치수 3 컬럼 제거 + scan_id int 통일. erd_followup_cleanup plan 폐기. 모든 정합 이슈 ✅ 종결 |

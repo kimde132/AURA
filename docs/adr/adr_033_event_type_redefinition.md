@@ -41,6 +41,26 @@ _RELAY_MAP: dict[str, str] = {
 
 PLOTTER_EXIT는 DCA relay 외 장비가 직접 전달하는 경우를 대비해 유지.
 
+## 2026-05-21 갱신 — AI 단일 source 가정에 따른 dead Literal 청소
+
+운영 source가 AI 1개로 확정 (ADR-026 DCA 단일 창구). 외부 장비 직접 호출 경로 없음.
+
+### DCA 수신 정의 변경
+- `motion.py:AccessEvent.event_type` Literal에서 `ZONE_EXIT` 제거 — AI가 ZONE_EXIT 발송 안 함
+- `motion.py:_RELAY_MAP`에서 `"ZONE_EXIT": "ZONE_EXIT"` 행 제거 — dead path
+- `motion_service.py:_EXIT_EVENTS = frozenset({"PLOTTER_EXIT"})` — ZONE_EXIT 제거 (수신 가능성 없음)
+
+### BE 수신 정의 변경
+- `events.py:ZoneAccessEventRequest.event_type: Literal["ZONE_EXIT"]` — DCA relay 후 ZONE_EXIT만 도착. PLOTTER_* 제거
+
+### 외부 장비 도입 시 재정의
+- 새 source가 ZONE_EXIT 또는 PLOTTER_*를 직접 전달하는 시나리오 발생 시 본 갱신을 되돌리고 Literal/RELAY_MAP 복원.
+- ADR-026(DCA 단일 창구)이 유효한 한 본 청소가 정합.
+
+### 영향 파일 (갱신)
+- DCA `motion.py`, `motion_service.py`
+- BE `models/events.py`
+
 ## ADR-027 변경 사항
 - event_type `ZONE_ENTER` 제거
 - event_type `PLOTTER_EXIT` 추가

@@ -30,7 +30,8 @@ from app.services.section_service import SectionService
 
 log = logging.getLogger(__name__)
 
-_EXIT_EVENTS = frozenset({"ZONE_EXIT", "PLOTTER_EXIT"})
+# ADR-033(2026-05-21 보강): AI 단일 source. ZONE_EXIT 수신 정의 제거.
+_EXIT_EVENTS = frozenset({"PLOTTER_EXIT"})
 _FINISH_ACTIONS = frozenset({"SECTION_FINISH", "", None})
 
 
