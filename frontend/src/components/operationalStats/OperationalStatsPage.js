@@ -123,7 +123,9 @@ export default function OperationalStatsPage() {
     const fefo  = state.data?.stats?.fefoWatch;  // ← 경로 수정: data.stats.fefoWatch
     if (!fefo || fefo.complianceRate == null) return;
     if (!document.getElementById(COMPLIANCE_DONUT_CHART_ID)) return;
-    const pct = Math.max(0, Math.min(100, fefo.complianceRate * 100));
+    // 분수(0~1)/이미-퍼센트(>1) 양쪽 방어 — 실 backend 가 percent 로 반환하는 케이스 차단
+    const r = fefo.complianceRate;
+    const pct = Math.max(0, Math.min(100, r <= 1.0001 ? r * 100 : r));
     complianceDonutChart = createChartCanvas({
       id: COMPLIANCE_DONUT_CHART_ID,
       type: 'doughnut',
@@ -296,8 +298,9 @@ function renderOperationalSignals(stats, outboundFreq) {
   const top = (outboundFreq?.items ?? []).slice(0, 3);
   const fefo = stats?.fefoWatch ?? {};
   const issue = fefo.latestIssue ?? {};
+  // 분수(0~1)/이미-퍼센트(>1) 양쪽 방어 (실 backend 가 percent 로 반환하는 케이스)
   const compliancePct = fefo.complianceRate != null
-    ? `${(fefo.complianceRate * 100).toFixed(1)}%` : '—';
+    ? `${(fefo.complianceRate <= 1.0001 ? fefo.complianceRate * 100 : fefo.complianceRate).toFixed(1)}%` : '—';
 
   return `
     <article class="op-stats-card op-stats-signals">
@@ -369,8 +372,9 @@ function renderSideCard(icon, title, subtitle, action, badge) {
 }
 
 function renderInventoryAccuracyCard(stats) {
+  // 분수(0~1)/이미-퍼센트(>1) 양쪽 방어 (실 backend 가 percent 로 반환하는 케이스)
   const accuracy = stats?.inventoryAccuracy != null
-    ? `${(stats.inventoryAccuracy * 100).toFixed(1)}%` : '—';
+    ? `${(stats.inventoryAccuracy <= 1.0001 ? stats.inventoryAccuracy * 100 : stats.inventoryAccuracy).toFixed(1)}%` : '—';
   return `
     <div class="op-stats-side-card op-stats-side-card-static">
       <span class="material-symbols-outlined op-stats-side-icon">inventory_2</span>
