@@ -26,10 +26,16 @@
  */
 
 import { authStore } from '../../store/authStore.js';
+import { appStore } from '../../store/appStore.js';
+import { t } from '../../core/i18n/index.js';
 import { router } from '../../core/router.js';
+import {
+  mountPasswordResetModal,
+  unmountPasswordResetModal,
+  openPasswordResetModal,
+} from './PasswordResetModal.js';
 
 const ROOT_ID    = 'login-root';
-const MODAL_ID   = 'password-reset-modal';
 const LOGO_PATH  = '/aura-logo.png';
 
 export default function LoginPage() {
@@ -42,6 +48,7 @@ export default function LoginPage() {
   let submitHandler = null;
   let inputHandler  = null;
   let clickHandler  = null;
+  let unsubApp      = null;
 
   function rerender() {
     render({ submitting, errorMsg, username, password, passwordVisible });
@@ -53,7 +60,7 @@ export default function LoginPage() {
     e.preventDefault();
     if (submitting) return;
     if (!username.trim() || !password) {
-      errorMsg = 'Please enter your username and password.';
+      errorMsg = t('auth.login.missingFields');
       rerender();
       return;
     }
@@ -63,18 +70,25 @@ export default function LoginPage() {
 
     try {
       await authStore.login(username.trim(), password);
-      router.navigate('/dashboard');
+      // 역할별 착지 (각 role 이 *접근 가능한* 첫 화면으로 — /dashboard 가드 회피).
+      //   - ai_monitor: 08 AI Console (/dashboard·/users 둘 다 권한 없음)
+      //   - super_admin: 10 User Management (/dashboard=FIELD_OPS 전용이라 403 튕김)
+      //   - field_manager / ops_manager: 01 Dashboard
+      const role = authStore.getState().user?.role;
+      const landing =
+        role === 'ai_monitor'  ? '/ai-console' :
+        role === 'super_admin' ? '/users'      :
+                                 '/dashboard';
+      router.navigate(landing);
     } catch (err) {
       submitting = false;
-      // backend 401: HttpError.body = { success:false, message:'아이디 또는 비밀번호가 ...' }
-      // wireframe 영문 메시지로 통일 — 사용자에게 노출되는 텍스트
       const status = err?.status;
       if (status === 401) {
-        errorMsg = 'Email or password is incorrect.';
+        errorMsg = t('auth.login.error');
       } else if (status === 0 || !status) {
-        errorMsg = 'Network error. Please check your connection.';
+        errorMsg = t('auth.login.networkError');
       } else {
-        errorMsg = err?.body?.message || err?.message || 'Something went wrong. Try again.';
+        errorMsg = err?.body?.message || err?.message || t('auth.login.genericError');
       }
       rerender();
     }
@@ -84,6 +98,8 @@ export default function LoginPage() {
     html: `<section id="${ROOT_ID}" class="login-page"></section>`,
 
     mount() {
+      mountPasswordResetModal();
+      unsubApp = appStore.subscribe(rerender);   // lang 변경 자동 리렌더
       rerender();
       const root = document.getElementById(ROOT_ID);
 
@@ -105,12 +121,18 @@ export default function LoginPage() {
         if (toggle) {
           e.preventDefault();
           passwordVisible = !passwordVisible;
-          // input element만 type 변경하면 충돌 없이 부드럽게 — re-render 대신 직접 토글
           const pwd = root?.querySelector('[data-field="password"]');
           if (pwd) pwd.type = passwordVisible ? 'text' : 'password';
-          // 아이콘만 토글
           const icon = toggle.querySelector('.material-symbols-outlined');
           if (icon) icon.textContent = passwordVisible ? 'visibility_off' : 'visibility';
+          return;
+        }
+
+        // Password reset link → modal open
+        const resetLink = e.target.closest('[data-action="open-password-reset"]');
+        if (resetLink) {
+          e.preventDefault();
+          openPasswordResetModal();
           return;
         }
       };
@@ -118,11 +140,14 @@ export default function LoginPage() {
     },
 
     destroy() {
+      unsubApp?.();
+      unsubApp = null;
       const root = document.getElementById(ROOT_ID);
       if (root && submitHandler) root.removeEventListener('submit', submitHandler);
       if (root && inputHandler)  root.removeEventListener('input',  inputHandler);
       if (root && clickHandler)  root.removeEventListener('click',  clickHandler);
       submitHandler = inputHandler = clickHandler = null;
+      unmountPasswordResetModal();
     },
   };
 }
@@ -139,13 +164,13 @@ function render({ submitting, errorMsg, username, password, passwordVisible }) {
                onerror="this.parentElement.classList.add('is-fallback'); this.style.display='none';" />
           <span class="login-logo-fallback">A</span>
         </div>
-        <h1 class="login-title">AURA Inventory</h1>
-        <p class="login-subtitle">Login to system</p>
+        <h1 class="login-title">${escapeHtml(t('auth.login.title'))}</h1>
+        <p class="login-subtitle">${escapeHtml(t('auth.login.subtitle'))}</p>
       </header>
 
       <form data-form="login" class="login-form" novalidate>
         <div class="login-field">
-          <label for="login-username" class="login-label">Username</label>
+          <label for="login-username" class="login-label">${escapeHtml(t('auth.login.username'))}</label>
           <div class="login-input-wrap">
             <span class="material-symbols-outlined login-input-icon">person</span>
             <input
@@ -153,7 +178,7 @@ function render({ submitting, errorMsg, username, password, passwordVisible }) {
               type="text"
               data-field="username"
               class="login-input"
-              placeholder="admin"
+              placeholder="${escapeHtml(t('auth.login.usernamePlaceholder'))}"
               value="${escapeHtml(username)}"
               autocomplete="username"
               autocapitalize="off"
@@ -165,7 +190,7 @@ function render({ submitting, errorMsg, username, password, passwordVisible }) {
         </div>
 
         <div class="login-field">
-          <label for="login-password" class="login-label">Password</label>
+          <label for="login-password" class="login-label">${escapeHtml(t('auth.login.password'))}</label>
           <div class="login-input-wrap">
             <span class="material-symbols-outlined login-input-icon">lock</span>
             <input
@@ -173,14 +198,14 @@ function render({ submitting, errorMsg, username, password, passwordVisible }) {
               type="${passwordVisible ? 'text' : 'password'}"
               data-field="password"
               class="login-input"
-              placeholder="Enter your password"
+              placeholder="${escapeHtml(t('auth.login.passwordPlaceholder'))}"
               value="${escapeHtml(password)}"
               autocomplete="current-password"
               ${submitting ? 'disabled' : ''}
               required
             />
             <button type="button" class="login-input-toggle" data-action="toggle-password"
-                    aria-label="${passwordVisible ? 'Hide password' : 'Show password'}"
+                    aria-label="${escapeHtml(passwordVisible ? t('auth.login.hidePassword') : t('auth.login.showPassword'))}"
                     ${submitting ? 'disabled' : ''}>
               <span class="material-symbols-outlined">${passwordVisible ? 'visibility_off' : 'visibility'}</span>
             </button>
@@ -197,55 +222,19 @@ function render({ submitting, errorMsg, username, password, passwordVisible }) {
         <button type="submit" class="login-submit" ${submitting ? 'disabled' : ''}>
           ${submitting ? `
             <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-            Signing in…
+            ${escapeHtml(t('auth.login.signingIn'))}
           ` : `
-            <span>Sign In</span>
+            <span>${escapeHtml(t('auth.login.submit'))}</span>
             <span class="material-symbols-outlined">arrow_forward</span>
           `}
         </button>
 
         <button type="button" class="login-reset-link"
-                data-bs-toggle="modal" data-bs-target="#${MODAL_ID}"
+                data-action="open-password-reset"
                 ${submitting ? 'disabled' : ''}>
-          Request password reset
+          ${escapeHtml(t('auth.login.requestReset'))}
         </button>
       </form>
-    </div>
-
-    ${renderResetModal()}
-  `;
-}
-
-// ─── Password Reset Modal (Bootstrap 5) ────────────────────
-// Post-MVP — backend 호출 없음. 사용자에게 안내 노출용. Submit 클릭 시 모달 닫기만.
-function renderResetModal() {
-  return `
-    <div class="modal fade" id="${MODAL_ID}" tabindex="-1"
-         aria-labelledby="${MODAL_ID}-title" aria-hidden="true">
-      <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-          <div class="modal-header">
-            <h5 class="modal-title" id="${MODAL_ID}-title">Request password reset</h5>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body">
-            <p class="text-muted small mb-3">
-              Enter your email and submit. An administrator will review the request and provide a temporary password.
-            </p>
-            <div class="mb-3">
-              <label for="reset-email" class="form-label small">Email</label>
-              <input type="email" id="reset-email" class="form-control" placeholder="you@example.com" />
-            </div>
-            <p class="text-muted small mb-0">
-              <em>Note: this feature is not connected to the backend yet (Post-MVP). Submitting will close this dialog without sending a request.</em>
-            </p>
-          </div>
-          <div class="modal-footer">
-            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-            <button type="button" class="btn btn-warning" data-bs-dismiss="modal">Submit request</button>
-          </div>
-        </div>
-      </div>
     </div>
   `;
 }

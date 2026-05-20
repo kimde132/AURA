@@ -20,6 +20,8 @@
 
 import { createStore } from '../core/createStore.js';
 import { fetchDashboardSummary } from '../api/dashboardApi.js';
+import { subscribeInventoryRefetch } from '../core/socket.js';
+import { appStore } from './appStore.js';
 
 const inner = createStore({
   isLoading:  false,
@@ -28,10 +30,18 @@ const inner = createStore({
   receivedAt: null,
 });
 
+// socket 이벤트로 재호출할 때 동일 period query 유지하기 위한 lastParams 보관
+let lastParams = null;
+// socket 핸들러 cleanup 함수 (subscribeSocket 호출 시 세팅)
+let socketCleanup = null;
+
 async function fetchSummary(params) {
+  const startLang = appStore.getState().lang;
+  lastParams = params;
   inner.setState({ isLoading: true, error: null });
   try {
     const summary = await fetchDashboardSummary(params);
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     const { receivedAt, ...data } = summary;
     inner.setState({
       isLoading:  false,
@@ -47,7 +57,26 @@ async function fetchSummary(params) {
   }
 }
 
+/**
+ * socket.io `inventory_update` 구독 — Dashboard 진입 시 1회 호출.
+ * 이벤트 수신 → 300ms debounce 후 lastParams로 fetchSummary 재호출.
+ * 이미 구독 중이면 no-op. mock 모드에서도 동작 (socket bus 경유).
+ */
+function subscribeSocket() {
+  if (socketCleanup) return;
+  socketCleanup = subscribeInventoryRefetch(() => {
+    if (lastParams) fetchSummary(lastParams);
+  }, { debounceMs: 300 });
+}
+
+function unsubscribeSocket() {
+  socketCleanup?.();
+  socketCleanup = null;
+}
+
 function reset() {
+  unsubscribeSocket();
+  lastParams = null;
   inner.setState({
     isLoading:  false,
     error:      null,
@@ -60,5 +89,7 @@ export const dashboardStore = {
   subscribe: inner.subscribe,
   getState:  inner.getState,
   fetchSummary,
+  subscribeSocket,
+  unsubscribeSocket,
   reset,
 };

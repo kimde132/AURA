@@ -23,7 +23,7 @@ class AlertsRepository(AlertsRepositoryInterface):
         alert_type: str | None = None,
         severity: str | None = None,
         sku_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         zone_id: str | None = None,
         skip: int = 0,
         limit: int = 20,
@@ -31,7 +31,7 @@ class AlertsRepository(AlertsRepositoryInterface):
         f = self._build_filter(
             site_id, status, alert_type, severity, sku_id, section_id, zone_id,
         )
-        cursor = self.db.alerts.find(f).sort("created_at", -1).skip(skip).limit(limit)
+        cursor = self.db.alerts.find(f, {"_id": 0}).sort("created_at", -1).skip(skip).limit(limit)
         return await cursor.to_list(length=limit)
 
     async def count_alerts(
@@ -41,7 +41,7 @@ class AlertsRepository(AlertsRepositoryInterface):
         alert_type: str | None = None,
         severity: str | None = None,
         sku_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         zone_id: str | None = None,
     ) -> int:
         return await self.db.alerts.count_documents(
@@ -90,7 +90,7 @@ class AlertsRepository(AlertsRepositoryInterface):
         alert_type: str | None,
         severity: str | None,
         sku_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         zone_id: str | None = None,
     ) -> dict[str, Any]:
         f: dict[str, Any] = {"site_id": site_id}

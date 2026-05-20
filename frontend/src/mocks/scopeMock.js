@@ -23,16 +23,17 @@ export const SCOPE_NAME_MAP = Object.freeze({
     'W-2': 'Warehouse 2',
   },
   zone: {
-    'Z-1': 'Zone A',
-    'Z-2': 'Zone B',
-    'Z-3': 'Zone C',
+    'zone-A': 'Zone A',
+    'zone-B': 'Zone B',
+    'zone-C': 'Zone C',
   },
 });
 
-/** Warehouse → 그 안의 Zone 목록 (Phase 3+ scopeStore의 계층 의존성용) */
+/** Warehouse → 그 안의 Zone 목록 (Phase 3+ scopeStore의 계층 의존성용).
+ *  현재는 1 site = 1 warehouse 가정 (backend auth_service.py:113) 이라 W-1 단독.
+ *  Multi-warehouse Post-MVP 도입 시 W-2 / W-3 추가. */
 export const WAREHOUSE_ZONES = Object.freeze({
-  'W-1': ['Z-1', 'Z-2'],
-  'W-2': ['Z-3'],
+  'W-1': ['zone-A', 'zone-B', 'zone-C'],
 });
 
 export function nameOfCustomer(id)  { return SCOPE_NAME_MAP.customer[id]  || id; }

@@ -218,6 +218,7 @@ build/
 
 # logs
 *.log
+logs/
 
 # IDE
 .vscode/
@@ -225,6 +226,7 @@ build/
 
 recordings/*
 results/*
+outputs/
 
 # local calibration/runtime config
 config/calibration.json
@@ -233,7 +235,27 @@ config/calibration.json
 monitoring/data/
 monitoring/prometheus-data/
 monitoring/grafana-data/
+tools/prometheus/data/
+tools/prometheus/*.exe
 
 # local caches/temp files
 cache/
 tmp/
+
+# generated/evaluation artifacts
+evaluation/final_event_evaluation.csv
+evaluation/final_event_evaluation_summary.json
+evaluation/*_evaluation.csv
+evaluation/*_evaluation.json
+prediction_log.csv
+prediction_debug_summary.json
+vlm_timing_events.csv
+vlm_timing_summary.json
+*_candidate_merge.json
+*_final_event.json
+
+# media outputs and local samples
+*.mp4
+*.avi
+*.mov
+*.mkv

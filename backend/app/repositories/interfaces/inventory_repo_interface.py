@@ -14,20 +14,20 @@ class InventoryRepositoryInterface(ABC):
         self,
         site_id: str,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         sku_id: str | None = None,
     ) -> list[dict[str, Any]]: ...
 
     @abstractmethod
     async def get_batch_document(
-        self, site_id: str, section_id: str, sku_id: str
+        self, site_id: str, section_id: int, sku_id: str
     ) -> dict[str, Any] | None: ...
 
     @abstractmethod
     async def replace_batches(
         self,
         site_id: str,
-        section_id: str,
+        section_id: int,
         sku_id: str,
         batches: list[dict[str, Any]],
         total_qty: int,
@@ -39,7 +39,7 @@ class InventoryRepositoryInterface(ABC):
     async def push_batch(
         self,
         site_id: str,
-        section_id: str,
+        section_id: int,
         sku_id: str,
         batch: dict[str, Any],
         zone_id: str,
@@ -56,7 +56,7 @@ class InventoryRepositoryInterface(ABC):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -71,7 +71,7 @@ class InventoryRepositoryInterface(ABC):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -149,7 +149,7 @@ class InventoryRepositoryInterface(ABC):
 
     @abstractmethod
     async def find_capacity_settings(
-        self, site_id: str, sku_id: str | None = None, section_id: str | None = None
+        self, site_id: str, sku_id: str | None = None, section_id: int | None = None
     ) -> list[dict[str, Any]]: ...
 
     # ===== MySQL: skus =====
@@ -162,6 +162,22 @@ class InventoryRepositoryInterface(ABC):
 
     @abstractmethod
     async def get_sku_by_code(self, site_id: str, sku_code: str) -> dict[str, Any] | None: ...
+
+    @abstractmethod
+    async def get_sku_by_barcode(self, site_id: str, barcode: str) -> dict[str, Any] | None: ...
+
+    @abstractmethod
+    async def create_temp_sku(self, site_id: str, barcode: str) -> str: ...
+
+    # ===== MySQL: sections (last_scanned_at) =====
+
+    @abstractmethod
+    async def get_section_last_scanned_at(self, section_id: int) -> datetime | None: ...
+
+    @abstractmethod
+    async def update_section_last_scanned_at(
+        self, section_id: int, scanned_at: datetime
+    ) -> None: ...
 
     # ===== MySQL: zones =====
 
@@ -182,7 +198,7 @@ class InventoryRepositoryInterface(ABC):
 
     @abstractmethod
     async def count_open_alerts_for_section(
-        self, site_id: str, section_id: str
+        self, site_id: str, section_id: int
     ) -> int: ...
 
     # ===== Scheduler 전용 =====
@@ -221,3 +237,26 @@ class InventoryRepositoryInterface(ABC):
         site_id: str,
         statuses: list[str] | None = None,
     ) -> int: ...
+
+    # ===== MongoDB: inventory_events (단건 조회) =====
+
+    @abstractmethod
+    async def find_event_by_id(self, event_id: str) -> dict[str, Any] | None: ...
+
+    # ===== MySQL: image_assets =====
+
+    @abstractmethod
+    async def insert_image_asset(
+        self,
+        site_id: str,
+        asset_type: str,
+        reference_id: str,
+        s3_key: str,
+        file_size_kb: int | None = None,
+        captured_at: datetime | None = None,
+    ) -> None: ...
+
+    @abstractmethod
+    async def find_image_assets(
+        self, asset_type: str, reference_id: str
+    ) -> list[dict[str, Any]]: ...

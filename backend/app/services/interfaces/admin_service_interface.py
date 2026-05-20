@@ -4,12 +4,24 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 
+from app.models.admin import (
+    AdminUsersResponse,
+    CapacitySettingsResponse,
+    CreateSkuResponse,
+    CreateUserResponse,
+    ResetPasswordResponse,
+    ResetRequestResponse,
+    ResetRequestsResponse,
+    SkusResponse,
+    UserPermissionsResponse,
+)
+
 
 class AdminServiceInterface(ABC):
     # ===== users =====
 
     @abstractmethod
-    async def list_users(self, site_id: str) -> dict[str, Any]: ...
+    async def list_users(self, site_id: str) -> AdminUsersResponse: ...
 
     @abstractmethod
     async def create_user(
@@ -19,18 +31,18 @@ class AdminServiceInterface(ABC):
         role: str,
         site_id: str,
         created_by: str,
-    ) -> dict[str, Any]: ...
+    ) -> CreateUserResponse: ...
 
     @abstractmethod
     async def update_user(self, user_id: str, fields: dict[str, Any]) -> None: ...
 
     @abstractmethod
-    async def reset_password(self, user_id: str) -> dict[str, Any]: ...
+    async def reset_password(self, user_id: str) -> ResetPasswordResponse: ...
 
     # ===== zone_permissions =====
 
     @abstractmethod
-    async def get_user_permissions(self, user_id: str) -> dict[str, Any]: ...
+    async def get_user_permissions(self, user_id: str) -> UserPermissionsResponse: ...
 
     @abstractmethod
     async def grant_zone_permissions(
@@ -49,24 +61,24 @@ class AdminServiceInterface(ABC):
         keyword: str | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]: ...
+    ) -> SkusResponse: ...
 
     @abstractmethod
-    async def create_sku(self, site_id: str, sku_data: dict[str, Any]) -> dict[str, Any]: ...
+    async def create_sku(self, site_id: str, sku_data: dict[str, Any]) -> CreateSkuResponse: ...
 
     # ===== capacity_settings =====
 
     @abstractmethod
     async def list_capacity_settings(
         self, site_id: str, sku_id: str | None = None
-    ) -> dict[str, Any]: ...
+    ) -> CapacitySettingsResponse: ...
 
     @abstractmethod
     async def update_capacity(
         self,
         site_id: str,
         sku_id: str,
-        section_id: str | None,
+        section_id: int | None,
         standard_qty: int,
         updated_by: str,
     ) -> None: ...
@@ -76,9 +88,30 @@ class AdminServiceInterface(ABC):
     @abstractmethod
     async def list_password_reset_requests(
         self, status: str, page: int, limit: int
-    ) -> dict[str, Any]: ...
+    ) -> ResetRequestsResponse: ...
 
     @abstractmethod
     async def complete_password_reset_request(
         self, request_id: str, completed_by: str
-    ) -> dict[str, Any]: ...
+    ) -> ResetRequestResponse: ...
+
+    # ===== sections (FE Q-6) =====
+    # 반환 타입은 SectionAdminItem / SectionAdminListResponse — 순환 import 회피 위해 forward ref/Any 사용.
+    # 실제 구현체는 BaseModel 인스턴스 반환.
+
+    @abstractmethod
+    async def list_sections(
+        self, site_id: str, zone_id: str | None = None
+    ) -> Any: ...
+
+    @abstractmethod
+    async def get_section(self, section_id: int) -> Any: ...
+
+    @abstractmethod
+    async def create_section(self, payload: Any) -> Any: ...
+
+    @abstractmethod
+    async def update_section(self, section_id: int, payload: Any) -> Any: ...
+
+    @abstractmethod
+    async def delete_section(self, section_id: int) -> None: ...

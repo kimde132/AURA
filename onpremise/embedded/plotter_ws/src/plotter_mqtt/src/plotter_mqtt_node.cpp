@@ -20,7 +20,7 @@ public:
     this->declare_parameter<std::string>("client_id", "plotter_mqtt_node");
     this->declare_parameter<std::string>("sub_topic", "plotter/cmd");
     this->declare_parameter<std::string>("pub_topic", "plotter/status");
-    // MQTT 인증 (mqtt_api_v4.md §1 — s302 / 1).
+    // MQTT 인증 (mqtt_api_v4.md §1 — s302 / 1)
     // 빈 문자열이면 인증 없이 연결 (개발 단계 호환).
     this->declare_parameter<std::string>("username", "");
     this->declare_parameter<std::string>("password", "");

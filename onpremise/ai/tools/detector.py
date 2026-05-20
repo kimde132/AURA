@@ -13,8 +13,8 @@ from datetime import datetime
 from vlm import setup_model, analyze_video, print_parsed_output, extract_json_from_output
 
 # --- 설정 (Configuration) ---
-ROI_APPROACH = [100, 100, 600, 450]  # 사람 감지용 구역
-ROI_SHELF = [200, 150, 500, 400]     # 선반 전체 구역
+PLOTTER_APPROACH = [100, 100, 600, 450]  # plotter 접근 감지 구역
+PLOTTER_SHELF = [200, 150, 500, 400]     # plotter 전체 구역
 SECTIONS = []                        # 다중 섹션 박스 리스트 [[x1,y1,x2,y2], ...]
 OVERLAP_THRESHOLD = 0.6     # 60% 이상 겹침 시 진입
 ACCESS_THRESHOLD = 3.0      # 3초 체류 시 접근 확정
@@ -150,18 +150,18 @@ class SimpleIOUTracker:
 # --- 마우스 이벤트 전역 변수 ---
 APP_MODE = "NORMAL" # "NORMAL", "DRAW_APPROACH", "DRAW_SHELF", "DRAW_SECTIONS"
 drawing = False
-roi_start_pt = (-1, -1)
-roi_curr_pt = (-1, -1)
+plotter_start_pt = (-1, -1)
+plotter_curr_pt = (-1, -1)
 
 def mouse_callback(event, x, y, flags, param):
-    global APP_MODE, ROI_APPROACH, ROI_SHELF, SECTIONS, drawing, roi_start_pt, roi_curr_pt
+    global APP_MODE, PLOTTER_APPROACH, PLOTTER_SHELF, SECTIONS, drawing, plotter_start_pt, plotter_curr_pt
 
     if event == cv2.EVENT_LBUTTONDOWN:
         if APP_MODE == "NORMAL":
             if 10 <= x <= 120 and 60 <= y <= 90:
                 APP_MODE = "DRAW_APPROACH"
                 SECTIONS.clear()
-                print("[*] Settings Mode: Drag to draw Approach ROI.")
+                print("[*] Settings Mode: Drag to draw approach plotter.")
         
         elif APP_MODE in ["DRAW_APPROACH", "DRAW_SHELF", "DRAW_SECTIONS"]:
             if APP_MODE == "DRAW_SECTIONS" and 10 <= x <= 120 and 100 <= y <= 130:
@@ -170,27 +170,27 @@ def mouse_callback(event, x, y, flags, param):
                 return
             
             drawing = True
-            roi_start_pt = (x, y)
-            roi_curr_pt = (x, y)
+            plotter_start_pt = (x, y)
+            plotter_curr_pt = (x, y)
 
     elif event == cv2.EVENT_MOUSEMOVE:
         if drawing:
-            roi_curr_pt = (x, y)
+            plotter_curr_pt = (x, y)
             
     elif event == cv2.EVENT_LBUTTONUP:
         if drawing:
             drawing = False
-            roi_curr_pt = (x, y)
-            x1, x2 = min(roi_start_pt[0], roi_curr_pt[0]), max(roi_start_pt[0], roi_curr_pt[0])
-            y1, y2 = min(roi_start_pt[1], roi_curr_pt[1]), max(roi_start_pt[1], roi_curr_pt[1])
+            plotter_curr_pt = (x, y)
+            x1, x2 = min(plotter_start_pt[0], plotter_curr_pt[0]), max(plotter_start_pt[0], plotter_curr_pt[0])
+            y1, y2 = min(plotter_start_pt[1], plotter_curr_pt[1]), max(plotter_start_pt[1], plotter_curr_pt[1])
             
             if x2 - x1 > 20 and y2 - y1 > 20:
                 if APP_MODE == "DRAW_APPROACH":
-                    ROI_APPROACH[0], ROI_APPROACH[1], ROI_APPROACH[2], ROI_APPROACH[3] = x1, y1, x2, y2
+                    PLOTTER_APPROACH[0], PLOTTER_APPROACH[1], PLOTTER_APPROACH[2], PLOTTER_APPROACH[3] = x1, y1, x2, y2
                     APP_MODE = "DRAW_SHELF"
-                    print(f"[*] Approach ROI Set. Now drag to draw Shelf Area.")
+                    print(f"[*] Approach plotter set. Now drag to draw Shelf Area.")
                 elif APP_MODE == "DRAW_SHELF":
-                    ROI_SHELF[0], ROI_SHELF[1], ROI_SHELF[2], ROI_SHELF[3] = x1, y1, x2, y2
+                    PLOTTER_SHELF[0], PLOTTER_SHELF[1], PLOTTER_SHELF[2], PLOTTER_SHELF[3] = x1, y1, x2, y2
                     APP_MODE = "DRAW_SECTIONS"
                     print(f"[*] Shelf Area Set. Now drag to draw individual Sections. Click CONFIRM when done.")
                 elif APP_MODE == "DRAW_SECTIONS":
@@ -199,11 +199,11 @@ def mouse_callback(event, x, y, flags, param):
             else:
                 print("[!] Box is too small. Try again.")
 
-def get_overlap_ratio(bbox, roi):
-    ix1 = max(bbox[0], roi[0])
-    iy1 = max(bbox[1], roi[1])
-    ix2 = min(bbox[2], roi[2])
-    iy2 = min(bbox[3], roi[3])
+def get_overlap_ratio(bbox, plotter):
+    ix1 = max(bbox[0], plotter[0])
+    iy1 = max(bbox[1], plotter[1])
+    ix2 = min(bbox[2], plotter[2])
+    iy2 = min(bbox[3], plotter[3])
     if ix1 >= ix2 or iy1 >= iy2: return 0.0
     inter_area = (ix2 - ix1) * (iy2 - iy1)
     bbox_area = (bbox[2] - bbox[0]) * (bbox[3] - bbox[1])
@@ -287,8 +287,8 @@ def run_pipeline():
             cv2.putText(frame, "CONFIRM", (15, 122), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 2)
 
         if APP_MODE == "NORMAL":
-            cv2.rectangle(frame, (ROI_APPROACH[0], ROI_APPROACH[1]), (ROI_APPROACH[2], ROI_APPROACH[3]), (255, 0, 0), 2)
-            cv2.rectangle(frame, (ROI_SHELF[0], ROI_SHELF[1]), (ROI_SHELF[2], ROI_SHELF[3]), (255, 255, 255), 2)
+            cv2.rectangle(frame, (PLOTTER_APPROACH[0], PLOTTER_APPROACH[1]), (PLOTTER_APPROACH[2], PLOTTER_APPROACH[3]), (255, 0, 0), 2)
+            cv2.rectangle(frame, (PLOTTER_SHELF[0], PLOTTER_SHELF[1]), (PLOTTER_SHELF[2], PLOTTER_SHELF[3]), (255, 255, 255), 2)
             for idx, sec in enumerate(SECTIONS):
                 cv2.rectangle(frame, (sec[0], sec[1]), (sec[2], sec[3]), (0, 255, 0), 2)
                 cv2.putText(frame, f"Sec {idx+1}", (sec[0]+5, sec[1]+20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
@@ -296,7 +296,7 @@ def run_pipeline():
             active_ids = []
             for box, pid in tracks:
                 active_ids.append(pid)
-                overlap = get_overlap_ratio(box, ROI_APPROACH)
+                overlap = get_overlap_ratio(box, PLOTTER_APPROACH)
                 if pid not in person_data:
                     person_data[pid] = {'status': 'OUT', 'entry_time': None, 'recorder': None}
                 
@@ -334,15 +334,15 @@ def run_pipeline():
                         data['recorder'] = None
         else:
             if APP_MODE == "DRAW_APPROACH":
-                if drawing: cv2.rectangle(frame, roi_start_pt, roi_curr_pt, (255, 0, 0), 2)
+                if drawing: cv2.rectangle(frame, plotter_start_pt, plotter_curr_pt, (255, 0, 0), 2)
             elif APP_MODE == "DRAW_SHELF":
-                cv2.rectangle(frame, (ROI_APPROACH[0], ROI_APPROACH[1]), (ROI_APPROACH[2], ROI_APPROACH[3]), (255, 0, 0), 2)
-                if drawing: cv2.rectangle(frame, roi_start_pt, roi_curr_pt, (255, 255, 255), 2)
+                cv2.rectangle(frame, (PLOTTER_APPROACH[0], PLOTTER_APPROACH[1]), (PLOTTER_APPROACH[2], PLOTTER_APPROACH[3]), (255, 0, 0), 2)
+                if drawing: cv2.rectangle(frame, plotter_start_pt, plotter_curr_pt, (255, 255, 255), 2)
             elif APP_MODE == "DRAW_SECTIONS":
-                cv2.rectangle(frame, (ROI_APPROACH[0], ROI_APPROACH[1]), (ROI_APPROACH[2], ROI_APPROACH[3]), (255, 0, 0), 2)
-                cv2.rectangle(frame, (ROI_SHELF[0], ROI_SHELF[1]), (ROI_SHELF[2], ROI_SHELF[3]), (255, 255, 255), 2)
+                cv2.rectangle(frame, (PLOTTER_APPROACH[0], PLOTTER_APPROACH[1]), (PLOTTER_APPROACH[2], PLOTTER_APPROACH[3]), (255, 0, 0), 2)
+                cv2.rectangle(frame, (PLOTTER_SHELF[0], PLOTTER_SHELF[1]), (PLOTTER_SHELF[2], PLOTTER_SHELF[3]), (255, 255, 255), 2)
                 for sec in SECTIONS: cv2.rectangle(frame, (sec[0], sec[1]), (sec[2], sec[3]), (0, 255, 0), 2)
-                if drawing: cv2.rectangle(frame, roi_start_pt, roi_curr_pt, (0, 255, 0), 2)
+                if drawing: cv2.rectangle(frame, plotter_start_pt, plotter_curr_pt, (0, 255, 0), 2)
 
         cv2.imshow("Intelligence Pipeline - VLM Integration", frame)
         if cv2.waitKey(1) & 0xFF == ord('q'): break

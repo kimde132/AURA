@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any
+
+from app.models.alerts import AlertSettingsResponse, AlertsListResponse
 
 
 class AlertsServiceInterface(ABC):
@@ -14,17 +15,17 @@ class AlertsServiceInterface(ABC):
         alert_type: str | None = None,
         severity: str | None = None,
         sku_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         zone_id: str | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]: ...
+    ) -> AlertsListResponse: ...
 
     @abstractmethod
     async def update_alert_status(self, alert_id: str, status: str) -> None: ...
 
     @abstractmethod
-    async def get_settings(self, site_id: str) -> dict[str, Any]: ...
+    async def get_settings(self, site_id: str) -> AlertSettingsResponse: ...
 
     @abstractmethod
     async def update_settings(

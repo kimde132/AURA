@@ -5,13 +5,21 @@ from abc import ABC, abstractmethod
 from datetime import datetime
 from typing import Any
 
+from app.models.inventory import (
+    CapacityKpiResponse,
+    FlowKpiResponse,
+    TopItemsResponse,
+    ValidityKpiResponse,
+    ValidityListResponse,
+)
+
 
 class DashboardServiceInterface(ABC):
     @abstractmethod
-    async def get_inbound(self, site_id: str, **kwargs: Any) -> dict[str, Any]: ...
+    async def get_inbound(self, site_id: str, **kwargs: Any) -> FlowKpiResponse: ...
 
     @abstractmethod
-    async def get_outbound(self, site_id: str, **kwargs: Any) -> dict[str, Any]: ...
+    async def get_outbound(self, site_id: str, **kwargs: Any) -> FlowKpiResponse: ...
 
     @abstractmethod
     async def get_validity(
@@ -19,7 +27,7 @@ class DashboardServiceInterface(ABC):
         site_id: str,
         zone_id: str | None = None,
         compare_to: str | None = None,
-    ) -> dict[str, Any]: ...
+    ) -> ValidityKpiResponse: ...
 
     @abstractmethod
     async def get_capacity(
@@ -27,7 +35,7 @@ class DashboardServiceInterface(ABC):
         site_id: str,
         zone_id: str | None = None,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> CapacityKpiResponse: ...
 
     @abstractmethod
     async def get_top_items(
@@ -38,7 +46,7 @@ class DashboardServiceInterface(ABC):
         end_date: datetime | None = None,
         limit: int = 5,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> TopItemsResponse: ...
 
     @abstractmethod
     async def get_validity_list(
@@ -47,4 +55,4 @@ class DashboardServiceInterface(ABC):
         zone_id: str | None = None,
         limit: int = 5,
         lang: str = "ko",
-    ) -> dict[str, Any]: ...
+    ) -> ValidityListResponse: ...

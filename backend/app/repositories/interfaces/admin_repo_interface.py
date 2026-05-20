@@ -31,6 +31,11 @@ class AdminRepositoryInterface(ABC):
     @abstractmethod
     async def update_last_login(self, user_id: str) -> None: ...
 
+    # ===== zones =====
+
+    @abstractmethod
+    async def find_zones_by_site(self, site_id: str) -> list[dict[str, Any]]: ...
+
     # ===== zone_permissions =====
 
     @abstractmethod
@@ -77,7 +82,7 @@ class AdminRepositoryInterface(ABC):
         self,
         site_id: str,
         sku_id: str,
-        section_id: str | None,
+        section_id: int | None,
         standard_qty: int,
         updated_by: str,
     ) -> None: ...
@@ -123,3 +128,30 @@ class AdminRepositoryInterface(ABC):
     async def complete_password_reset_request(
         self, request_id: str, completed_by: str
     ) -> int: ...
+
+    # ===== sections (FE Q-6) =====
+
+    @abstractmethod
+    async def find_section_master_by_id(self, section_id: int) -> dict[str, Any] | None: ...
+
+    @abstractmethod
+    async def find_section_masters(
+        self, site_id: str, zone_id: str | None = None
+    ) -> list[dict[str, Any]]: ...
+
+    @abstractmethod
+    async def insert_section_master(self, payload: dict[str, Any]) -> int: ...
+
+    @abstractmethod
+    async def upsert_plotter_section(
+        self, plotter_id: str, section_id: int, section_no: int, priority: int = 1
+    ) -> None: ...
+
+    @abstractmethod
+    async def update_section_master(self, section_id: int, fields: dict[str, Any]) -> bool: ...
+
+    @abstractmethod
+    async def section_exists(self, section_id: int) -> bool: ...
+
+    @abstractmethod
+    async def delete_section_master(self, section_id: int) -> int: ...

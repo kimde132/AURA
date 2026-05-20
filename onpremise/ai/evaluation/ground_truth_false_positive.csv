@@ -1,4 +1,10 @@
-scenario,video_path,start_sec,end_sec,event_type,expected_section,expected_candidate_sections,expected_fallback,note,legacy_status
-false_positive,./test_videos/false_positive.mp4,0.00,4.00,NO_EVENT,NONE,[],false,Background movement should not trigger person interaction.
-false_positive,./test_videos/false_positive.mp4,4.00,8.00,NO_EVENT,NONE,[],false,Object movement near shelf should not become a candidate section.
-false_positive,./test_videos/false_positive.mp4,8.00,10.00,NO_EVENT,NONE,[],false,No VLM call expected.
+video_name,event_index,start_time,end_time,true_sections,true_action,notes
+05_false_positive.mp4,1,00:20,00:22,,NONE
+05_false_positive.mp4,2,00:35,00:36,,NONE
+05_false_positive.mp4,3,00:45,00:48,,NONE
+05_false_positive.mp4,4,00:54,00:57,,NONE
+05_false_positive.mp4,5,01:07,01:09,,NONE
+05_false_positive.mp4,6,01:16,01:18,,NONE
+05_false_positive.mp4,7,01:33,01:39,,NONE
+05_false_positive.mp4,8,01:55,02:00,,NONE
+05_false_positive.mp4,9,02:34,02:38,,NONE

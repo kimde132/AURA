@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any
+
+from app.models.scope import ZoneScopeResponse
 
 
 class ScopeServiceInterface(ABC):
 
     @abstractmethod
-    async def get_zones(self, site_id: str) -> dict[str, Any]: ...
+    async def get_zones(self, site_id: str) -> ZoneScopeResponse: ...

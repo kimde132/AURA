@@ -4,6 +4,19 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
+from app.models.expiry import (
+    ExpiryBatchItem,
+    ExpiryBatchesResponse,
+    FefoByZoneResponse,
+    FefoCompliancePoint,
+    FefoComplianceResponse,
+    FefoViolation,
+    FefoViolationsResponse,
+    RiskItem,
+    RiskItemsResponse,
+    RiskSummary,
+    ZoneFefoViolation,
+)
 from app.repositories.interfaces.expiry_repo_interface import ExpiryRepositoryInterface
 from app.repositories.interfaces.inventory_repo_interface import (
     InventoryRepositoryInterface,
@@ -43,7 +56,7 @@ class ExpiryService(ExpiryServiceInterface):
         sort: str = "expiry_asc",
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]:
+    ) -> ExpiryBatchesResponse:
         today_dt = _today_dt()
         expiry_before, expiry_after = _status_to_range(status, today_dt)
         skip = max(page - 1, 0) * limit
@@ -64,28 +77,28 @@ class ExpiryService(ExpiryServiceInterface):
         sku_map = {s["sku_id"]: s["sku_name"] for s in skus}
 
         priority_seen: set[str] = set()
-        items: list[dict[str, Any]] = []
+        items: list[ExpiryBatchItem] = []
         for r in rows:
             days = _days_remaining(r["expiry_date"], today_dt)
             key = r["sku_id"]
             is_priority = key not in priority_seen
             priority_seen.add(key)
-            items.append({
-                "sku_id": r["sku_id"],
-                "sku_name": sku_map.get(r["sku_id"], r["sku_id"]),
-                "section_id": r.get("section_id"),
-                "batch_id": r["batch_id"],
-                "expiry_date": r["expiry_date"],
-                "days_remaining": days,
-                "qty": int(r.get("qty", 0)),
-                "status": _classify(days),
-                "is_priority": is_priority,
-            })
-        return {"items": items, "total_count": total}
+            items.append(ExpiryBatchItem(
+                sku_id=r["sku_id"],
+                sku_name=sku_map.get(r["sku_id"], r["sku_id"]),
+                section_id=int(r["section_id"]) if r.get("section_id") else 0,
+                batch_id=r["batch_id"],
+                expiry_date=_to_iso_date_str(r.get("expiry_date")) or "",
+                days_remaining=days,
+                qty=int(r.get("qty", 0)),
+                status=_classify(days),
+                is_priority=is_priority,
+            ))
+        return ExpiryBatchesResponse(items=items, total_count=total)
 
     async def get_risk_items(
         self, site_id: str, zone_id: str | None = None, status: str | None = None
-    ) -> dict[str, Any]:
+    ) -> RiskItemsResponse:
         today_dt = _today_dt()
         thresholds = [
             ("expired", None, today_dt),
@@ -111,18 +124,26 @@ class ExpiryService(ExpiryServiceInterface):
         skus = await self.inventory_repo.find_skus_by_ids(sku_ids)
         sku_map = {s["sku_id"]: s["sku_name"] for s in skus}
 
-        items = []
+        items: list[RiskItem] = []
         for r in rows:
             days = _days_remaining(r["expiry_date"], today_dt)
-            items.append({
-                "sku_id": r["sku_id"],
-                "sku_name": sku_map.get(r["sku_id"], r["sku_id"]),
-                "section_id": r.get("section_id"),
-                "days_remaining": days,
-                "qty": int(r.get("qty", 0)),
-                "status": _classify(days),
-            })
-        return {"summary": summary, "items": items}
+            items.append(RiskItem(
+                sku_id=r["sku_id"],
+                sku_name=sku_map.get(r["sku_id"], r["sku_id"]),
+                section_id=int(r["section_id"]) if r.get("section_id") else 0,
+                days_remaining=days,
+                qty=int(r.get("qty", 0)),
+                status=_classify(days),
+            ))
+        return RiskItemsResponse(
+            summary=RiskSummary(
+                normal_count=int(summary.get("normal", 0)),
+                warning_count=int(summary.get("warning", 0)),
+                critical_count=int(summary.get("critical", 0)),
+                expired_count=int(summary.get("expired", 0)),
+            ),
+            items=items,
+        )
 
     async def get_fefo_compliance(
         self,
@@ -131,7 +152,7 @@ class ExpiryService(ExpiryServiceInterface):
         end_date: datetime,
         zone_id: str | None = None,
         period: str = "daily",
-    ) -> dict[str, Any]:
+    ) -> FefoComplianceResponse:
         daily = await self.inventory_repo.aggregate_daily_fefo_compliance(
             site_id, start_date, end_date, zone_id=zone_id,
         )
@@ -139,21 +160,21 @@ class ExpiryService(ExpiryServiceInterface):
         total = sum(int(d["total_count"]) for d in daily)
         rate = round(compliant / total * 100, 2) if total else 0.0
         trend = [
-            {
-                "date": d["_id"],
-                "rate": round(int(d["compliant_count"]) / int(d["total_count"]) * 100, 2)
+            FefoCompliancePoint(
+                date=d["_id"],
+                rate=round(int(d["compliant_count"]) / int(d["total_count"]) * 100, 2)
                 if d["total_count"] else 0.0,
-                "compliant_count": int(d["compliant_count"]),
-                "total_count": int(d["total_count"]),
-            }
+                compliant_count=int(d["compliant_count"]),
+                total_count=int(d["total_count"]),
+            )
             for d in daily
         ]
-        return {
-            "overall_rate": rate,
-            "compliant_count": compliant,
-            "total_count": total,
-            "trend": trend,
-        }
+        return FefoComplianceResponse(
+            overall_rate=rate,
+            compliant_count=compliant,
+            total_count=total,
+            trend=trend,
+        )
 
     async def get_fefo_violations(
         self,
@@ -164,7 +185,7 @@ class ExpiryService(ExpiryServiceInterface):
         sku_id: str | None = None,
         page: int = 1,
         limit: int = 20,
-    ) -> dict[str, Any]:
+    ) -> FefoViolationsResponse:
         skip = max(page - 1, 0) * limit
         events = await self.inventory_repo.find_inventory_events(
             site_id, sku_id=sku_id, zone_id=zone_id,
@@ -179,20 +200,20 @@ class ExpiryService(ExpiryServiceInterface):
         skus = await self.inventory_repo.find_skus_by_ids(sku_ids)
         sku_map = {s["sku_id"]: s["sku_name"] for s in skus}
         items = [
-            {
-                "event_id": e.get("event_id"),
-                "sku_id": e.get("sku_id"),
-                "sku_name": sku_map.get(e.get("sku_id"), e.get("sku_id", "")),
-                "section_id": e.get("section_id"),
-                "zone_id": e.get("zone_id"),
-                "violation_type": e.get("event_type", "picking"),
-                "expected_expiry": _first_batch_expiry(e),
-                "actual_expiry": _last_batch_expiry(e),
-                "created_at": e.get("created_at"),
-            }
+            FefoViolation(
+                event_id=e.get("event_id", ""),
+                sku_id=e.get("sku_id", ""),
+                sku_name=sku_map.get(e.get("sku_id"), e.get("sku_id", "")),
+                section_id=int(e["section_id"]) if e.get("section_id") else 0,
+                zone_id=e.get("zone_id", ""),
+                violation_type=e.get("event_type", "picking"),
+                expected_expiry=_first_batch_expiry(e),
+                actual_expiry=_last_batch_expiry(e),
+                created_at=e["created_at"],
+            )
             for e in events
         ]
-        return {"total_violations": total, "items": items}
+        return FefoViolationsResponse(total_violations=total, items=items)
 
     async def get_fefo_by_zone(
         self,
@@ -200,7 +221,7 @@ class ExpiryService(ExpiryServiceInterface):
         zone_id: str,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
-    ) -> dict[str, Any]:
+    ) -> FefoByZoneResponse:
         end_date = end_date or _today_dt()
         start_date = start_date or end_date - timedelta(days=30)
 
@@ -217,20 +238,20 @@ class ExpiryService(ExpiryServiceInterface):
         skus = await self.inventory_repo.find_skus_by_ids(sku_ids)
         sku_map = {s["sku_id"]: s["sku_name"] for s in skus}
         violations = [
-            {
-                "event_id": e.get("event_id"),
-                "sku_name": sku_map.get(e.get("sku_id"), e.get("sku_id", "")),
-                "section_id": e.get("section_id"),
-                "created_at": e.get("created_at"),
-            }
+            ZoneFefoViolation(
+                event_id=e.get("event_id", ""),
+                sku_name=sku_map.get(e.get("sku_id"), e.get("sku_id", "")),
+                section_id=int(e["section_id"]) if e.get("section_id") else 0,
+                created_at=e["created_at"],
+            )
             for e in violations_raw
         ]
-        return {
-            "zone_id": zone_id,
-            "compliance_rate": rate,
-            "violation_count": len(violations_raw),
-            "violations": violations,
-        }
+        return FefoByZoneResponse(
+            zone_id=zone_id,
+            compliance_rate=rate,
+            violation_count=len(violations_raw),
+            violations=violations,
+        )
 
 
 def _today_dt() -> datetime:
@@ -239,12 +260,22 @@ def _today_dt() -> datetime:
 
 
 def _days_remaining(expiry: Any, today_dt: datetime) -> int:
+    """expiry_date(datetime/date/string/None) → 남은 일수.
+
+    None·invalid 입력 시 0 반환 (방어). 호출자가 _classify로 status 산정 시
+    0 → expired 처리되므로 안전 fallback.
+    """
+    if expiry is None:
+        return 0
     if isinstance(expiry, datetime):
         expiry_d = expiry.date()
     elif isinstance(expiry, date):
         expiry_d = expiry
     else:
-        expiry_d = date.fromisoformat(str(expiry)[:10])
+        try:
+            expiry_d = date.fromisoformat(str(expiry)[:10])
+        except (ValueError, TypeError):
+            return 0
     return (expiry_d - today_dt.date()).days
 
 
@@ -263,11 +294,39 @@ def _status_to_range(
     return None, None
 
 
-def _first_batch_expiry(event: dict[str, Any]) -> Any:
-    affected = event.get("batches_affected") or []
-    return affected[0]["expiry_date"] if affected else None
+def _first_batch_expiry(event: dict[str, Any]) -> str | None:
+    return _affected_expiry_at(event, 0)
 
 
-def _last_batch_expiry(event: dict[str, Any]) -> Any:
+def _last_batch_expiry(event: dict[str, Any]) -> str | None:
+    return _affected_expiry_at(event, -1)
+
+
+def _affected_expiry_at(event: dict[str, Any], idx: int) -> str | None:
+    """batches_affected[idx].expiry_date를 'YYYY-MM-DD' string으로 반환.
+
+    historical doc 보호:
+    - dict 5 필드: 정상 path. expiry_date 추출 후 string 정규화
+    - string list (legacy batch_id만): expiry_date 없음 → None
+    - None/빈 리스트: None
+    """
     affected = event.get("batches_affected") or []
-    return affected[-1]["expiry_date"] if affected else None
+    if not affected:
+        return None
+    item = affected[idx]
+    if isinstance(item, dict):
+        return _to_iso_date_str(item.get("expiry_date"))
+    return None
+
+
+def _to_iso_date_str(v: Any) -> str | None:
+    """expiry_date 정규화 — datetime/date/string → 'YYYY-MM-DD' string."""
+    if v is None:
+        return None
+    if isinstance(v, str):
+        return v[:10]
+    if isinstance(v, datetime):
+        return v.strftime("%Y-%m-%d")
+    if isinstance(v, date):
+        return v.isoformat()
+    return None

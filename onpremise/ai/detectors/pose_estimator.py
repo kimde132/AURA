@@ -109,7 +109,27 @@ class PoseEstimator:
             for name, index in LANDMARK_INDEXES.items()
         }
 
-    def _draw_pose(self, frame: np.ndarray, keypoints: dict[str, dict[str, float | int]]) -> None:
+    def draw_pose(self, frame: np.ndarray, pose_result: dict) -> dict:
+        if not pose_result.get("pose_detected"):
+            return {
+                "draw_pose_available": False,
+                "draw_landmark_count": 0,
+                "draw_visible_landmark_count": 0,
+            }
+
+        keypoints = {
+            name: pose_result[name]
+            for name in LANDMARK_INDEXES
+            if isinstance(pose_result.get(name), dict)
+        }
+        visible_count = self._draw_pose_keypoints(frame, keypoints)
+        return {
+            "draw_pose_available": bool(keypoints),
+            "draw_landmark_count": len(keypoints),
+            "draw_visible_landmark_count": visible_count,
+        }
+
+    def _draw_pose_keypoints(self, frame: np.ndarray, keypoints: dict[str, dict[str, float | int]]) -> int:
         visible_points = {
             name: point
             for name, point in keypoints.items()
@@ -138,6 +158,7 @@ class PoseEstimator:
                 (0, 255, 255),
                 -1,
             )
+        return len(visible_points)
 
     def estimate(self, frame) -> dict:
         if not isinstance(frame, np.ndarray) or frame.size == 0:
@@ -155,7 +176,6 @@ class PoseEstimator:
 
         landmarks = result.pose_landmarks[0]
         keypoints = self._extract_keypoints(landmarks, width, height)
-        self._draw_pose(frame, keypoints)
 
         return {
             "pose_detected": True,

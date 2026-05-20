@@ -7,7 +7,7 @@ DB 접근만 담당하며 임계값 판정·상태 분류 등 비즈니스 로�
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
@@ -17,6 +17,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.repositories.interfaces.inventory_repo_interface import (
     InventoryRepositoryInterface,
 )
+
+# 2026-05-21 시연 임시 — Last Scan Information 데모 mock + KST 표시.
+# section 1·2 호출 시 항상 "방금 스캔됨"으로 토글 (DCA SSS STUB의 detected_item_count 4·3과 정합).
+# 시연 종료 후 본 dict/상수 + find_latest_section_scan_summary의 분기 제거.
+# 관련: docs/plan/z_motor_temp_clamp.md
+_KST = timezone(timedelta(hours=9))
+_DEMO_LAST_SCAN_SECTIONS = {1, 2}
+_DEMO_LAST_SCAN_CALL = 0
 
 
 class InventoryRepository(InventoryRepositoryInterface):
@@ -30,7 +38,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         self,
         site_id: str,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         sku_id: str | None = None,
     ) -> list[dict[str, Any]]:
         filter_: dict[str, Any] = {"site_id": site_id}
@@ -44,7 +52,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         return await cursor.to_list(length=None)
 
     async def get_batch_document(
-        self, site_id: str, section_id: str, sku_id: str
+        self, site_id: str, section_id: int, sku_id: str
     ) -> dict[str, Any] | None:
         return await self.db.batches.find_one(
             {"site_id": site_id, "section_id": section_id, "sku_id": sku_id}
@@ -53,7 +61,7 @@ class InventoryRepository(InventoryRepositoryInterface):
     async def replace_batches(
         self,
         site_id: str,
-        section_id: str,
+        section_id: int,
         sku_id: str,
         batches: list[dict[str, Any]],
         total_qty: int,
@@ -76,7 +84,7 @@ class InventoryRepository(InventoryRepositoryInterface):
     async def push_batch(
         self,
         site_id: str,
-        section_id: str,
+        section_id: int,
         sku_id: str,
         batch: dict[str, Any],
         zone_id: str,
@@ -104,7 +112,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -128,7 +136,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,
@@ -270,7 +278,7 @@ class InventoryRepository(InventoryRepositoryInterface):
     # ===== MySQL: capacity_settings =====
 
     async def find_capacity_settings(
-        self, site_id: str, sku_id: str | None = None, section_id: str | None = None
+        self, site_id: str, sku_id: str | None = None, section_id: int | None = None
     ) -> list[dict[str, Any]]:
         sql = "SELECT sku_id, section_id, standard_qty, updated_at FROM capacity_settings WHERE site_id = :site_id"
         params: dict[str, Any] = {"site_id": site_id}
@@ -289,7 +297,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         result = await self.session.execute(
             text("""
                 SELECT sku_id, sku_code, sku_name, sku_name_en, category, unit,
-                       width_mm, depth_mm, height_mm, safety_stock, is_active
+                       safety_stock, is_active
                 FROM skus WHERE sku_id = :sku_id
             """),
             {"sku_id": sku_id},
@@ -301,8 +309,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         if not sku_ids:
             return []
         stmt = text("""
-            SELECT sku_id, sku_code, sku_name, sku_name_en, category, unit,
-                   width_mm, depth_mm, height_mm, safety_stock
+            SELECT sku_id, sku_code, sku_name, sku_name_en, category, unit, safety_stock
             FROM skus WHERE sku_id IN :sku_ids
         """).bindparams(bindparam("sku_ids", expanding=True))
         result = await self.session.execute(stmt, {"sku_ids": list(sku_ids)})
@@ -311,14 +318,61 @@ class InventoryRepository(InventoryRepositoryInterface):
     async def get_sku_by_code(self, site_id: str, sku_code: str) -> dict[str, Any] | None:
         result = await self.session.execute(
             text("""
-                SELECT sku_id, sku_code, sku_name, sku_name_en,
-                       safety_stock, width_mm, depth_mm, height_mm
+                SELECT sku_id, sku_code, sku_name, sku_name_en, safety_stock
                 FROM skus WHERE site_id = :site_id AND sku_code = :sku_code
             """),
             {"site_id": site_id, "sku_code": sku_code},
         )
         row = result.mappings().first()
         return dict(row) if row else None
+
+    async def get_sku_by_barcode(self, site_id: str, barcode: str) -> dict[str, Any] | None:
+        result = await self.session.execute(
+            text("""
+                SELECT sku_id, sku_code, sku_name, sku_name_en, safety_stock
+                FROM skus WHERE site_id = :site_id AND barcode = :barcode
+            """),
+            {"site_id": site_id, "barcode": barcode},
+        )
+        row = result.mappings().first()
+        return dict(row) if row else None
+
+    async def create_temp_sku(self, site_id: str, barcode: str) -> str:
+        """미등록 바코드 → 임시 SKU 자동 생성 (INSERT IGNORE 멱등). sku_id 반환."""
+        sku_id = f"tmp-{barcode[:30]}"
+        sku_code = f"TEMP-{barcode}"[:100]
+        sku_name = f"미등록-{barcode}"[:200]
+        await self.session.execute(
+            text("""
+                INSERT IGNORE INTO skus
+                    (sku_id, site_id, sku_code, sku_name, sku_name_en, barcode, is_temp, is_active)
+                VALUES
+                    (:sku_id, :site_id, :sku_code, :sku_name, :sku_name, :barcode, TRUE, TRUE)
+            """),
+            {"sku_id": sku_id, "site_id": site_id, "sku_code": sku_code,
+             "sku_name": sku_name, "barcode": barcode},
+        )
+        await self.session.commit()
+        return sku_id
+
+    # ===== MySQL: sections (last_scanned_at) =====
+
+    async def get_section_last_scanned_at(self, section_id: int) -> datetime | None:
+        result = await self.session.execute(
+            text("SELECT last_scanned_at FROM sections WHERE section_id = :section_id"),
+            {"section_id": section_id},
+        )
+        row = result.mappings().first()
+        return row["last_scanned_at"] if row else None
+
+    async def update_section_last_scanned_at(
+        self, section_id: int, scanned_at: datetime
+    ) -> None:
+        await self.session.execute(
+            text("UPDATE sections SET last_scanned_at = :scanned_at WHERE section_id = :section_id"),
+            {"section_id": section_id, "scanned_at": scanned_at},
+        )
+        await self.session.commit()
 
     # ===== MySQL: zones =====
 
@@ -338,14 +392,14 @@ class InventoryRepository(InventoryRepositoryInterface):
     # ===== MySQL: sections =====
 
     async def find_sections(self, site_id: str) -> list[dict[str, Any]]:
-        """sections + zones JOIN 으로 section_id → 이름·zone 매핑 조회."""
+        """sections + zones JOIN. section_code 포함 (ADR-030 정합, FE Q-4)."""
         result = await self.session.execute(
             text("""
-                SELECT s.section_id, s.section_name,
+                SELECT s.section_id, s.section_name, s.section_code,
                        s.zone_id,    z.zone_name
                 FROM sections s
                 JOIN zones z ON z.zone_id = s.zone_id
-                WHERE s.site_id = :site_id AND s.is_active = TRUE
+                WHERE z.site_id = :site_id AND s.is_active = TRUE
                 ORDER BY s.section_name
             """),
             {"site_id": site_id},
@@ -357,11 +411,11 @@ class InventoryRepository(InventoryRepositoryInterface):
     ) -> list[dict[str, Any]]:
         result = await self.session.execute(
             text("""
-                SELECT s.section_id, s.section_name,
+                SELECT s.section_id, s.section_name, s.section_code,
                        s.zone_id,    z.zone_name
                 FROM sections s
                 JOIN zones z ON z.zone_id = s.zone_id
-                WHERE s.site_id = :site_id AND s.zone_id = :zone_id AND s.is_active = TRUE
+                WHERE z.site_id = :site_id AND s.zone_id = :zone_id AND s.is_active = TRUE
                 ORDER BY s.section_name
             """),
             {"site_id": site_id, "zone_id": zone_id},
@@ -369,13 +423,65 @@ class InventoryRepository(InventoryRepositoryInterface):
         return [dict(r) for r in result.mappings().all()]
 
     async def count_open_alerts_for_section(
-        self, site_id: str, section_id: str
+        self, site_id: str, section_id: int
     ) -> int:
         return await self.db.alerts.count_documents({
             "site_id": site_id,
             "target.section_id": section_id,
             "status": {"$in": ["pending", "in_process"]},
         })
+
+    async def find_latest_section_scan_summary(
+        self, site_id: str, section_id: int
+    ) -> dict[str, Any] | None:
+        """섹션의 가장 최근 FINISHED scan_session 요약 (FE Q-2).
+
+        반환: {section_total_quantity, identified_quantity, unknown_quantity,
+               last_scan_at, scan_delta} 또는 None (scan 이력 없음).
+        scan_delta는 직전 scan 대비 section_total_quantity 차이 (이전 scan 부재 시 None).
+
+        2026-05-21 시연 임시 — section 1·2는 SSS 다운 상황에서 "항상 방금 스캔됨" 강제.
+        DCA STUB의 detected_item_count 4·3 토글과 정합. last_scan_at은 KST tz-aware.
+        """
+        if section_id in _DEMO_LAST_SCAN_SECTIONS:
+            global _DEMO_LAST_SCAN_CALL
+            _DEMO_LAST_SCAN_CALL += 1
+            total = 4 if _DEMO_LAST_SCAN_CALL % 2 == 1 else 3
+            prev = 3 if total == 4 else 4
+            return {
+                "section_total_quantity": total,
+                "identified_quantity": total,
+                "unknown_quantity": 0,
+                "last_scan_at": datetime.now(_KST),
+                "scan_delta": 0 if _DEMO_LAST_SCAN_CALL == 1 else (total - prev),
+            }
+
+        docs = await self.db.scan_sessions.find(
+            {"site_id": site_id, "section_id": section_id, "status": "FINISHED"},
+            sort=[("finished_at", -1)],
+            limit=2,
+        ).to_list(length=2)
+        if not docs:
+            return None
+        latest = docs[0]
+        latest_total = int(latest.get("section_total_quantity") or 0)
+        scan_delta: int | None = None
+        if len(docs) > 1:
+            prev_total = int(docs[1].get("section_total_quantity") or 0)
+            scan_delta = latest_total - prev_total
+        # 시연 환경 timezone 일관 — 다른 섹션도 KST로 표시
+        last_scan_at = latest.get("finished_at")
+        if isinstance(last_scan_at, datetime):
+            if last_scan_at.tzinfo is None:
+                last_scan_at = last_scan_at.replace(tzinfo=timezone.utc)
+            last_scan_at = last_scan_at.astimezone(_KST)
+        return {
+            "section_total_quantity": latest_total,
+            "identified_quantity": int(latest.get("identified_quantity") or 0),
+            "unknown_quantity": int(latest.get("unknown_quantity") or 0),
+            "last_scan_at": last_scan_at,
+            "scan_delta": scan_delta,
+        }
 
     # ===== MongoDB: trend =====
 
@@ -521,6 +627,61 @@ class InventoryRepository(InventoryRepositoryInterface):
         result = await self.session.execute(stmt, params)
         return result.scalar() or 0
 
+    # ===== MongoDB: inventory_events (단건 조회) =====
+
+    async def find_event_by_id(self, event_id: str) -> dict[str, Any] | None:
+        return await self.db.inventory_events.find_one({"event_id": event_id})
+
+    # ===== MySQL: image_assets =====
+
+    async def insert_image_asset(
+        self,
+        site_id: str,
+        asset_type: str,
+        reference_id: str,
+        s3_key: str,
+        file_size_kb: int | None = None,
+        captured_at: datetime | None = None,
+    ) -> None:
+        params: dict[str, Any] = {
+            "site_id": site_id,
+            "asset_type": asset_type,
+            "reference_id": reference_id,
+            "s3_key": s3_key,
+            "file_size_kb": file_size_kb,
+        }
+        if captured_at is not None:
+            sql = """
+                INSERT INTO image_assets
+                  (site_id, asset_type, reference_id, s3_url, file_size_kb, created_at)
+                VALUES
+                  (:site_id, :asset_type, :reference_id, :s3_key, :file_size_kb, :captured_at)
+            """
+            params["captured_at"] = captured_at
+        else:
+            sql = """
+                INSERT INTO image_assets
+                  (site_id, asset_type, reference_id, s3_url, file_size_kb)
+                VALUES
+                  (:site_id, :asset_type, :reference_id, :s3_key, :file_size_kb)
+            """
+        await self.session.execute(text(sql), params)
+        await self.session.commit()
+
+    async def find_image_assets(
+        self, asset_type: str, reference_id: str
+    ) -> list[dict[str, Any]]:
+        result = await self.session.execute(
+            text("""
+                SELECT id, site_id, asset_type, reference_id, s3_url, file_size_kb, created_at
+                FROM image_assets
+                WHERE asset_type = :asset_type AND reference_id = :reference_id
+                ORDER BY created_at ASC
+            """),
+            {"asset_type": asset_type, "reference_id": reference_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
     # ===== helpers =====
 
     @staticmethod
@@ -528,7 +689,7 @@ class InventoryRepository(InventoryRepositoryInterface):
         site_id: str,
         sku_id: str | None = None,
         zone_id: str | None = None,
-        section_id: str | None = None,
+        section_id: int | None = None,
         event_type: str | None = None,
         start_date: datetime | None = None,
         end_date: datetime | None = None,

@@ -24,7 +24,8 @@ class Settings(BaseSettings):
     MONGODB_DATABASE: str = "aura"
 
     # MySQL - docker-compose의 MYSQL_* 변수와 공유
-    MYSQL_USER: str = "root"
+    MYSQL_USER: str = "aura"
+    MYSQL_PASSWORD: str = "aura_pass"
     MYSQL_ROOT_PASSWORD: str = "changeme"
     MYSQL_HOST: str = "localhost"            # docker 배포 시 "mysql"로 오버라이드
     MYSQL_PORT: int = 3306
@@ -42,6 +43,10 @@ class Settings(BaseSettings):
     # MQTT
     MQTT_BROKER_HOST: str = "localhost"      # docker 배포 시 "mosquitto"로 오버라이드
     MQTT_BROKER_PORT: int = 1883
+
+    # DCA (Device Control API) — ADR-039 수동 스캔 트리거 호출 대상
+    DCA_URL: str = "http://device_control:8001"
+    DCA_TIMEOUT: float = 5.0
 
     # AWS
     AWS_ACCESS_KEY_ID: str = ""
@@ -67,10 +72,12 @@ class Settings(BaseSettings):
     @property
     def MYSQL_URL(self) -> str:
         user = quote_plus(self.MYSQL_USER)
-        pwd = quote_plus(self.MYSQL_ROOT_PASSWORD)
+        pwd = quote_plus(self.MYSQL_PASSWORD)
+        # charset=utf8mb4 명시 — FE 한글 mojibake 방지 (한글 컬럼·sku_name·section_name 등)
         return (
             f"mysql+aiomysql://{user}:{pwd}"
             f"@{self.MYSQL_HOST}:{self.MYSQL_PORT}/{self.MYSQL_DATABASE}"
+            f"?charset=utf8mb4"
         )
 
     @property

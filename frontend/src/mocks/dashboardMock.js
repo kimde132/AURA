@@ -28,6 +28,8 @@
  *  - days_remaining 임계: <0 expired / 0~7 critical / 8~30 warning / 30+ normal
  */
 
+import { dn } from './_i18n.js';
+
 // ─── envelope 헬퍼 ───────────────────────────────────────
 const envelope = (data) => ({ success: true, data, message: null });
 
@@ -107,60 +109,60 @@ export function mockDashboardCapacity() {
       // 정렬: out_of_stock → critical → warning, 위험도 동일 시 capacity_rate asc
       {
         sku_id: 'sku-007',
-        display_name: 'Omeprazole 20mg',
+        display_name: dn('오메프라졸 20mg', 'Omeprazole 20mg'),
         stock_status: 'out_of_stock',
         current_qty: 0,
         standard_qty: 200,
         capacity_rate: 0.0,
-        section_id: 'sec-A2',
+        section_id: 2,
         section_name: 'Section A2',
         zone_id: 'zone-A',
         zone_name: 'Zone A',
       },
       {
         sku_id: 'sku-002',
-        display_name: 'Tylenol 500mg',
+        display_name: dn('타이레놀 500mg', 'Tylenol 500mg'),
         stock_status: 'critical',
         current_qty: 50,
         standard_qty: 500,
         capacity_rate: 0.10,
-        section_id: 'sec-A3',
+        section_id: 3,
         section_name: 'Section A3',
         zone_id: 'zone-A',
         zone_name: 'Zone A',
       },
       {
         sku_id: 'sku-004',
-        display_name: 'Amoxicillin 250mg',
+        display_name: dn('아목시실린 250mg', 'Amoxicillin 250mg'),
         stock_status: 'critical',
         current_qty: 30,
         standard_qty: 300,
         capacity_rate: 0.10,
-        section_id: 'sec-A1',
+        section_id: 1,
         section_name: 'Section A1',
         zone_id: 'zone-A',
         zone_name: 'Zone A',
       },
       {
         sku_id: 'sku-001',
-        display_name: 'Aspirin 500mg',
+        display_name: dn('아스피린 500mg', 'Aspirin 500mg'),
         stock_status: 'warning',
         current_qty: 118,
         standard_qty: 250,
         capacity_rate: 0.472,
-        section_id: 'sec-A1',
+        section_id: 1,
         section_name: 'Section A1',
         zone_id: 'zone-A',
         zone_name: 'Zone A',
       },
       {
         sku_id: 'sku-006',
-        display_name: 'Cetirizine 10mg',
+        display_name: dn('세티리진 10mg', 'Cetirizine 10mg'),
         stock_status: 'warning',
         current_qty: 95,
         standard_qty: 200,
         capacity_rate: 0.475,
-        section_id: 'sec-B2',
+        section_id: 6,
         section_name: 'Section B2',
         zone_id: 'zone-B',
         zone_name: 'Zone B',
@@ -178,18 +180,18 @@ export function mockDashboardTopItems(params) {
   const scale = (rows) => rows.map((r) => ({ ...r, quantity: r.quantity * m }));
   return envelope({
     inbound: scale([
-      { sku_id: 'sku-005', display_name: 'Vitamin C 1000mg', quantity: 156, rank: 1 },
-      { sku_id: 'sku-001', display_name: 'Aspirin 500mg',    quantity: 132, rank: 2 },
-      { sku_id: 'sku-009', display_name: 'Metformin 500mg',  quantity:  98, rank: 3 },
-      { sku_id: 'sku-002', display_name: 'Tylenol 500mg',    quantity:  87, rank: 4 },
-      { sku_id: 'sku-008', display_name: 'Loratadine 10mg',  quantity:  65, rank: 5 },
+      { sku_id: 'sku-005', display_name: dn('비타민C 1000mg', 'Vitamin C 1000mg'), quantity: 156, rank: 1 },
+      { sku_id: 'sku-001', display_name: dn('아스피린 500mg', 'Aspirin 500mg'),    quantity: 132, rank: 2 },
+      { sku_id: 'sku-009', display_name: dn('메트포르민 500mg', 'Metformin 500mg'),  quantity:  98, rank: 3 },
+      { sku_id: 'sku-002', display_name: dn('타이레놀 500mg', 'Tylenol 500mg'),    quantity:  87, rank: 4 },
+      { sku_id: 'sku-008', display_name: dn('로라타딘 10mg', 'Loratadine 10mg'),  quantity:  65, rank: 5 },
     ]),
     outbound: scale([
-      { sku_id: 'sku-001', display_name: 'Aspirin 500mg',    quantity: 142, rank: 1 },
-      { sku_id: 'sku-003', display_name: 'Ibuprofen 400mg',  quantity: 118, rank: 2 },
-      { sku_id: 'sku-002', display_name: 'Tylenol 500mg',    quantity:  96, rank: 3 },
-      { sku_id: 'sku-009', display_name: 'Metformin 500mg',  quantity:  78, rank: 4 },
-      { sku_id: 'sku-005', display_name: 'Vitamin C 1000mg', quantity:  52, rank: 5 },
+      { sku_id: 'sku-001', display_name: dn('아스피린 500mg', 'Aspirin 500mg'),    quantity: 142, rank: 1 },
+      { sku_id: 'sku-003', display_name: dn('이부프로펜 400mg', 'Ibuprofen 400mg'),  quantity: 118, rank: 2 },
+      { sku_id: 'sku-002', display_name: dn('타이레놀 500mg', 'Tylenol 500mg'),    quantity:  96, rank: 3 },
+      { sku_id: 'sku-009', display_name: dn('메트포르민 500mg', 'Metformin 500mg'),  quantity:  78, rank: 4 },
+      { sku_id: 'sku-005', display_name: dn('비타민C 1000mg', 'Vitamin C 1000mg'), quantity:  52, rank: 5 },
     ]),
   });
 }
@@ -207,8 +209,8 @@ export function mockDashboardValidityList() {
     items: [
       {
         sku_id:         'sku-006',
-        display_name:   'Cetirizine 10mg',
-        section_id:     'sec-B2',
+        display_name:   dn('세티리진 10mg', 'Cetirizine 10mg'),
+        section_id:     6,
         section_name:   'Section B2',
         zone_id:        'zone-B',
         zone_name:      'Zone B',
@@ -218,8 +220,8 @@ export function mockDashboardValidityList() {
       },
       {
         sku_id:         'sku-007',
-        display_name:   'Omeprazole 20mg',
-        section_id:     'sec-A2',
+        display_name:   dn('오메프라졸 20mg', 'Omeprazole 20mg'),
+        section_id:     2,
         section_name:   'Section A2',
         zone_id:        'zone-A',
         zone_name:      'Zone A',
@@ -229,8 +231,8 @@ export function mockDashboardValidityList() {
       },
       {
         sku_id:         'sku-002',
-        display_name:   'Tylenol 500mg',
-        section_id:     'sec-A3',
+        display_name:   dn('타이레놀 500mg', 'Tylenol 500mg'),
+        section_id:     3,
         section_name:   'Section A3',
         zone_id:        'zone-A',
         zone_name:      'Zone A',
@@ -240,8 +242,8 @@ export function mockDashboardValidityList() {
       },
       {
         sku_id:         'sku-001',
-        display_name:   'Aspirin 500mg',
-        section_id:     'sec-A1',
+        display_name:   dn('아스피린 500mg', 'Aspirin 500mg'),
+        section_id:     1,
         section_name:   'Section A1',
         zone_id:        'zone-A',
         zone_name:      'Zone A',
@@ -251,8 +253,8 @@ export function mockDashboardValidityList() {
       },
       {
         sku_id:         'sku-005',
-        display_name:   'Vitamin C 1000mg',
-        section_id:     'sec-B1',
+        display_name:   dn('비타민C 1000mg', 'Vitamin C 1000mg'),
+        section_id:     5,
         section_name:   'Section B1',
         zone_id:        'zone-B',
         zone_name:      'Zone B',

@@ -1,16 +1,29 @@
 """관리자 API. super_admin / ops_manager 전용."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_mysql_session, require_roles
 from app.models.admin import (
+    AdminUsersResponse,
+    CapacitySettingsResponse,
+    CreateSectionAdminRequest,
     CreateSkuRequest,
+    CreateSkuResponse,
     CreateUserRequest,
+    CreateUserResponse,
     GrantZonePermissionsRequest,
+    ResetPasswordResponse,
+    ResetRequestResponse,
+    ResetRequestsResponse,
+    SectionAdminItem,
+    SectionAdminListResponse,
+    SkusResponse,
     UpdateCapacityRequest,
+    UpdateSectionAdminRequest,
     UpdateUserRequest,
+    UserPermissionsResponse,
 )
 from app.models.common import SuccessResponse
 from app.repositories.admin_repo import AdminRepository
@@ -21,13 +34,42 @@ router = APIRouter()
 _authz = require_roles("super_admin", "ops_manager")
 
 
+# ===== debug — 알림 잡 수동 트리거 (시연·운영 점검용) =====
+
+@router.post("/alerts/trigger-stock", response_model=SuccessResponse)
+async def trigger_stock_alerts(
+    request: Request,
+    user: dict = Depends(_authz),
+):
+    """재고 알림 잡(check_stock_alerts) 수동 트리거.
+
+    cron(매일 00:05 UTC) fallback과 reconcile fire-and-forget을 보완하는 디버그용.
+    시연 직전 즉시 상태 동기화 또는 운영 점검 시 사용.
+    super_admin / ops_manager 전용.
+    """
+    from app.core.alert_jobs import check_stock_alerts
+    await check_stock_alerts(request.app)
+    return SuccessResponse(data={"triggered": "stock"})
+
+
+@router.post("/alerts/trigger-expiry", response_model=SuccessResponse)
+async def trigger_expiry_alerts(
+    request: Request,
+    user: dict = Depends(_authz),
+):
+    """유통기한 알림 잡(check_expiry_alerts) 수동 트리거. 디버그용."""
+    from app.core.alert_jobs import check_expiry_alerts
+    await check_expiry_alerts(request.app)
+    return SuccessResponse(data={"triggered": "expiry"})
+
+
 def _service(session: AsyncSession) -> AdminService:
     return AdminService(AdminRepository(session))
 
 
 # ===== users =====
 
-@router.get("/users", response_model=SuccessResponse)
+@router.get("/users", response_model=SuccessResponse[AdminUsersResponse])
 async def list_users(
     user: dict = Depends(_authz),
     session: AsyncSession = Depends(get_mysql_session),
@@ -36,7 +78,11 @@ async def list_users(
     return SuccessResponse(data=data)
 
 
-@router.post("/users", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/users",
+    response_model=SuccessResponse[CreateUserResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_user(
     req: CreateUserRequest,
     user: dict = Depends(_authz),
@@ -52,7 +98,10 @@ async def create_user(
     return SuccessResponse(data=data)
 
 
-@router.post("/users/{user_id}/reset-password", response_model=SuccessResponse)
+@router.post(
+    "/users/{user_id}/reset-password",
+    response_model=SuccessResponse[ResetPasswordResponse],
+)
 async def reset_password(
     user_id: str,
     user: dict = Depends(_authz),
@@ -81,7 +130,10 @@ async def update_user(
 
 # ===== zone_permissions =====
 
-@router.get("/users/{user_id}/permissions", response_model=SuccessResponse)
+@router.get(
+    "/users/{user_id}/permissions",
+    response_model=SuccessResponse[UserPermissionsResponse],
+)
 async def get_user_permissions(
     user_id: str,
     user: dict = Depends(_authz),
@@ -122,7 +174,7 @@ async def revoke_permission(
 
 # ===== skus =====
 
-@router.get("/skus", response_model=SuccessResponse)
+@router.get("/skus", response_model=SuccessResponse[SkusResponse])
 async def list_skus(
     keyword: str | None = None,
     page: int = 1,
@@ -136,7 +188,11 @@ async def list_skus(
     return SuccessResponse(data=data)
 
 
-@router.post("/skus", response_model=SuccessResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/skus",
+    response_model=SuccessResponse[CreateSkuResponse],
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_sku(
     req: CreateSkuRequest,
     user: dict = Depends(_authz),
@@ -150,7 +206,10 @@ async def create_sku(
 
 # ===== password_reset_requests =====
 
-@router.get("/users/password-reset-requests", response_model=SuccessResponse)
+@router.get(
+    "/users/password-reset-requests",
+    response_model=SuccessResponse[ResetRequestsResponse],
+)
 async def list_password_reset_requests(
     status: str = "pending",
     page: int = 1,
@@ -162,7 +221,10 @@ async def list_password_reset_requests(
     return SuccessResponse(data=data)
 
 
-@router.patch("/users/password-reset-requests/{request_id}", response_model=SuccessResponse)
+@router.patch(
+    "/users/password-reset-requests/{request_id}",
+    response_model=SuccessResponse[ResetRequestResponse],
+)
 async def complete_password_reset_request(
     request_id: str,
     user: dict = Depends(_authz),
@@ -183,7 +245,10 @@ async def complete_password_reset_request(
 
 # ===== capacity_settings =====
 
-@router.get("/capacity-settings", response_model=SuccessResponse)
+@router.get(
+    "/capacity-settings",
+    response_model=SuccessResponse[CapacitySettingsResponse],
+)
 async def list_capacity_settings(
     sku_id: str | None = None,
     user: dict = Depends(_authz),
@@ -207,3 +272,75 @@ async def update_capacity_setting(
         updated_by=user["sub"],
     )
     return SuccessResponse(data=None)
+
+
+# ===== sections (FE Q-6) =====
+# BaseModel + Generic 응답 명시 — 본 PR이 BaseModel 전환의 첫 endpoint (전반 plan 별도).
+# 정규화된 sections + plotter_sections를 평탄 응답으로 노출.
+
+@router.get(
+    "/sections",
+    response_model=SuccessResponse[SectionAdminListResponse],
+)
+async def admin_list_sections(
+    zone_id: str | None = None,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(session).list_sections(site_id=user["site_id"], zone_id=zone_id)
+    return SuccessResponse(data=data)
+
+
+@router.get(
+    "/sections/{section_id}",
+    response_model=SuccessResponse[SectionAdminItem],
+)
+async def admin_get_section(
+    section_id: int,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(session).get_section(section_id)
+    return SuccessResponse(data=data)
+
+
+@router.post(
+    "/sections",
+    response_model=SuccessResponse[SectionAdminItem],
+    status_code=status.HTTP_201_CREATED,
+)
+async def admin_create_section(
+    req: CreateSectionAdminRequest,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(session).create_section(req)
+    return SuccessResponse(data=data)
+
+
+@router.put(
+    "/sections/{section_id}",
+    response_model=SuccessResponse[SectionAdminItem],
+)
+async def admin_update_section(
+    section_id: int,
+    req: UpdateSectionAdminRequest,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    data = await _service(session).update_section(section_id, req)
+    return SuccessResponse(data=data)
+
+
+@router.delete(
+    "/sections/{section_id}",
+    response_model=SuccessResponse,
+    status_code=status.HTTP_200_OK,
+)
+async def admin_delete_section(
+    section_id: int,
+    user: dict = Depends(_authz),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    await _service(session).delete_section(section_id)
+    return SuccessResponse(data={"section_id": section_id, "deleted": True})

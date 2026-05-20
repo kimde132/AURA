@@ -15,6 +15,97 @@ def make_state(section_id, average_score, hit_count=3, duration=0.5):
 
 
 class SectionScoreTrackerFinishTest(unittest.TestCase):
+    def test_wrist_memory_reuses_wrist_for_short_gaps_only(self):
+        tracker = SectionScoreTracker()
+        sections = [{"id": "S-1", "bbox": [0, 0, 100, 100]}]
+        visible_pose = {
+            "pose_detected": True,
+            "left_shoulder": {"x": 0, "y": 50, "visibility": 0.8},
+            "left_wrist": {"x": 50, "y": 50, "visibility": 0.8},
+        }
+        low_wrist_pose = {
+            "pose_detected": True,
+            "left_shoulder": {"x": 0, "y": 50, "visibility": 0.8},
+            "left_wrist": {"x": 50, "y": 50, "visibility": 0.1},
+        }
+
+        first = tracker.update(visible_pose, sections, now=0.0)
+        second = tracker.update(low_wrist_pose, sections, now=0.1)
+        third = tracker.update(low_wrist_pose, sections, now=0.2)
+        fourth = tracker.update(low_wrist_pose, sections, now=0.3)
+
+        self.assertFalse(first["wrist_memory_reused"]["left_wrist"])
+        self.assertTrue(second["wrist_memory_reused"]["left_wrist"])
+        self.assertTrue(third["wrist_memory_reused"]["left_wrist"])
+        self.assertFalse(fourth["wrist_memory_reused"]["left_wrist"])
+        self.assertGreater(second["top_section"]["score"], 0)
+        self.assertGreater(third["top_section"]["score"], 0)
+        self.assertEqual(fourth["top_section"]["score"], 0)
+
+    def test_wrist_memory_resets_when_pose_is_missing_or_tracker_resets(self):
+        tracker = SectionScoreTracker()
+        sections = [{"id": "S-1", "bbox": [0, 0, 100, 100]}]
+        visible_pose = {
+            "pose_detected": True,
+            "left_shoulder": {"x": 0, "y": 50, "visibility": 0.8},
+            "left_wrist": {"x": 50, "y": 50, "visibility": 0.8},
+        }
+        low_wrist_pose = {
+            "pose_detected": True,
+            "left_shoulder": {"x": 0, "y": 50, "visibility": 0.8},
+            "left_wrist": {"x": 50, "y": 50, "visibility": 0.1},
+        }
+
+        tracker.update(visible_pose, sections, now=0.0)
+        tracker.update({"pose_detected": False}, sections, now=0.1)
+        after_pose_missing = tracker.update(low_wrist_pose, sections, now=0.2)
+
+        tracker.update(visible_pose, sections, now=0.3)
+        tracker.reset()
+        after_reset = tracker.update(low_wrist_pose, sections, now=0.4)
+
+        self.assertFalse(after_pose_missing["wrist_memory_reused"]["left_wrist"])
+        self.assertEqual(after_pose_missing["top_section"]["score"], 0)
+        self.assertFalse(after_reset["wrist_memory_reused"]["left_wrist"])
+        self.assertEqual(after_reset["top_section"]["score"], 0)
+
+    def test_wrist_scoring_visibility_threshold_is_lower_than_shoulder_threshold(self):
+        tracker = SectionScoreTracker()
+        section = {"id": "S-1", "bbox": [0, 0, 100, 100]}
+
+        usable_wrist_score, usable_wrist_reasons = tracker._calculate_frame_score(
+            {
+                "pose_detected": True,
+                "left_shoulder": {"x": 0, "y": 50, "visibility": 0.6},
+                "left_wrist": {"x": 50, "y": 50, "visibility": 0.4},
+            },
+            section,
+        )
+        low_wrist_score, low_wrist_reasons = tracker._calculate_frame_score(
+            {
+                "pose_detected": True,
+                "left_shoulder": {"x": 0, "y": 50, "visibility": 0.6},
+                "left_wrist": {"x": 50, "y": 50, "visibility": 0.2},
+            },
+            section,
+        )
+        low_shoulder_score, low_shoulder_reasons = tracker._calculate_frame_score(
+            {
+                "pose_detected": True,
+                "left_shoulder": {"x": 0, "y": 50, "visibility": 0.4},
+                "left_wrist": {"x": 50, "y": 50, "visibility": 0.4},
+            },
+            section,
+        )
+
+        self.assertGreater(usable_wrist_score, 0)
+        self.assertIn("wrist_inside_section", usable_wrist_reasons)
+        self.assertEqual(low_wrist_score, 0)
+        self.assertEqual(low_wrist_reasons, set())
+        self.assertGreater(low_shoulder_score, 0)
+        self.assertIn("wrist_inside_section", low_shoulder_reasons)
+        self.assertNotIn("arm_direction_matched", low_shoulder_reasons)
+
     def test_excludes_candidates_below_final_score_threshold(self):
         tracker = SectionScoreTracker()
         tracker.states = {

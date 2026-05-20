@@ -6,8 +6,8 @@
 >
 > **연관 문서**:
 > - [docs/06_api_spec.md](../../../docs/06_api_spec.md) — 백엔드 contract (snake_case)
-> - [page_data_requirements.md](../page_data_requirements.md) — 프론트 페이지별 데이터 요구사항 (camelCase) + API 후보
-> - [metric_definitions.md](../metric_definitions.md) — 상태 분류 / Capacity / Standard Qty 단일 기준
+> - [page_data_requirements.md](../specs/page_data_requirements.md) — 프론트 페이지별 데이터 요구사항 (camelCase) + API 후보
+> - [metric_definitions.md](../specs/metric_definitions.md) — 상태 분류 / Capacity / Standard Qty 단일 기준
 > - [architecture_plan.md](architecture_plan.md) §3.2 — 도메인 ↔ Store/API/Mock 매핑
 > - [bk_agent_working.md §21](../bk_agent_working.md) — 본 분석의 출발점 (Track 2 작업 로그)
 
@@ -368,7 +368,7 @@ Phase 7 (실 API 전환) 진입 시 본 문서의 매핑대로 다음 파일들�
 | # | 페이지 | Layout 상태 | API 합의 / 대조 | 다음 액션 |
 |---|---|---|---|---|
 | 00-1 | Login | ✅ 구현 완료 | ✅ account §3.1 (`/auth/me` B안) | — |
-| 00-2 | Password Reset Modal | ✅ 확정 | 🔵 account §3.2 Post-MVP / ⏳ [`backend_user_management_request.md §3.3`](api_feedback/requests/backend_user_management_request.md) | user_management 통합 요청서 §3.3 (Password Reset) 회신 후 결정 |
+| 00-2 | Password Reset Modal | ✅ 확정 | ✅ [`backend_user_management_agreements.md §3.2·§5.1`](api_feedback/agreements/backend_user_management_agreements.md) — `POST /auth/password-reset-requests` 적용 완료 (MVP 진입) | — |
 | 00-3 | First Login Setup | 🔵 Post-MVP | — | — |
 | 01 | Dashboard | ✅ 구현 완료 | ✅ [`backend_dashboard_agreements.md`](backend_dashboard_agreements.md) | — |
 | 02-1 | SKU List | ✅ 구현 완료 | ✅ ADR-018 (inventory §3.1·§3.2) | — |
@@ -383,7 +383,7 @@ Phase 7 (실 API 전환) 진입 시 본 문서의 매핑대로 다음 파일들�
 | 07 | Operational Stats | 🟠 재설계 필요 | ❌ 대조 안 됨 | Post-MVP 후보 검토 |
 | 08 | AI Monitoring Console | 🟢 Grafana 위임 | — | frontend 진입점만 |
 | 09 | Account Profile | 🟦 신규 설계 필요 | ✅ `/auth/me` (account §3.1) / ❓ `display_name` (account §3.4) 미확인 | layout 설계 + `display_name` 재확인 |
-| 10 | User Management | 🟦 신규 설계 필요 | ⏳ [`backend_user_management_request.md`](api_feedback/requests/backend_user_management_request.md) (통합 요청서) | backend 회신 대기 |
+| 10 | User Management | 🟦 신규 설계 필요 | ✅ [`backend_user_management_agreements.md`](api_feedback/agreements/backend_user_management_agreements.md) (통합 합의서) — backend 4 신설 완료. Frontend 측 워크플로우 결정만 [pending §2.38](../progress/pending_design_decisions.md)로 분리 | UI 구현 진입 (pending §2.38 결정 후) |
 | 11 | Company Management | 🔵 **Post-MVP 이연** (pending §2.29) | — | multi-tenant 확장 시점에 진입 |
 
 ### 7.1 갭 우선순위 (2026-05-12 갱신)
@@ -408,7 +408,7 @@ Phase 7 (실 API 전환) 진입 시 본 문서의 매핑대로 다음 파일들�
 | [`agreements/backend_alerts_agreements.md`](api_feedback/agreements/backend_alerts_agreements.md) | 05 Alert + 06 Alert Settings + 02-2 관련 알림 | ✅ ADR-019 (§3.1·§3.2.A~C·§3.4·§3.6) / ❌ §3.2.D reject / 🟡 §3.3·§3.5 Phase 5 |
 | [`agreements/backend_account_agreements.md`](api_feedback/agreements/backend_account_agreements.md) | 00 Auth + 09 Account Profile | ✅ §3.1 확정 / 🔵 §3.2 Post-MVP / ❓ §3.4 미확인 |
 | [`requests/backend_zone_request.md`](api_feedback/requests/backend_zone_request.md) | 03 Zone (Overview / Detail / Section Detail) | ⏳ 회신 대기 |
-| [`requests/backend_user_management_request.md`](api_feedback/requests/backend_user_management_request.md) (통합) | 10 User Management 전반 (CRUD §3.1 · Zone Access §3.2 · Password Reset §3.3 · Post-MVP §3.4) | ⏳ 회신 대기 |
+| [`agreements/backend_user_management_agreements.md`](api_feedback/agreements/backend_user_management_agreements.md) (통합) | 10 User Management 전반 + 00-2 Password Reset + 09 Account display_name | ✅ 합의 완료 (4 신설). Frontend 측 워크플로우 결정만 pending §2.38 |
 | `backend_validity_request.md` (예정) | 04 Validity Tracking | layout 확정 후 신설 |
 
 > 회신 받은 도메인: Account / Alerts / Inventory / Dashboard. 회신 대기: Zone / User Management (통합 요청서). Validity는 layout 재설계 선행.

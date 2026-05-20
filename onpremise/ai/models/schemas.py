@@ -37,7 +37,7 @@ class CandidateCell:
 class PersonContext:
     person_id: str
     bbox: BBox
-    roi_overlap: float = 0.0
+    plotter_overlap: float = 0.0
     dwell_time: float = 0.0
     motion_detected: bool = False
     state: str = "idle"

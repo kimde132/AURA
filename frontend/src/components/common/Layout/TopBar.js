@@ -16,17 +16,27 @@
 
 import { authStore } from '../../../store/authStore.js';
 import { appStore } from '../../../store/appStore.js';
+import { alertsStore } from '../../../store/alertsStore.js';
+import { scopeStore } from '../../../store/scopeStore.js';
+import { routes } from '../../../constants/routes.js';
 import {
   nameOfCustomer,
   nameOfRegion,
   nameOfWarehouse,
   nameOfZone,
 } from '../../../mocks/scopeMock.js';
+import {
+  mountAlertCenter,
+  toggleAlertCenter,
+  unmountAlertCenter,
+} from '../AlertCenter.js';
 
 const TOPBAR_ID = 'aura-topbar';
 
 let unsubAuth = null;
 let unsubApp = null;
+let unsubAlerts = null;
+let unsubScope = null;
 let clickHandler = null;
 let docClickHandler = null;
 
@@ -60,21 +70,64 @@ function pushLevel(levels, key, ids) {
   }
 }
 
+// 현재 hash path → routes 메타 → 허용 scope levels (없으면 모두 허용)
+function getAllowedScopeLevels() {
+  const raw = window.location.hash.replace(/^#\/?/, '') || 'login';
+  const [pathRaw] = raw.split('?');
+  const path = '/' + pathRaw.replace(/^\/+/, '');
+  const route = routes[path];
+  return route?.scopeLevels ?? null;   // null = 모두 허용
+}
+
 // ─── breadcrumb 데이터 ───────────────────────────────────
 function buildBreadcrumbLevels(accessScope) {
   if (!accessScope) return [];
+
+  // Backend `/auth/me` 실 응답은 `{ site_id, zone_ids }`만 반환 (pending §2.26).
+  //   customer/region/warehouse 단계는 backend 미합의 — frontend가 mock 매핑으로
+  //   가짜 라벨을 표시하면 사용자가 mock 데이터를 실 데이터로 오인.
+  //   → customerIds 부재(실 API 모드 추정) 시 site_id 단일 라벨로 단순화.
+  //   → mock 모드 (MOCK_SCOPE_BY_ROLE이 customerIds 포함)에서는 기존 4단계 유지.
+  //   backend §2.5 회신(`/auth/me`에 customer/region/warehouse 추가) 받으면
+  //   본 분기 제거하고 4단계 정식 표시로 복귀.
+  if (accessScope.customerIds == null) {
+    return [{
+      key:         'site',
+      options:     null,
+      hasMultiple: false,
+      label:       accessScope.siteId ? `Site ${accessScope.siteId}` : 'Site',
+    }];
+  }
+
+  const allowed = getAllowedScopeLevels();
   const levels = [];
-  pushLevel(levels, 'customer',  accessScope.customerIds);
-  pushLevel(levels, 'region',    accessScope.regionIds);
-  pushLevel(levels, 'warehouse', accessScope.warehouseIds);
-  pushLevel(levels, 'zone',      accessScope.zoneIds);
+  const tryPush = (key, ids) => {
+    if (allowed && !allowed.includes(key)) return;
+    pushLevel(levels, key, ids);
+  };
+  tryPush('customer',  accessScope.customerIds);
+  tryPush('region',    accessScope.regionIds);
+  tryPush('warehouse', accessScope.warehouseIds);
+  tryPush('zone',      accessScope.zoneIds);
   return levels;
+}
+
+// zone 단일 진실: scopeStore.zoneId. 다른 레벨은 currentSelection (MVP 미사용).
+//   zone 의 selected idx 는 scopeStore.zoneId 를 accessScope.zoneIds 에서 찾아 derive.
+function getSelectedIdx(level) {
+  if (level.key === 'zone') {
+    const zoneId = scopeStore.getState().zoneId;
+    if (!zoneId) return null;
+    const idx = level.options.indexOf(zoneId);
+    return idx >= 0 ? idx : null;
+  }
+  return currentSelection[level.key];
 }
 
 function getDisplayLabel(level) {
   if (level.options === null) return level.label || 'All';
   if (level.options.length === 0) return '—';
-  const idx = currentSelection[level.key];
+  const idx = getSelectedIdx(level);
   // null = "All" 선택
   if (idx === null || idx === undefined) {
     return ALL_LABEL[level.key] || 'All';
@@ -88,7 +141,7 @@ function getDisplayLabel(level) {
 // ─── 렌더 ────────────────────────────────────────────────
 function renderDropdown(level) {
   if (!level.hasMultiple || openLevel !== level.key) return '';
-  const selectedIdx = currentSelection[level.key];
+  const selectedIdx = getSelectedIdx(level);
   const isAllSelected = selectedIdx === null || selectedIdx === undefined;
   return `
     <div class="topbar-bc-dropdown" role="listbox">
@@ -153,20 +206,36 @@ function render() {
   if (user?.role !== lastRole) {
     lastRole = user?.role;
     currentSelection = { customer: 0, region: 0, warehouse: 0, zone: 0 };
+    scopeStore.reset();   // zone 단일 진실 reset
     openLevel = null;
   }
+
+  // Phase 6: site-wide unread alert count — alertsStore.summary.unreadCount.
+  //   summary slice 미초기화 상태에서는 0. fetchSummary 호출은 alertsStore가 책임.
+  const unreadCount = alertsStore.getState().summary?.unreadCount ?? 0;
 
   topbar.innerHTML = `
     <div class="topbar-left">
       <div class="topbar-breadcrumb">${renderBreadcrumb(accessScope)}</div>
     </div>
     <div class="topbar-right">
+      <button type="button"
+              class="topbar-util topbar-util-icon topbar-bell ${unreadCount > 0 ? 'has-unread' : ''}"
+              data-action="toggle-alert-center"
+              title="Alerts"
+              aria-label="Alerts">
+        <span class="material-symbols-outlined">notifications</span>
+        ${unreadCount > 0 ? `<span class="topbar-bell-badge">${unreadCount > 99 ? '99+' : unreadCount}</span>` : ''}
+      </button>
       <button type="button" class="topbar-util" data-action="toggle-lang" title="Toggle language">
         <span class="material-symbols-outlined">language</span>
         <span class="topbar-util-text">${lang.toUpperCase()}</span>
       </button>
       <button type="button" class="topbar-util topbar-util-icon" data-action="toggle-theme" title="Theme (single in MVP)">
         <span class="material-symbols-outlined">dark_mode</span>
+      </button>
+      <button type="button" class="topbar-util topbar-util-icon" data-action="sign-out" title="Sign out" aria-label="Sign out">
+        <span class="material-symbols-outlined">logout</span>
       </button>
     </div>
   `;
@@ -188,8 +257,25 @@ function render() {
       const level = target.dataset.level;
       const indexAttr = target.dataset.index;
       if (!level) return;
-      // "all" 선택 → null, 그 외는 숫자 인덱스
-      currentSelection[level] = indexAttr === 'all' ? null : parseInt(indexAttr, 10);
+      // zone 은 scopeStore + URL 양쪽 동기화. 다른 레벨은 currentSelection (MVP 미사용 fallback).
+      if (level === 'zone') {
+        let nextZoneId = null;
+        if (indexAttr !== 'all') {
+          const idx = parseInt(indexAttr, 10);
+          const zoneIds = authStore.getState().accessScope?.zoneIds ?? [];
+          nextZoneId = zoneIds[idx] ?? null;
+        }
+        scopeStore.setZone(nextZoneId);
+        pushZoneToURL(nextZoneId);   // URL 도 갱신 → 다른 페이지가 URL parse 시 정합
+      } else {
+        currentSelection[level] = indexAttr === 'all' ? null : parseInt(indexAttr, 10);
+        // 계층 reset: warehouse / region / customer 변경 시 하위 zone 은 "All zones" 로 reset
+        //   (선택 zone 이 다른 warehouse 소속일 수 있어 자동 reset 이 자연스러움)
+        if (level === 'customer' || level === 'region' || level === 'warehouse') {
+          scopeStore.setZone(null);
+          pushZoneToURL(null);
+        }
+      }
       openLevel = null;
       render();
       return;
@@ -202,9 +288,56 @@ function render() {
     if (action === 'toggle-theme') {
       // 단일 테마(DHL)라 placeholder. Post-MVP에서 활성.
       console.log('[TopBar] theme toggle — single theme in MVP');
+      return;
+    }
+    if (action === 'sign-out') {
+      authStore.logout();
+      window.location.hash = '#/login';
+      return;
+    }
+    if (action === 'toggle-alert-center') {
+      toggleAlertCenter();
+      return;
     }
   };
   topbar.addEventListener('click', clickHandler);
+}
+
+// ─── URL ↔ scopeStore 동기화 (L3-3) ───────────────────────
+// URL 패턴별 zone 추출 위치:
+//   #/zone/detail?id=zone-A          → param 'id'
+//   #/zone/section?zone=zone-A&id=1  → param 'zone'
+//   #/alerts?...&zone_id=zone-A       → param 'zone_id' (백엔드 필터 규약, backend_alerts_request.md §3.1)
+//   그 외 (SkuList 등)                → param 'zone' (TopBar dropdown 으로 push)
+function getZoneFromURL() {
+  const hash = window.location.hash;
+  const [path, queryStr] = hash.split('?');
+  if (!queryStr) return null;
+  const params = new URLSearchParams(queryStr);
+  const candidate = path.includes('/zone/detail')
+    ? params.get('id')
+    : (params.get('zone') || params.get('zone_id'));
+  return candidate && /^zone-/.test(candidate) ? candidate : null;
+}
+
+// hashchange 또는 mount 시 호출 — URL → scopeStore 단방향 동기화
+function syncScopeFromURL() {
+  scopeStore.setZone(getZoneFromURL());
+}
+
+// TopBar dropdown 으로 zone 변경 시 호출 — scopeStore → URL 단방향 push
+// 현재 URL 의 query 에 zone=... 만 갱신 (path 유지). 같은 값이면 no-op (무한 루프 방지).
+function pushZoneToURL(zoneId) {
+  const hash = window.location.hash;
+  const [path, queryStr] = hash.split('?');
+  const params = new URLSearchParams(queryStr || '');
+  // /zone/detail 경로는 ?id= 가 zone 의미라 그쪽을 갱신
+  const zoneKey = path.includes('/zone/detail') ? 'id' : 'zone';
+  if (zoneId) params.set(zoneKey, zoneId);
+  else params.delete(zoneKey);
+  const newQuery = params.toString();
+  const newHash = newQuery ? `${path}?${newQuery}` : path;
+  if (newHash !== hash) window.location.hash = newHash;
 }
 
 // ─── outside click → 드롭다운 닫기 ───────────────────────
@@ -216,23 +349,43 @@ function onDocClick(e) {
   render();
 }
 
+// hashchange handler — URL 변경 시 scopeStore 동기화 + 화면 갱신
+function onHashChange() {
+  syncScopeFromURL();   // URL → scopeStore (페이지 이동 시 자동 갱신)
+  render();             // accessScope route 분기 등 갱신
+}
+
 export function mountTopBar() {
+  syncScopeFromURL();   // 페이지 새로고침 / 첫 진입 시 URL → scopeStore 1회 초기화
   render();
   unsubAuth?.();
   unsubApp?.();
-  unsubAuth = authStore.subscribe(render);
-  unsubApp  = appStore.subscribe(render);
+  unsubAlerts?.();
+  unsubScope?.();
+  unsubAuth   = authStore.subscribe(render);
+  // lang 변경 시 TopBar render + 종형 벨 dropdown(alertsStore.summary) 새 Accept-Language 로 재요청
+  unsubApp    = appStore.subscribe(() => { render(); alertsStore.fetchSummary(); });
+  unsubAlerts = alertsStore.subscribe(render);   // unread 뱃지 카운트 동기화
+  unsubScope  = scopeStore.subscribe(render);    // zone 선택 변경 시 breadcrumb 갱신
+
+  mountAlertCenter();   // body에 dropdown 패널 1회 마운트 (열기 전엔 hidden)
 
   if (docClickHandler) document.removeEventListener('click', docClickHandler);
   docClickHandler = onDocClick;
   document.addEventListener('click', docClickHandler);
+
+  // 라우트 변경 시 URL → scopeStore 동기화 + scopeLevels 분기 갱신
+  window.addEventListener('hashchange', onHashChange);
 }
 
 export function unmountTopBar() {
   unsubAuth?.();
   unsubApp?.();
-  unsubAuth = null;
-  unsubApp = null;
+  unsubAlerts?.();
+  unsubScope?.();
+  unsubAuth = unsubApp = unsubAlerts = unsubScope = null;
+  unmountAlertCenter();
   if (docClickHandler) document.removeEventListener('click', docClickHandler);
   docClickHandler = null;
+  window.removeEventListener('hashchange', onHashChange);
 }

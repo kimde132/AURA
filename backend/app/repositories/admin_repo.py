@@ -35,10 +35,17 @@ class AdminRepository(AdminRepositoryInterface):
     async def get_user_by_id(self, user_id: str) -> dict[str, Any] | None:
         result = await self.session.execute(
             text("""
-                SELECT user_id, site_id, username, display_name, email,
-                       password_hash, role, is_active, is_first_login,
-                       last_login_at, created_at
-                FROM users WHERE user_id = :user_id
+                SELECT u.user_id, u.site_id, s.site_name,
+                       s.region_id, r.region_name,
+                       r.customer_id, c.customer_name,
+                       u.username, u.display_name, u.email,
+                       u.password_hash, u.role, u.is_active, u.is_first_login,
+                       u.last_login_at, u.created_at
+                FROM users u
+                LEFT JOIN sites s ON s.site_id = u.site_id
+                LEFT JOIN regions r ON r.region_id = s.region_id
+                LEFT JOIN customers c ON c.customer_id = r.customer_id
+                WHERE u.user_id = :user_id
             """),
             {"user_id": user_id},
         )
@@ -104,6 +111,15 @@ class AdminRepository(AdminRepositoryInterface):
             {"user_id": user_id},
         )
 
+    # ===== zones =====
+
+    async def find_zones_by_site(self, site_id: str) -> list[dict[str, Any]]:
+        result = await self.session.execute(
+            text("SELECT zone_id FROM zones WHERE site_id = :site_id AND is_active = TRUE"),
+            {"site_id": site_id},
+        )
+        return [dict(r) for r in result.mappings().all()]
+
     # ===== zone_permissions =====
 
     async def find_zone_permissions_by_user_ids(
@@ -160,7 +176,7 @@ class AdminRepository(AdminRepositoryInterface):
     ) -> list[dict[str, Any]]:
         sql = """
             SELECT sku_id, sku_code, sku_name, category, unit,
-                   width_mm, depth_mm, height_mm, safety_stock, is_active
+                   safety_stock, is_active
             FROM skus
             WHERE site_id = :site_id
         """
@@ -186,11 +202,9 @@ class AdminRepository(AdminRepositoryInterface):
         await self.session.execute(
             text("""
                 INSERT INTO skus
-                  (sku_id, site_id, sku_code, sku_name, category, unit,
-                   width_mm, depth_mm, height_mm, safety_stock)
+                  (sku_id, site_id, sku_code, sku_name, category, unit, safety_stock)
                 VALUES
-                  (:sku_id, :site_id, :sku_code, :sku_name, :category, :unit,
-                   :width_mm, :depth_mm, :height_mm, :safety_stock)
+                  (:sku_id, :site_id, :sku_code, :sku_name, :category, :unit, :safety_stock)
             """),
             sku,
         )
@@ -229,7 +243,7 @@ class AdminRepository(AdminRepositoryInterface):
         self,
         site_id: str,
         sku_id: str,
-        section_id: str | None,
+        section_id: int | None,
         standard_qty: int,
         updated_by: str,
     ) -> None:
@@ -391,5 +405,109 @@ class AdminRepository(AdminRepositoryInterface):
                 WHERE request_id = :request_id
             """),
             {"request_id": request_id, "completed_by": completed_by},
+        )
+        return result.rowcount
+
+    # ===== sections (FE Q-6, ADR-015 정규화 후) =====
+    #
+    # sections + plotter_sections를 평탄(flat) dict로 반환. plotter_id/section_no/priority는
+    # plotter_sections JOIN 결과. LEFT JOIN으로 plotter 매핑 없는 section도 반환됨.
+
+    _SECTION_SELECT = (
+        "s.section_id, s.section_name, s.section_code, s.zone_id,"
+        " s.x_mm, s.y_mm, s.z_mm, s.camera_id, s.last_scanned_at, s.is_active,"
+        " s.created_at, s.updated_at,"
+        " ps.section_no, ps.plotter_id, ps.priority"
+        " FROM sections s"
+        " LEFT JOIN plotter_sections ps ON ps.section_id = s.section_id"
+    )
+
+    async def find_section_master_by_id(self, section_id: int) -> dict[str, Any] | None:
+        result = await self.session.execute(
+            text(
+                f"SELECT {self._SECTION_SELECT}"
+                " WHERE s.section_id = :id"
+                " ORDER BY ps.priority ASC LIMIT 1"
+            ),
+            {"id": section_id},
+        )
+        row = result.mappings().first()
+        return dict(row) if row else None
+
+    async def find_section_masters(
+        self, site_id: str, zone_id: str | None = None
+    ) -> list[dict[str, Any]]:
+        sql = (
+            f"SELECT {self._SECTION_SELECT}"
+            " JOIN zones z ON z.zone_id = s.zone_id"
+            " WHERE z.site_id = :site_id"
+        )
+        params: dict[str, Any] = {"site_id": site_id}
+        if zone_id is not None:
+            sql += " AND s.zone_id = :zone_id"
+            params["zone_id"] = zone_id
+        sql += " ORDER BY s.zone_id, ps.section_no, s.section_id"
+        result = await self.session.execute(text(sql), params)
+        return [dict(r) for r in result.mappings().all()]
+
+    async def insert_section_master(self, payload: dict[str, Any]) -> int:
+        await self.session.execute(
+            text(
+                "INSERT INTO sections (section_name, section_code, zone_id, x_mm, y_mm, z_mm, camera_id)"
+                " VALUES (:section_name, :section_code, :zone_id, :x_mm, :y_mm, :z_mm, :camera_id)"
+            ),
+            {
+                "section_name": payload["section_name"],
+                "section_code": payload["section_code"],
+                "zone_id": payload["zone_id"],
+                "x_mm": payload.get("x_mm"),
+                "y_mm": payload.get("y_mm"),
+                "z_mm": payload.get("z_mm"),
+                "camera_id": payload.get("camera_id"),
+            },
+        )
+        row = (await self.session.execute(text("SELECT LAST_INSERT_ID() AS id"))).mappings().first()
+        return int(row["id"])
+
+    async def upsert_plotter_section(
+        self, plotter_id: str, section_id: int, section_no: int, priority: int = 1
+    ) -> None:
+        await self.session.execute(
+            text(
+                "INSERT INTO plotter_sections (plotter_id, section_id, section_no, priority)"
+                " VALUES (:pid, :sid, :sno, :pri)"
+                " ON DUPLICATE KEY UPDATE section_no = VALUES(section_no),"
+                " priority = VALUES(priority)"
+            ),
+            {"pid": plotter_id, "sid": section_id, "sno": section_no, "pri": priority},
+        )
+
+    async def update_section_master(self, section_id: int, fields: dict[str, Any]) -> bool:
+        if not fields:
+            return True
+        set_clause = ", ".join(f"{k} = :{k}" for k in fields)
+        params = {**fields, "_id": section_id}
+        result = await self.session.execute(
+            text(f"UPDATE sections SET {set_clause} WHERE section_id = :_id"),
+            params,
+        )
+        return result.rowcount > 0
+
+    async def section_exists(self, section_id: int) -> bool:
+        row = (await self.session.execute(
+            text("SELECT 1 AS x FROM sections WHERE section_id = :id"),
+            {"id": section_id},
+        )).first()
+        return row is not None
+
+    async def delete_section_master(self, section_id: int) -> int:
+        # FK 제약 회피: plotter_sections 먼저 삭제
+        await self.session.execute(
+            text("DELETE FROM plotter_sections WHERE section_id = :id"),
+            {"id": section_id},
+        )
+        result = await self.session.execute(
+            text("DELETE FROM sections WHERE section_id = :id"),
+            {"id": section_id},
         )
         return result.rowcount

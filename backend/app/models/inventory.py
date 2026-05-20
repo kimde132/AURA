@@ -57,7 +57,7 @@ class TopAttentionItem(BaseModel):
     current_qty: int
     standard_qty: int
     capacity_rate: float           # current_qty / standard_qty, 0~1+
-    section_id: str
+    section_id: int
     section_name: str
     zone_id: str
     zone_name: str
@@ -88,7 +88,7 @@ class TopItemsResponse(BaseModel):
 class ValidityListItem(BaseModel):
     sku_id: str
     display_name: str
-    section_id: str
+    section_id: int
     section_name: str
     zone_id: str
     zone_name: str
@@ -114,7 +114,7 @@ class StockItem(BaseModel):
     """
     sku_id: str
     display_name: str
-    section_id: str
+    section_id: int
     section_name: str | None = None
     zone_id: str
     zone_name: str | None = None
@@ -153,18 +153,84 @@ class StockDetail(StockItem):
     location_label: str
 
 
+# ---------- GET /inventory/zones/{zone_id}/sections ----------
+
+class ZoneSectionItem(BaseModel):
+    section_id: int
+    section_name: str
+    section_code: str | None = None    # FE Q-4 (ADR-030)
+    total_qty: int
+    standard_qty: int
+    capacity_rate: float
+    stock_status: StockStatus
+    sku_count: int
+
+
+class ZoneSectionsResponse(BaseModel):
+    items: list[ZoneSectionItem]
+
+
+# ---------- GET /inventory/zones/{zone_id}/sections/{section_id} ----------
+
+class SectionDetailSkuItem(BaseModel):
+    sku_id: str
+    display_name: str
+    current_qty: int
+    standard_qty: int
+    capacity_rate: float
+    stock_status: StockStatus
+    fefo_status: FefoStatus
+
+
+class SectionDetailResponse(BaseModel):
+    section_id: int
+    section_name: str
+    section_code: str | None = None
+    zone_id: str
+    zone_name: str | None = None
+    total_qty: int
+    standard_qty: int
+    capacity_rate: float
+    stock_status: StockStatus
+    skus: list[SectionDetailSkuItem]
+    open_alert_count: int
+    # FE Q-2 (audit F6-1): 최근 FINISHED scan_session 요약 — 평탄 5 필드.
+    # scan_summary nested에서 평탄화 (FE SectionDetailPage가 detail에 직접 접근).
+    # 이력 없으면 5 필드 모두 None.
+    section_total_quantity: int | None = None
+    identified_quantity: int | None = None
+    unknown_quantity: int | None = None
+    last_scan_at: datetime | None = None
+    scan_delta: int | None = None
+
+
+# ---------- GET /inventory/stock/{sku_id}/trend ----------
+
+class StockTrendItem(BaseModel):
+    date: str                          # 'YYYY-MM-DD'
+    qty: int
+    inbound_qty: int
+    outbound_qty: int
+
+
+class StockTrendResponse(BaseModel):
+    sku_id: str
+    period: str                        # '7d' | '30d'
+    items: list[StockTrendItem]
+
+
 # ---------- GET /inventory/batches ----------
 
 class Batch(BaseModel):
     batch_id: str
-    expiry_date: date
+    expiry_date: str | None = None   # ISO 'YYYY-MM-DD' (ADR-044). GS1-128 AI(17) 미파싱 시 None
     qty: int
     is_priority: bool
 
 
 class SectionBatches(BaseModel):
     """Section + SKU 단위 배치 묶음 (구 SlotBatches)."""
-    section_id: str
+    section_id: int
     zone_id: str
     sku_id: str
     sku_name: str
@@ -184,9 +250,10 @@ class BatchAffected(BaseModel):
 
     expiry_date asc 정렬 — expiry_service의 _first_batch_expiry/_last_batch_expiry가
     affected[0]/affected[-1]을 expected/actual 비교에 사용한다.
+    expiry_date: ISO 'YYYY-MM-DD' string. GS1-128 AI(17) 미파싱 시 None 가능.
     """
     batch_id: str
-    expiry_date: date
+    expiry_date: str | None = None
     qty_before: int
     qty_after: int
     qty_delta: int
@@ -197,7 +264,8 @@ class InventoryEvent(BaseModel):
     event_type: Literal["picking", "replenishment"]
     sku_id: str
     sku_name: str
-    section_id: str
+    display_name: str                  # FE Q-10 denormalize (FEFO와 일관)
+    section_id: int
     zone_id: str
     before_qty: int
     after_qty: int
@@ -206,6 +274,7 @@ class InventoryEvent(BaseModel):
     detected_by: str
     created_at: datetime
     batches_affected: list[BatchAffected] | None = None
+    scan_id: int | None = None         # backend_snapshot_agreements §2 — FE snapshot 버튼 렌더 분기
 
 
 class InventoryEventsResponse(BaseModel):
@@ -215,11 +284,26 @@ class InventoryEventsResponse(BaseModel):
     limit: int
 
 
+# ---------- GET /inventory/events/{event_id}/snapshots ----------
+
+class EventSnapshotItem(BaseModel):
+    id: str
+    presigned_url: str
+    file_size_kb: int | None = None
+    captured_at: datetime
+
+
+class EventSnapshotsResponse(BaseModel):
+    event_id: str
+    scan_id: str | None = None
+    snapshots: list[EventSnapshotItem]
+
+
 # ---------- POST /inventory/manual ----------
 
 class ManualAdjustRequest(BaseModel):
     sku_id: str
-    section_id: str
+    section_id: int
     adjusted_qty: int
     reason: str
 
@@ -234,9 +318,13 @@ class ManualAdjustResponse(BaseModel):
 
 # ---------- POST /inventory/refill-requests ----------
 
-class RefillRequestCreateRequest(BaseModel):
-    sku_ids: list[str]
+class RefillRequestCreateItem(BaseModel):
+    sku_id: str
     requested_qty: int
+
+
+class RefillRequestCreateRequest(BaseModel):
+    items: list[RefillRequestCreateItem]
     reason: str | None = None
 
 
@@ -273,16 +361,16 @@ class RefillRequestListResponse(BaseModel):
 
 class InboundCreateRequest(BaseModel):
     sku_id: str
-    section_id: str
-    expiry_date: date
+    section_id: int
+    expiry_date: str   # 'YYYY-MM-DD' (expiry_date_string_unify plan)
     qty: int
 
 
 class InboundCreateResponse(BaseModel):
     batch_id: str
     sku_id: str
-    section_id: str
-    expiry_date: date
+    section_id: int
+    expiry_date: str
     qty: int
     registered_by: str
     created_at: datetime

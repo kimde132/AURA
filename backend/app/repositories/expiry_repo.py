@@ -2,15 +2,35 @@
 
 MongoDB batches 컬렉션에 대한 조회만 담당.
 status 분류(normal/warning/critical/expired)나 days_remaining 계산은 service에서 처리한다.
+
+batches[].expiry_date는 'YYYY-MM-DD' string으로 통일됨 (expiry_date_string_unify plan).
+이 repo의 expiry_before/expiry_after 인자는 datetime을 받지만 MongoDB 쿼리 시
+string으로 자동 변환해 비교한다 (datetime vs string 비교는 MongoDB가 처리 안 함).
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
 from app.repositories.interfaces.expiry_repo_interface import ExpiryRepositoryInterface
+
+
+def _to_iso(v: Any) -> str | None:
+    """datetime/date/string 어떤 형태든 'YYYY-MM-DD' string으로 정규화.
+
+    batches.expiry_date가 string으로 적재되므로 비교 쿼리도 string이어야 한다.
+    """
+    if v is None:
+        return None
+    if isinstance(v, str):
+        return v[:10]
+    if isinstance(v, datetime):
+        return v.strftime("%Y-%m-%d")
+    if isinstance(v, date):
+        return v.isoformat()
+    return None
 
 
 class ExpiryRepository(ExpiryRepositoryInterface):
@@ -45,13 +65,14 @@ class ExpiryRepository(ExpiryRepositoryInterface):
             {"$unwind": "$batches"},
         ]
 
-        expiry_match: dict[str, Any] = {}
+        # expiry_date is null인 batch(운영 자동 적재 시 SSS가 못 읽은 케이스)는 항상 제외.
+        # _days_remaining/_classify가 None 처리 못 해서 500 유발.
+        expiry_match: dict[str, Any] = {"$ne": None}
         if expiry_before is not None:
-            expiry_match["$lte"] = expiry_before
+            expiry_match["$lte"] = _to_iso(expiry_before)
         if expiry_after is not None:
-            expiry_match["$gte"] = expiry_after
-        if expiry_match:
-            pipeline.append({"$match": {"batches.expiry_date": expiry_match}})
+            expiry_match["$gte"] = _to_iso(expiry_after)
+        pipeline.append({"$match": {"batches.expiry_date": expiry_match}})
 
         pipeline.extend([
             {"$project": {
@@ -89,13 +110,14 @@ class ExpiryRepository(ExpiryRepositoryInterface):
             {"$match": match},
             {"$unwind": "$batches"},
         ]
-        expiry_match: dict[str, Any] = {}
+        # expiry_date is null인 batch(운영 자동 적재 시 SSS가 못 읽은 케이스)는 항상 제외.
+        # _days_remaining/_classify가 None 처리 못 해서 500 유발.
+        expiry_match: dict[str, Any] = {"$ne": None}
         if expiry_before is not None:
-            expiry_match["$lte"] = expiry_before
+            expiry_match["$lte"] = _to_iso(expiry_before)
         if expiry_after is not None:
-            expiry_match["$gte"] = expiry_after
-        if expiry_match:
-            pipeline.append({"$match": {"batches.expiry_date": expiry_match}})
+            expiry_match["$gte"] = _to_iso(expiry_after)
+        pipeline.append({"$match": {"batches.expiry_date": expiry_match}})
         pipeline.append({"$count": "n"})
 
         docs = await self.db.batches.aggregate(pipeline).to_list(length=1)
@@ -119,9 +141,9 @@ class ExpiryRepository(ExpiryRepositoryInterface):
         for label, lower, upper in bucket_thresholds:
             range_: dict[str, Any] = {}
             if lower is not None:
-                range_["$gt"] = lower
+                range_["$gt"] = _to_iso(lower)
             if upper is not None:
-                range_["$lte"] = upper
+                range_["$lte"] = _to_iso(upper)
             pipeline: list[dict[str, Any]] = [
                 {"$match": match},
                 {"$unwind": "$batches"},

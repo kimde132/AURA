@@ -1,7 +1,10 @@
-"""Device Control API 진입점.
+"""Device Control API 진입점 (ADR-029 / ADR-039 / ADR-047).
 
-ADR-016 기준 5개 엔드포인트를 노출하며, /motion/event 수신 시
-ADR-014 딜레이 정책에 따라 내부 비즈니스 로직이 자동 진행된다.
+POST /event/access  — AI 서버 인원 감지 이벤트 수신 (PLOTTER_ENTER / PLOTTER_EXIT)
+POST /scan-queue    — AI 서버 스캔 트리거 → DCA 주도 루프 (ADR-039)
+POST /shot-image    — 외부 클라이언트(대시보드) 수동 촬영 (인원 캐시 기준 즉시 실행 또는 큐 대기)
+POST /move          — 외부 클라이언트(대시보드) 수동 이동
+POST /set-position  — 외부 클라이언트(대시보드) 기준점 이동 (HOME / SECTION / CUSTOM)
 """
 from __future__ import annotations
 
@@ -39,4 +42,4 @@ async def mqtt_timeout_handler(_request: Request, exc: TimeoutError) -> JSONResp
 
 @app.get("/")
 async def health_check() -> dict[str, str]:
-    return {"status": "ok", "mode": "mock" if settings.DEVICE_MOCK_MODE else "live"}
+    return {"status": "ok", "mode": "live"}

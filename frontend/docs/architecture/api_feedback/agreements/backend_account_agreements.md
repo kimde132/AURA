@@ -5,8 +5,8 @@
 > **Swagger**: https://k14s302.p.ssafy.io/api/v1/docs
 > **커버 페이지**: 00-1 Login + 00-2 Password Reset Modal + 09 Account Profile (+ 사이드바 Logout 액션)
 > **참고 문서**:
-> - [page_layout_outline.md §5, §14](../../../page_layout_outline.md) (00 Auth, 09 Account Profile UI)
-> - [page_data_requirements.md §10](../../../page_data_requirements.md) (계정 정보)
+> - [page_layout_outline.md §5, §14](../../../specs/page_layout_outline.md) (00 Auth, 09 Account Profile UI)
+> - [page_data_requirements.md §10](../../../specs/page_data_requirements.md) (계정 정보)
 > - [99_api_design_decisions.md §3](../../../../../docs/99_api_design_decisions.md) (Accept-Language i18n)
 
 본 문서는 00 Auth + 09 Account Profile 페이지 작업 진입을 위한 backend API 보강 요청서. 합의된 내용은 §5에 결과 갱신 → 단일 진실 소스.
@@ -95,7 +95,7 @@ GET /auth/me  (Bearer 토큰)
 
 > **두 가지 reset 흐름 구분**:
 > - **A. 사용자 self-service (본 §3.2)**: 00-2 Modal에서 사용자가 이메일 제출 → backend 기록 → 운영자 처리. 자동화 없으면 운영 가치 ↓ → Post-MVP 이연.
-> - **B. 운영자 직접 reset (`backend_user_management_request §3.3`)**: 운영자가 User Mgmt에서 사용자 행 선택 → "Reset Password" 버튼 → 새 임시 비번 발급. **MVP 필수 흐름**.
+> - **B. 운영자 직접 reset ([`backend_user_management_agreements §3.1·§5.1`](backend_user_management_agreements.md))**: 운영자가 User Mgmt에서 사용자 행 선택 → "Reset Password" 버튼 → 새 임시 비번 발급. **MVP 필수 흐름** (✅ 합의 완료, `POST /admin/users/{id}/reset-password`).
 
 본 §3.2는 흐름 A에 해당. MVP 운영은 흐름 B로 충분하므로 본 endpoint는 Post-MVP에 이메일 자동 발송 도입과 함께 검토.
 
@@ -218,11 +218,13 @@ backend `users` 테이블에 `username` 컬럼 1개만 있고, **실명 표시�
 
 ## 5. 합의 결과 (backend 회신 후 갱신)
 
+> **갱신 2026-05-15 (audit)**: 변경 이력에 2026-05-11에 backend가 §3.1·§3.2를 ✅·🔵로 확정한 기록이 있는데 본 표는 ⏳로 남아있어 정합 정정. 또한 §3.4도 backend 코드 cross-check 결과 옵션 A (display_name 컬럼) 채택 확인.
+
 | 항목 | 요청 | 결과 |
 |---|---|---|
-| 3.1 `/auth/me` 신설 (또는 login 응답 확장) | — | ⏳ |
-| 3.2 `POST /auth/password-reset-requests` 신설 | — | ⏳ |
-| 3.4 `display_name` 컬럼 추가 (옵션 A) vs `username` 활용 (옵션 B) | — | ⏳ |
+| 3.1 `/auth/me` 신설 (또는 login 응답 확장) | — | ✅ `backend/app/api/v1/auth.py:90` (B안 채택 — 별도 endpoint 신설, 2026-05-11) |
+| 3.2 `POST /auth/password-reset-requests` 신설 | — | ✅ `backend/app/api/v1/auth.py:79` (구현 완료. 단 임시 비밀번호 자동 발송 정책은 🔵 Post-MVP — 별도 결정) |
+| 3.4 `display_name` 컬럼 추가 (옵션 A) vs `username` 활용 (옵션 B) | — | ✅ 옵션 A 채택 — `users.display_name` 컬럼 추가 확인 (`backend/app/services/auth_service.py:88-89` fallback 로직 — `display_name` 우선, 없으면 `username`) |
 
 ---
 

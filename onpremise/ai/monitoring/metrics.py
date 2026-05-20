@@ -31,12 +31,12 @@ yolo_inference_total = Counter(
 
 yolo_idle_inference_total = Counter(
     "yolo_idle_inference_total",
-    "Total number of actual YOLO inference executions while no person is present in the ROI.",
+    "Total number of actual YOLO inference executions while no person is present at the plotter.",
 )
 
 yolo_active_inference_total = Counter(
     "yolo_active_inference_total",
-    "Total number of actual YOLO inference executions while a person is present in the ROI.",
+    "Total number of actual YOLO inference executions while a person is present at the plotter.",
 )
 
 pose_inference_seconds = Histogram(
@@ -54,19 +54,19 @@ pose_active_inference_total = Counter(
     "Total number of actual MediaPipe Pose inference executions while pose_active is enabled.",
 )
 
-roi_person_present = Gauge(
-    "roi_person_present",
-    "Whether a person is currently judged to be inside the ROI. 1 means present, 0 means absent.",
+plotter_person_present = Gauge(
+    "plotter_person_present",
+    "Whether a person is currently judged to be inside the plotter. 1 means present, 0 means absent.",
 )
 
 yolo_idle_mode = Gauge(
     "yolo_idle_mode",
-    "Whether YOLO is currently in idle mode. 1 means ROI outside target mode, 0 means inactive.",
+    "Whether YOLO is currently in idle mode. 1 means plotter outside target mode, 0 means inactive.",
 )
 
 yolo_active_mode = Gauge(
     "yolo_active_mode",
-    "Whether YOLO is currently in active mode. 1 means ROI inside target mode, 0 means inactive.",
+    "Whether YOLO is currently in active mode. 1 means plotter inside target mode, 0 means inactive.",
 )
 
 pose_active = Gauge(
@@ -76,7 +76,7 @@ pose_active = Gauge(
 
 target_yolo_fps = Gauge(
     "target_yolo_fps",
-    "Current target YOLO inference FPS based on ROI state.",
+    "Current target YOLO inference FPS based on plotter state.",
 )
 
 target_pose_fps = Gauge(
@@ -237,7 +237,7 @@ __all__ = [
     "pose_inference_total",
     "pose_inference_seconds",
     "processed_frames_total",
-    "roi_person_present",
+    "plotter_person_present",
     "start_metrics_server",
     "target_pose_fps",
     "target_yolo_fps",

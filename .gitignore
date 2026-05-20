@@ -271,8 +271,18 @@ Icon
 ### 프로젝트 로컬 ###
 # 환경별 비밀 값 / 로컬 오버라이드
 *.local
+*.local.md
 .env.local
 .env.*.local
+
+# AWS 자격증명 파일
+*.csv
+accessKeys.csv
+aws-credentials.txt
+
+# .env 전체 (예외: .env.example은 추적)
+.env.*
+!.env.example
 
 # 런타임 로그 디렉터리
 logs/
@@ -287,7 +297,7 @@ CLAUDE.local.md
 backend/venv/
 
 # Local agent working notes
-frontend/docs/bk_agent_working.md
+frontend/docs/bk_agent_working*.md
 
 ### ROS2 / colcon workspace (onpremise/embedded/plotter_ws) ###
 # colcon build 산출물 — 빌드 시 재생성되므로 트래킹 금지

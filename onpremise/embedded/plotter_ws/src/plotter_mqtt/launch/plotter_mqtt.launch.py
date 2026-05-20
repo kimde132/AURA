@@ -13,7 +13,6 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
-from launch_ros.parameter_descriptions import ParameterValue
 
 
 def generate_launch_description():
@@ -38,8 +37,6 @@ def generate_launch_description():
             description='MQTT password (mqtt_api_v4.md §1)'),
 
         # MQTT 브리지 (mosquitto <-> ROS topic)
-        # username/password는 ParameterValue로 string 강제. 안 그러면 '1'이
-        # int로 추론돼서 노드의 string 파라미터에 못 들어감.
         Node(
             package='plotter_mqtt',
             executable='plotter_mqtt_node',
@@ -50,10 +47,8 @@ def generate_launch_description():
                 'broker_port': LaunchConfiguration('broker_port'),
                 'sub_topic':   LaunchConfiguration('sub_topic'),
                 'pub_topic':   LaunchConfiguration('pub_topic'),
-                'username': ParameterValue(
-                    LaunchConfiguration('username'), value_type=str),
-                'password': ParameterValue(
-                    LaunchConfiguration('password'), value_type=str),
+                'username':    LaunchConfiguration('username'),
+                'password':    LaunchConfiguration('password'),
             }],
         ),
 

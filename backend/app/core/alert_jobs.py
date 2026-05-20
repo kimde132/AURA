@@ -116,23 +116,34 @@ def _should_alert_expiry(prev: str | None, new: str) -> bool:
 
 
 def _should_alert_stock(prev: str | None, new: str) -> bool:
-    """ADR-012 발송 조건.
+    """ADR-012 발송 조건 (2026-05-20 시연 정합 갱신).
 
-      normal → watch           : N
+      normal → watch           : Y  (시연: capacity=4 qty=3 알림 발생)
       watch → warning          : Y
       warning → critical       : Y
       critical → out_of_stock  : Y
       any → overstock          : Y
-      회복                     : N
+      회복                     : N (자동 close는 _should_close_alert 별도 처리)
     """
     if prev == new:
         return False
-    if new in ("normal", "watch"):
+    if new == "normal":
         return False
     if new == "overstock":
         return True
     rank = {"normal": 0, "watch": 1, "warning": 2, "critical": 3, "out_of_stock": 4}
     return rank.get(new, 0) > rank.get(prev or "normal", 0)
+
+
+def _should_close_alert(prev: str | None, new: str) -> bool:
+    """회복 감지: 악화 상태(watch/warning/critical/out_of_stock/overstock)에서
+    normal로 돌아오면 기존 pending alert를 자동 close.
+
+    시연 흐름: qty=3 알림 → 보충 → qty=4 → 알림 사라짐.
+    """
+    if prev is None or prev == "normal":
+        return False
+    return new == "normal"
 
 
 # ===== 유통기한 알림 =====
@@ -279,6 +290,7 @@ async def check_stock_alerts(app: FastAPI) -> None:
     db = mongo_client[settings.MONGODB_DATABASE]
 
     alert_type_map = {
+        "watch": "stock_warning",        # 2026-05-20 시연 정합: watch도 알림 발생
         "warning": "stock_warning",
         "critical": "stock_critical",
         "out_of_stock": "out_of_stock",
@@ -315,6 +327,26 @@ async def check_stock_alerts(app: FastAPI) -> None:
 
                 redis_key = f"stock_status:{site_id}:{sku_id}:{section_id}"
                 prev = await get_prev_status(redis, redis_key)
+
+                # 회복 시 기존 pending alert 자동 close (시연: 보충 후 알림 사라짐)
+                if _should_close_alert(prev, new_status):
+                    closed_at = datetime.now(timezone.utc)
+                    closed_result = await db.alerts.update_many(
+                        {
+                            "site_id": site_id,
+                            "target.sku_id": sku_id,
+                            "target.section_id": section_id,
+                            "alert_type": {"$in": list(set(alert_type_map.values()))},
+                            "status": "pending",
+                        },
+                        {"$set": {"status": "completed", "completed_at": closed_at}},
+                    )
+                    if closed_result.modified_count:
+                        logger.info(
+                            "stock alert auto-close site=%s sku=%s section=%s prev=%s new=%s count=%d",
+                            site_id, sku_id, section_id, prev, new_status,
+                            closed_result.modified_count,
+                        )
 
                 if _should_alert_stock(prev, new_status):
                     capacity_rate = (qty / standard_qty) if standard_qty else 0.0
