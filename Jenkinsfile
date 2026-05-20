@@ -109,12 +109,10 @@ pipeline {
                 sh '''
                     mkdir -p /home/ubuntu/app/mosquitto
                     mkdir -p /home/ubuntu/app/nginx
-                    mkdir -p /home/ubuntu/app/prometheus
-                    mkdir -p /home/ubuntu/app/grafana/provisioning
                     cp ${WORKSPACE}/infra/mosquitto/mosquitto.conf /home/ubuntu/app/mosquitto/mosquitto.conf
                     cp ${WORKSPACE}/infra/nginx/default.conf /home/ubuntu/app/nginx/default.conf
-                    cp ${WORKSPACE}/infra/prometheus/prometheus.yml /home/ubuntu/app/prometheus/prometheus.yml
-                    cp -r ${WORKSPACE}/infra/grafana/provisioning/. /home/ubuntu/app/grafana/provisioning/
+                    # prometheus/grafana cp 제거 — 컨테이너 stop 상태, 관제 사용 X.
+                    # 향후 활성화 시 복원 (참고: infra/prometheus, infra/grafana는 git 보존)
                     docker compose -f ${WORKSPACE}/docker-compose.yml up -d --no-recreate
                 '''
                 script { env.DEPLOYED_INFRA = 'Infra ✅' }
