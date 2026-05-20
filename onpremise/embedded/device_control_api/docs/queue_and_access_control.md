@@ -137,14 +137,14 @@ DCA는 `current_person_count` 값을 **그대로** in-memory dict에 씁니다. 
 ```python
 # 개념적 흐름 (app/services/queue_service.py)
 
-async def enqueue_or_execute(plotter_id, action_fn):
+async def enqueue_or_execute(plotter_id, action_fn, section_id=None):
     count = await get_person_count(plotter_id)
 
     if count == 0:
         return await action_fn()          # 즉시 실행, HTTP 응답 반환
 
     fut = loop.create_future()
-    queue.put((action_fn, fut))           # 큐에 등록
+    queue.put((section_id, action_fn, fut))  # 큐에 등록 (section_id는 운영 로그 가시화용)
 
     # TOCTOU 방어: put 직후 count 재확인
     if await get_person_count(plotter_id) == 0:
@@ -163,13 +163,13 @@ PLOTTER_EXIT가 도착해 drain이 완료되면 그제야 SSS가 응답을 받�
 
 async def drain_queue(plotter_id):
     while not queue.empty():
-        action_fn, fut = queue.get_nowait()
+        section_id, action_fn, fut = queue.get_nowait()
 
         # drain 도중 새 PLOTTER_ENTER가 오면 즉시 중단
         count = await get_person_count(plotter_id)
         if count > 0:
-            queue.put((action_fn, fut))   # 꺼낸 항목 복원
-            break                         # 다음 PLOTTER_EXIT 때 재개
+            queue.put((section_id, action_fn, fut))  # 꺼낸 항목 복원
+            break                                    # 다음 PLOTTER_EXIT 때 재개
 
         result = await action_fn()        # 실제 MQTT 발행
         fut.set_result(result)            # SSS HTTP 응답 반환
@@ -227,7 +227,7 @@ drain이 실행 중인 상태에서 새 ENTER 이벤트가 오면:
 **해결**: `queue.put` 직후 person_count를 재확인합니다.
 
 ```python
-await queue.put((action_fn, fut))
+await queue.put((section_id, action_fn, fut))
 
 # put 직후 재확인 — 이미 0이면 drain 즉시 호출
 if await get_person_count(plotter_id) == 0:
