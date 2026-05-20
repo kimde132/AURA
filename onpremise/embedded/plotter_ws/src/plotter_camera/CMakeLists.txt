@@ -10,7 +10,6 @@ install(DIRECTORY launch config
 install(PROGRAMS
   scripts/snap.py
   scripts/snap_node.py
-  scripts/move_and_snap.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
