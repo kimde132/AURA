@@ -1,14 +1,19 @@
-# Z 모터 임시 보호 — move_z 발행 +z 1mm 강제
+# Z 모터 임시 보호 — move_z 강제 + scan_queue dist=0 우회
 
 ## 날짜
 2026-05-21
 
 ## 상태
-**임시 적용 중** — 부품 복구 후 원복 필요. 본 plan은 원복 시점에 삭제.
+**임시 적용 중 (2단계)** — 부품 복구 후 원복 필요. 본 plan은 원복 시점에 삭제.
 
 ## 배경
 
-운영 Z 모터(플로터 카메라 서보)가 일시 고장. 큰 Z 이동 명령 발행 시 모터 손상·과부하 위험. 시연 24h 임박이라 부품 교체 시간 없음 → 코드 측 임시 가드 적용.
+운영 Z 모터(플로터 카메라 서보)가 일시 고장 → 시연 직전 서보모터 분리.
+두 단계로 코드 보호 적용:
+
+1. **(05-21 1차)** Jetson move_z 명령 발행 자체를 `+z 1mm`로 강제 → 모터 손상·과부하 방지
+2. **(05-21 2차, 서보 분리 후)** Jetson move_z 응답 dist=0이 정상 케이스가 되어
+   scan_queue의 `if dist <= 0: abort` 검증이 시연을 끊었음 → 검증을 SECTION_FINISH 우회로 변경
 
 ## 결정
 
@@ -30,6 +35,28 @@ async def move_z(self, direction: str, distance_mm: float) -> bool:
 - JetsonClient 계층에서 흡수해 실제 MQTT `plotter/cmd`에는 `+z 1mm`만 발행
 - `z_home`은 별개 액션이라 영향 없음 (정상 동작 — 모터 부담 적음)
 
+### 2단계 — scan_queue MOVE_FRONT/BACK 분기 dist=0 우회
+
+`onpremise/embedded/device_control_api/app/api/v1/scan_queue.py:_scan_section`의
+`MOVE_FRONT/MOVE_BACK` 분기에서 `dist <= 0` 시 기존엔 abort + `_handle_section_finish` 강제
+종료였는데, 서보 분리 후 Jetson 응답 dist=0이 정상 케이스가 되어 시연이 끊김.
+abort 대신 **SECTION_FINISH 정상 break 경로로 우아하게 진입**.
+
+```python
+if next_action in ("MOVE_FRONT", "MOVE_BACK"):
+    dist = response.next_action_mm or 0.0
+    if dist <= 0:
+        # 2026-05-21 Z 서보 분리 임시 — SECTION_FINISH로 우회
+        log.warning(
+            "next_action=%s next_action_mm=0 (Z 서보 분리 임시) — SECTION_FINISH로 우회",
+            next_action,
+        )
+        break  # 정상 SECTION_FINISH 경로
+    # ... 기존 분기 처리
+```
+
+> `_XY_ACTIONS` 분기의 `if dist <= 0: abort`는 그대로 유지 — XY 서보는 정상 동작.
+
 ## 영향 범위
 
 | 호출처 | 의도 | 임시 발행 |
@@ -50,9 +77,9 @@ async def move_z(self, direction: str, distance_mm: float) -> bool:
 
 ## 원복 절차
 
-Z 모터 부품 교체·복구 완료 후:
+Z 모터 부품 교체·서보 재장착 완료 후 **반드시 2건 모두 원복**.
 
-### 1. 코드 원복
+### 1-A. jetson_client.move_z 원복 (1단계)
 
 `onpremise/embedded/device_control_api/app/clients/jetson_client.py:move_z()`를
 원래 형태로 되돌린다.
@@ -66,10 +93,27 @@ async def move_z(self, direction: str, distance_mm: float) -> bool:
     return bool(res.get("bool"))
 ```
 
-또는 해당 commit revert:
-```bash
-git revert 632c20f   # fix: Z 모터 임시 보호 — move_z 발행을 (+z, 1mm)로 강제
+### 1-B. scan_queue dist=0 검증 원복 (2단계)
+
+`onpremise/embedded/device_control_api/app/api/v1/scan_queue.py:_scan_section`의
+MOVE_FRONT/BACK 분기를 원래 abort 정책으로 되돌린다.
+
+```python
+if next_action in ("MOVE_FRONT", "MOVE_BACK"):
+    dist = response.next_action_mm or 0.0
+    if dist <= 0:
+        log.warning(
+            "[scan_section] next_action=%s with next_action_mm=0 — abort. ...",
+            next_action, section_id, frame_id,
+        )
+        await _emit("error", error_message=f"next_action_mm=0 with {next_action}")
+        await motion_svc._handle_section_finish(scan_id, section_id, zone_id, response)
+        return
 ```
+
+### 1-C. commit 단위로 한 번에
+
+위 두 fix가 git history에 분리돼 있으면 각각 revert 또는 위 코드대로 수동 원복.
 
 ### 2. 검증
 
@@ -84,7 +128,10 @@ sudo docker exec -it mosquitto mosquitto_sub -h localhost -p 1883 -t 'plotter/cm
 plotter/cmd {"action":"move_z","param":{"dir":"+z","dist":30.0}}
 ```
 
-`dist=1.0`이 더 이상 안 보이면 원복 완료.
+`dist=1.0`이 더 이상 안 보이면 1단계 원복 완료.
+
+또 SSS가 `next_action_mm=0`인 MOVE_FRONT/BACK 응답 보낼 때 — 정상적으로 abort 처리되어
+`status=error`가 발생하면 2단계 원복 완료 (서보가 정상 동작하므로 dist=0은 다시 이상 케이스).
 
 ### 3. 본 plan 파일 삭제
 
@@ -95,7 +142,8 @@ rm docs/plan/z_motor_temp_clamp.md
 
 ## 관련 commit
 
-- `632c20f fix: Z 모터 임시 보호 — move_z 발행을 (+z, 1mm)로 강제`
+- `632c20f fix: Z 모터 임시 보호 — move_z 발행을 (+z, 1mm)로 강제` (1단계)
+- 본 변경 (2단계): scan_queue MOVE_FRONT/BACK 분기 dist=0 우회
 
 ## 관련 문서
 
