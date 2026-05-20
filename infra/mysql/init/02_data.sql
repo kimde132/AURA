@@ -396,3 +396,16 @@ INSERT INTO kpi_snapshots (site_id, snapshot_date, inventory_accuracy, fefo_comp
 ('site-002', '2026-05-19', 95.90, 98.30, 92.80, 95.30, 1.70, 135, 26, 0),
 ('site-002', '2026-05-20', 96.00, 98.40, 93.00, 95.40, 1.60, 138, 28, 0),
 ('site-002', '2026-05-21', 96.10, 98.40, 93.10, 95.50, 1.60, 132, 25, 1);
+
+-- ============================================================
+-- 14. image_assets — scan 이미지 시드 5건 (S3 객체와 정합)
+-- s3_url 컬럼에 S3 key(경로)만 저장. presigned URL은 BE가 발급.
+-- reference_id = scan_id (string으로 저장 — VARCHAR(100))
+-- ============================================================
+INSERT INTO image_assets (site_id, asset_type, reference_id, s3_url, file_size_kb, created_at)
+VALUES
+  ('site-001', 'scan', '1716200000001', 'scan-images/1716200000001/section1/frame1_seed01.jpg',  85, NOW() - INTERVAL 3 DAY),  -- 아목시실린
+  ('site-001', 'scan', '1716300000001', 'scan-images/1716300000001/section2/frame1_seed02.jpg',  92, NOW() - INTERVAL 1 DAY),  -- 메트포르민
+  ('site-001', 'scan', '1716400000001', 'scan-images/1716400000001/section4/frame1_seed03.jpg', 105, NOW() - INTERVAL 1 DAY),  -- 아스피린/타이레놀
+  ('site-002', 'scan', '1716500000002', 'scan-images/1716500000002/section9/frame1_seed05.jpg', 110, NOW() - INTERVAL 1 DAY),  -- 베타딘
+  ('site-002', 'scan', '1716600000001', 'scan-images/1716600000001/section10/frame1_seed04.jpg', 88, NOW() - INTERVAL 1 DAY);  -- 비타민C

@@ -206,6 +206,14 @@ events.push(makeEvent("site-002", "zone-D", 10, "sku-015", "picking",      32, 2
 events.push(makeEvent("site-002", "zone-D", 10, "sku-016", "picking",      28, 25, 3));
 events.push(makeEvent("site-002", "zone-D", 11, "sku-017", "picking",      14, 10, 2));
 events.push(makeEvent("site-002", "zone-D", 11, "sku-018", "replenishment", 8,  12, 1));
+// snapshots endpoint 시연용 — 5개 event에 scan_id 연결 (image_assets row와 매칭)
+// MySQL image_assets.reference_id == event.scan_id 기준으로 BE가 presigned URL 발급
+events[1].scan_id  = 1716200000001;  // sku-001 picking → 아목시실린 이미지
+events[3].scan_id  = 1716300000001;  // sku-002 picking → 메트포르민 이미지
+events[6].scan_id  = 1716400000001;  // sku-004 picking (FEFO 위반) → 아스피린 이미지
+events[14].scan_id = 1716500000002;  // sku-012 picking → 베타딘 이미지
+events[16].scan_id = 1716600000001;  // sku-014 replenishment → 비타민C 이미지
+
 db.inventory_events.insertMany(events);
 print(`inventory_events: ${db.inventory_events.countDocuments()}`);
 
