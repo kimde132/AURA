@@ -16,10 +16,14 @@ db = db.getSiblingDB("aura");
 
 const now = new Date();
 const daysAgo = (n) => new Date(now.getTime() - n * 86400000);
+// expiry_date는 date(시간 0:00 UTC)로 저장 — BE Pydantic ExpiryBatchItem/BatchAffected.expiry_date: date 정합
+// (운영 BE도 register_inbound에서 datetime.combine(date, time.min, UTC)로 시간 0 강제)
 const expiry = (m) => {
-    const d = new Date(now);
-    d.setMonth(d.getMonth() + m);
-    return d;
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + m, now.getUTCDate()));
+};
+// expiry_date를 N일 단위로 — 가까운 만료(곧/이미 만료)·정확한 days 차이 시연용
+const expiryDays = (n) => {
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + n));
 };
 
 // ============================================================
@@ -113,14 +117,14 @@ db.batches.insertMany([
         site_id: "site-002", zone_id: "zone-C", section_id: 9, sku_id: "sku-012",
         total_qty: 8, fefo_status: "compliant", last_updated_at: daysAgo(3),
         batches: [
-            { batch_id: "batch-2012a", expiry_date: daysAgo(-20), qty: 8, registered_at: daysAgo(60), source: "manual" },
+            { batch_id: "batch-2012a", expiry_date: expiryDays(20), qty: 8, registered_at: daysAgo(60), source: "manual" },
         ],  // 곧 만료 (20일 후) — expiry_warning 시연
     },
     {
         site_id: "site-002", zone_id: "zone-C", section_id: 9, sku_id: "sku-013",
         total_qty: 5, fefo_status: "compliant", last_updated_at: daysAgo(2),
         batches: [
-            { batch_id: "batch-2013a", expiry_date: daysAgo(5),  qty: 5,  registered_at: daysAgo(90), source: "manual" },
+            { batch_id: "batch-2013a", expiry_date: expiryDays(-5), qty: 5, registered_at: daysAgo(90), source: "manual" },
         ],  // 이미 만료 (5일 전) — expired 시연
     },
     {
