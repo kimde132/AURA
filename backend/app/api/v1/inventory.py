@@ -17,6 +17,7 @@ from app.core.deps import (
     get_mysql_session,
 )
 from app.models.common import SuccessResponse
+from app.models.admin import SkusResponse
 from app.models.inventory import (
     BatchesResponse,
     EventSnapshotsResponse,
@@ -34,7 +35,9 @@ from app.models.inventory import (
     StockTrendResponse,
     ZoneSectionsResponse,
 )
+from app.repositories.admin_repo import AdminRepository
 from app.repositories.inventory_repo import InventoryRepository
+from app.services.admin_service import AdminService
 from app.services.inventory_service import InventoryService, OverstockValidationError
 
 router = APIRouter()
@@ -98,6 +101,25 @@ async def get_stock_by_sku(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc))
+    return SuccessResponse(data=data)
+
+
+@router.get("/skus", response_model=SuccessResponse[SkusResponse])
+async def list_skus(
+    keyword: str | None = None,
+    page: int = 1,
+    limit: int = 20,
+    user: dict = Depends(get_current_user),
+    session: AsyncSession = Depends(get_mysql_session),
+):
+    """SKU 목록 조회 — 일반 로그인 사용자 권한.
+
+    SKU 생성·수정은 admin 권한 전용으로 `/admin/skus` 유지.
+    """
+    svc = AdminService(AdminRepository(session))
+    data = await svc.list_skus(
+        site_id=user["site_id"], keyword=keyword, page=page, limit=limit,
+    )
     return SuccessResponse(data=data)
 
 
