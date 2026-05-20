@@ -1,19 +1,22 @@
-# Z 모터 임시 보호 — move_z 강제 + scan_queue dist=0 우회
+# 시연용 임시 fix 묶음 — Z 모터 보호 + section 강제 매핑
 
 ## 날짜
 2026-05-21
 
 ## 상태
-**임시 적용 중 (2단계)** — 부품 복구 후 원복 필요. 본 plan은 원복 시점에 삭제.
+**임시 적용 중 (3단계)** — 부품 복구·시연 종료 후 원복 필요. 본 plan은 원복 시점에 삭제.
 
 ## 배경
 
 운영 Z 모터(플로터 카메라 서보)가 일시 고장 → 시연 직전 서보모터 분리.
-두 단계로 코드 보호 적용:
+또한 SSS의 sku barcode/OCR 인식 정확도가 시연 환경에서 불안정.
+세 단계로 코드 보호 적용:
 
 1. **(05-21 1차)** Jetson move_z 명령 발행 자체를 `+z 1mm`로 강제 → 모터 손상·과부하 방지
 2. **(05-21 2차, 서보 분리 후)** Jetson move_z 응답 dist=0이 정상 케이스가 되어
    scan_queue의 `if dist <= 0: abort` 검증이 시연을 끊었음 → 검증을 SECTION_FINISH 우회로 변경
+3. **(05-21 3차, SSS sku 정확도 낮음)** `_map_sku`에서 section_id 1~4를 박스 4개 SKU로
+   강제 매핑. SSS의 barcode/OCR 결과 무관하게 detected_item_count 기반 reconcile.
 
 ## 결정
 
@@ -56,6 +59,46 @@ if next_action in ("MOVE_FRONT", "MOVE_BACK"):
 ```
 
 > `_XY_ACTIONS` 분기의 `if dist <= 0: abort`는 그대로 유지 — XY 서보는 정상 동작.
+
+### 3단계 — _map_sku section_id 강제 매핑 (SSS sku 정확도 낮음)
+
+`backend/app/services/internal_service.py`에 `DEMO_SECTION_TO_SKU` dict + `_map_sku`에
+section_id 인자 추가 + 매핑 시 SSS의 barcode/OCR 무시하고 강제 매핑.
+
+```python
+DEMO_SECTION_TO_SKU: dict[int, str] = {
+    1: "tmp-20763000001136",  # 타이레놀 500mg
+    2: "tmp-20753000091136",  # 판콜에이
+    3: "tmp-20763000091136",  # 게보린
+    4: "tmp-20763000033617",  # 훼스탈 플러스
+}
+
+async def _map_sku(self, site_id, item, section_id=None):
+    if section_id in DEMO_SECTION_TO_SKU:
+        return DEMO_SECTION_TO_SKU[section_id], True, None, item.get("expiry_date") or "2026-08-20"
+    # 기존 barcode 매핑 — 다른 섹션은 그대로
+    ...
+```
+
+호출처(process_scan_result, update_scan_item)에서 `section_id` 전달.
+
+> SSS의 retry/MOVE_* 응답도 그대로 처리. detected_item_count는 SSS가 신뢰성 있게
+> 반환하므로 자연스러운 재촬영 흐름 유지. non-finish 2회 누적 가드(`fe0da3b`)와
+> Z dist=0 우회(`f0b2050`)가 자연 종료 책임.
+
+### 운영 SQL — 박스 4개를 section 1·2·3·4 분산
+
+```sql
+DELETE FROM capacity_settings
+WHERE sku_id IN ('tmp-20763000001136','tmp-20753000091136','tmp-20763000091136','tmp-20763000033617');
+INSERT INTO capacity_settings (site_id, sku_id, section_id, standard_qty, updated_by) VALUES
+  ('site-001', 'tmp-20763000001136', 1, 4, 'user-001'),
+  ('site-001', 'tmp-20753000091136', 2, 4, 'user-001'),
+  ('site-001', 'tmp-20763000091136', 3, 4, 'user-001'),
+  ('site-001', 'tmp-20763000033617', 4, 4, 'user-001');
+```
+
+Mongo batches도 section 분산 (시연 walkthrough 명령 참조).
 
 ## 영향 범위
 
@@ -111,9 +154,22 @@ if next_action in ("MOVE_FRONT", "MOVE_BACK"):
         return
 ```
 
-### 1-C. commit 단위로 한 번에
+### 1-C. internal_service _map_sku 강제 매핑 원복 (3단계)
 
-위 두 fix가 git history에 분리돼 있으면 각각 revert 또는 위 코드대로 수동 원복.
+`backend/app/services/internal_service.py`에서:
+- `DEMO_SECTION_TO_SKU` dict 제거
+- `_map_sku` 시그니처에서 `section_id` 인자 제거 (또는 유지하되 미사용)
+- `_map_sku` 본문의 `if section_id in DEMO_SECTION_TO_SKU` 분기 제거
+- 호출처(process_scan_result, update_scan_item)의 `section_id=` 인자 제거
+
+### 1-D. 운영 데이터 정리 (선택)
+
+박스 4개의 capacity_settings·batches를 시연 분산 상태에서 운영 정합 형태로 되돌릴지
+운영자가 결정. 시연 시드 그대로 둬도 무해.
+
+### 1-E. commit 단위로 한 번에
+
+위 fix들이 git history에 분리돼 있으면 각각 revert 또는 위 코드대로 수동 원복.
 
 ### 2. 검증
 
@@ -142,8 +198,9 @@ rm docs/plan/z_motor_temp_clamp.md
 
 ## 관련 commit
 
-- `632c20f fix: Z 모터 임시 보호 — move_z 발행을 (+z, 1mm)로 강제` (1단계)
-- 본 변경 (2단계): scan_queue MOVE_FRONT/BACK 분기 dist=0 우회
+- `632c20f` Z 모터 임시 보호 — move_z 발행을 (+z, 1mm)로 강제 (1단계)
+- `f0b2050` scan_queue Z dist=0 검증 우회 (2단계)
+- 본 변경 (3단계): _map_sku section_id 강제 매핑 + DEMO_SECTION_TO_SKU dict
 
 ## 관련 문서
 
