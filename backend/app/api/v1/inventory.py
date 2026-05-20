@@ -4,7 +4,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+import asyncio
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -252,6 +254,7 @@ async def list_refill_requests(
     status_code=status.HTTP_201_CREATED,
 )
 async def manual_adjust(
+    request: Request,
     req: ManualAdjustRequest,
     user: dict = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
@@ -266,6 +269,9 @@ async def manual_adjust(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    # reconcile 직후 stock 알림 잡 fire-and-forget (시연 즉시 반응)
+    from app.core.alert_jobs import check_stock_alerts
+    asyncio.create_task(check_stock_alerts(request.app))
     return SuccessResponse(data=data)
 
 
@@ -275,6 +281,7 @@ async def manual_adjust(
     status_code=status.HTTP_201_CREATED,
 )
 async def register_inbound(
+    request: Request,
     req: InboundCreateRequest,
     user: dict = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
@@ -289,4 +296,7 @@ async def register_inbound(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    # 입고 후 stock 알림 잡 — 회복(normal 복귀) 시 auto-close까지 한 흐름
+    from app.core.alert_jobs import check_stock_alerts
+    asyncio.create_task(check_stock_alerts(request.app))
     return SuccessResponse(data=data)
