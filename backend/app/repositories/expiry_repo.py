@@ -65,13 +65,14 @@ class ExpiryRepository(ExpiryRepositoryInterface):
             {"$unwind": "$batches"},
         ]
 
-        expiry_match: dict[str, Any] = {}
+        # expiry_date is null인 batch(운영 자동 적재 시 SSS가 못 읽은 케이스)는 항상 제외.
+        # _days_remaining/_classify가 None 처리 못 해서 500 유발.
+        expiry_match: dict[str, Any] = {"$ne": None}
         if expiry_before is not None:
             expiry_match["$lte"] = _to_iso(expiry_before)
         if expiry_after is not None:
             expiry_match["$gte"] = _to_iso(expiry_after)
-        if expiry_match:
-            pipeline.append({"$match": {"batches.expiry_date": expiry_match}})
+        pipeline.append({"$match": {"batches.expiry_date": expiry_match}})
 
         pipeline.extend([
             {"$project": {
@@ -109,13 +110,14 @@ class ExpiryRepository(ExpiryRepositoryInterface):
             {"$match": match},
             {"$unwind": "$batches"},
         ]
-        expiry_match: dict[str, Any] = {}
+        # expiry_date is null인 batch(운영 자동 적재 시 SSS가 못 읽은 케이스)는 항상 제외.
+        # _days_remaining/_classify가 None 처리 못 해서 500 유발.
+        expiry_match: dict[str, Any] = {"$ne": None}
         if expiry_before is not None:
             expiry_match["$lte"] = _to_iso(expiry_before)
         if expiry_after is not None:
             expiry_match["$gte"] = _to_iso(expiry_after)
-        if expiry_match:
-            pipeline.append({"$match": {"batches.expiry_date": expiry_match}})
+        pipeline.append({"$match": {"batches.expiry_date": expiry_match}})
         pipeline.append({"$count": "n"})
 
         docs = await self.db.batches.aggregate(pipeline).to_list(length=1)
