@@ -139,9 +139,17 @@ class JetsonClient(JetsonClientInterface):
         return bool(res.get("bool"))
 
     async def move_z(self, direction: str, distance_mm: float) -> bool:
+        # 2026-05-21 임시 — Z 모터 고장 보호. 모든 move_z 호출을 +z 1mm로 강제.
+        # 호출자(scan_queue·motion_service)는 의도된 dir/dist로 호출하지만
+        # 실제 Jetson에는 +z 1mm만 발행. z_home은 별개로 정상 동작.
+        # 부품 복구 후 원복 필수 (호출자 인자 그대로 발행).
+        log.info(
+            "[move_z 임시 강제] 요청=(%s, %.1fmm) → 발행=(+z, 1mm)",
+            direction, distance_mm,
+        )
         res = await self._send_and_wait("move_z", {
-            "dir": direction,
-            "dist": float(distance_mm),
+            "dir": "+z",
+            "dist": 1.0,
         })
         return bool(res.get("bool"))
 

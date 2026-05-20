@@ -13,6 +13,8 @@
 | 파일 | 상태 | 비고 |
 |---|---|---|
 | [`section_mappings_invalidation_webhook.md`](section_mappings_invalidation_webhook.md) | 보류 | 모든 통합 기능 안정화 후 진행 (사용자 결정) |
+| [`z_motor_temp_clamp.md`](z_motor_temp_clamp.md) | **임시 적용 중** | Z 모터 고장 보호. move_z를 +z 1mm로 강제. 부품 복구 후 원복 + 본 plan 삭제 |
+| [`mysql_utf8mb4_reseed_runbook.md`](mysql_utf8mb4_reseed_runbook.md) | 운영 적용 완료 | 한글 mojibake 복구 절차. 향후 재발 방지·신규 EC2 배포 시 참조 |
 
 > 직전 완료 (2026-05-20 ~ 21):
 > - `basemodel_response_migration.md` (0~4차, 69 endpoint 변환)
