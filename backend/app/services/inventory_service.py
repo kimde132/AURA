@@ -1,9 +1,12 @@
 """재고 서비스 - 현황·배치·이벤트·수동 보정·입고."""
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
+
+log = logging.getLogger(__name__)
 
 from app.models.inventory import (
     Batch,
@@ -82,11 +85,18 @@ class InventoryService(InventoryServiceInterface):
             site_id, sku_ids, today.year, today.month
         )
 
-        items = [
-            self._build_stock_item(d, sku_map, capacity_map, section_map,
-                                   consumption_map, lang)
-            for d in docs
-        ]
+        # 운영 자동 적재 batch 중 sku_id/section_id/zone_id 누락 doc 방어 — 그 doc은 응답에서 제외.
+        # _build_stock_item이 KeyError 또는 StockItem 검증 실패로 500을 일으키던 케이스 차단.
+        valid_docs = [d for d in docs if d.get("sku_id") and d.get("section_id") and d.get("zone_id")]
+        items: list[dict[str, Any]] = []
+        for d in valid_docs:
+            try:
+                items.append(self._build_stock_item(d, sku_map, capacity_map, section_map,
+                                                    consumption_map, lang))
+            except Exception:
+                log.warning("[get_stock] build_stock_item 실패 — doc 제외: sku=%s section=%s",
+                            d.get("sku_id"), d.get("section_id"))
+                continue
 
         items = _filter_stock_items(items, search=search, status=status)
         items = _sort_stock_items(items, sort_by=sort_by, order=order)
@@ -94,8 +104,16 @@ class InventoryService(InventoryServiceInterface):
         total = len(items)
         skip = max(page - 1, 0) * limit
         page_items = items[skip : skip + limit]
+        # StockItem 검증 실패 개별 흡수 — 한 row가 전체 응답 망가뜨리지 않도록.
+        stock_items: list[StockItem] = []
+        for it in page_items:
+            try:
+                stock_items.append(StockItem(**it))
+            except Exception:
+                log.warning("[get_stock] StockItem 검증 실패 — item 제외: sku=%s", it.get("sku_id"))
+                continue
         return StockListResponse(
-            items=[StockItem(**it) for it in page_items],
+            items=stock_items,
             total_count=total,
         )
 
