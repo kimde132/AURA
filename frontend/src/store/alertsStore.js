@@ -158,6 +158,7 @@ function reset() {
  *  - 호출 실패 시 silent (TopBar UI는 unreadCount=0 으로 동작)
  */
 async function fetchSummary() {
+  const startLang = appStore.getState().lang;
   const state = inner.getState();
   inner.setState({ summary: { ...state.summary, isLoading: true, error: null } });
   try {
@@ -168,6 +169,7 @@ async function fetchSummary() {
       sort_by: 'created_at',
       order: 'desc',
     });
+    if (appStore.getState().lang !== startLang) return;   // lang 바뀜 → 응답 폐기(race 차단)
     const d = res.data ?? {};
     inner.setState({
       summary: {

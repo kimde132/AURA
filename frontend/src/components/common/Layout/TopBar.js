@@ -363,7 +363,8 @@ export function mountTopBar() {
   unsubAlerts?.();
   unsubScope?.();
   unsubAuth   = authStore.subscribe(render);
-  unsubApp    = appStore.subscribe(render);
+  // lang 변경 시 TopBar render + 종형 벨 dropdown(alertsStore.summary) 새 Accept-Language 로 재요청
+  unsubApp    = appStore.subscribe(() => { render(); alertsStore.fetchSummary(); });
   unsubAlerts = alertsStore.subscribe(render);   // unread 뱃지 카운트 동기화
   unsubScope  = scopeStore.subscribe(render);    // zone 선택 변경 시 breadcrumb 갱신
 

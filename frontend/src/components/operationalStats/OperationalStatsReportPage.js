@@ -35,10 +35,55 @@ export default function OperationalStatsReportPage() {
     data:       null,         // { stats, kpi, outboundFrequency, consumption, zoneAccess, events }
     forecasts:  [],           // [{ skuId, displayName, current, dailyConsumption, daysToStockout, rSquared, note }]
     generatedAt: null,
+    isDownloadingPdf: false,  // PDF 생성 중 버튼 disable 용
   };
 
   let unsubApp = null;
   let clickHandler = null;
+
+  // PDF 다운로드 — html2pdf.js 를 동적 import 로 lazy 로드(초기 번들 무영향).
+  async function downloadPdf() {
+    if (state.isDownloadingPdf) return;
+
+    // (1) 로딩 상태 → rerender (controls DOM 새로 만들어짐)
+    state.isDownloadingPdf = true;
+    rerender();
+
+    // (2) rerender 된 *새* controls 엘리먼트를 잡아 DOM 에서 제거.
+    //     `style.display='none'` 만으로는 html2canvas 클로닝 타이밍에 누락되는 케이스가
+    //     있어 `.remove()` 가 더 확실. `finally` 의 rerender() 가 다시 만들어주므로 복원 X.
+    const root = document.getElementById(ROOT_ID);
+    if (!root) {
+      state.isDownloadingPdf = false;
+      rerender();
+      return;
+    }
+    const controls = root.querySelector('.op-stats-report-controls');
+    if (controls) controls.remove();
+    // 다음 paint frame 대기 — layout 이 controls 빠진 상태로 settle 됐는지 보장
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+    try {
+      const mod = await import('html2pdf.js');
+      const html2pdf = mod.default || mod;
+      await html2pdf().set({
+        margin:      [12, 12, 14, 12],   // mm — top, left, bottom, right
+        filename:    buildDownloadName('.pdf'),
+        image:       { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+        jsPDF:       { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        pagebreak:   { mode: ['css', 'legacy'] },
+      }).from(root).save();
+    } catch (err) {
+      console.error('[opStatsReport] PDF download failed', err);
+      window.alert(t('opStatsReport.pdfFailed') || 'PDF generation failed');
+    } finally {
+      // 최종 rerender 가 controls 를 다시 visible 상태로 재생성하므로
+      //   여기서 display 복원은 불필요(어차피 새 DOM 으로 교체).
+      state.isDownloadingPdf = false;
+      rerender();
+    }
+  }
 
   function rerender() {
     const root = document.getElementById(ROOT_ID);
@@ -110,7 +155,7 @@ export default function OperationalStatsReportPage() {
         }
         const pdfBtn = e.target.closest('[data-action="export-pdf"]');
         if (pdfBtn) {
-          window.print();
+          downloadPdf();
           return;
         }
         const csvBtn = e.target.closest('[data-action="export-csv"]');
@@ -210,8 +255,10 @@ function linearRegression(points) {
 // ─── 렌더 ───────────────────────────────────────────────
 
 function renderBody(state) {
+  // 구조: controls (PDF 캡처 시 hide) → header (캡처 포함) → sections (캡처 포함)
   return `
     ${renderControls(state)}
+    ${renderReportHeader(state)}
     ${
       state.error
         ? `<div class="alert alert-danger">${escapeHtml(state.error)}</div>`
@@ -225,22 +272,10 @@ function renderBody(state) {
 function renderControls(state) {
   return `
     <div class="op-stats-report-controls d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-      <div>
-        <a href="#/operational-stats" class="btn btn-sm btn-link text-muted ps-0 mb-1" data-action="back">
-          <span class="material-symbols-outlined align-middle me-1">arrow_back</span>
-          ${escapeHtml(t('opStatsReport.back'))}
-        </a>
-        <h1 class="h3 fw-bold mb-1">${escapeHtml(t('opStatsReport.title'))}</h1>
-        <div class="text-muted small">
-          ${escapeHtml(t('opStatsReport.period'))}:
-          <strong>${escapeHtml(periodLabel(state.period))}</strong>
-          ${
-            state.generatedAt
-              ? ` · ${escapeHtml(t('opStatsReport.generatedAt'))}: ${formatDateTime(state.generatedAt)}`
-              : ''
-          }
-        </div>
-      </div>
+      <a href="#/operational-stats" class="section-detail-back" data-action="back">
+        <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+        ${escapeHtml(t('opStatsReport.back'))}
+      </a>
       <div class="d-flex flex-wrap align-items-center gap-2">
         <div class="op-stats-report-period btn-group btn-group-sm" role="group">
           ${PERIOD_VALUES.map((v) => `
@@ -251,9 +286,11 @@ function renderControls(state) {
             </button>
           `).join('')}
         </div>
-        <button type="button" class="btn btn-sm btn-outline-dark" data-action="export-pdf">
-          <span class="material-symbols-outlined align-middle me-1">print</span>
-          ${escapeHtml(t('opStatsReport.exportPdf'))}
+        <button type="button" class="btn btn-sm btn-outline-dark"
+                data-action="export-pdf"
+                ${state.isDownloadingPdf ? 'disabled' : ''}>
+          <span class="material-symbols-outlined align-middle me-1">picture_as_pdf</span>
+          ${escapeHtml(state.isDownloadingPdf ? t('opStatsReport.downloadingPdf') : t('opStatsReport.exportPdf'))}
         </button>
         <button type="button" class="btn btn-sm btn-outline-dark" data-action="export-csv">
           <span class="material-symbols-outlined align-middle me-1">download</span>
@@ -261,6 +298,24 @@ function renderControls(state) {
         </button>
       </div>
     </div>
+  `;
+}
+
+// PDF 캡처에 포함되는 헤더 (controls 바깥, header 안 — controls 는 캡처 시 hide 됨)
+function renderReportHeader(state) {
+  return `
+    <header class="op-stats-report-header mb-3">
+      <h1 class="h3 fw-bold mb-1">${escapeHtml(t('opStatsReport.title'))}</h1>
+      <div class="text-muted small">
+        ${escapeHtml(t('opStatsReport.period'))}:
+        <strong>${escapeHtml(periodLabel(state.period))}</strong>
+        ${
+          state.generatedAt
+            ? ` · ${escapeHtml(t('opStatsReport.generatedAt'))}: ${formatDateTime(state.generatedAt)}`
+            : ''
+        }
+      </div>
+    </header>
   `;
 }
 
@@ -313,7 +368,7 @@ function renderKpiSection(kpi, stats) {
 function renderZoneSection(zoneAccess) {
   const items = zoneAccess?.items ?? [];
   if (items.length === 0) {
-    return sectionCard(t('opStatsReport.section.zoneActivity'), `<div class="text-muted">${escapeHtml(t('opStatsReport.empty'))}</div>`);
+    return sectionCard(t('opStatsReport.section.zoneActivity'), `<div class="text-muted">${escapeHtml(t('opStatsReport.empty.zone'))}</div>`);
   }
   return sectionCard(t('opStatsReport.section.zoneActivity'), `
     <div class="table-responsive">
@@ -355,6 +410,7 @@ function renderConsumptionSection(consumption) {
     t('opStatsReport.section.consumption'),
     items,
     (it) => numOr(it.consumedUnits, 0).toLocaleString() + ' ' + t('opStatsReport.units.units'),
+    'opStatsReport.empty.consumption',
   );
 }
 
@@ -365,12 +421,13 @@ function renderTopPickedSection(outboundFrequency) {
     t('opStatsReport.section.topPicked'),
     items,
     (it) => numOr(it.picks, 0).toLocaleString() + ' ' + t('opStatsReport.units.picks'),
+    'opStatsReport.empty.topPicked',
   );
 }
 
-function rankList(title, items, metricFn) {
+function rankList(title, items, metricFn, emptyKey) {
   if (items.length === 0) {
-    return sectionCard(title, `<div class="text-muted">${escapeHtml(t('opStatsReport.empty'))}</div>`);
+    return sectionCard(title, `<div class="text-muted">${escapeHtml(t(emptyKey || 'opStatsReport.empty'))}</div>`);
   }
   return sectionCard(title, `
     <div class="table-responsive">
@@ -399,7 +456,7 @@ function rankList(title, items, metricFn) {
 // §5 부족 예측 (T2 선형회귀)
 function renderForecastSection(forecasts) {
   if (!forecasts || forecasts.length === 0) {
-    return sectionCard(t('opStatsReport.section.forecast'), `<div class="text-muted">${escapeHtml(t('opStatsReport.empty'))}</div>`);
+    return sectionCard(t('opStatsReport.section.forecast'), `<div class="text-muted">${escapeHtml(t('opStatsReport.empty.forecast'))}</div>`);
   }
   return sectionCard(t('opStatsReport.section.forecast'), `
     <p class="text-muted small mb-2">${escapeHtml(t('opStatsReport.forecast.note'))}</p>
@@ -438,7 +495,7 @@ function renderForecastSection(forecasts) {
 function renderEventsSection(events) {
   const items = events?.items ?? [];
   if (items.length === 0) {
-    return sectionCard(t('opStatsReport.section.events'), `<div class="text-muted">${escapeHtml(t('opStatsReport.empty'))}</div>`);
+    return sectionCard(t('opStatsReport.section.events'), `<div class="text-muted">${escapeHtml(t('opStatsReport.empty.events'))}</div>`);
   }
   return sectionCard(t('opStatsReport.section.events'), `
     <div class="table-responsive">
@@ -466,19 +523,12 @@ function renderEventsSection(events) {
 
 // §7 AI 원인 분석 (gated stub)
 function renderAiSection() {
-  if (AI_REPORT_BACKEND_READY) {
-    // 추후 backend ship 시 본문 채움 (POST /analytics/report fetch + narrative 렌더)
-    return sectionCard(t('opStatsReport.section.aiAnalysis'), `<div class="text-muted">${escapeHtml(t('opStatsReport.empty'))}</div>`);
-  }
-  return sectionCard(t('opStatsReport.section.aiAnalysis'), `
-    <div class="alert alert-secondary d-flex align-items-start mb-0">
-      <span class="material-symbols-outlined me-2">psychology</span>
-      <div>
-        <div class="fw-semibold">${escapeHtml(t('opStatsReport.ai.notReadyTitle'))}</div>
-        <div class="small text-muted mt-1">${escapeHtml(t('opStatsReport.ai.notReady'))}</div>
-      </div>
-    </div>
-  `);
+  // backend 미ship — 섹션 자체 비표시 (자리·안내 박스 둘 다 안 그림. BK 결정 2026-05-20).
+  //   post_mvp_backlog 추적 항목 참조. backend `POST /api/v1/analytics/report` ship 시
+  //   AI_REPORT_BACKEND_READY=true 로 1줄 + 아래 fetch+narrative 렌더 채우면 즉시 활성.
+  if (!AI_REPORT_BACKEND_READY) return '';
+  // TODO(backend ship 후): fetch('/api/v1/analytics/report', {...}) → narrative 단락 렌더
+  return sectionCard(t('opStatsReport.section.aiAnalysis'), `<div class="text-muted">${escapeHtml(t('opStatsReport.empty'))}</div>`);
 }
 
 function sectionCard(title, bodyHtml) {
@@ -550,7 +600,7 @@ function downloadCsv(state) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `op-stats-report-${state.period}-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = buildDownloadName('.csv');
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -630,6 +680,17 @@ function periodLabel(p) {
   const key = 'opStats.period.' + p;
   const v = t(key);
   return v === key ? p : v;
+}
+
+// 다운로드 파일명: "<기본명> <YYYY-MM-DD><확장자>"  (ko: "운영 통계 리포트 2026-05-20.pdf")
+//   파일시스템에 안전하지 않은 문자(/ \ : * ? " < > |) 만 제거 — 공백·한글은 유지 (Chrome download attr 는 Unicode OK).
+function buildDownloadName(ext) {
+  const baseKey = 'opStatsReport.fileBaseName';
+  let base = t(baseKey);
+  if (base === baseKey) base = 'Operational Stats Report';
+  base = base.replace(/[\\/:*?"<>|]/g, '').trim();
+  const dateStr = new Date().toISOString().slice(0, 10);
+  return `${base} ${dateStr}${ext}`;
 }
 
 function escapeHtml(s) {
