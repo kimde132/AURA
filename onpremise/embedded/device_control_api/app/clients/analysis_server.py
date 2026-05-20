@@ -1,9 +1,7 @@
-"""Section Scan Server (SSS) Real 클라이언트 (ADR-039).
+"""Section Scan Server (SSS) 클라이언트 (ADR-039).
 
-SSS_MODE 환경변수로 local/enterprise 전환:
-  local:      http://52.78.20.134:9000  (GPU EC2, 실질 운영)
-  enterprise: http://paymentinapp.iptime.org:9000 (기업, 불안정)
-SSS_BASE_URL 직접 지정 시 SSS_MODE 무시.
+운영 enterprise SSS 단일 사용 (http://paymentinapp.iptime.org:9000).
+URL은 config.SSS_BASE_URL 한 곳에서 관리. SSS_MODE 토글 박멸 (2026-05-20).
 
 analyze_overview → POST {base_url}/analyze/overview  (multipart/form-data)
 analyze_retry    → POST {base_url}/analyze/retry     (multipart/form-data)
@@ -28,21 +26,6 @@ _OVERVIEW_PATH = "/analyze/overview"
 _RETRY_PATH = "/analyze/retry"
 _HTTP_TIMEOUT = 60.0
 
-_SSS_MODE_URLS: dict[str, str] = {
-    "local":      "http://52.78.20.134:9000",
-    "enterprise": "http://paymentinapp.iptime.org:9000",
-}
-
-
-def resolve_sss_url(mode: str, override_url: str = "") -> str:
-    """SSS_MODE 환경변수로 서버 전환. SSS_BASE_URL 직접 지정 시 우선."""
-    if override_url:
-        return override_url
-    url = _SSS_MODE_URLS.get(mode)
-    if not url:
-        log.warning("알 수 없는 SSS_MODE=%s — local 기본값 사용", mode)
-        url = _SSS_MODE_URLS["local"]
-    return url
 
 class AnalysisServer(AnalysisServerInterface):
     def __init__(self, base_url: str) -> None:

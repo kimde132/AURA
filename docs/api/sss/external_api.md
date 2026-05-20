@@ -69,20 +69,27 @@ ADR-031에 따라 `/set-position`은 SSS 소속이 아니며 DCA 측 엔드포�
 | `next_action` | string | 다음 motion 명령 — 아래 표 참조 |
 | `next_action_mm` | float | 이동 거리(mm). 기본 0.0 |
 | `reason` | string \| null | next_action 결정 이유 (디버그) |
-| `target_item_id` | int \| null | RETRY 대상 단일 item_id |
+| `target_item_id` | int \| null | retry 대상 단일 item_id (응답 메타) |
 
 #### `next_action` 값 집합
+
+> **retry 의도는 `next_action` 값이 아니라 `retry_target_ids` 필드로 표현**된다 (ADR-039 §retry 분기 기반).
+> SSS는 retry가 필요한 경우에도 `next_action`에는 *어디로 이동해서 재촬영할지*(MOVE_* 또는 SECTION_FINISH)를 반환하고, retry 대상 item_id는 `retry_target_ids: list[int]`에 담는다.
+> `next_action == "RETRY"` 값은 정의되지 않으며 실제 SSS 응답에 나타나지 않는다 (샘플 참조).
 
 | 값 | DCA 처리 |
 |---|---|
 | `SECTION_FINISH` | 섹션 스캔 종료. 집계 후 BE로 scan/result 전송 |
-| `RETRY` | snap 없이 기존 이미지 재사용. `retry_target_ids` 순회하며 `/analyze/retry` 호출 |
 | `MOVE_FRONT` | Z 감소 후 재촬영 + overview 재호출 (Z=0 미만 clamp) |
 | `MOVE_BACK` | Z 증가 후 재촬영 + overview 재호출 |
 | `MOVE_LEFT` / `MOVE_RIGHT` / `MOVE_UP` / `MOVE_DOWN` | XY 이동 후 재촬영 + overview 재호출 |
 | `NEXT_AREA` / `MOVE_RIGHT_SECTION` / `MOVE_UP_SECTION` | XY 이동(+x/+y 방향) 후 재촬영 + overview 재호출 |
 | `null` / `""` | `SECTION_FINISH`와 동일 처리 |
-| 그 외 | DCA가 WARN 로깅 후 `SECTION_FINISH` 강제 처리 |
+| 그 외(미정의값, `"RETRY"` 포함) | DCA가 WARN 로깅 후 `SECTION_FINISH` 강제 처리. 운영 로그에 떴다면 SSS 측 응답 형식 위반이므로 AI 팀 보고 필요. |
+
+재촬영 후 SSS 호출 분기 (DCA `_run_post_recapture_analysis`):
+- `retry_target_ids` 비어있음 → `/analyze/overview` 재호출
+- `retry_target_ids` 있음 → 각 `target_item_id`별 `/analyze/retry` 호출 (MAX_RETRY=3)
 
 처리 코드: `onpremise/embedded/device_control_api/app/api/v1/scan_queue.py:32-40, 133-238`
 
@@ -90,7 +97,7 @@ ADR-031에 따라 `/set-position`은 SSS 소속이 아니며 DCA 측 엔드포�
 
 | 필드 | 타입 | 비고 |
 |---|---|---|
-| `retry_target_ids` | list[int] | RETRY 대상 item_id 목록 (RETRY action 시) |
+| `retry_target_ids` | list[int] | retry 대상 item_id 목록. 비어있지 않으면 DCA가 재촬영 후 `/analyze/retry`로 분기 (ADR-039) |
 | `retry_target_column` | int \| null | RETRY 대상 column 인덱스 |
 | `detected_item_count` | int | 이번 프레임 감지 총 개수 |
 | `read_success_count` | int | 바코드/OCR 읽기 성공 개수 |

@@ -50,7 +50,7 @@ class AnalysisResponse(BaseModel):
     mode: Literal["overview", "retry"]
     section_id: int | str = 0
     frame_id: int
-    next_action: str  # SECTION_FINISH | RETRY | NEXT_AREA | MOVE_*
+    next_action: str  # SECTION_FINISH | MOVE_FRONT/BACK | MOVE_LEFT/RIGHT/UP/DOWN | NEXT_AREA | MOVE_*_SECTION (retry는 retry_target_ids 필드)
     next_action_mm: float = 0.0
     reason: str | None = None
     target_item_id: int | None = None

@@ -32,9 +32,8 @@ class Settings(BaseSettings):
     # 고정 카메라 장치 식별자 — /events/access relay 시 camera_id 필드에 사용
     CAMERA_ID: str = "fixed-camera-01"
 
-    # 분석 서버 (SSS) — ADR-039. Mock 분기 폐기, Real 단일.
-    SSS_MODE: str = "enterprise"  # "enterprise" (paymentinapp.iptime.org:9000) | "local" (GPU EC2)
-    SSS_BASE_URL: str = ""        # 직접 지정 시 SSS_MODE 무시 (선택)
+    # 분석 서버 (SSS) — ADR-039. enterprise 운영 메인. SSS_MODE 토글 폐기 (2026-05-20).
+    SSS_BASE_URL: str = "http://paymentinapp.iptime.org:9000"
 
     # ADR-014 딜레이 정책
     DELAY_SECONDS: float = 5.0

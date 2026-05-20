@@ -1,10 +1,19 @@
 # ADR-046: Mock 모드 제어 — 런타임 전환 + 시나리오 선택
 
 ## 날짜
-2026-05-18 (최초) · 2026-05-19 (데모용 시나리오 3개로 축소)
+2026-05-18 (최초) · 2026-05-19 (데모용 시나리오 3개로 축소) · 2026-05-20 (폐기)
 
 ## 상태
-확정
+**폐기 (2026-05-20)** — DCA real/mock 박멸 commit으로 런타임 mock 제어 메커니즘 전체 제거.
+- `app/mock/` 디렉토리 폐기 (`analysis_server_mock.py`, `scenarios.py`, `jetson_client_mock.py`, `mqtt_publisher_mock.py`)
+- `app/core/mock_state.py` 삭제
+- `app/api/v1/mock_control.py` + `static/mock_control.html` 삭제
+- `AnalysisServerReal` 안의 `is_mock_enabled()` 분기 제거 → 단일 `AnalysisServer` 클래스로 통합 (`app/clients/`)
+- 운영 시연·데모는 자체 SSS 또는 enterprise SSS의 실제 응답으로만 진행. mock 분기는 git history에 보존.
+
+이하 본문은 historical reference. 새 작업에서는 본 ADR을 인용하지 말 것.
+
+---
 
 ## 2026-05-19 갱신 — 데모용 시나리오 3개로 축소
 
