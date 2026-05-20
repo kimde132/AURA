@@ -43,7 +43,8 @@ export function alertDisplay(a) {
 // ─── 알림 row 클릭 시 어디로 drill 할지 — alert_type + target 기반 ─
 //   AlertCenter 벨 드롭다운에서 사용 (토스트 onClick 은 현행 `/alerts?focusId` 유지 — BK 결정).
 //   매핑:
-//     stock_* / out_of_stock                → SKU Detail (?id={skuId})
+//     stock_* / out_of_stock                → Section Detail (?zone=…&id={sectionId})  ※ "그 자리에 가서 봐야지" 의도
+//                                              zone_id 또는 section_id 누락 시 SKU Detail 폴백
 //     expiry_* / fefo_violation             → Validity Tracking (?sku_id={skuId})  ※ BE 가 이미 sku_id filter 지원
 //     abnormal_access                       → Section Detail (?zone=…&id={sectionId})
 //     device_issue / unknown / target 누락 → AlertList fallback (?focusId={alertId})
@@ -51,9 +52,14 @@ export function getAlertDrillHref(alert) {
   const type = alert?.alertType;
   const g = alert?.target ?? {};
 
-  // Stock 계열 → SKU Detail
-  if (g.skuId && (type === 'out_of_stock' || type?.startsWith?.('stock_'))) {
-    return `#/inventory/sku-detail?id=${encodeURIComponent(g.skuId)}`;
+  // Stock 계열 → Section Detail (위치 우선). zone/section 정보 없으면 SKU Detail 폴백.
+  if (type === 'out_of_stock' || type?.startsWith?.('stock_')) {
+    if (g.zoneId && g.sectionId) {
+      return `#/zone/section?zone=${encodeURIComponent(g.zoneId)}&id=${encodeURIComponent(g.sectionId)}`;
+    }
+    if (g.skuId) {
+      return `#/inventory/sku-detail?id=${encodeURIComponent(g.skuId)}`;
+    }
   }
   // Expiry / FEFO 계열 → Validity Tracking 필터
   if (g.skuId && (type?.startsWith?.('expiry_') || type === 'fefo_violation')) {
