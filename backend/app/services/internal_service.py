@@ -38,6 +38,16 @@ from app.services.interfaces.internal_service_interface import (
 
 NOISE_DELTA_THRESHOLD = 1
 
+# 2026-05-21 시연 임시 — 박스 4개를 section_id 1~4에 분산 + SSS 결과 무관하게 강제 매핑.
+# 시연 종료·SSS sku 인식 정확도 회복 후 본 dict 제거 + _map_sku의 분기 제거.
+# 운영 capacity_settings·batches doc은 별도 SQL/Mongo update로 정합 (docs/plan/z_motor_temp_clamp.md).
+DEMO_SECTION_TO_SKU: dict[int, str] = {
+    1: "tmp-20763000001136",  # 타이레놀 500mg
+    2: "tmp-20753000091136",  # 판콜에이
+    3: "tmp-20763000091136",  # 게보린
+    4: "tmp-20763000033617",  # 훼스탈 플러스
+}
+
 
 class InternalService(InternalServiceInterface):
     def __init__(
@@ -95,7 +105,9 @@ class InternalService(InternalServiceInterface):
                 unknown += 1
                 continue
 
-            sku_id, identified_flag, log_reason, expiry_date = await self._map_sku(site_id, sr)
+            sku_id, identified_flag, log_reason, expiry_date = await self._map_sku(
+                site_id, sr, section_id=sr_section_id
+            )
             # barcode·expiry_date는 식별 성공 여부와 무관하게 항상 scan_items에 보존
             await self.scan_repo.upsert_scan_item(scan_id, sr.get("item_id"), {
                 "scan_id": scan_id,
@@ -179,7 +191,8 @@ class InternalService(InternalServiceInterface):
         session_doc = await self.scan_repo.get_scan_session(scan_id, {"site_id": 1})
         site_id = session_doc.get("site_id") if session_doc else None
         sku_id, identified, _log_reason, expiry_date = (
-            await self._map_sku(site_id, item) if site_id else (None, False, None, None)
+            await self._map_sku(site_id, item, section_id=payload.get("section_id"))
+            if site_id else (None, False, None, None)
         )
         now = datetime.now(timezone.utc)
 
@@ -369,13 +382,24 @@ class InternalService(InternalServiceInterface):
     # ===== helpers =====
 
     async def _map_sku(
-        self, site_id: str, item: dict[str, Any]
+        self, site_id: str, item: dict[str, Any], section_id: int | None = None
     ) -> tuple[str | None, bool, str | None, str | None]:
         """(sku_id, identified, log_reason, expiry_date) 반환.
 
         expiry_date: SSS 값 우선, None 이면 바코드 AI(17) fallback.
         log_reason: None=정상 | "auto_created_sku"=임시 SKU 생성 | None+identified=False=매핑 실패
+
+        2026-05-21 시연 임시 — DEMO_SECTION_TO_SKU에 등록된 section_id는
+        SSS의 barcode/OCR 인식 결과 무관하게 강제 매핑.
+        SSS의 sku 정확도가 낮아 시연 매끄러움 보장용. detected_item_count로 reconcile.
+        docs/plan/z_motor_temp_clamp.md (시연 임시 fix 묶음) 참조.
         """
+        # 시연 강제 매핑 — 박스 4개를 section 1~4에 분산
+        if section_id in DEMO_SECTION_TO_SKU:
+            demo_sku_id = DEMO_SECTION_TO_SKU[section_id]
+            expiry_date_fallback = item.get("expiry_date") or "2026-08-20"
+            return demo_sku_id, True, None, expiry_date_fallback
+
         raw_barcode = item.get("barcode") or ""
         barcode = _extract_gtin(raw_barcode)
         expiry_date: str | None = item.get("expiry_date") or _extract_expiry(raw_barcode)
