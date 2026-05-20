@@ -56,11 +56,25 @@ async def _relay_to_backend(payload: AccessEvent) -> None:
         log.warning("relay to %s failed (fire-and-forget, 무시)", url, exc_info=True)
 
 
+_EVENT_LABEL: dict[str, str] = {
+    "PLOTTER_ENTER": "ENTER (인원 진입)",
+    "PLOTTER_EXIT":  "EXIT  (인원 이탈)",
+}
+
+
 @router.post("/access", status_code=status.HTTP_202_ACCEPTED)
 async def post_access_event(
     payload: AccessEvent, request: Request
 ) -> dict[str, bool]:
-    log.info(f"[event/access] body={payload.model_dump()}")
+    label = _EVENT_LABEL.get(payload.event_type, payload.event_type)
+    log.info(
+        "[event/access] %s plotter=%s count=%d camera=%s ts=%s",
+        label,
+        payload.plotter_id or "(none)",
+        payload.current_person_count,
+        payload.camera_id,
+        payload.timestamp.isoformat(),
+    )
     asyncio.create_task(_relay_to_backend(payload))
 
     service = get_motion_service(request)

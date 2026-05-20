@@ -404,6 +404,7 @@ async def post_scan_queue(payload: ScanQueueRequest, request: Request) -> dict:
                 zone_id=payload.zone_id,
                 trigger_source=payload.trigger_source,
             ),
+            section_id=payload.sections[0] if payload.sections else None,
         )
     )
 

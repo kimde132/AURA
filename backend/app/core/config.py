@@ -73,9 +73,11 @@ class Settings(BaseSettings):
     def MYSQL_URL(self) -> str:
         user = quote_plus(self.MYSQL_USER)
         pwd = quote_plus(self.MYSQL_PASSWORD)
+        # charset=utf8mb4 명시 — FE 한글 mojibake 방지 (한글 컬럼·sku_name·section_name 등)
         return (
             f"mysql+aiomysql://{user}:{pwd}"
             f"@{self.MYSQL_HOST}:{self.MYSQL_PORT}/{self.MYSQL_DATABASE}"
+            f"?charset=utf8mb4"
         )
 
     @property

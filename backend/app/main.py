@@ -26,6 +26,24 @@ from app.core.socketio import sio
 logger = logging.getLogger(__name__)
 
 
+class _HealthCheckLogFilter(logging.Filter):
+    """uvicorn access log에서 헬스체크(GET /) 라인을 숨김.
+
+    nginx healthcheck/외부 모니터링 폴링이 access log를 도배해 운영 로그 가독성을 해치므로
+    `GET / HTTP/...` 패턴만 차단한다. /api/v1/* 등 일반 요청은 영향 없음.
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            msg = record.getMessage()
+        except Exception:
+            return True
+        return '"GET / HTTP' not in msg
+
+
+logging.getLogger("uvicorn.access").addFilter(_HealthCheckLogFilter())
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # 인프라 연결 - 개별 실패가 앱 부팅을 막지 않도록 각각 격리

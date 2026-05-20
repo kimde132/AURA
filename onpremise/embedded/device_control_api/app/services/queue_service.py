@@ -4,8 +4,9 @@ plotter_id별 person_count를 asyncio 변수로 관리한다.
 person_count > 0일 때 /shot-image · /move 요청을 asyncio.Queue에 대기시킨다.
 ZONE_EXIT + count==0 수신 시 큐를 순차 드레인하여 HTTP 응답을 반환한다.
 
-큐 항목은 (action_fn: Callable[[], Coroutine], asyncio.Future) 튜플로 저장하여
-어떤 작업이든 callable 형태로 등록 가능하다.
+큐 항목은 (section_id, action_fn, asyncio.Future) 튜플로 저장한다.
+section_id는 스캔 큐 가시화 용 — 운영 로그에서 어떤 섹션이 대기 중인지 보기 위함.
+section 정보가 없는 호출(/shot-image, /move 등)은 section_id=None.
 """
 from __future__ import annotations
 
@@ -39,25 +40,30 @@ class QueueService:
         self,
         plotter_id: str,
         action_fn: Callable[[], Coroutine[Any, Any, T]],
+        section_id: int | None = None,
     ) -> T:
-        """person_count == 0이면 즉시 실행, > 0이면 큐에 넣고 Future 대기."""
+        """person_count == 0이면 즉시 실행, > 0이면 큐에 넣고 Future 대기.
+
+        section_id: scan-queue 호출 시 어떤 섹션이 대기 중인지 로그에 표기.
+        """
         count = await self.get_person_count(plotter_id)
         if count == 0:
             return await action_fn()
 
         loop = asyncio.get_event_loop()
         fut: asyncio.Future[T] = loop.create_future()
-        await self._get_queue(plotter_id).put((action_fn, fut))
+        await self._get_queue(plotter_id).put((section_id, action_fn, fut))
         log.info(
-            "enqueue plotter=%s (person_count=%d) — HTTP 응답 대기",
-            plotter_id, count,
+            "[queue] ENQUEUE plotter=%s section=%s (person_count=%d) — 대기 큐: %s",
+            plotter_id, section_id if section_id is not None else "-",
+            count, self._section_snapshot(plotter_id),
         )
 
         # TOCTOU 방어: get_person_count(①)와 queue.put(②) 사이에
         # PLOTTER_EXIT + drain_queue가 실행되면 빈 큐를 보고 drain이 먼저 반환된다.
         # put 직후 count를 재확인해서 이미 0이면 drain을 즉시 호출한다.
         if await self.get_person_count(plotter_id) == 0:
-            log.info("put 후 count==0 확인 — drain 즉시 실행 plotter=%s", plotter_id)
+            log.info("[queue] put 후 count==0 확인 — drain 즉시 실행 plotter=%s", plotter_id)
             await self.drain_queue(plotter_id)
 
         return await fut
@@ -67,10 +73,13 @@ class QueueService:
         queue = self._queues.get(plotter_id)
         if not queue or queue.empty():
             return
-        log.info("drain_queue plotter=%s qsize=%d", plotter_id, queue.qsize())
+        log.info(
+            "[queue] DRAIN start plotter=%s qsize=%d sections=%s",
+            plotter_id, queue.qsize(), self._section_snapshot(plotter_id),
+        )
         while not queue.empty():
             try:
-                action_fn, fut = queue.get_nowait()
+                section_id, action_fn, fut = queue.get_nowait()
             except asyncio.QueueEmpty:
                 break
             if fut.done():
@@ -79,21 +88,41 @@ class QueueService:
             # 드레인 중 PLOTTER_ENTER가 오면 즉시 중단
             count = await self.get_person_count(plotter_id)
             if count > 0:
-                await queue.put((action_fn, fut))
+                await queue.put((section_id, action_fn, fut))
                 log.info(
-                    "drain_queue 중단: person_count=%d plotter=%s — 다음 EXIT 때 재개",
-                    count, plotter_id,
+                    "[queue] DRAIN 중단: person_count=%d plotter=%s — 다음 EXIT 때 재개 (남은=%s)",
+                    count, plotter_id, self._section_snapshot(plotter_id),
                 )
                 break
 
+            log.info(
+                "[queue] DRAIN → plotter=%s section=%s (remaining=%d)",
+                plotter_id, section_id if section_id is not None else "-", queue.qsize(),
+            )
             try:
                 result = await action_fn()
                 fut.set_result(result)
             except Exception as exc:
-                log.warning("drain_queue 실행 실패: %s", exc)
+                log.warning("[queue] DRAIN 실행 실패: %s", exc)
                 fut.set_exception(exc)
 
     def _get_queue(self, plotter_id: str) -> asyncio.Queue:
         if plotter_id not in self._queues:
             self._queues[plotter_id] = asyncio.Queue()
         return self._queues[plotter_id]
+
+    def _section_snapshot(self, plotter_id: str) -> list[int | str]:
+        """현재 큐에 쌓여 있는 section_id 스냅샷. 운영 로그용 — 정확도 best-effort.
+
+        asyncio.Queue 내부 deque(_queue) 직접 read — 변경 없이 조회만.
+        """
+        q = self._queues.get(plotter_id)
+        if not q:
+            return []
+        try:
+            return [
+                (item[0] if item[0] is not None else "-")
+                for item in list(q._queue)  # type: ignore[attr-defined]
+            ]
+        except Exception:
+            return []
