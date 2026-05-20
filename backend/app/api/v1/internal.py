@@ -10,7 +10,9 @@ import uuid
 from datetime import datetime, timezone as dt_tz
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+import asyncio
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -70,11 +72,16 @@ def _service(db: AsyncIOMotorDatabase, session: AsyncSession) -> InternalService
     status_code=status.HTTP_201_CREATED,
 )
 async def post_scan_result(
+    request: Request,
     payload: ScanResultRequest,
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
     session: AsyncSession = Depends(get_mysql_session),
 ):
     data = await _service(db, session).process_scan_result(payload.model_dump())
+    # reconcile 결과로 batches.total_qty가 바뀌었을 수 있음 → 알림 잡 fire-and-forget.
+    # 시연 즉시 알림 발생용. 운영에선 cron(daily)이 fallback.
+    from app.core.alert_jobs import check_stock_alerts
+    asyncio.create_task(check_stock_alerts(request.app))
     return SuccessResponse(data=data)
 
 

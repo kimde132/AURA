@@ -199,6 +199,12 @@ async def _scan_section(
     )
 
     # 7. next_action 분기 루프
+    # non-finish next_action(MOVE_*, NEXT_AREA, unknown 등) 누적 카운터.
+    # 2회 누적 시 다음 섹션으로 강제 진행 — 같은 섹션에서 SSS가 비정상 무한 분기 보내는 경우
+    # 시연 시간 지연 방지 (hotfix/be 강력 정책).
+    non_finish_count = 0
+    NON_FINISH_LIMIT = 2
+
     for _iteration in range(motion_svc.settings.SCAN_MAX_ITERATIONS):
         next_action = response.next_action
 
@@ -209,6 +215,28 @@ async def _scan_section(
         if next_action == "SECTION_FINISH":
             log.info("[scan_section] SECTION_FINISH section_id=%d", section_id)
             break
+
+        # SECTION_FINISH 아닌 next_action 누적 — LIMIT 초과 시 강제 종료
+        non_finish_count += 1
+        if non_finish_count > NON_FINISH_LIMIT:
+            log.warning(
+                "[scan_section] non-finish next_action %d회 누적 — 강제 SECTION_FINISH "
+                "section_id=%d (last=%s)",
+                non_finish_count, section_id, next_action,
+            )
+            # status="aborted": 의도된 자동 중단. "finished"(성공)와 "error"(스캔 실패) 사이.
+            # SSS가 SECTION_FINISH 안 보내고 무한 분기 시 시연 시간 보호용 종료.
+            await _emit(
+                "aborted",
+                error_message=f"non-finish next_action {non_finish_count}회 누적 — 자동 종료",
+            )
+            await motion_svc._handle_section_finish(
+                scan_id=scan_id,
+                section_id=section_id,
+                zone_id=zone_id,
+                last_response=response,
+            )
+            return
 
         if next_action in ("MOVE_FRONT", "MOVE_BACK"):
             dist = response.next_action_mm or 0.0

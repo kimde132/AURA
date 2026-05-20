@@ -1,7 +1,7 @@
 """관리자 API. super_admin / ops_manager 전용."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_mysql_session, require_roles
@@ -32,6 +32,35 @@ from app.services.admin_service import AdminService
 router = APIRouter()
 
 _authz = require_roles("super_admin", "ops_manager")
+
+
+# ===== debug — 알림 잡 수동 트리거 (시연·운영 점검용) =====
+
+@router.post("/alerts/trigger-stock", response_model=SuccessResponse)
+async def trigger_stock_alerts(
+    request: Request,
+    user: dict = Depends(_authz),
+):
+    """재고 알림 잡(check_stock_alerts) 수동 트리거.
+
+    cron(매일 00:05 UTC) fallback과 reconcile fire-and-forget을 보완하는 디버그용.
+    시연 직전 즉시 상태 동기화 또는 운영 점검 시 사용.
+    super_admin / ops_manager 전용.
+    """
+    from app.core.alert_jobs import check_stock_alerts
+    await check_stock_alerts(request.app)
+    return SuccessResponse(data={"triggered": "stock"})
+
+
+@router.post("/alerts/trigger-expiry", response_model=SuccessResponse)
+async def trigger_expiry_alerts(
+    request: Request,
+    user: dict = Depends(_authz),
+):
+    """유통기한 알림 잡(check_expiry_alerts) 수동 트리거. 디버그용."""
+    from app.core.alert_jobs import check_expiry_alerts
+    await check_expiry_alerts(request.app)
+    return SuccessResponse(data={"triggered": "expiry"})
 
 
 def _service(session: AsyncSession) -> AdminService:
