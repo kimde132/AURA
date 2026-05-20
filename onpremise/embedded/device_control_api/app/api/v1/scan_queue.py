@@ -217,7 +217,7 @@ async def _scan_section(
                     next_action, section_id, frame_id,
                 )
                 await _emit("error", error_message=f"next_action_mm=0 with {next_action}")
-                await motion_svc._handle_section_finish(scan_id_str, section_id, zone_id, response)
+                await motion_svc._handle_section_finish(scan_id, section_id, zone_id, response)
                 return
             # _handle_z_action이 execute_analyze_overview 내부에서 move_z + Z_SETTLE_SEC 완료.
             # 해당 Z 위치에서 재촬영 후 z_home.
@@ -228,7 +228,7 @@ async def _scan_section(
             if not image_data:
                 log.error("[scan_section] %s 재촬영 실패 section_id=%d — 강제 종료", next_action, section_id)
                 await _emit("error", error_message=f"snap failed ({next_action})")
-                await motion_svc._handle_section_finish(scan_id_str, section_id, zone_id, response)
+                await motion_svc._handle_section_finish(scan_id, section_id, zone_id, response)
                 return
             await _z_home_safe(jetson, f"post-snap({next_action})")
             frame_id += 1
@@ -253,7 +253,7 @@ async def _scan_section(
                     next_action, section_id, frame_id,
                 )
                 await _emit("error", error_message=f"next_action_mm=0 with {next_action}")
-                await motion_svc._handle_section_finish(scan_id_str, section_id, zone_id, response)
+                await motion_svc._handle_section_finish(scan_id, section_id, zone_id, response)
                 return
             direction = _XY_ACTION_TO_DIR[next_action]
             log.info(
