@@ -6,7 +6,7 @@
 paho-mqtt 는 자체 백그라운드 스레드에서 네트워크 루프를 돌린다 (`loop_start()`).
 - publish: thread-safe, asyncio 코루틴에서 직접 호출 가능.
 - on_message: paho 스레드에서 실행 → set_response_callback 으로 등록한
-  콜백을 호출. 응답 매칭(Future resolve)은 JetsonClientReal 이 담당.
+  콜백을 호출. 응답 매칭(Future resolve)은 JetsonClient 이 담당.
 
 원본: ad1d5bf `backend/app/infrastructure/mqtt/client.py` 의 MQTTClient.
 ADR-016 결정 5 에 따라 device_control_api 로 이전됨.
@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 _RES_TOPIC = "plotter/res"
 
 
-class MqttPublisherReal(MqttPublisherInterface):
+class MqttPublisher(MqttPublisherInterface):
     """MQTT 연결·발행·구독 책임을 가진 어댑터."""
 
     def __init__(

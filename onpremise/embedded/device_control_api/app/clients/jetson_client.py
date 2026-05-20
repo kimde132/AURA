@@ -55,7 +55,7 @@ class MqttTimeoutError(TimeoutError):
     pass
 
 
-class JetsonClientReal(JetsonClientInterface):
+class JetsonClient(JetsonClientInterface):
     def __init__(
         self,
         mqtt: MqttPublisherInterface,

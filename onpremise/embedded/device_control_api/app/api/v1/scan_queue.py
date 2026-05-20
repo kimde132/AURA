@@ -362,6 +362,14 @@ async def _run_scan(
             trigger_source=trigger_source,
             error_message="unhandled exception in _scan_section",
         )
+    finally:
+        # 스캔 종료 후 home 복귀 — 정상·예외 모든 경로에서 보장.
+        # home 실패는 시연 영향 X로 흡수 (다음 ENTER 시 z_home + goto_sec이 재정의).
+        try:
+            await jetson.home()
+            log.info("[run_scan] home 복귀 완료 scan_id=%d", scan_id)
+        except Exception:
+            log.warning("[run_scan] home 복귀 실패 scan_id=%d — 무시", scan_id, exc_info=True)
     return {"scan_id": scan_id, "sections": sections, "plotter_id": plotter_id}
 
 

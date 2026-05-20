@@ -4,7 +4,7 @@ POST /internal/snap  — Jetson 이 촬영한 JPEG를 업로드하는 수신 창
   image_name: MQTT snap 응답의 image_name (T_ID 매칭 키)
   file: RGB JPEG 바이너리
 
-JetsonClientReal.shot_image() 가 image_name 기준 Future를 등록해 두고
+JetsonClient.shot_image() 가 image_name 기준 Future를 등록해 두고
 이 핸들러가 도착한 JPEG 바이너리로 Future를 resolve 한다.
 """
 from __future__ import annotations

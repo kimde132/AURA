@@ -17,7 +17,7 @@ _BARCODE_MAP: dict[str, str] = {
 }
 
 
-class SiteConfigMock(SiteConfigInterface):
+class SiteConfig(SiteConfigInterface):
     async def lookup_sku_by_barcode(self, site_id: str, barcode: str) -> str | None:
         sku_id = _BARCODE_MAP.get(barcode)
         log.info("[mock] barcode=%s → sku_id=%s", barcode, sku_id)
