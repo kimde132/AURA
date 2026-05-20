@@ -274,6 +274,7 @@ class InventoryEvent(BaseModel):
     detected_by: str
     created_at: datetime
     batches_affected: list[BatchAffected] | None = None
+    scan_id: int | None = None         # backend_snapshot_agreements §2 — FE snapshot 버튼 렌더 분기
 
 
 class InventoryEventsResponse(BaseModel):
