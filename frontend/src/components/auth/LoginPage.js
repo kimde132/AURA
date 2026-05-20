@@ -70,10 +70,16 @@ export default function LoginPage() {
 
     try {
       await authStore.login(username.trim(), password);
-      // 역할별 착지. ai_monitor 의 유일 화면은 08(/ai-console) — /dashboard 는
-      //   FIELD_OPS 전용이라 ai_monitor 가 가면 가드가 /403 으로 튕김(bk_agent §74).
+      // 역할별 착지 (각 role 이 *접근 가능한* 첫 화면으로 — /dashboard 가드 회피).
+      //   - ai_monitor: 08 AI Console (/dashboard·/users 둘 다 권한 없음)
+      //   - super_admin: 10 User Management (/dashboard=FIELD_OPS 전용이라 403 튕김)
+      //   - field_manager / ops_manager: 01 Dashboard
       const role = authStore.getState().user?.role;
-      router.navigate(role === 'ai_monitor' ? '/ai-console' : '/dashboard');
+      const landing =
+        role === 'ai_monitor'  ? '/ai-console' :
+        role === 'super_admin' ? '/users'      :
+                                 '/dashboard';
+      router.navigate(landing);
     } catch (err) {
       submitting = false;
       const status = err?.status;
