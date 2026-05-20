@@ -223,7 +223,7 @@ class StockTrendResponse(BaseModel):
 
 class Batch(BaseModel):
     batch_id: str
-    expiry_date: date
+    expiry_date: str | None = None   # ISO 'YYYY-MM-DD' (ADR-044). GS1-128 AI(17) 미파싱 시 None
     qty: int
     is_priority: bool
 
@@ -250,9 +250,10 @@ class BatchAffected(BaseModel):
 
     expiry_date asc 정렬 — expiry_service의 _first_batch_expiry/_last_batch_expiry가
     affected[0]/affected[-1]을 expected/actual 비교에 사용한다.
+    expiry_date: ISO 'YYYY-MM-DD' string. GS1-128 AI(17) 미파싱 시 None 가능.
     """
     batch_id: str
-    expiry_date: date
+    expiry_date: str | None = None
     qty_before: int
     qty_after: int
     qty_delta: int
@@ -360,7 +361,7 @@ class RefillRequestListResponse(BaseModel):
 class InboundCreateRequest(BaseModel):
     sku_id: str
     section_id: int
-    expiry_date: date
+    expiry_date: str   # 'YYYY-MM-DD' (expiry_date_string_unify plan)
     qty: int
 
 
@@ -368,7 +369,7 @@ class InboundCreateResponse(BaseModel):
     batch_id: str
     sku_id: str
     section_id: int
-    expiry_date: date
+    expiry_date: str
     qty: int
     registered_by: str
     created_at: datetime

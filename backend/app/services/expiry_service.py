@@ -88,7 +88,7 @@ class ExpiryService(ExpiryServiceInterface):
                 sku_name=sku_map.get(r["sku_id"], r["sku_id"]),
                 section_id=int(r["section_id"]) if r.get("section_id") else 0,
                 batch_id=r["batch_id"],
-                expiry_date=r["expiry_date"],
+                expiry_date=_to_iso_date_str(r.get("expiry_date")) or "",
                 days_remaining=days,
                 qty=int(r.get("qty", 0)),
                 status=_classify(days),
@@ -284,11 +284,39 @@ def _status_to_range(
     return None, None
 
 
-def _first_batch_expiry(event: dict[str, Any]) -> Any:
-    affected = event.get("batches_affected") or []
-    return affected[0]["expiry_date"] if affected else None
+def _first_batch_expiry(event: dict[str, Any]) -> str | None:
+    return _affected_expiry_at(event, 0)
 
 
-def _last_batch_expiry(event: dict[str, Any]) -> Any:
+def _last_batch_expiry(event: dict[str, Any]) -> str | None:
+    return _affected_expiry_at(event, -1)
+
+
+def _affected_expiry_at(event: dict[str, Any], idx: int) -> str | None:
+    """batches_affected[idx].expiry_date를 'YYYY-MM-DD' string으로 반환.
+
+    historical doc 보호:
+    - dict 5 필드: 정상 path. expiry_date 추출 후 string 정규화
+    - string list (legacy batch_id만): expiry_date 없음 → None
+    - None/빈 리스트: None
+    """
     affected = event.get("batches_affected") or []
-    return affected[-1]["expiry_date"] if affected else None
+    if not affected:
+        return None
+    item = affected[idx]
+    if isinstance(item, dict):
+        return _to_iso_date_str(item.get("expiry_date"))
+    return None
+
+
+def _to_iso_date_str(v: Any) -> str | None:
+    """expiry_date 정규화 — datetime/date/string → 'YYYY-MM-DD' string."""
+    if v is None:
+        return None
+    if isinstance(v, str):
+        return v[:10]
+    if isinstance(v, datetime):
+        return v.strftime("%Y-%m-%d")
+    if isinstance(v, date):
+        return v.isoformat()
+    return None

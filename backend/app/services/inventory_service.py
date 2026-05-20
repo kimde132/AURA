@@ -232,7 +232,8 @@ class InventoryService(InventoryServiceInterface):
 
         items: list[SectionBatches] = []
         for d in docs:
-            batches = sorted(d.get("batches", []), key=lambda b: b["expiry_date"])
+            # FEFO 정렬 — None은 마지막 (string 비교 시 안전 fallback)
+            batches = sorted(d.get("batches", []), key=lambda b: b.get("expiry_date") or "9999-99-99")
             for i, b in enumerate(batches):
                 b["is_priority"] = i == 0
             items.append(SectionBatches(
@@ -243,7 +244,7 @@ class InventoryService(InventoryServiceInterface):
                 total_qty=int(d.get("total_qty", 0)),
                 batches=[Batch(
                     batch_id=b["batch_id"],
-                    expiry_date=b["expiry_date"],
+                    expiry_date=_to_iso_date(b.get("expiry_date")),
                     qty=int(b["qty"]),
                     is_priority=bool(b.get("is_priority", False)),
                 ) for b in batches],
@@ -297,7 +298,7 @@ class InventoryService(InventoryServiceInterface):
                 fefo_compliant=bool(e.get("fefo_compliant", True)),
                 detected_by=e.get("detected_by", ""),
                 created_at=e["created_at"],
-                batches_affected=e.get("batches_affected"),
+                batches_affected=_normalize_batches_affected(e.get("batches_affected")),
             ))
         return InventoryEventsResponse(
             items=items, total_count=total, page=page, limit=limit,
@@ -570,7 +571,7 @@ class InventoryService(InventoryServiceInterface):
         if delta > 0:
             raise ValueError("수량 증가는 /inventory/inbound로 등록하세요.")
 
-        batches = sorted(doc.get("batches", []), key=lambda b: b["expiry_date"])
+        batches = sorted(doc.get("batches", []), key=lambda b: b.get("expiry_date") or "9999-99-99")
         remaining = -delta
         for b in batches:
             take = min(int(b.get("qty", 0)), remaining)
@@ -614,7 +615,7 @@ class InventoryService(InventoryServiceInterface):
         site_id: str,
         sku_id: str,
         section_id: int,
-        expiry_date: date,
+        expiry_date: str,
         qty: int,
         registered_by: str,
     ) -> InboundCreateResponse:
@@ -623,24 +624,24 @@ class InventoryService(InventoryServiceInterface):
             raise ValueError("섹션 정보가 등록되어 있지 않습니다. 먼저 섹션·SKU 매핑이 필요합니다.")
 
         now = datetime.now(timezone.utc)
-        expiry_dt = datetime.combine(expiry_date, datetime.min.time(), tzinfo=timezone.utc)
+        # expiry_date는 'YYYY-MM-DD' string (expiry_date_string_unify plan)
         batch_id = f"batch_{uuid.uuid4().hex[:12]}"
         merged = False
         batches = list(existing.get("batches", []))
         for b in batches:
-            if b.get("expiry_date") == expiry_dt or b.get("expiry_date") == expiry_date:
+            if b.get("expiry_date") == expiry_date:
                 b["qty"] = int(b["qty"]) + qty
                 merged = True
                 break
         if not merged:
             batches.append({
                 "batch_id": batch_id,
-                "expiry_date": expiry_dt,
+                "expiry_date": expiry_date,
                 "qty": qty,
                 "registered_at": now,
                 "source": "manual",
             })
-        batches.sort(key=lambda b: b["expiry_date"])
+        batches.sort(key=lambda b: b.get("expiry_date") or "9999-99-99")
         new_total = sum(int(b["qty"]) for b in batches)
         await self.repo.replace_batches(
             site_id, section_id, sku_id, batches, new_total,
@@ -787,3 +788,54 @@ def _sort_stock_items(
     else:
         items.sort(key=lambda it: it.get(key) or 0, reverse=reverse)
     return items
+
+
+def _to_iso_date(v: Any) -> str | None:
+    """expiry_date 정규화 — datetime/date/string 어떤 형태든 'YYYY-MM-DD' string 또는 None.
+
+    historical doc에 datetime(시간 정보 포함)이 있어도 안전하게 응답 변환.
+    expiry_date_string_unify plan 마이그레이션 완료 후에는 string만 들어오지만,
+    혹시 모를 잔여 datetime doc 보호망.
+    """
+    if v is None:
+        return None
+    if isinstance(v, str):
+        return v[:10]   # 'YYYY-MM-DD' 길이만 (timestamp string 잘림 방지)
+    if isinstance(v, datetime):
+        return v.strftime("%Y-%m-%d")
+    if isinstance(v, date):
+        return v.isoformat()
+    return None
+
+
+def _normalize_batches_affected(value: Any) -> list[dict[str, Any]] | None:
+    """historical doc의 batches_affected를 BatchAffected 모델 형태로 정규화.
+
+    - dict list (5 필드): expiry_date만 string 정규화하여 통과
+    - string list (legacy batch_id만 적재): batch_id만 채운 dict 5 필드로 확장 (qty 정보 없음 → 0)
+    - None: None
+    """
+    if value is None:
+        return None
+    if not isinstance(value, list):
+        return None
+    normalized: list[dict[str, Any]] = []
+    for item in value:
+        if isinstance(item, dict):
+            normalized.append({
+                "batch_id": item.get("batch_id", ""),
+                "expiry_date": _to_iso_date(item.get("expiry_date")),
+                "qty_before": int(item.get("qty_before", 0)),
+                "qty_after": int(item.get("qty_after", 0)),
+                "qty_delta": int(item.get("qty_delta", 0)),
+            })
+        elif isinstance(item, str):
+            # legacy: batch_id만 있는 string list — 다른 필드는 0 fallback
+            normalized.append({
+                "batch_id": item,
+                "expiry_date": None,
+                "qty_before": 0,
+                "qty_after": 0,
+                "qty_delta": 0,
+            })
+    return normalized

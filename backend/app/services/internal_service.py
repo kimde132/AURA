@@ -284,6 +284,29 @@ class InternalService(InternalServiceInterface):
 
         event_type = "replenishment" if delta > 0 else "picking"
         event_id = f"evt_scan_{uuid.uuid4().hex[:12]}"
+        # batches_affected: BatchAffected 5 필드 dict 적재 — BE Pydantic 모델 정합.
+        # qty 변화 있는 batch만 affected (replenishment 신규 batch는 qty_before=0).
+        existing_qty_by_id: dict[str, int] = {
+            b["batch_id"]: int(b.get("qty", 0))
+            for b in existing_batches
+            if b.get("batch_id")
+        }
+        batches_affected: list[dict[str, Any]] = []
+        for b in new_batches:
+            bid = b.get("batch_id")
+            if not bid:
+                continue
+            qty_after_b = int(b.get("qty", 0))
+            qty_before_b = existing_qty_by_id.get(bid, 0)
+            if qty_after_b == qty_before_b:
+                continue
+            batches_affected.append({
+                "batch_id": bid,
+                "expiry_date": b.get("expiry_date"),   # string 'YYYY-MM-DD' or None (GS1-128 미파싱 시)
+                "qty_before": qty_before_b,
+                "qty_after": qty_after_b,
+                "qty_delta": qty_after_b - qty_before_b,
+            })
         await self.inventory_repo.insert_inventory_event({
             "event_id": event_id,
             "site_id": site_id,
@@ -296,7 +319,7 @@ class InternalService(InternalServiceInterface):
             "delta_qty": delta,
             "fefo_compliant": True,
             "detected_by": "system",
-            "batches_affected": [b["batch_id"] for b in new_batches if b.get("batch_id")],
+            "batches_affected": batches_affected,
             "scan_id": scan_id,
             "created_at": now,
         })

@@ -16,14 +16,16 @@ db = db.getSiblingDB("aura");
 
 const now = new Date();
 const daysAgo = (n) => new Date(now.getTime() - n * 86400000);
-// expiry_date는 date(시간 0:00 UTC)로 저장 — BE Pydantic ExpiryBatchItem/BatchAffected.expiry_date: date 정합
-// (운영 BE도 register_inbound에서 datetime.combine(date, time.min, UTC)로 시간 0 강제)
+// expiry_date는 ISO 'YYYY-MM-DD' string으로 저장 (expiry_date_string_unify plan).
+// BE Pydantic Batch/BatchAffected/ExpiryBatchItem 모두 expiry_date: str 정합.
 const expiry = (m) => {
-    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + m, now.getUTCDate()));
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + m, now.getUTCDate()));
+    return d.toISOString().slice(0, 10);   // 'YYYY-MM-DD'
 };
 // expiry_date를 N일 단위로 — 가까운 만료(곧/이미 만료)·정확한 days 차이 시연용
 const expiryDays = (n) => {
-    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + n));
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + n));
+    return d.toISOString().slice(0, 10);
 };
 
 // ============================================================
