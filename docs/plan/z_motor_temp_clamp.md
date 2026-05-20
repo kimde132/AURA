@@ -1,10 +1,13 @@
 # 시연용 임시 fix 묶음 — Z 모터 보호 + section 강제 매핑
 
 ## 날짜
-2026-05-21
+2026-05-21 (1차) · 2026-05-21 (1·2단계 원복 — 서보 복구)
 
 ## 상태
-**임시 적용 중 (5단계)** — 부품 복구·SSS 복구·시연 종료 후 원복 필요. 본 plan은 원복 시점에 삭제.
+- **1·2단계 (Z 모터 관련) — 원복 완료** (2026-05-21, 서보모터 복구)
+- **3·4·5단계 (SSS·SKU·LastScan 관련) — 임시 적용 중**
+
+본 plan은 3·4·5단계 모두 원복 시점에 삭제.
 
 ## 배경
 
@@ -12,9 +15,11 @@
 또한 SSS의 sku barcode/OCR 인식 정확도가 시연 환경에서 불안정.
 세 단계로 코드 보호 적용:
 
-1. **(05-21 1차)** Jetson move_z 명령 발행 자체를 `+z 1mm`로 강제 → 모터 손상·과부하 방지
-2. **(05-21 2차, 서보 분리 후)** Jetson move_z 응답 dist=0이 정상 케이스가 되어
-   scan_queue의 `if dist <= 0: abort` 검증이 시연을 끊었음 → 검증을 SECTION_FINISH 우회로 변경
+1. ~~**(05-21 1차)** Jetson move_z 명령 발행 자체를 `+z 1mm`로 강제 → 모터 손상·과부하 방지~~
+   **→ 2026-05-21 서보 복구로 원복 완료. 호출자 인자(dir, distance_mm) 그대로 발행.**
+2. ~~**(05-21 2차, 서보 분리 후)** Jetson move_z 응답 dist=0이 정상 케이스가 되어
+   scan_queue의 `if dist <= 0: abort` 검증이 시연을 끊었음 → 검증을 SECTION_FINISH 우회로 변경~~
+   **→ 2026-05-21 서보 복구로 원복 완료. 원래 abort + `_handle_section_finish` 정책 복원.**
 3. **(05-21 3차, SSS sku 정확도 낮음)** `_map_sku`에서 section_id 1~4를 박스 4개 SKU로
    강제 매핑. SSS의 barcode/OCR 결과 무관하게 detected_item_count 기반 reconcile.
 4. **(05-21 4차, SSS 서버 다운)** DCA `AnalysisServer.analyze_overview`/`analyze_retry`에서
@@ -258,11 +263,11 @@ rm docs/plan/z_motor_temp_clamp.md
 
 ## 관련 commit
 
-- `632c20f` Z 모터 임시 보호 — move_z 발행을 (+z, 1mm)로 강제 (1단계)
-- `f0b2050` scan_queue Z dist=0 검증 우회 (2단계)
+- ~~`632c20f`~~ Z 모터 임시 보호 — move_z 발행을 (+z, 1mm)로 강제 (1단계) **→ 2026-05-21 원복**
+- ~~`f0b2050`~~ scan_queue Z dist=0 검증 우회 (2단계) **→ 2026-05-21 원복**
 - `3dab14c` _map_sku section_id 강제 매핑 + DEMO_SECTION_TO_SKU dict (3단계)
 - `2a99f1a` DCA AnalysisServer SSS HTTP 우회 + detected_item_count 4·3 토글 (4단계)
-- 본 변경 (5단계): inventory_repo Last Scan Information mock + KST tz
+- `5ce00f2` inventory_repo Last Scan Information mock + KST tz (5단계)
 
 ## 관련 문서
 
