@@ -4,7 +4,7 @@
 2026-05-21
 
 ## 상태
-**임시 적용 중 (3단계)** — 부품 복구·시연 종료 후 원복 필요. 본 plan은 원복 시점에 삭제.
+**임시 적용 중 (4단계)** — 부품 복구·SSS 복구·시연 종료 후 원복 필요. 본 plan은 원복 시점에 삭제.
 
 ## 배경
 
@@ -17,6 +17,9 @@
    scan_queue의 `if dist <= 0: abort` 검증이 시연을 끊었음 → 검증을 SECTION_FINISH 우회로 변경
 3. **(05-21 3차, SSS sku 정확도 낮음)** `_map_sku`에서 section_id 1~4를 박스 4개 SKU로
    강제 매핑. SSS의 barcode/OCR 결과 무관하게 detected_item_count 기반 reconcile.
+4. **(05-21 4차, SSS 서버 다운)** DCA `AnalysisServer.analyze_overview`/`analyze_retry`에서
+   HTTP 호출 자체 생략하고 mock 응답 즉시 반환. detected_item_count는 호출 카운트 토글로
+   4·3·4·3 반복. next_action=SECTION_FINISH 고정.
 
 ## 결정
 
@@ -85,6 +88,43 @@ async def _map_sku(self, site_id, item, section_id=None):
 > SSS의 retry/MOVE_* 응답도 그대로 처리. detected_item_count는 SSS가 신뢰성 있게
 > 반환하므로 자연스러운 재촬영 흐름 유지. non-finish 2회 누적 가드(`fe0da3b`)와
 > Z dist=0 우회(`f0b2050`)가 자연 종료 책임.
+
+### 4단계 — DCA AnalysisServer SSS HTTP 우회 (SSS 다운 대응)
+
+`onpremise/embedded/device_control_api/app/clients/analysis_server.py`에
+`_SSS_DEMO_STUB = True` 플래그 + `_demo_mock_response()` 헬퍼 추가.
+`analyze_overview` / `analyze_retry` 진입 직후 분기:
+
+```python
+_SSS_DEMO_STUB = True
+_DEMO_CALL_COUNT = 0
+
+def _demo_mock_response(scan_id, section_id, frame_id, mode):
+    global _DEMO_CALL_COUNT
+    _DEMO_CALL_COUNT += 1
+    count = 4 if _DEMO_CALL_COUNT % 2 == 1 else 3
+    return AnalysisResponse(
+        scan_id=int(scan_id), mode=mode,
+        section_id=section_id, frame_id=frame_id,
+        next_action="SECTION_FINISH", next_action_mm=0.0,
+        detected_item_count=count,
+        read_success_count=count, read_fail_count=0,
+        confirmed_count=count,
+        items=[AnalysisItem(item_id=i+1, barcode="20763000001136",
+                           expiry_date="2026-08-20", read_success=True,
+                           read_method="barcode", quantity=1)
+               for i in range(count)],
+        confirmed_items=[...],
+    )
+
+async def analyze_overview(...):
+    if _SSS_DEMO_STUB:
+        return _demo_mock_response(scan_id, section_id, frame_id, "overview")
+    # 기존 HTTP 호출 흐름
+    ...
+```
+
+호출 카운트 토글로 detected_item_count: **4·3·4·3** 반복. 시연 시연자가 박스 1개 빼면 3, 다시 넣으면 4로 보이는 효과.
 
 ### 운영 SQL — 박스 4개를 section 1·2·3·4 분산
 
@@ -162,6 +202,16 @@ if next_action in ("MOVE_FRONT", "MOVE_BACK"):
 - `_map_sku` 본문의 `if section_id in DEMO_SECTION_TO_SKU` 분기 제거
 - 호출처(process_scan_result, update_scan_item)의 `section_id=` 인자 제거
 
+### 1-C2. DCA AnalysisServer SSS stub 원복 (4단계)
+
+`onpremise/embedded/device_control_api/app/clients/analysis_server.py`에서:
+- `_SSS_DEMO_STUB = False`로 변경 (또는 분기 자체 제거)
+- `_DEMO_CALL_COUNT`, `_demo_mock_response` 함수 제거
+- `analyze_overview` / `analyze_retry` 진입 직후 `if _SSS_DEMO_STUB:` 분기 제거
+
+SSS 복구 확인: 호출 시 정상 HTTP 응답이 와야. 운영 로그에서
+`SSS analyze_overview scan_id=...` 라인 보이고 `[SSS DEMO STUB]` 라인 안 보이면 OK.
+
 ### 1-D. 운영 데이터 정리 (선택)
 
 박스 4개의 capacity_settings·batches를 시연 분산 상태에서 운영 정합 형태로 되돌릴지
@@ -200,7 +250,8 @@ rm docs/plan/z_motor_temp_clamp.md
 
 - `632c20f` Z 모터 임시 보호 — move_z 발행을 (+z, 1mm)로 강제 (1단계)
 - `f0b2050` scan_queue Z dist=0 검증 우회 (2단계)
-- 본 변경 (3단계): _map_sku section_id 강제 매핑 + DEMO_SECTION_TO_SKU dict
+- `3dab14c` _map_sku section_id 강제 매핑 + DEMO_SECTION_TO_SKU dict (3단계)
+- 본 변경 (4단계): DCA AnalysisServer SSS HTTP 우회 + detected_item_count 4·3 토글
 
 ## 관련 문서
 
