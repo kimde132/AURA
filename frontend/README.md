@@ -1,7 +1,7 @@
 # AURA Inventory — Frontend
 
 병원·물류창고 환경의 AI 비전 기반 지능형 재고 자율 운영 시스템의 웹 대시보드.
-Vanilla JS SPA 로, 카메라 스캔 결과를 실시간 push 받아 SKU 현황·유통기한(FEFO)·운영 통계를 시각화합니다.
+Vanilla JS SPA — 카메라 스캔 결과를 Socket.io 로 실시간 push 받아 SKU 현황·유통기한(FEFO)·운영 통계를 시각화합니다.
 
 루트 프로젝트 개요는 [상위 README](../README.md) 참조.
 
@@ -12,7 +12,7 @@ Vanilla JS SPA 로, 카메라 스캔 결과를 실시간 push 받아 SKU 현황�
 | 분류 | 사용 |
 |---|---|
 | 빌드 | Vite 6 |
-| 코어 | Vanilla JS (모듈), ES2022 |
+| 코어 | Vanilla JS (ESM), ES2022 |
 | UI | Bootstrap 5.3, Material Symbols, Chart.js 4 |
 | 실시간 | Socket.io Client 4 |
 | 기타 | html2pdf.js, clsx, Popper |
@@ -52,41 +52,90 @@ frontend/
 
 ---
 
-## 실행 방법
-
-### 요구사항
+## 요구사항
 
 - Node 20+ / npm 10+
 - 모던 브라우저 (Chromium 계열 권장)
 
-### 첫 실행
+---
+
+## 환경 변수
+
+`.env.example` 을 복사해 환경별 파일을 작성합니다. `.env.*` 는 `.env.example` 제외 모두 git 추적 제외입니다 (Vite 기본 규약).
+
+| 파일 | 용도 |
+|---|---|
+| `.env.example` | 추적 대상. 변수 목록·기본값 템플릿 |
+| `.env.local` | 로컬 개발 오버라이드 (개인용) |
+| `.env.development` | `npm run dev` 가 자동 로드 |
+| `.env.production` | `npm run build` 가 자동 로드 — **운영 빌드 필수** |
+
+| 변수 | 설명 |
+|---|---|
+| `VITE_USE_MOCK` | `'false'` 가 아니면 mock 모드 (개발 안전 기본값). **운영 빌드는 반드시 `false`** |
+| `VITE_API_BASE_URL` | 실 BE base URL. mock 모드에서는 무시 |
+
+### 환경별 예시
+
+`.env.development`
+```
+VITE_USE_MOCK=true
+VITE_API_BASE_URL=http://localhost:8000/api/v1
+```
+
+`.env.production`
+```
+VITE_USE_MOCK=false
+VITE_API_BASE_URL=https://<production-api-host>/api/v1
+```
+
+---
+
+## 개발
 
 ```bash
 cd frontend
 npm install
 cp .env.example .env.local   # 필요 시 값 수정
-npm run dev                  # http://localhost:3000
+npm run dev                  # http://localhost:3000 (HMR)
 ```
-
-### 스크립트
 
 | 명령 | 설명 |
 |---|---|
 | `npm run dev` | 개발 서버 (port 3000, host 0.0.0.0). HMR 지원 |
-| `npm run build` | 운영 빌드 → `dist/` 산출 |
 | `npm run preview` | `dist/` 산출물 로컬 미리보기 |
 | `npm run clean` | `dist/` 제거 |
 
 ---
 
-## 환경 변수 (.env.example)
+## 빌드 & 배포
 
-| 변수 | 기본 | 설명 |
-|---|---|---|
-| `VITE_USE_MOCK` | `true` | `'false'` 가 아니면 mock 모드. dev 안전 기본값. 운영 빌드는 `.env.production` 에 `false` 박을 것 |
-| `VITE_API_BASE_URL` | `https://k14s302.p.ssafy.io/api/v1` | 실 API base. mock 모드에선 무시 |
+### 운영 빌드
 
-`.env.local` 은 git 추적 제외 (`.env.example` 만 추적).
+```bash
+cd frontend
+npm ci                       # lockfile 기준 deterministic install
+npm run build                # dist/ 산출
+```
+
+**선행 점검 (실 BE 빌드 시):**
+
+- [ ] `.env.production` 의 `VITE_USE_MOCK=false` 확인
+- [ ] `.env.production` 의 `VITE_API_BASE_URL` 이 운영 API 가리키는지 확인
+- [ ] BE `/api/v1/auth/login`·`/auth/me` 가용성 확인
+- [ ] Socket.io endpoint (`/socket.io/`) 가 동일 origin 또는 CORS 허용 상태 확인
+- [ ] 운영 빌드용 사용자 계정 (role 별) 사전 발급
+
+### 배포
+
+`dist/` 산출물을 정적 호스팅에 배포 (nginx / S3+CloudFront / Vercel 등).
+
+**SPA fallback (hash 라우터 사용 중)**: 모든 path 요청은 `index.html` 로 반환되어야 합니다 (nginx `try_files $uri /index.html`).
+앱 초기화 시점에 router 가 hash 외 path 부분을 자동 정리하므로 (`history.replaceState`), `/<any>#/<route>` 형태로 들어와도 화면 동작은 무관합니다.
+
+### 롤백
+
+이전 버전 `dist/` 산출물로 정적 호스팅 교체. 백엔드 호환성 확인 후 진행.
 
 ---
 
@@ -94,23 +143,27 @@ npm run dev                  # http://localhost:3000
 
 | 모드 | 토글 | 동작 |
 |---|---|---|
-| **Mock (기본)** | `VITE_USE_MOCK=true` (또는 미설정) | `src/mocks/*` 의 시드 데이터로 동작. DB seed 무관 시연 가능. 실 BE 응답 envelope 미러 |
-| **실 BE** | `VITE_USE_MOCK=false` | `VITE_API_BASE_URL` 로 실 호출. Accept-Language 헤더로 lang 협상, 401/403 자동 로그아웃 |
+| **Mock (개발 기본값)** | `VITE_USE_MOCK=true` 또는 미설정 | `src/mocks/*` 의 시드 데이터로 동작. BE 무관 작업 가능. 실 BE 응답 envelope 미러 |
+| **실 BE (운영)** | `VITE_USE_MOCK=false` | `VITE_API_BASE_URL` 로 실 호출. Accept-Language 헤더 lang 협상, 401/403 자동 로그아웃 |
 
-일부 도메인은 BE 미준비로 강제 mock 유지 (`*_BACKEND_READY=false` 가드).
+일부 도메인은 BE 미준비로 강제 mock 유지 (`*_BACKEND_READY=false` 가드 — scan/section-create/company 등).
+운영 빌드 시점에 각 가드가 `true` 인지 점검하세요.
 
 ---
 
-## 시연 계정 (Mock 모드)
+## 인증
 
-| Username | Password | Role | 메뉴 노출 |
-|---|---|---|---|
-| `admin` | `Admin1234!` | Super Admin | 전체 |
-| `ops` | `Ops1234!` | Operations Manager | 운영 전체 + 사용자 관리 |
-| `field` | `Field1234!` | Field Manager | 본인 zone 한정, 알림설정 제외 |
-| `ai` | `Ai1234!` | AI Monitor | AI 모니터링 전용 진입 |
+- 로그인 endpoint: `POST /api/v1/auth/login` (body: `{ username, password }`)
+- 응답의 `accessToken` 을 `localStorage` 에 저장 후 모든 요청 `Authorization: Bearer <token>` 자동 부착
+- 401/403 응답 시 자동 로그아웃 + 로그인 화면 이동
 
-실 BE 모드에선 별도 username/password 발급 필요 (시연용은 사전 공유).
+**계정 발급 정책 (B2B):**
+
+- 공개 회원가입 없음
+- 운영 환경 계정은 **Super Admin / Ops Manager** 가 발급 (`/admin/users` 또는 사용자 관리 화면)
+- 임시 비밀번호는 1회성 노출 — 발급 직후 사용자에게 안전 채널로 전달
+
+**Mock 모드 계정**은 `src/store/authStore.js` 의 `MOCK_ACCOUNTS` 참조 (개발/시연 전용, 실 배포본과 무관).
 
 ---
 
@@ -126,6 +179,7 @@ npm run dev                  # http://localhost:3000
 | [docs/specs/page_feature_outline.md](docs/specs/page_feature_outline.md) | 페이지별 기능·흐름 |
 | [docs/specs/page_layout_outline.md](docs/specs/page_layout_outline.md) | 페이지별 UI 블록 |
 | [docs/wireframes/](docs/wireframes/) | v2 와이어프레임 PNG |
+| [docs/presentation/scenarios/](docs/presentation/scenarios/) | 시연 시나리오 (Field/Ops Manager 동선 + 트러블슈팅 fallback) |
 
 ---
 
@@ -140,10 +194,10 @@ npm run dev                  # http://localhost:3000
 
 ---
 
-## 팀
+## 라이선스 & 팀
 
 | 파트 | 담당 |
 |---|---|
 | 프론트엔드 | 김보경 |
 
-상세 분담은 루트 README 의 "참여 파트" 참조.
+상세 분담은 루트 README 의 "참여 파트" 참조. 라이선스는 루트 프로젝트 정책을 따릅니다.
