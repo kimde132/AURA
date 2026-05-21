@@ -7,9 +7,12 @@
 dry-run 끄고 실 모터 모드:
   ros2 launch plotter_motor plotter_motor.launch.py dry_run:=false
 
-속도/디바이스 같이 override:
+device override:
   ros2 launch plotter_motor plotter_motor.launch.py \\
-    dry_run:=false speed:=100 device:=/dev/ttyUSB0
+    dry_run:=false device:=/dev/ttyUSB0
+
+속도(`speed:=...`)는 더 이상 받지 않는다. 2026-05-15부터 노드 내부에서
+HARD_SPEED_RPM(=40)으로 고정되며 launch/yaml/백엔드 어디서 보내든 무시된다.
 """
 import os
 
@@ -25,6 +28,10 @@ def generate_launch_description():
     cfg = os.path.join(
         get_package_share_directory('plotter_motor'),
         'config', 'motor.yaml')
+    # z_servo_node 전용 설정. plotter_motor_node 와 독립.
+    z_cfg = os.path.join(
+        get_package_share_directory('plotter_motor'),
+        'config', 'z_servo.yaml')
 
     return LaunchDescription([
         DeclareLaunchArgument(
@@ -33,9 +40,6 @@ def generate_launch_description():
         DeclareLaunchArgument(
             'device', default_value='/dev/ttyUSB0',
             description='ESP32 시리얼 디바이스'),
-        DeclareLaunchArgument(
-            'speed', default_value='300',
-            description='기본 회전 속도 RPM. 하드웨어 보호 위해 10 고정 — 임의 상향 금지'),
         DeclareLaunchArgument(
             'sections_config_path',
             default_value='/home/s302/S14P31S302/onpremise/embedded/plotter_ws/src/plotter_section/config/sections.yaml',
@@ -51,12 +55,25 @@ def generate_launch_description():
                     'dry_run': ParameterValue(
                         LaunchConfiguration('dry_run'), value_type=bool),
                     'esp_serial.device': LaunchConfiguration('device'),
-                    'motion.default_speed': ParameterValue(
-                        LaunchConfiguration('speed'), value_type=int),
+                    # motion.default_speed는 launch arg로 받지 않는다.
+                    # 노드가 HARD_SPEED_RPM으로 강제 고정 (2026-05-15).
                     'sections_config_path': LaunchConfiguration(
                         'sections_config_path'),
                 },
             ],
+            output='screen',
+        ),
+
+        # ───────────────────────────────────────────────────────────
+        #  z_servo_node — 명세 mqtt_z_api.md 의 ROS Z 제어 노드.
+        #  시리얼은 plotter_motor_node 가 단독 점유, 본 노드는 /plotter/z_cmd_raw
+        #  /plotter/z_resp_raw ROS topic 으로만 통신 + 자체 MQTT client.
+        # ───────────────────────────────────────────────────────────
+        Node(
+            package='plotter_motor',
+            executable='z_servo_node',
+            name='z_servo_node',
+            parameters=[z_cfg],
             output='screen',
         ),
     ])

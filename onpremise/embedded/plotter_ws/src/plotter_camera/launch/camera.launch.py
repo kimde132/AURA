@@ -20,8 +20,8 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument(
-            'rgb_topic', default_value='/oak/rgb/image_raw/compressed',
-            description='Compressed RGB topic the snap node subscribes to'),
+            'rgb_topic', default_value='/oak/rgb/image_raw',
+            description='Raw RGB topic (bgr8) the snap node subscribes to'),
         DeclareLaunchArgument(
             'snap_service', default_value='/plotter/snap',
             description='Trigger service name exposed to the MQTT router'),

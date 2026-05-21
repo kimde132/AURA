@@ -15,6 +15,10 @@
   <depend>geometry_msgs</depend>
   <depend>yaml-cpp</depend>
 
+  <!-- z_servo_node 전용 의존성. plotter_motor_node 빌드에는 영향 없음. -->
+  <depend>libmosquitto-dev</depend>
+  <depend>nlohmann-json-dev</depend>
+
   <export>
     <build_type>ament_cmake</build_type>
   </export>

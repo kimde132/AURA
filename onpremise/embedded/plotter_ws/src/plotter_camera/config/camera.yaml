@@ -5,10 +5,12 @@
       i_enable_imu: false
       i_enable_ir: false
     rgb:
-      i_fps: 30.0
-      i_width: 1280
-      i_height: 720
-      i_resolution: '720P'
+      i_fps: 2.0
+      i_width: 4056
+      i_height: 3040
+      i_resolution: '12MP'
+      i_set_isp_scale: false
       i_low_bandwidth: false
       i_publish_topic: true
-      r_set_man_focus: false
+      r_set_man_focus: true
+      r_focus: 145

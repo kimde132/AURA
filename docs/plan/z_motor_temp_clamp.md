@@ -1,10 +1,13 @@
 # 시연용 임시 fix 묶음 — Z 모터 보호 + section 강제 매핑
 
 ## 날짜
-2026-05-21
+2026-05-21 (1차) · 2026-05-21 (1·2단계 원복 — 서보 복구)
 
 ## 상태
-**임시 적용 중 (4단계)** — 부품 복구·SSS 복구·시연 종료 후 원복 필요. 본 plan은 원복 시점에 삭제.
+- **1·2단계 (Z 모터 관련) — 원복 완료** (2026-05-21, 서보모터 복구)
+- **3·4·5단계 (SSS·SKU·LastScan 관련) — 임시 적용 중**
+
+본 plan은 3·4·5단계 모두 원복 시점에 삭제.
 
 ## 배경
 
@@ -12,14 +15,19 @@
 또한 SSS의 sku barcode/OCR 인식 정확도가 시연 환경에서 불안정.
 세 단계로 코드 보호 적용:
 
-1. **(05-21 1차)** Jetson move_z 명령 발행 자체를 `+z 1mm`로 강제 → 모터 손상·과부하 방지
-2. **(05-21 2차, 서보 분리 후)** Jetson move_z 응답 dist=0이 정상 케이스가 되어
-   scan_queue의 `if dist <= 0: abort` 검증이 시연을 끊었음 → 검증을 SECTION_FINISH 우회로 변경
+1. ~~**(05-21 1차)** Jetson move_z 명령 발행 자체를 `+z 1mm`로 강제 → 모터 손상·과부하 방지~~
+   **→ 2026-05-21 서보 복구로 원복 완료. 호출자 인자(dir, distance_mm) 그대로 발행.**
+2. ~~**(05-21 2차, 서보 분리 후)** Jetson move_z 응답 dist=0이 정상 케이스가 되어
+   scan_queue의 `if dist <= 0: abort` 검증이 시연을 끊었음 → 검증을 SECTION_FINISH 우회로 변경~~
+   **→ 2026-05-21 서보 복구로 원복 완료. 원래 abort + `_handle_section_finish` 정책 복원.**
 3. **(05-21 3차, SSS sku 정확도 낮음)** `_map_sku`에서 section_id 1~4를 박스 4개 SKU로
    강제 매핑. SSS의 barcode/OCR 결과 무관하게 detected_item_count 기반 reconcile.
 4. **(05-21 4차, SSS 서버 다운)** DCA `AnalysisServer.analyze_overview`/`analyze_retry`에서
    HTTP 호출 자체 생략하고 mock 응답 즉시 반환. detected_item_count는 호출 카운트 토글로
    4·3·4·3 반복. next_action=SECTION_FINISH 고정.
+5. **(05-21 5차, Last Scan Information 갱신 안 됨)** BE `find_latest_section_scan_summary`에서
+   section 1·2는 "항상 방금 스캔됨" 강제 + 카운트 토글 (DCA STUB과 정합).
+   `last_scan_at`을 KST tz-aware로 변경 (시연 환경 timezone 일관).
 
 ## 결정
 
@@ -212,6 +220,13 @@ if next_action in ("MOVE_FRONT", "MOVE_BACK"):
 SSS 복구 확인: 호출 시 정상 HTTP 응답이 와야. 운영 로그에서
 `SSS analyze_overview scan_id=...` 라인 보이고 `[SSS DEMO STUB]` 라인 안 보이면 OK.
 
+### 1-C3. inventory_repo Last Scan Information mock 원복 (5단계)
+
+`backend/app/repositories/inventory_repo.py`에서:
+- `_KST`, `_DEMO_LAST_SCAN_SECTIONS`, `_DEMO_LAST_SCAN_CALL` 상수 제거
+- `find_latest_section_scan_summary`의 `if section_id in _DEMO_LAST_SCAN_SECTIONS:` 분기 제거
+- (선택) `last_scan_at`의 KST 변환도 원복 — UTC 그대로 반환할지 KST tz-aware 유지할지 정책 결정 (FE 표시 협의)
+
 ### 1-D. 운영 데이터 정리 (선택)
 
 박스 4개의 capacity_settings·batches를 시연 분산 상태에서 운영 정합 형태로 되돌릴지
@@ -248,10 +263,11 @@ rm docs/plan/z_motor_temp_clamp.md
 
 ## 관련 commit
 
-- `632c20f` Z 모터 임시 보호 — move_z 발행을 (+z, 1mm)로 강제 (1단계)
-- `f0b2050` scan_queue Z dist=0 검증 우회 (2단계)
+- ~~`632c20f`~~ Z 모터 임시 보호 — move_z 발행을 (+z, 1mm)로 강제 (1단계) **→ 2026-05-21 원복**
+- ~~`f0b2050`~~ scan_queue Z dist=0 검증 우회 (2단계) **→ 2026-05-21 원복**
 - `3dab14c` _map_sku section_id 강제 매핑 + DEMO_SECTION_TO_SKU dict (3단계)
-- 본 변경 (4단계): DCA AnalysisServer SSS HTTP 우회 + detected_item_count 4·3 토글
+- `2a99f1a` DCA AnalysisServer SSS HTTP 우회 + detected_item_count 4·3 토글 (4단계)
+- `5ce00f2` inventory_repo Last Scan Information mock + KST tz (5단계)
 
 ## 관련 문서
 

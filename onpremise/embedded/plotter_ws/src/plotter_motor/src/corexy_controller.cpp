@@ -11,7 +11,16 @@ namespace plotter_motor
 CoreXYController::CoreXYController(EspSerialMotor * motor_a,
                                    EspSerialMotor * motor_b,
                                    CoreXYConfig cfg, rclcpp::Logger logger)
-: motor_a_(motor_a), motor_b_(motor_b), cfg_(std::move(cfg)), logger_(logger) {}
+: motor_a_(motor_a), motor_b_(motor_b), cfg_(std::move(cfg)), logger_(logger)
+{
+  // 하드웨어 보호 락. cfg.default_speed가 다른 값으로 들어와도 무조건 덮어쓴다.
+  if (cfg_.default_speed != HARD_SPEED_RPM) {
+    RCLCPP_WARN(logger_,
+      "CoreXY default_speed=%u 요청을 무시하고 HARD_SPEED_RPM=%u로 고정",
+      cfg_.default_speed, HARD_SPEED_RPM);
+    cfg_.default_speed = HARD_SPEED_RPM;
+  }
+}
 
 bool CoreXYController::enable_all()
 {
@@ -80,9 +89,11 @@ bool CoreXYController::move_to_xy_mm(double x_mm, double y_mm)
 
   // 두 모터 명령은 거의 동시에 보내야 함 (CoreXY는 동기 운동 필수).
   // motor_bridge 펌웨어가 명령 직후 OK 응답을 보내므로 큰 지연 없음.
-  bool ok_a = motor_a_->move_to_pulses(a_pulses, cfg_.default_speed,
+  // 속도는 cfg_.default_speed가 아니라 컴파일타임 상수 HARD_SPEED_RPM을 직접 사용
+  // (cfg가 어디선가 우회 수정되어도 모터에 닿는 속도는 변하지 않도록 이중 방어).
+  bool ok_a = motor_a_->move_to_pulses(a_pulses, HARD_SPEED_RPM,
                                        cfg_.default_accel);
-  bool ok_b = motor_b_->move_to_pulses(b_pulses, cfg_.default_speed,
+  bool ok_b = motor_b_->move_to_pulses(b_pulses, HARD_SPEED_RPM,
                                        cfg_.default_accel);
   return ok_a && ok_b;
 }
