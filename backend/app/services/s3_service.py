@@ -4,17 +4,24 @@ from __future__ import annotations
 import asyncio
 
 import boto3
+from botocore.config import Config
 
 from app.core.config import settings
 
 
 class S3Service:
     def __init__(self) -> None:
+        region = settings.AWS_REGION or "ap-northeast-2"
         self._client = boto3.client(
             "s3",
-            region_name=settings.AWS_REGION,
+            region_name=region,
             aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
             aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+            endpoint_url=f"https://s3.{region}.amazonaws.com",
+            config=Config(
+                signature_version="s3v4",
+                s3={"addressing_style": "virtual"},
+            ),
         )
         self._bucket = settings.AWS_S3_BUCKET_NAME
 
