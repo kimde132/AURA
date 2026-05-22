@@ -11,9 +11,8 @@ frontend/docs/
 ├─ README.md                          ← 본 인덱스
 │
 ├─ progress/                          ← 1) 진행 추적 (단일 진실, 항상 갱신)
-│  ├─ page_data_requirements_checklist.md  ← F-ID/NF-ID 단일 진실
+│  ├─ page_data_requirements_checklist.md  ← F-ID/NF-ID 단일 진실 (구현 상태도 여기서 추적)
 │  ├─ pending_design_decisions.md          ← 결정 대기 / 확정 이력
-│  ├─ implementation_status.md             ← 설계 대비 구현 상태
 │  └─ version_history.md                   ← V0/V1/V2 버전 요약
 │
 ├─ specs/                             ← 2) 설계 명세 (reference)
@@ -36,6 +35,17 @@ frontend/docs/
 │
 ├─ wireframes/                        ← 4) v2 wireframe PNG / 스크린샷
 │
+├─ presentation/                      ← 5) 발표·시연 자료
+│  ├─ scenarios/                            ← 역할별 시연 동선 (Field/Ops Manager)
+│  └─ *.local.md / *.pptx / *.pdf           ← 발표 노트·슬라이드 (일부 gitignored)
+│
+├─ manual/                            ← 6) 역할별 사용 매뉴얼
+│  ├─ README.md                             ← 매뉴얼 인덱스
+│  ├─ field_manager.md
+│  ├─ ops_manager.md
+│  ├─ super_admin.md
+│  └─ ai_monitor.md
+│
 ├─ bk_agent_working.md                ← BK 개인 작업 노트 (gitignored)
 ├─ access_credentials.local.md        ← (gitignored)
 └─ SSAFY 연동용 최종 정리 문서.md       ← 기업 측 연동 양식 확정본
@@ -55,9 +65,8 @@ frontend/docs/
 
 | 문서 | 역할 |
 |---|---|
-| [progress/page_data_requirements_checklist.md](./progress/page_data_requirements_checklist.md) | F-ID/NF-ID 요구사항 반영 여부 체크 (단일 진실) |
+| [progress/page_data_requirements_checklist.md](./progress/page_data_requirements_checklist.md) | F-ID/NF-ID 요구사항 반영 여부 체크 + 구현 상태 단일 진실 |
 | [progress/pending_design_decisions.md](./progress/pending_design_decisions.md) | 설계 결정 대기 / 확정 이력 (§2.x 대기, §3.x 확정) |
-| [progress/implementation_status.md](./progress/implementation_status.md) | 설계 대비 frontend 구현 상태 추적 |
 | [progress/version_history.md](./progress/version_history.md) | V0 / V1 / V2 버전 요약 |
 
 ## 2) specs/ — 설계 명세 (reference, 결정 시 참조)
@@ -90,6 +99,35 @@ frontend/docs/
 | [wireframes/](./wireframes/) | v2 와이어프레임 PNG + 작업 후 코드 스크린샷 |
 
 이전 V0/V1 와이어프레임 자산은 git history에 보존 — 복원 방법은 [progress/version_history.md](./progress/version_history.md) 참조.
+
+## 5) presentation/ — 발표·시연 자료
+
+| 위치 | 내용 |
+|---|---|
+| [presentation/scenarios/field_manager.md](./presentation/scenarios/field_manager.md) | 현장 매니저 라이브 시연 동선 (4:00, step별 시간 누적·발표 멘트·트러블슈팅 fallback) |
+| [presentation/scenarios/ops_manager.md](./presentation/scenarios/ops_manager.md) | 운영자 라이브 시연 동선 (4:30, 동일 톤) |
+| presentation/\*.local.md / \*.pptx / \*.pdf | BK 발표 노트·슬라이드 (일부 gitignored) |
+
+> 일반 사용자 안내용 매뉴얼은 6) manual/ 참조 — 시연 시나리오와 톤·구조가 다릅니다.
+
+## 6) manual/ — 역할별 사용 매뉴얼
+
+mock 계정 기반의 일반 사용자 안내 매뉴얼. 메뉴별 사용법·자주 묻는 동작을 평이체로 안내합니다.
+
+| 문서 | 대상 |
+|---|---|
+| [manual/README.md](./manual/README.md) | 매뉴얼 인덱스 + 공통 UI + mock 계정 표 |
+| [manual/field_manager.md](./manual/field_manager.md) | 현장 매니저 (본인 zone 한정) |
+| [manual/ops_manager.md](./manual/ops_manager.md) | 운영자 (site 전체 + 사용자/알림 관리) |
+| [manual/super_admin.md](./manual/super_admin.md) | 시스템 관리자 (회사/사이트/운영자 발급) |
+| [manual/ai_monitor.md](./manual/ai_monitor.md) | AI 모니터 (추론 메트릭·장비 상태) |
+
+## 외부 / 상위 문서
+
+| 위치 | 설명 |
+|---|---|
+| [../README.md](../README.md) | Frontend 배포용 README (빌드·환경 변수·배포 절차) |
+| [../../README.md](../../README.md) | 루트 프로젝트 README (전체 시스템 개요) |
 
 ## 운영 우선순위
 
