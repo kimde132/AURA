@@ -397,6 +397,8 @@ docker compose down -v
 | `ModuleNotFoundError: No module named 'pydantic_core._pydantic_core'` | **함정 1** — venv가 conda/miniforge Python으로 생성됨. `cat venv/pyvenv.cfg` 확인 후 시스템 Python 3.11 절대경로로 venv 재생성 |
 | 에러 trace에 `miniforge3/Lib/importlib` 등장 | 위와 동일 — venv base interpreter가 conda. 재생성 필요 |
 | `(venv) (base)` 두 환경 동시 표시 | `conda deactivate` (즉시) + `conda config --set auto_activate_base false` (영구) |
+| mongo 로그에 `permissions on /etc/mongodb/keyfile are too open` | Windows Docker Desktop이 bind mount keyfile 권한을 too open으로 노출. `infra/docker-compose.local.yml` 의 entrypoint wrapper(`install -m 400 -o mongodb`)가 컨테이너 내부에서 권한 정정. fix 미적용 환경이면 `git pull` 후 `bash infra/down.sh -v && bash infra/up.sh` |
+| backend에서 `inventory_events/alerts/batches Change Stream 오류: connection closed` | mongo가 keyfile 권한 문제로 시작 못함. 위 항목 참조 + `docker logs aura-local-mongo --tail 30` 확인 |
 
 ## 14. 관련 문서
 
