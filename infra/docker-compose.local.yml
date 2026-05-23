@@ -61,6 +61,10 @@ services:
     # 운영 docker-compose.yml 의 mysql:8 도 같은 이슈 가능 — 보수적으로 8.0 LTS 사용.
     image: mysql:8.0
     container_name: aura-local-mysql
+    # mysql 8 default plugin 은 caching_sha2_password. aiomysql/pymysql 의 구현이
+    # 일부 환경에서 'Access denied' 로 fail 하는 알려진 케이스 (Windows Docker bridge
+    # 외부 IP 진입 시) 가 있어 mysql_native_password 로 강제.
+    command: --default-authentication-plugin=mysql_native_password
     env_file:
       - .env.local
     ports:
