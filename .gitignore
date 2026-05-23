@@ -201,6 +201,10 @@ pyrightconfig.json
 pyvenv.cfg
 pip-selfcheck.json
 
+# venv 패턴이 tools/scripts/ 같은 유틸 디렉토리까지 잡지 않도록 명시적 예외.
+!tools/scripts/
+!tools/scripts/**
+
 ### VisualStudioCode ###
 .vscode/*
 !.vscode/settings.json
