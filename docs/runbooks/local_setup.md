@@ -53,6 +53,22 @@ conda config --set auto_activate_base false   # 영구 끄기
 
 루트 `docker-compose.yml` 은 EC2 절대경로 의존. **반드시** `bash infra/up.sh` 또는 `-f infra/docker-compose.local.yml` 명시.
 
+### 함정 4 — `mysql:8` tag = 8.4 + aiomysql 호환 안 됨
+
+`mysql:8` (또는 `mysql:latest`) 는 최신 minor 인 8.4 를 가져옴. `aiomysql 0.3.2 + pymysql 1.2.0` 의 caching_sha2 구현이 8.4 새 protocol 과 호환 안 돼 "Access denied" 로 fail.
+
+**예방** — `infra/docker-compose.local.yml` 에 이미 `image: mysql:8.0` + `command: --default-authentication-plugin=mysql_native_password` 적용됨. 이전 mysql 8.4 volume 잔존 시 `bash infra/down.sh -v` + `docker volume rm aura-local_mysql_data` 로 강제 삭제.
+
+### 함정 5 — backend 의 `MYSQL_PASSWORD` 누락
+
+`backend/app/core/config.py` 는 `MYSQL_URL` 빌드에 `MYSQL_USER + MYSQL_PASSWORD` 를 사용 (NOT `MYSQL_ROOT_PASSWORD`). `backend/.env` 에 `MYSQL_PASSWORD` 가 빠지면 default(`aura_pass`) 사용 → mysql 의 실제 user 비밀번호와 mismatch → "Access denied".
+
+**예방** — `backend/.env` 에 `MYSQL_USER=root` + `MYSQL_PASSWORD=local_dev_pw` (infra/.env.local 의 `MYSQL_ROOT_PASSWORD` 와 동일 값) 둘 다 명시.
+
+### 함정 6 — mysql root 가 외부(`172.18.0.1`) 에서 접근 거부
+
+`mysql:8` default 는 `root@localhost` 만 생성. host 의 backend 가 docker bridge 통해 외부 IP 로 접속 시 거부. `infra/.env.local` 에 `MYSQL_ROOT_HOST=%` 추가 + volume reset.
+
 ---
 
 ## 0. 전제
