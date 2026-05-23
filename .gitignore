@@ -206,7 +206,7 @@ pip-selfcheck.json
 !tools/scripts/**
 
 # 로컬 인프라 검증용 (infra/docker-compose.local.yml). 비밀값 + mongo keyfile.
-infra/.env.local
+# example 예외는 §.env.* 블록 안에 함께 둠 (gitignore last-match-wins 정합).
 infra/mongodb/keyfile.local
 
 ### VisualStudioCode ###
@@ -288,9 +288,10 @@ Icon
 accessKeys.csv
 aws-credentials.txt
 
-# .env 전체 (예외: .env.example은 추적)
+# .env 전체 (예외: .env.example, infra/.env.local.example은 추적)
 .env.*
 !.env.example
+!infra/.env.local.example
 
 # 런타임 로그 디렉터리
 logs/
