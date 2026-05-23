@@ -218,6 +218,16 @@ curl -X POST https://k14s302.p.ssafy.io/api/v1/admin/alerts/trigger-stock \
 ### 박스 4개 reset
 [`docs/demo/demo_scenario.md` §4-1](../docs/demo/demo_scenario.md) 명령 그대로.
 
+### 시연 v2 (expired + replenish) 사전 세팅
+v2 시나리오([`docs/demo/demo_scenario_v2.md`](../docs/demo/demo_scenario_v2.md))로 진행할 때 타이레놀에 expired batch 1개 추가:
+
+```bash
+bash exec/demo/setup-v2-expired.sh    # 시연 직전
+bash exec/demo/teardown-v2-expired.sh  # 시연 후 정리 (선택)
+```
+
+내부적으로 mongo `batches` 컬렉션에 `batch-demo-expired-001` (qty=1, expiry=3일 전) push. 멱등 — 두 번 실행해도 중복 안 됨.
+
 ### Mosquitto 실시간 보기 (시연 중 라이브 스캔)
 ```bash
 sudo docker exec -it mosquitto mosquitto_sub -h localhost -p 1883 -t 'plotter/#' -v
