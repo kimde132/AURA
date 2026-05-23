@@ -3,6 +3,20 @@
 > 운영 EC2 없이 노트북에서 풀스택을 띄워 시연 v2·디지털 트윈·E2E 모두 검증하는 절차.
 > 통합 작업(`chore/post-demo-consolidation`) 결과물 검증용. 작성일 2026-05-22.
 
+## 검증 상태 (2026-05-22 Windows 환경 실측)
+
+| 섹션 | 상태 | 비고 |
+|---|---|---|
+| §3-1 env.local + keyfile | ✅ | openssl rand 1040 bytes 정상 |
+| §3-2 docker compose up | ⚠️ | Docker Desktop 켜져 있어야 함. 미실행 시 fail |
+| §3-3 mongo/mysql 검증 | ⚠️ | §3-2 의존 |
+| §4 backend venv | ✅ | 60+ 패키지 설치 정상 (단 `PYTHONUTF8=1` 필수) |
+| §5 DCA venv | ✅ | 40 패키지 설치 정상 |
+| §6 frontend npm install + build | ✅ | 65 패키지 + 빌드 통과 (10.8s, `SimPage` 500 KB chunk) |
+| §7 vision venv | 🟡 미실측 | 큰 의존성(torch, mediapipe) — 시간 큼 |
+| §8 tools venv | ✅ 기검증 | pymupdf + cascadio + trimesh |
+| §9 e2e venv + pytest collect | ✅ | 8 test collected, syntax OK. `playwright install chromium` 별도 |
+
 ## 0. 전제
 
 | 도구 | 버전 | 비고 |
@@ -113,20 +127,28 @@ docker compose -f infra/docker-compose.local.yml up -d     # init 스크립트 �
 
 ## 4. Backend (venv)
 
+> ⚠️ **Windows 사용자**: 모든 Python 단계에 `PYTHONUTF8=1` 또는 `python -X utf8` 적용.
+> requirements.txt의 한글 주석을 pip이 기본 cp949 로 디코드하다 `UnicodeDecodeError`.
+> 본 매뉴얼은 Git Bash 기준 `PYTHONUTF8=1` 표기. PowerShell 사용 시 `$env:PYTHONUTF8="1"`.
+
 ```bash
 cd backend
 python -m venv venv
-# Windows
+# Windows (PowerShell)
 .\venv\Scripts\Activate.ps1
+# Windows (Git Bash)
+source venv/Scripts/activate
 # Linux/macOS
 source venv/bin/activate
 
-pip install --upgrade pip
-pip install -r requirements.txt
+PYTHONUTF8=1 pip install --upgrade pip
+PYTHONUTF8=1 pip install -r requirements.txt   # ← UTF-8 필수 (한글 주석)
 
 cp .env.example .env
 # .env에서 MONGODB_HOST=localhost, MYSQL_HOST=localhost, REDIS_HOST=localhost로
-# JWT_SECRET 동일하게 채움
+# JWT_SECRET 동일하게 채움 (32자 이상 임의 문자열)
+# MONGO_INITDB_ROOT_USERNAME / MONGO_INITDB_ROOT_PASSWORD 는 infra/.env.local 과 동일하게
+# MYSQL_ROOT_PASSWORD 도 infra/.env.local 과 동일하게
 # BE_DEMO_STUB=true (기본 — mock 흐름 유지)
 
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
@@ -145,11 +167,12 @@ curl http://localhost:8000/api/v1/health
 ```bash
 cd edge/device_control_api
 python -m venv venv
-.\venv\Scripts\Activate.ps1     # Windows
+.\venv\Scripts\Activate.ps1     # Windows (PowerShell)
+# source venv/Scripts/activate  # Windows (Git Bash)
 # source venv/bin/activate      # Linux/macOS
 
-pip install --upgrade pip
-pip install -r requirements.txt
+PYTHONUTF8=1 pip install --upgrade pip
+PYTHONUTF8=1 pip install -r requirements.txt   # ← UTF-8 필수 (§4 동일)
 
 cp .env.example .env
 # .env에서:
@@ -195,8 +218,8 @@ cd vision
 py -3.11 -m venv venv          # Windows
 # python3 -m venv venv         # Linux/macOS
 .\venv\Scripts\activate
-pip install --upgrade pip
-pip install -r requirements.txt
+PYTHONUTF8=1 pip install --upgrade pip
+PYTHONUTF8=1 pip install -r requirements.txt   # ← UTF-8 필수 (§4 동일)
 
 # 모델 weight 배치
 #   weights/yolox_s.pth
@@ -219,7 +242,7 @@ cd tools
 python -m venv tools/venv
 tools/venv/Scripts/Activate.ps1                # Windows
 # source tools/venv/bin/activate               # Linux/macOS
-pip install -r tools/requirements.txt
+PYTHONUTF8=1 pip install -r tools/requirements.txt   # ← UTF-8 필수 (§4 동일)
 
 # PDF → PNG 렌더 예시
 tools/venv/Scripts/python tools/scripts/render_pdf.py \
@@ -234,9 +257,10 @@ PYTHONIOENCODING=utf-8 tools/venv/Scripts/python -X utf8 tools/scripts/extract_s
 ```bash
 cd e2e
 python -m venv venv
-.\venv\Scripts\Activate.ps1                    # Windows
+.\venv\Scripts\Activate.ps1                    # Windows (PowerShell)
+# source venv/Scripts/activate                 # Windows (Git Bash)
 # source venv/bin/activate                     # Linux/macOS
-pip install -r requirements.txt
+PYTHONUTF8=1 pip install -r requirements.txt   # ← UTF-8 필수 (§4 동일)
 playwright install chromium                    # 브라우저 binary 다운로드
 
 cp .env.example .env
@@ -297,6 +321,9 @@ docker compose down -v
 | Playwright `browser not found` | `playwright install chromium` 다시 실행 |
 | 시드 데이터 사라짐 | `docker compose down -v` 했으면 다음 부팅 시 init-data.js 자동 재시드 |
 | Korean filename 한글 깨짐 (CAD 추출 등) | `PYTHONIOENCODING=utf-8 python -X utf8 ...` 으로 실행 |
+| `UnicodeDecodeError: 'cp949' codec ...` (pip install) | requirements.txt 한글 주석 때문. `PYTHONUTF8=1 pip install -r ...` (또는 PowerShell `$env:PYTHONUTF8="1"`) |
+| `cp .env.example .env` (PowerShell) 명령 없음 | PowerShell: `Copy-Item .env.example .env`. Git Bash/Linux/macOS는 `cp` 사용 가능 |
+| openssl 명령 없음 (Windows native PowerShell) | §3-1의 PowerShell `RandomNumberGenerator` 명령 사용 |
 
 ## 14. 관련 문서
 
