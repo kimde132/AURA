@@ -405,11 +405,21 @@ export class PlotterScene {
    * 책상 base y 부터 위로 1.70m. 좌측 frame 밖에서 시작 (invisible).
    */
   _buildPerson() {
-    // 사람 발 y = 책상 base 아래 (= -H/2 - tt - leg_h)
-    const tableBaseY = -this.H / 2 - 0.04 - 0.70;  // 책상 base 아래 0.74
-    const PERSON_HEIGHT = 1.70;
-    const BODY_H = 0.95;        // 몸통 capsule 길이 (어깨~허리)
-    const HEAD_R = 0.10;
+    // 인체 비율 (170cm 정확):
+    //   다리 0.85 + 다리위~어깨 0.55 + 머리 정수리 0.30 = 1.70m
+    //   다리 cylinder: 0.85m
+    //   torso capsule: r=0.12, h=0.41 → total 0.65m (어깨 폭 24cm)
+    //   목 gap: 0.02m
+    //   머리 sphere: r=0.09m → dia 0.18m
+    //   총: 0.85 + 0.65/2 (torso center 위) ... 아래에서 직접 계산
+    const tableBaseY = -this.H / 2 - 0.04 - 0.70;  // 사람 발 y
+    const LEG_H = 0.85;
+    const TORSO_R = 0.12;
+    const TORSO_CYL_H = 0.41;         // capsule cylinder 부분
+    const TORSO_TOTAL = TORSO_CYL_H + 2 * TORSO_R;  // 0.65
+    const NECK_GAP = 0.02;
+    const HEAD_R = 0.09;
+    // 키 = 0.85 + 0.65 + 0.02 + 0.18 = 1.70m  ✓
 
     this.person = new THREE.Group();
     this.person.visible = false;
@@ -419,52 +429,58 @@ export class PlotterScene {
     const pantsMat = new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: 0.7 });
 
     // 다리 (pants — 두 cylinder)
-    const legGeom = new THREE.CylinderGeometry(0.06, 0.06, 0.85, 12);
-    const legY = tableBaseY + 0.85 / 2;
-    const legL = new THREE.Mesh(legGeom, pantsMat);
-    legL.position.set(-0.07, legY, 0);
-    legL.castShadow = true;
-    this.person.add(legL);
-    const legR = new THREE.Mesh(legGeom, pantsMat);
-    legR.position.set(0.07, legY, 0);
-    legR.castShadow = true;
-    this.person.add(legR);
+    const legGeom = new THREE.CylinderGeometry(0.055, 0.055, LEG_H, 12);
+    const legCenterY = tableBaseY + LEG_H / 2;
+    [-0.06, 0.06].forEach((dx) => {
+      const leg = new THREE.Mesh(legGeom, pantsMat);
+      leg.position.set(dx, legCenterY, 0);
+      leg.castShadow = true;
+      this.person.add(leg);
+    });
 
-    // 몸통 (capsule 흉부 — radius 0.15, height 0.55)
-    const torsoGeom = new THREE.CapsuleGeometry(0.15, 0.55, 6, 12);
-    const torso = new THREE.Mesh(torsoGeom, clothMat);
-    const torsoY = tableBaseY + 0.85 + 0.15 + 0.275;   // 다리 위 (어깨까지)
+    // 몸통 capsule
+    const torsoY = tableBaseY + LEG_H + TORSO_TOTAL / 2;
+    const torso = new THREE.Mesh(
+      new THREE.CapsuleGeometry(TORSO_R, TORSO_CYL_H, 6, 12),
+      clothMat,
+    );
     torso.position.set(0, torsoY, 0);
     torso.castShadow = true;
     this.person.add(torso);
 
-    // 머리 (sphere)
+    // 머리
+    const headY = tableBaseY + LEG_H + TORSO_TOTAL + NECK_GAP + HEAD_R;
     const head = new THREE.Mesh(
       new THREE.SphereGeometry(HEAD_R, 20, 16),
       skinMat,
     );
-    const headY = torsoY + 0.55 / 2 + 0.05 + HEAD_R;   // 어깨 위 약간 + 머리
     head.position.set(0, headY, 0);
     head.castShadow = true;
     this.person.add(head);
 
+    // 어깨 y (torso top)
+    const shoulderY = tableBaseY + LEG_H + TORSO_TOTAL;
     // 왼팔 (down — 옆에 붙어있음)
-    const armGeom = new THREE.CylinderGeometry(0.04, 0.04, 0.55, 10);
+    const armGeom = new THREE.CylinderGeometry(0.035, 0.035, 0.55, 10);
     const armL = new THREE.Mesh(armGeom, clothMat);
-    armL.position.set(-0.18, torsoY, 0);
+    armL.position.set(-(TORSO_R + 0.035), shoulderY - 0.275, 0);
     armL.castShadow = true;
     this.person.add(armL);
 
     // 오른팔 (들어올리기 가능 — pivot 어깨)
     this.armRPivot = new THREE.Group();
-    this.armRPivot.position.set(0.18, torsoY + 0.275, 0);   // 어깨 위치
+    this.armRPivot.position.set(TORSO_R + 0.035, shoulderY, 0);
     const armR = new THREE.Mesh(armGeom, clothMat);
-    armR.position.set(0, -0.275, 0);                        // pivot 아래로
+    armR.position.set(0, -0.275, 0);
     armR.castShadow = true;
     this.armRPivot.add(armR);
     this.person.add(this.armRPivot);
 
-    // 초기 위치 — 좌측 frame 밖 (시청자 쪽에 살짝)
+    // 사람 발 y 메모 (held box 등 외부 API 에서 참조)
+    this._personFootY = tableBaseY;
+    this._personShoulderY = shoulderY;
+
+    // 초기 위치 — 좌측 frame 밖
     this.person.position.set(-0.85, 0, 0.35);
     this.scene.add(this.person);
   }
@@ -644,9 +660,9 @@ export class PlotterScene {
         new THREE.BoxGeometry(0.07, 0.07, 0.07),
         new THREE.MeshStandardMaterial({ color, roughness: 0.7 }),
       );
-      // 사람 우측 손 근처 (대략)
-      const tableBaseY = -this.H / 2 - 0.04 - 0.70;
-      m.position.set(0.20, tableBaseY + 0.85 + 0.30, 0.18);
+      // 오른팔 손 위치 (어깨 y - 팔길이 * 0.7)
+      const handY = (this._personShoulderY ?? 0) - 0.55 * 0.7;
+      m.position.set(0.18, handY, 0.18);
       this.person.add(m);
       this._heldBox = m;
     } else if (!visible && this._heldBox) {
