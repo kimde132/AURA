@@ -35,39 +35,23 @@ mock 시퀀스 코드: [`edge/device_control_api/app/clients/analysis_server.py`
 
 ### 3-2. v2 신규 — 타이레놀(section 1)에 expired batch 1개 추가
 
+EC2 시연 환경에서 한 줄로 실행:
+
 ```bash
-MPASS=$(sudo grep '^MONGO_INITDB_ROOT_PASSWORD=' /home/ubuntu/app/.env | cut -d= -f2)
-
-sudo docker exec -i mongodb mongosh aura --quiet \
-  -u admin -p "$MPASS" --authenticationDatabase admin --eval '
-const skuId = "tmp-20763000001136";  // 타이레놀
-const today = new Date();
-const expiredAt = new Date(today.getTime() - 3 * 24 * 60 * 60 * 1000);  // 3일 전
-const expiredStr = expiredAt.toISOString().slice(0, 10);
-
-db.batches.updateOne(
-  { site_id: 1, sku_id: skuId },
-  {
-    $push: {
-      batches: {
-        batch_id: "batch-demo-expired-001",
-        expiry_date: expiredStr,
-        qty: 1,
-        registered_at: today,
-        source: "demo-v2-seed",
-      }
-    },
-    $inc: { total_qty: 1 },
-    $set: { fefo_status: "expired", last_updated_at: today },
-  }
-);
-
-const after = db.batches.findOne({ sku_id: skuId }, { sku_id: 1, total_qty: 1, batches: 1 });
-print(JSON.stringify(after, null, 2));
-'
+bash exec/demo/setup-v2-expired.sh
 ```
 
+내부적으로 [`exec/demo/setup-v2-expired.sh`](../../exec/demo/setup-v2-expired.sh) 가 mongo `batches` collection 에 `batch-demo-expired-001` (qty=1, expiry=3일 전, source=demo-v2-seed) 를 `$push` + `total_qty +1` + `fefo_status=expired` 로 갱신.
+
+멱등 — 이미 같은 `batch_id` 가 있으면 skip.
+
 기대 결과: 타이레놀 `total_qty=5` (기존 4 + expired 1), `batches[]`에 `batch-demo-expired-001` 추가, `fefo_status=expired`.
+
+시연 후 정리는:
+
+```bash
+bash exec/demo/teardown-v2-expired.sh
+```
 
 > **시연 시작 시점에 expired 1개가 보이는 상태**. v2 시연자는 마치 진열대에 있는 것처럼 처리한다 (실제 박스는 4개만 있어도 됨 — UI상으로 expired 표시되면 충분).
 
