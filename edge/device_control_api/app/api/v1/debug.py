@@ -10,13 +10,20 @@
   get_position → params: {}
   move_z       → params: {"dir": "+z", "dist": 30.0}
   set_home     → params: {}
+
+GET/POST /debug/sss-mock/* — SSS_DEMO_STUB cycle 제어 (시연 warm-up 용).
+  GET  /debug/sss-mock/state        → 현재 cycle 상태
+  POST /debug/sss-mock/advance?n=1  → cycle n 칸 진행
+  POST /debug/sss-mock/reset        → cycle 0 으로 리셋
 """
 from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request, status
+from fastapi import APIRouter, HTTPException, Query, Request, status
 from pydantic import BaseModel
+
+from app.clients import analysis_server as _sss_mock
 
 router = APIRouter(prefix="/debug", tags=["debug"])
 
@@ -58,3 +65,25 @@ async def post_debug_action(payload: DebugActionRequest, request: Request) -> di
         result_json = {"result": result}
 
     return {"action": payload.action, "params": payload.params, "result": result_json}
+
+
+# ── SSS mock cycle 제어 (시연 warm-up 자동화) ─────────────────────────
+# v2 시연 시작 직전 cycle 을 원하는 index 로 정렬해서 첫 액션이 정확한
+# count 반환하도록. 운영자가 박스 물리적으로 꺼냈다 넣는 hack 대체.
+
+@router.get("/sss-mock/state")
+async def get_sss_mock_state() -> dict:
+    return _sss_mock.mock_cycle_state()
+
+
+@router.post("/sss-mock/advance")
+async def post_sss_mock_advance(n: int = Query(1, ge=1, le=100)) -> dict:
+    try:
+        return _sss_mock.mock_cycle_advance(n)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+
+@router.post("/sss-mock/reset")
+async def post_sss_mock_reset() -> dict:
+    return _sss_mock.mock_cycle_reset()

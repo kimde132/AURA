@@ -102,17 +102,32 @@ UI 행동:
 - 알림 1건 (expired) — 운영자 후속 SOP (Validity 페이지에서 폐기) 로 자연스럽게 연결됨.
 - *데모는 "시스템이 잡았다" 메시지에서 종료* — 폐기 처리는 별도 시나리오 또는 멘트로 마무리.
 
-## 5. mock cycle 주의사항 (SSS_DEMO_STUB=true 환경)
+## 5. mock cycle warm-up (SSS_DEMO_STUB=true 환경)
 
-mock 시퀀스 `[4, 3, 2, 4]` 은 매 SSS 호출마다 한 칸씩 진행. v2 는 라이브 scan 1회만 사용하므로:
+mock 시퀀스 `[4, 3, 2, 4]` 은 매 SSS 호출마다 한 칸씩 진행. cycle index 0 (첫 호출) 은 `4` 반환이라 Action 1 이 그대로 호출되면 `4→4` reconcile (변화 없음 ✗). cycle 을 index 1 (`3` 반환) 로 정렬해두어야 함.
 
-- **시연 전**: BE/DCA 재시작으로 `_DEMO_CALL_COUNT = 0` 으로 리셋
-- **첫 호출 (Action 1)**: cycle index 0 → `detected=4` (꺼낸 후에도 4 → reconcile 변화 없음 ✗)
-- **cycle index 1 부터 3 반환** 이므로 시연자가 사전에 "warm-up scan" 1회 (박스 꺼냈다 다시 진열) 로 cycle 을 index 1 으로 옮겨두면 Action 1 이 `detected=3` 으로 정확히 반환됨.
+**권장 — wrapper 스크립트 한 줄**:
 
-**권장**: 시연 30초 전에 박스 1개 꺼냈다가 즉시 다시 넣어서 mock cycle 을 `[3, 2, 4, 4]` 로 정렬. Action 1 의 실제 scan 이 `3` 반환 → reconcile `4→3`.
+```bash
+bash exec/demo/v2-mock-warmup.sh
+```
 
-SSS 복구 후에는 이 hack 불필요.
+내부 동작:
+1. DCA `/debug/sss-mock/state` 로 stub 활성 확인 (false 면 no-op exit)
+2. DCA `/debug/sss-mock/reset` → call_count 0
+3. DCA `/debug/sss-mock/advance?n=1` → call_count 1 (cycle index 1 = `3` 반환)
+
+이후 Action 1 의 라이브 scan 이 `detected=3` 으로 반환 → reconcile `4→3`.
+
+**수동 트러블슈팅** (스크립트 안 통할 때):
+
+```bash
+curl -s http://localhost:8001/debug/sss-mock/state
+curl -s -X POST http://localhost:8001/debug/sss-mock/reset
+curl -s -X POST 'http://localhost:8001/debug/sss-mock/advance?n=1'
+```
+
+SSS 복구 후 (`SSS_DEMO_STUB=false`) 에는 이 warm-up 불필요 — 실제 SSS 가 박스 수를 정확히 셈.
 
 ## 6. SSS 복구 후 v2 (mock-off)
 
