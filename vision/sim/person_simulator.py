@@ -50,7 +50,9 @@ class SimConfig:
     section_id: int = 1
     dwell_sec: float = 2.0          # APPROACH_CONFIRMED 사이 대기
     post_pick_sec: float = 1.5      # 박스 꺼냄 후 → EXIT 사이 대기
-    http_timeout_sec: float = 10.0
+    # scan-queue 는 z_home → goto_sec → snap → SSS 호출까지 직렬 — 10s 는 짧음.
+    # 실측: 정상 15~25s, mock SSS 도 plotter 동작 포함하면 거의 20s.
+    http_timeout_sec: float = 30.0
 
 
 def _utc_now() -> str:
