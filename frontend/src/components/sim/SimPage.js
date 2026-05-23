@@ -116,13 +116,35 @@ export default function SimPage() {
     scene.setHeadPosition(x, y, z);
   }
 
-  /** v2 시나리오 step-by-step 자동 재생. */
+  // person_simulator endpoint (default — docs/runbooks/local_setup.md 참고)
+  const SIM_URL = 'http://localhost:9100/sim/run';
+
+  /** person_simulator HTTP 호출 — 실패해도 시각화는 계속. */
+  async function triggerPersonSimulator(section_id) {
+    try {
+      const r = await fetch(SIM_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ section_id }),
+      });
+      if (r.ok) {
+        appendLog(`✓ person_simulator trigger (section ${section_id}) — DCA 실 호출 background 진행`);
+      } else {
+        appendLog(`⚠️ person_simulator 응답 ${r.status} — 시각화만 진행`);
+      }
+    } catch (e) {
+      appendLog('⚠️ person_simulator 미실행 (localhost:9100) — 시각화만 진행');
+      appendLog('   → 실 API 흐름 검증하려면: vision/sim 에서 python person_simulator.py serve');
+    }
+  }
+
+  /** v2 시나리오 자동 재생 — 사람 + 헤드 + 박스 동시 진행 + person_simulator 실 호출. */
   async function runScenario() {
     if (!scene || scenarioRunning) return;
     scenarioRunning = true;
     scenarioCancel = false;
 
-    const SEC_1 = 1;   // section 1 (상단, 타이레놀)
+    const SEC_1 = 1;
     const sec1 = PLOTTER_SPEC.sections.find(s => s.id === SEC_1);
     const playBtn = document.getElementById('sim-play');
     const stopBtn = document.getElementById('sim-stop');
@@ -138,70 +160,95 @@ export default function SimPage() {
 
     try {
       // 초기 상태
-      appendLog('초기 상태 — section 1: 타이레놀 4개 (1개 expired)');
+      appendLog('초기 상태 — section 1: 4개 (1 expired)');
       scene.resetAllIndicators();
       scene.setSectionQty(SEC_1, 4);
-      scene.setSectionBoxExpired(SEC_1, 3, true);     // 4번째 박스 expired
+      scene.setSectionBoxExpired(SEC_1, 3, true);
       scene.setSectionQty(2, 4);
-      await scene.animateHeadTo(0, 0, 0, 1200);       // home = 좌하단 (0,0)
-      await yield_(800);
+      scene.setPersonVisible(false);
+      scene.setPersonHoldingBox(false);
+      scene.setHandRaise(0);
+      await scene.animateHeadTo(0, 0, 0, 1000);    // home
+      await yield_(500);
 
-      // Step 1 — 사람 접근
-      appendLog('Step 1: 사람이 section 1 에 접근');
-      setStatus('▶ Step 1 — 사람 접근');
+      // ─── person_simulator 실 호출 (background, 4단계 자동 진행) ─────
+      appendLog('▶ person_simulator trigger ...');
+      triggerPersonSimulator(SEC_1);   // await 안 함 — background
+
+      // ─── FE 시각화 동시 진행 (simulator dwell 2s 와 sync) ─────────────
+      // 1) 사람 등장 + 좌→플로터 정면
+      appendLog('[1/4] 사람 PLOTTER_ENTER');
+      setStatus('▶ 사람 접근 중');
+      scene.setPersonVisible(true);
+      scene.setPersonPosition(-1.1, 0.45);
+      await scene.animatePersonTo(-0.30, 0.35, 1800);
+      await yield_(200);
+
+      // 2) 손 들기 (APPROACH_CONFIRMED)
+      appendLog('[2/4] APPROACH_CONFIRMED — section 1 손 들기');
+      setStatus('🤚 접근 확정');
       scene.setAccessIndicator(SEC_1, true);
-      await yield_(2000);
+      await new Promise(r => setTimeout(r, 0));
+      // 손 점진 들기 600ms
+      for (let i = 0; i <= 10; i++) {
+        scene.setHandRaise(i / 10);
+        await yield_(60);
+      }
+      await yield_(1400);
 
-      // 헤드 이동 → snap
-      appendLog('  헤드가 section 1 로 이동');
-      setStatus('▶ Step 1 — 헤드 이동');
-      await scene.animateHeadTo(sec1.x_mm, sec1.y_mm, 0, 2000);
-      await yield_(400);
-      appendLog('  📷 snap');
-      setStatus('▶ Step 1 — 스캔 (snap)');
-      scene.flashSnap(700);
-      await yield_(900);
-
-      // 박스 1개 꺼냄
-      appendLog('  → 박스 1개 꺼냄 (4→3, expired 잔존)');
-      scene.setSectionQty(SEC_1, 3);
-      scene.setSectionBoxExpired(SEC_1, 2, true);   // 남은 3번째가 expired
+      // 3) 박스 꺼냄 — 헤드 이동 + snap + qty 변화
+      appendLog('[3/4] 박스 꺼냄 — 헤드 section 1 로 이동 + scan-queue');
+      setStatus('📷 스캔');
+      // 손 내림 + 박스 든 채로
+      scene.setHandRaise(0);
+      scene.setPersonHoldingBox(true);
       scene.setAccessIndicator(SEC_1, false);
-      await yield_(1000);
+      // 헤드 이동 (병렬)
+      const headPromise = scene.animateHeadTo(sec1.x_mm, sec1.y_mm, 0, 1800);
+      await yield_(900);
+      scene.flashSnap(700);
+      await headPromise;
+      await yield_(300);
+      scene.setSectionQty(SEC_1, 3);
+      scene.setSectionBoxExpired(SEC_1, 2, true);
+      await yield_(700);
 
-      // 알림 2건 (stock low + expired) — 시각화는 단일 indicator
-      appendLog('  ⚠️  알림: 재고 부족 + 유통기한 만료');
-      setStatus('⚠️ Step 2 — 알림 2건');
+      // 4) 알림 ON + 사람 이탈 (PLOTTER_EXIT)
+      appendLog('⚠️ 알림 2건 (재고 부족 + 만료) + PLOTTER_EXIT');
+      setStatus('⚠️ 알림 발생');
       scene.setAlertIndicator(SEC_1, true);
-      await yield_(2500);
+      const exitPromise = scene.animatePersonTo(-1.1, 0.45, 1800);
+      await yield_(2000);
+      await exitPromise;
+      scene.setPersonVisible(false);
+      scene.setPersonHoldingBox(false);
+      await yield_(500);
 
-      // Step 3 — 운영자 expired 폐기
-      appendLog('Step 3: 운영자 expired batch 폐기 (3→2)');
-      setStatus('▶ Step 3 — expired 폐기');
+      // ─── 운영자 액션 (자동 시뮬) ─────
+      appendLog('운영자 폐기 (3→2)');
+      setStatus('🗑️ expired 폐기');
       scene.setSectionQty(SEC_1, 2);
       scene.setSectionBoxExpired(SEC_1, 1, false);
-      await yield_(1500);
-      appendLog('  ✓ expired 알림 close');
+      await yield_(1300);
 
-      // Step 4 — replenish
-      appendLog('Step 4: 운영자 replenish 2개 입고 (2→4)');
-      setStatus('▶ Step 4 — replenish');
+      appendLog('운영자 replenish (2→4)');
+      setStatus('📦 replenish');
       scene.setSectionQty(SEC_1, 4);
-      await yield_(1500);
-      appendLog('  ✓ stock low 알림 close');
+      await yield_(1200);
       scene.setAlertIndicator(SEC_1, false);
-      await yield_(800);
+      await scene.animateHeadTo(0, 0, 0, 1000);    // home 복귀
 
-      appendLog('완료 — section 1: 정상 4개 (expired 0)');
+      appendLog('✓ 완료');
       setStatus('✓ 완료');
     } catch (err) {
       if (err.message === 'cancelled') {
-        appendLog('— 정지됨');
-        setStatus('정지됨');
+        appendLog('— 정지됨'); setStatus('정지됨');
       } else {
-        appendLog(`error: ${err.message}`);
-        setStatus('에러');
+        appendLog(`error: ${err.message}`); setStatus('에러');
       }
+      scene.setPersonVisible(false);
+      scene.setPersonHoldingBox(false);
+      scene.setHandRaise(0);
     } finally {
       scenarioRunning = false;
       if (playBtn) playBtn.disabled = false;
@@ -215,10 +262,13 @@ export default function SimPage() {
     scene.resetAllIndicators();
     scene.setSectionQty(1, 4);
     scene.setSectionQty(2, 4);
-    scene.setSectionBoxExpired(1, 3, true);   // 초기 expired 1개
+    scene.setSectionBoxExpired(1, 3, true);
     for (let i = 0; i < 3; i++) scene.setSectionBoxExpired(1, i, false);
     for (let i = 0; i < 4; i++) scene.setSectionBoxExpired(2, i, false);
-    scene.animateHeadTo(0, 0, 0, 800);                 // home = 좌하단 (0,0)
+    scene.setPersonVisible(false);
+    scene.setPersonHoldingBox(false);
+    scene.setHandRaise(0);
+    scene.animateHeadTo(0, 0, 0, 800);
     appendLog('— 초기 상태로 리셋');
     setStatus('');
   }

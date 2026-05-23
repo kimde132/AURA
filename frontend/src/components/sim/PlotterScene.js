@@ -52,14 +52,16 @@ export class PlotterScene {
     this._initScene();
     this._initCamera();
     this._initControls();
+    this._buildTable();              // 책상 (플로터 base 아래)
     this._buildFrame();
     this._buildMotors();
     this._buildShelves();
     this._buildBoxes();
     this._buildGantry();
     this._buildHead();
-    this._buildAccessIndicators();   // 사람 접근 표시 (section 옆)
-    this._buildAlertIndicators();    // 알림 표시 (section 옆 위쪽)
+    this._buildPerson();             // 사람 (170cm capsule)
+    this._buildAccessIndicators();
+    this._buildAlertIndicators();
 
     // 헤드 애니메이션 — Lerp 보간용
     this._anim = null;
@@ -88,17 +90,60 @@ export class PlotterScene {
     const fill = new THREE.DirectionalLight(0x88aaff, 0.3);
     fill.position.set(-1.5, 1.0, -1.5);
     this.scene.add(fill);
-    const grid = new THREE.GridHelper(2.5, 25, 0x444444, 0x2a2a2a);
-    grid.position.y = -this.H / 2 - 0.05;
+    // grid 를 바닥(책상 base 아래) 위치로
+    const grid = new THREE.GridHelper(4.0, 40, 0x444444, 0x2a2a2a);
+    grid.position.y = -this.H / 2 - 0.75;     // 책상 두께(0.05) + 다리 높이(0.70)
     this.scene.add(grid);
+  }
+
+  /** 책상 — 플로터 base 아래. 일반 사무용 책상 (W 1.0m × H 0.7m × D 0.6m). */
+  _buildTable() {
+    const tabletopMat = new THREE.MeshStandardMaterial({
+      color: 0xe8e6e1, roughness: 0.6, metalness: 0.0,
+    });
+    const legMat = new THREE.MeshStandardMaterial({
+      color: 0x4a4d51, roughness: 0.5, metalness: 0.3,
+    });
+
+    const TT_W = 1.0, TT_H = 0.04, TT_D = 0.60;
+    const LEG_H = 0.70;
+    const tableTopY = -this.H / 2 - TT_H / 2;       // 플로터 base 바로 아래
+
+    // tabletop
+    const top = new THREE.Mesh(
+      new THREE.BoxGeometry(TT_W, TT_H, TT_D),
+      tabletopMat,
+    );
+    top.position.set(0, tableTopY, 0);
+    top.castShadow = true;
+    top.receiveShadow = true;
+    this.scene.add(top);
+
+    // 다리 4개
+    const legY = tableTopY - TT_H / 2 - LEG_H / 2;
+    [
+      [-TT_W / 2 + 0.05,  TT_D / 2 - 0.05],
+      [ TT_W / 2 - 0.05,  TT_D / 2 - 0.05],
+      [-TT_W / 2 + 0.05, -TT_D / 2 + 0.05],
+      [ TT_W / 2 - 0.05, -TT_D / 2 + 0.05],
+    ].forEach(([x, z]) => {
+      const leg = new THREE.Mesh(
+        new THREE.BoxGeometry(0.04, LEG_H, 0.04),
+        legMat,
+      );
+      leg.position.set(x, legY, z);
+      leg.castShadow = true;
+      this.scene.add(leg);
+    });
   }
 
   _initCamera() {
     const rect = this.canvas.getBoundingClientRect();
     const aspect = rect.width / rect.height || 16 / 9;
     this.camera = new THREE.PerspectiveCamera(45, aspect, 0.05, 50);
-    this.camera.position.set(0.8, 0.5, 1.3);
-    this.camera.lookAt(0, 0, 0);
+    // 사람 + 책상 + 플로터 모두 보이게 약간 멀리 + 살짝 위에서
+    this.camera.position.set(1.2, 0.3, 2.0);
+    this.camera.lookAt(0, -0.2, 0);
   }
 
   _initControls() {
@@ -355,6 +400,75 @@ export class PlotterScene {
     this.setHeadPosition(this.spec.sections[0].x_mm, this.spec.sections[0].y_mm, 0);
   }
 
+  /**
+   * 사람 — 키 170cm capsule + 머리 sphere + 우측 팔 (들어올리기 가능).
+   * 책상 base y 부터 위로 1.70m. 좌측 frame 밖에서 시작 (invisible).
+   */
+  _buildPerson() {
+    // 사람 발 y = 책상 base 아래 (= -H/2 - tt - leg_h)
+    const tableBaseY = -this.H / 2 - 0.04 - 0.70;  // 책상 base 아래 0.74
+    const PERSON_HEIGHT = 1.70;
+    const BODY_H = 0.95;        // 몸통 capsule 길이 (어깨~허리)
+    const HEAD_R = 0.10;
+
+    this.person = new THREE.Group();
+    this.person.visible = false;
+
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf2c9a8, roughness: 0.7 });
+    const clothMat = new THREE.MeshStandardMaterial({ color: 0xf0f0ec, roughness: 0.8 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x3a3f48, roughness: 0.7 });
+
+    // 다리 (pants — 두 cylinder)
+    const legGeom = new THREE.CylinderGeometry(0.06, 0.06, 0.85, 12);
+    const legY = tableBaseY + 0.85 / 2;
+    const legL = new THREE.Mesh(legGeom, pantsMat);
+    legL.position.set(-0.07, legY, 0);
+    legL.castShadow = true;
+    this.person.add(legL);
+    const legR = new THREE.Mesh(legGeom, pantsMat);
+    legR.position.set(0.07, legY, 0);
+    legR.castShadow = true;
+    this.person.add(legR);
+
+    // 몸통 (capsule 흉부 — radius 0.15, height 0.55)
+    const torsoGeom = new THREE.CapsuleGeometry(0.15, 0.55, 6, 12);
+    const torso = new THREE.Mesh(torsoGeom, clothMat);
+    const torsoY = tableBaseY + 0.85 + 0.15 + 0.275;   // 다리 위 (어깨까지)
+    torso.position.set(0, torsoY, 0);
+    torso.castShadow = true;
+    this.person.add(torso);
+
+    // 머리 (sphere)
+    const head = new THREE.Mesh(
+      new THREE.SphereGeometry(HEAD_R, 20, 16),
+      skinMat,
+    );
+    const headY = torsoY + 0.55 / 2 + 0.05 + HEAD_R;   // 어깨 위 약간 + 머리
+    head.position.set(0, headY, 0);
+    head.castShadow = true;
+    this.person.add(head);
+
+    // 왼팔 (down — 옆에 붙어있음)
+    const armGeom = new THREE.CylinderGeometry(0.04, 0.04, 0.55, 10);
+    const armL = new THREE.Mesh(armGeom, clothMat);
+    armL.position.set(-0.18, torsoY, 0);
+    armL.castShadow = true;
+    this.person.add(armL);
+
+    // 오른팔 (들어올리기 가능 — pivot 어깨)
+    this.armRPivot = new THREE.Group();
+    this.armRPivot.position.set(0.18, torsoY + 0.275, 0);   // 어깨 위치
+    const armR = new THREE.Mesh(armGeom, clothMat);
+    armR.position.set(0, -0.275, 0);                        // pivot 아래로
+    armR.castShadow = true;
+    this.armRPivot.add(armR);
+    this.person.add(this.armRPivot);
+
+    // 초기 위치 — 좌측 frame 밖 (시청자 쪽에 살짝)
+    this.person.position.set(-0.85, 0, 0.35);
+    this.scene.add(this.person);
+  }
+
   /** 사람 접근 indicator — section 좌측 빨간 sphere (초기 invisible). */
   _buildAccessIndicators() {
     this.accessIndicators = {};
@@ -484,6 +598,65 @@ export class PlotterScene {
     for (const id of Object.keys(this.alertIndicators || {})) this.alertIndicators[id].visible = false;
   }
 
+  // ===== 사람 API =====
+
+  setPersonVisible(visible) {
+    if (this.person) this.person.visible = !!visible;
+  }
+
+  setPersonPosition(x_world, z_world) {
+    if (this.person) this.person.position.set(x_world, 0, z_world);
+  }
+
+  /** 사람을 (x_world, z_world) 까지 Lerp 이동. Promise. */
+  animatePersonTo(x_world, z_world, durationMs = 1500) {
+    return new Promise((resolve) => {
+      if (!this.person) return resolve();
+      const fromX = this.person.position.x;
+      const fromZ = this.person.position.z;
+      const startT = performance.now();
+      this._personAnim = (now) => {
+        const t = Math.min(1, (now - startT) / durationMs);
+        const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        this.person.position.x = fromX + (x_world - fromX) * e;
+        this.person.position.z = fromZ + (z_world - fromZ) * e;
+        if (t >= 1) {
+          this._personAnim = null;
+          resolve();
+        }
+      };
+    });
+  }
+
+  /** 오른팔 들기 (0=down, 1=fully raised forward). */
+  setHandRaise(amount) {
+    if (this.armRPivot) {
+      // 0 → rotation 0 (아래) / 1 → rotation +Math.PI/2 (앞으로)
+      this.armRPivot.rotation.x = -Math.PI / 2 * Math.max(0, Math.min(1, amount));
+    }
+  }
+
+  /** 박스 든 채 보이게 — 사람 오른손 위치에 작은 box mesh. (간이) */
+  setPersonHoldingBox(visible, color = 0xc4a070) {
+    if (!this.person) return;
+    if (visible && !this._heldBox) {
+      const m = new THREE.Mesh(
+        new THREE.BoxGeometry(0.07, 0.07, 0.07),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.7 }),
+      );
+      // 사람 우측 손 근처 (대략)
+      const tableBaseY = -this.H / 2 - 0.04 - 0.70;
+      m.position.set(0.20, tableBaseY + 0.85 + 0.30, 0.18);
+      this.person.add(m);
+      this._heldBox = m;
+    } else if (!visible && this._heldBox) {
+      this.person.remove(this._heldBox);
+      this._heldBox.geometry.dispose();
+      this._heldBox.material.dispose();
+      this._heldBox = null;
+    }
+  }
+
   _onResize() {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
@@ -496,7 +669,9 @@ export class PlotterScene {
 
   _animate() {
     this._rafId = requestAnimationFrame(() => this._animate());
-    if (this._anim) this._anim(performance.now());
+    const now = performance.now();
+    if (this._anim) this._anim(now);
+    if (this._personAnim) this._personAnim(now);
     this.controls?.update();
     this.renderer.render(this.scene, this.camera);
   }
