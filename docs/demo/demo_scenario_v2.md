@@ -1,190 +1,127 @@
-# AURA 시연 walkthrough — v2 (expired + replenish 다단 스토리)
+# AURA 시연 walkthrough — v2 (라이브 scan + 실수 입고 expiry safety net)
 
-> v1(4·3 무한반복)을 다단 스토리로 확장 — 작성일 2026-05-22.
+> v1(4·3 무한반복)을 행동 기반 narrative 로 확장 — 갱신일 2026-05-24.
 > v1: [`demo_scenario.md`](demo_scenario.md) — 시연 mock 4·3 토글 단순 반복.
-> v2(본 문서): 박스 꺼냄 → expired 발견 → 폐기 → replenish → 회복 의 4-step 스토리.
+> v2(본 문서): **라이브 박스 꺼냄 + 실수 expiry 입고 → 시스템이 즉시 잡음** 2-액션 narrative.
 
-## 1. 시나리오 한 줄 요약
+## 1. 한 줄 요약
 
 ```
-시작: 4개 (그 중 1개 expired)
-  ↓ 박스 1개 꺼냄
-중간: 3개 (expired 1개 잔존) → 알림 2건 (stock low + expired)
-  ↓ 운영자: expired 폐기
-중간: 2개 → expired 알림 close
-  ↓ 운영자: replenish 2개 입고
-끝: 4개 → stock low 알림 close → 평상시 복귀
+[Action 1] 라이브 박스 꺼냄 (vision DCA)   → 재고 부족 알림
+[Action 2] 입고 modal: 오늘 expiry 입력     → 재고 회복 + expiry 실수 즉시 발견
 ```
+
+**핵심 메시지**: AURA 는 운영자의 expiry 입력 실수를 *입고 즉시* 잡아서 알림. Excel·일반 ERP 가 못 하는 부분.
 
 ## 2. 동작 환경 분기
 
-| 환경 | SSS 상태 | mock 설정 | v2 동작 방식 |
+| 환경 | SSS 상태 | mock 설정 | 차이 |
 |---|---|---|---|
-| **현재 시연** | down | `SSS_DEMO_STUB=true`, `BE_DEMO_STUB=true` | mock 시퀀스 [4,3,2,4] 매 스캔마다 한 칸씩 진행 |
-| **SSS 복구 후** | up | `SSS_DEMO_STUB=false`, `BE_DEMO_STUB=false` | 실제 SSS 감지 + 실제 batches reconcile |
+| **현재 시연** | down | `SSS_DEMO_STUB=true`, `BE_DEMO_STUB=true` | Action 1 의 reconcile 이 mock cycle (`[4,3,2,4]`) 따라감 — 시연자가 cycle 시작점 의식해야. |
+| **SSS 복구 후** | up | `SSS_DEMO_STUB=false`, `BE_DEMO_STUB=false` | mock 의존 없음. 실제 SSS 박스 감지로 자연스러운 4→3 reconcile. |
 
 mock 시퀀스 코드: [`edge/device_control_api/app/clients/analysis_server.py`](../../edge/device_control_api/app/clients/analysis_server.py) `_DEMO_COUNT_CYCLE = [4, 3, 2, 4]`.
 
 ## 3. 사전 세팅 (시연 직전 1회)
 
-기존 v1 사전 세팅 ([`demo_scenario.md` §4](demo_scenario.md)) 그대로 + **expired batch 1개 추가**.
+기존 v1 사전 세팅 ([`demo_scenario.md` §4](demo_scenario.md)) 그대로 — **mongo seed 추가 없음**.
 
-### 3-1. 시연 SKU 4개 normal 상태로 복귀
+- §4-1 박스 4개 `qty=4` reset
+- §4-2 pending stock 알림 close
+- §4-3 Redis stock-status 캐시 flush
+- §4-4 admin `trigger-stock` 으로 baseline 동기화
 
-[`demo_scenario.md` §4-1](demo_scenario.md) 명령 그대로.
+시작 상태: 타이레놀 qty=4 normal, 알림 0건.
 
-### 3-2. v2 신규 — 타이레놀(section 1)에 expired batch 1개 추가
+## 4. 시연 흐름 (3~5분, 행동 2번)
 
-EC2 시연 환경에서 한 줄로 실행:
-
-```bash
-bash exec/demo/setup-v2-expired.sh
-```
-
-내부적으로 [`exec/demo/setup-v2-expired.sh`](../../exec/demo/setup-v2-expired.sh) 가 mongo `batches` collection 에 `batch-demo-expired-001` (qty=1, expiry=3일 전, source=demo-v2-seed) 를 `$push` + `total_qty +1` + `fefo_status=expired` 로 갱신.
-
-멱등 — 이미 같은 `batch_id` 가 있으면 skip.
-
-기대 결과: 타이레놀 `total_qty=5` (기존 4 + expired 1), `batches[]`에 `batch-demo-expired-001` 추가, `fefo_status=expired`.
-
-시연 후 정리는:
-
-```bash
-bash exec/demo/teardown-v2-expired.sh
-```
-
-> **시연 시작 시점에 expired 1개가 보이는 상태**. v2 시연자는 마치 진열대에 있는 것처럼 처리한다 (실제 박스는 4개만 있어도 됨 — UI상으로 expired 표시되면 충분).
-
-### 3-3. 알림 큐 비우기
-
-```bash
-TOKEN=$(curl -s -X POST https://k14s302.p.ssafy.io/api/v1/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"admin"}' | jq -r '.data.access_token')
-
-curl -X POST https://k14s302.p.ssafy.io/api/v1/admin/alerts/trigger-stock \
-  -H "Authorization: Bearer $TOKEN"
-```
-
-## 4. 시연 흐름 (5~7분)
-
-### Step 0. 대시보드 진입 — 알림 1건 자동 발생 (expired)
+### Step 0. 대시보드 진입
 
 URL: `#/dashboard`
 
-위 §3-2 expired batch 추가 후 대시보드 진입하면 운영 BE의 알림 잡이 **expired 알림**을 자동 생성.
-- 우측 상단 알림 종 배지 +1
-- 알림 카드: "유통기한 만료 — 타이레놀 500mg (1개 expired, 3일 전 만료)"
+- 알림 0건
+- 타이레놀 4/4 (normal)
 
-**시연자 멘트**: "현재 타이레놀이 5개인데, 그 중 1개가 만료됐습니다. 시스템이 자동으로 감지해서 알림을 띄웠습니다."
+**시연자 멘트**: "평상시 정상 상태입니다. 알림 없음."
 
-### Step 1. 박스 1개 꺼냄 → stock low 알림 추가 발생
+---
 
-물리 액션:
-- 카메라 ROI 안에서 타이레놀 박스 1개 꺼내기
+### Action 1 — 라이브 박스 꺼냄 (재고 감소)
+
+물리 행동:
+- 타이레놀 박스 1개를 section 1 카메라 ROI 안에서 **물리적으로 꺼냄**
 
 시스템 흐름:
-1. 고정 카메라(vision) → `PLOTTER_EXIT` → DCA `/scan-queue`
-2. DCA → mock SSS (`detected_item_count=3`, cycle index 1)
-3. BE `process_scan_result` → reconcile: total `5 → 4` (꺼낸 1개 + expired 1개는 그대로 남아있는 상태로 표시)
+1. 고정 카메라 → `PLOTTER_ENTER` → `PLOTTER_EXIT` → DCA `/scan-queue`
+2. DCA → mock SSS (`detected_item_count=3`)
+3. BE `process_scan_result` → reconcile → `batches.total_qty: 4 → 3`
+4. BE 자동 `check_stock_alerts` (`_classify_stock(3,4) = watch`)
+5. **알림 발생** — "재고 부족: 타이레놀 500mg (현재 3/4)"
+6. Change Stream → socket.io → FE 알림 종 **+1** (F5 없음)
 
-> ⚠️ **mock-on의 한계**: mock의 detected_count=3이라 BE는 total=3으로 reconcile.
-> 실제 잔여 4(정상 3 + expired 1)와 mismatch 가능. 시연 시 멘트로 "expired 1개는 카메라로 셀 수 없어 운영자가 수동 확인" 로 풀어준다.
-> mock-off / SSS 복구 후에는 SSS가 expired 박스도 감지하므로 자연스럽게 4 잔여 반환.
+**시연자 멘트**: "박스를 꺼냈더니 카메라가 즉시 인식하고 재고 부족 알림이 떴습니다."
 
-4. BE 알림 잡 → 신규 **stock low 알림** 생성 (현재 total < standard_qty=4)
-5. 알림 카드 2건 (expired + stock low) 동시 표시
+**예상 화면**:
+- 우측 상단 종 배지: `1`
+- 알림 카드: `재고 부족 — 타이레놀 500mg (현재 3/4)` severity warning
 
-**시연자 멘트**: "박스 1개를 꺼냈더니 재고가 부족해졌고, 만료된 박스도 그대로 남아있어 알림이 2건입니다."
+---
 
-### Step 2. 알림 페이지 확인 (30초)
+### Action 2 — 입고 modal: 오늘 expiry 입력 (재고 회복 + expiry 실수)
 
-URL: `#/alerts`
+UI 행동:
+1. 사이드바 → 재고 관리 → 타이레놀 클릭 → SKU 상세 페이지
+2. **입고 등록** 버튼 → New Inbound modal
+3. 입력:
+   - qty: `1`
+   - expiry_date: **오늘 날짜** (시연자가 *모르고* 잘못 입력했다는 narrative)
+4. **저장**
 
-- **알림 1** (severity warning, status pending): `재고 부족 — 타이레놀 500mg (현재 3/4)`
-- **알림 2** (severity critical, status pending): `유통기한 만료 — 타이레놀 500mg (batch-demo-expired-001, 3일 전)`
+시스템 흐름 (한 액션이 두 효과):
+1. BE `register_inbound` → batches[] push (qty=1, expiry=오늘), total_qty `3 → 4`
+2. BE 자동 `check_stock_alerts` (`_classify_stock(4,4) = normal`)
+   - `_should_close_alert(watch, normal) = True` → **stock low 알림 auto-close** ✓
+3. BE 자동 `check_expiry_alerts` (NEW — [backend/app/api/v1/inventory.py:323](../../backend/app/api/v1/inventory.py#L323))
+   - `days_remaining = 0` → `new_status = expired`
+   - `_should_alert_expiry(None, expired) = True` → **expired 알림 신규 생성** ✓
+4. Change Stream → socket.io → FE 종 변화:
+   - 1초 내: 종 `−1` (stock 사라짐) → `+1` (expired 새로) 연속 표시
+   - 결과: 종 `1`, alert type 만 바뀜
 
-각 카드 클릭 → 상세 view → target section 정보 + 책임자(운영자) 표시.
+**시연자 멘트**: "재고 보충하려고 입고를 등록했는데, 시스템이 expiry 날짜 입력 실수를 *즉시* 잡았습니다. Excel 이라면 다음 점검 때까지 모르고 지나갈 부분입니다."
 
-### Step 3. expired batch 폐기 → expired 알림 close
+**예상 화면**:
+- 알림 카드: `유통기한 만료 — 타이레놀 500mg (batch_xxx, 오늘 만료)` severity critical
+- SKU 상세 Validity Summary 탭: 새 batch row 가 빨갛게 (expired) 표시
 
-URL: `#/inventory/sku-detail?sku_id=tmp-20763000001136`
+---
 
-1. SKU 상세 → "Validity Summary" 탭
-2. `batch-demo-expired-001` 행의 **폐기** 버튼 클릭 → 확인 modal
-3. 사유: `expired 자동 폐기 — 시연` 입력 → 저장
-4. BE: `batches[batch-demo-expired-001].qty: 1 → 0` (또는 batches[] 배열에서 제거)
-5. BE: total_qty 4 → 3 (이미 mock의 reconcile로 3이었던 경우는 3 그대로 — mock-off일 때는 4 → 3)
-6. BE 알림 잡: expired 알림 → `close` (no more expired batch in this sku)
+### 종료 상태
 
-**확인 포인트**:
-- 알림 카드 2건 중 expired 카드 **자동 사라짐**
-- 남은 stock low 알림은 계속 표시 (total 여전히 < 4)
+- 타이레놀 total_qty `4` (normal)
+- 알림 1건 (expired) — 운영자 후속 SOP (Validity 페이지에서 폐기) 로 자연스럽게 연결됨.
+- *데모는 "시스템이 잡았다" 메시지에서 종료* — 폐기 처리는 별도 시나리오 또는 멘트로 마무리.
 
-### Step 4. replenishment 2개 입고 → stock low 알림 close
+## 5. mock cycle 주의사항 (SSS_DEMO_STUB=true 환경)
 
-URL: `#/inventory/sku-detail?sku_id=tmp-20763000001136`
+mock 시퀀스 `[4, 3, 2, 4]` 은 매 SSS 호출마다 한 칸씩 진행. v2 는 라이브 scan 1회만 사용하므로:
 
-1. **입고 등록** 버튼 → New Inbound modal
-2. 입력:
-   - qty: `2`
-   - expiry_date: `2026-12-31` (미래, 약 7개월 후)
-   - source: `replenishment`
-3. 저장
-4. BE: 새 batch 추가 `batch-demo-replenish-XXX`, total_qty `3 → 5` (mock-off 환경) 또는 mock cycle 다음 값 `4` (mock-on, cycle index 3 = 4)
-5. BE 알림 잡: stock low 알림 → `close` (total ≥ standard_qty)
+- **시연 전**: BE/DCA 재시작으로 `_DEMO_CALL_COUNT = 0` 으로 리셋
+- **첫 호출 (Action 1)**: cycle index 0 → `detected=4` (꺼낸 후에도 4 → reconcile 변화 없음 ✗)
+- **cycle index 1 부터 3 반환** 이므로 시연자가 사전에 "warm-up scan" 1회 (박스 꺼냈다 다시 진열) 로 cycle 을 index 1 으로 옮겨두면 Action 1 이 `detected=3` 으로 정확히 반환됨.
 
-**확인 포인트**:
-- 두 알림 모두 **자동 사라짐** ✅
-- 대시보드 SKU 카드: 타이레놀 normal 상태 복귀
+**권장**: 시연 30초 전에 박스 1개 꺼냈다가 즉시 다시 넣어서 mock cycle 을 `[3, 2, 4, 4]` 로 정렬. Action 1 의 실제 scan 이 `3` 반환 → reconcile `4→3`.
 
-### Step 5. 라이브 스캔 1회 더 — cycle 안정 확인
-
-물리 액션: 박스 꺼냈다 다시 진열
-
-mock 흐름:
-- 스캔 → mock cycle index 다음 → count 4 (cycle index 3 = 4)
-- BE reconcile: 4 → 4 (변화 없음)
-- 알림 없음
-
-**시연자 멘트**: "한 사이클 완료 — 시스템이 평상시로 복귀했습니다."
-
-## 5. mock cycle 동작 메커니즘
-
-```python
-_DEMO_COUNT_CYCLE = [4, 3, 2, 4]
-# call 1 (initial scan)      → 4
-# call 2 (Step 1, 꺼냄)       → 3
-# call 3 (Step 3 후 재스캔?)  → 2  (또는 step 3은 수동 BE 액션이라 scan 없음)
-# call 4 (Step 4 후 재스캔)   → 4
-# call 5 (다음 사이클 시작)    → 4
-# call 6                      → 3
-# ...
-```
-
-**주의**: mock cycle은 매 SSS 호출(`analyze_overview` / `analyze_retry`) 시 1회씩 진행.
-운영자 UI 액션(폐기, 입고)은 SSS 호출 트리거 안 함. mock이 정확히 cycle index를 맞추려면 시연자가 **각 step 사이에 박스 꺼냈다 다시 진열**해서 스캔을 한 번씩 발생시켜야 함.
-
-또는 시연자가 admin `trigger-scan` API로 수동 트리거:
-
-```bash
-curl -X POST https://k14s302.p.ssafy.io/api/v1/admin/scan/trigger \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"section_id": 1}'
-```
-
-(실제 endpoint 존재 여부는 `backend/app/api/v1/admin/` 확인 — 없으면 박스 물리 액션으로만 진행)
+SSS 복구 후에는 이 hack 불필요.
 
 ## 6. SSS 복구 후 v2 (mock-off)
 
 - env: `SSS_DEMO_STUB=false`, `BE_DEMO_STUB=false`
-- 시나리오는 위 §4 그대로
+- 시나리오 §4 그대로
 - 차이점:
-  - mock cycle 의존 없음
-  - SSS가 실제로 박스 감지·바코드 OCR
-  - expired batch 표시는 실제 batches.expiry_date 기준 (mock 별도 필요 없음)
-  - reconcile 정확도 ↑ (실제 잔여 박스 카운트)
+  - mock cycle warm-up 불필요
+  - SSS 가 실제 박스 감지 + 바코드 OCR
+  - reconcile 정확도 ↑
 
 [`vision/docs/10_real_sss_walkthrough.md`](../../vision/docs/10_real_sss_walkthrough.md) §4 참고.
 
@@ -192,11 +129,11 @@ curl -X POST https://k14s302.p.ssafy.io/api/v1/admin/scan/trigger \
 
 | 증상 | 원인 | 대응 |
 |---|---|---|
-| Step 0에서 expired 알림 안 뜸 | §3-2 사전 세팅 누락 | mongo 명령 다시 실행 + admin/alerts/trigger-stock |
-| Step 1 박스 꺼냄 후 알림 1건만 표시 | expired batch이 cleanup된 상태 (qty=0) | §3-2 expired batch qty=1로 다시 set |
-| mock cycle이 안 맞아 보임 (count가 예상과 다름) | `_DEMO_CALL_COUNT`가 시연 사이클 중간에서 시작 | BE/DCA 재시작 (call_count = 0 초기화) |
-| Step 3 폐기 버튼이 안 보임 | FE의 SKU 상세 페이지 Validity Summary 탭 미구현 | mongo 직접 명령으로 batch qty=0 set + alerts/trigger-stock |
-| Step 4 입고 후에도 stock low 알림 잔존 | 알림 잡 polling 주기 차이 (~10s) | 잠시 기다리거나 alerts/trigger-stock 재호출 |
+| Action 1 후 재고 부족 알림 안 뜸 | mock cycle warm-up 누락 | §5 권장 hack 수행 후 재시도 |
+| Action 2 후 expired 알림 안 뜸 | BE `register_inbound` 가 `check_expiry_alerts` 트리거 안 함 | [backend/app/api/v1/inventory.py:323](../../backend/app/api/v1/inventory.py#L323) 확인 — 두 줄 `asyncio.create_task` 있어야 함 |
+| FE 가 "오늘 날짜" 입력을 막음 | `NewInboundModal` 의 `d < today` 검증 (line 182). 같은 날은 통과 — 막힌다면 timezone 문제 | 한 칸 뒤 날짜 (내일) 로 시도, BE 는 `days_remaining=0` 이상이면 알림 생성 안 함 — 따라서 *오늘* 이 정답 |
+| 알림이 사라졌다가 다시 나타남 | socket.io 가 stock close 이벤트와 expiry 발생 이벤트를 따로 전송 | 정상 동작. 1초 안에 종 배지 `1 → 0 → 1` 깜빡임 — narrative 강조 포인트 |
+| Action 2 후 expired alert duplicate | Redis `expiry_status:*` 키 중복 | `docker exec redis redis-cli --scan --pattern 'expiry_status:*' \| xargs -r docker exec redis redis-cli DEL` 후 재시도 |
 
 ## 8. 관련 문서
 

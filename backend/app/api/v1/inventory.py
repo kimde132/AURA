@@ -318,7 +318,10 @@ async def register_inbound(
         )
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
-    # 입고 후 stock 알림 잡 — 회복(normal 복귀) 시 auto-close까지 한 흐름
-    from app.core.alert_jobs import check_stock_alerts
+    # 입고 후 stock + expiry 알림 잡 동시 트리거.
+    # stock: 회복(normal 복귀) 시 auto-close.
+    # expiry: 운영자가 만료 임박/지난 expiry_date 를 잘못 입력한 경우 즉시 발견.
+    from app.core.alert_jobs import check_expiry_alerts, check_stock_alerts
     asyncio.create_task(check_stock_alerts(request.app))
+    asyncio.create_task(check_expiry_alerts(request.app))
     return SuccessResponse(data=data)

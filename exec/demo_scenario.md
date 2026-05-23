@@ -218,15 +218,16 @@ curl -X POST https://k14s302.p.ssafy.io/api/v1/admin/alerts/trigger-stock \
 ### 박스 4개 reset
 [`docs/demo/demo_scenario.md` §4-1](../docs/demo/demo_scenario.md) 명령 그대로.
 
-### 시연 v2 (expired + replenish) 사전 세팅
-v2 시나리오([`docs/demo/demo_scenario_v2.md`](../docs/demo/demo_scenario_v2.md))로 진행할 때 타이레놀에 expired batch 1개 추가:
+### 시연 v2 (라이브 scan + 실수 입고 expiry safety net) 흐름
+시나리오 상세: [`docs/demo/demo_scenario_v2.md`](../docs/demo/demo_scenario_v2.md).
 
-```bash
-bash exec/demo/setup-v2-expired.sh    # 시연 직전
-bash exec/demo/teardown-v2-expired.sh  # 시연 후 정리 (선택)
-```
+행동 2번 narrative:
+1. **라이브 박스 꺼냄** (vision DCA) → 재고 부족 알림 (`stock_warning`).
+2. **입고 modal** (qty=1, expiry=*오늘*) → 재고 회복 + expiry 실수 즉시 발견 (`expired`).
 
-내부적으로 mongo `batches` 컬렉션에 `batch-demo-expired-001` (qty=1, expiry=3일 전) push. 멱등 — 두 번 실행해도 중복 안 됨.
+별도 mongo seed 불필요. v1 §4-1~§4-4 pre-setup 그대로 + (mock 환경) §5 mock cycle warm-up.
+
+⚠️ Action 2 의 expired 알림이 안 뜨면 [backend/app/api/v1/inventory.py:321-326](../backend/app/api/v1/inventory.py#L321-L326) 의 `check_expiry_alerts` 자동 트리거가 정상 동작하는지 확인.
 
 ### Mosquitto 실시간 보기 (시연 중 라이브 스캔)
 ```bash
