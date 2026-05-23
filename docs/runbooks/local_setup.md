@@ -1,0 +1,274 @@
+# 로컬 셋업 매뉴얼 — venv · 설치 · 구동
+
+> 운영 EC2 없이 노트북에서 풀스택을 띄워 시연 v2·디지털 트윈·E2E 모두 검증하는 절차.
+> 통합 작업(`chore/post-demo-consolidation`) 결과물 검증용. 작성일 2026-05-22.
+
+## 0. 전제
+
+| 도구 | 버전 | 비고 |
+|---|---|---|
+| Git | 최신 | gitlab.com/s14-final/S14P31S302 |
+| Python | **3.11.x** | 모든 venv 공통 |
+| Node.js | 20.x LTS | FE dev / 빌드 |
+| Docker Desktop | 최신 | infra(mongo·mysql·redis·mosquitto·backend·dca) |
+| (선택) `playwright` 브라우저 | chromium | E2E 테스트 시 |
+
+운영체제 별 PATH 가정:
+- Windows: PowerShell + Git Bash 혼용 (본 문서 명령은 양쪽 호환 가능 한 쪽으로 표기)
+- Linux/macOS: bash
+
+## 1. Clone + 브랜치
+
+```bash
+git clone https://lab.ssafy.com/s14-final/S14P31S302.git
+cd S14P31S302
+git checkout chore/post-demo-consolidation     # 통합 작업 결과물
+```
+
+또는 freeze 본을 그대로 재현:
+
+```bash
+git checkout release/demo-2026-05-22           # 또는 demo-frozen-2026-05-22 tag
+```
+
+## 2. 디렉토리 한눈에
+
+```
+backend/                  # FastAPI 백엔드 (Python)
+frontend/                 # Vite + Vanilla JS (Node)
+edge/
+  ├── device_control_api/ # DCA (Python)
+  └── plotter_ws/         # ROS2 (별도 시스템, 로컬 검증 외)
+vision/                   # AI/비전 (Python)
+infra/                    # Docker compose 보조 파일 (mongo init, nginx 등)
+exec/                     # 시연·제출 자료 (db_dumps, infra-frozen)
+docs/                     # cross-cutting docs
+tools/                    # 유틸 (PDF render, STEP CAD 추출 — Python)
+e2e/                      # Playwright E2E (Python)
+```
+
+## 3. 인프라 (Docker) — 가장 먼저
+
+운영 EC2의 `/home/ubuntu/app/.env` 비밀값 없이 로컬용 임시 .env 작성:
+
+```bash
+# 프로젝트 루트
+cp backend/.env.example .env.local-infra
+# .env.local-infra 에서 비어있는 값들 채움:
+#   MONGO_INITDB_ROOT_USERNAME=admin
+#   MONGO_INITDB_ROOT_PASSWORD=local_dev_pw
+#   MYSQL_ROOT_PASSWORD=local_dev_pw
+#   JWT_SECRET=<32자 이상 임의 문자열>
+#   AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (S3 미사용이면 비워두기)
+```
+
+Docker로 인프라만 띄우기:
+
+```bash
+docker compose up -d mongodb mysql redis mosquitto
+docker compose ps               # 4 컨테이너 healthy 확인
+```
+
+운영 EC2와 분리된 로컬 DB가 생성됨. 시드 데이터는 `infra/mongodb/init-data.js`가 mongo 컨테이너 최초 부팅 시 자동 적재. 다시 시드하려면 `docker compose down -v` (volume 삭제) 후 재부팅.
+
+## 4. Backend (venv)
+
+```bash
+cd backend
+python -m venv venv
+# Windows
+.\venv\Scripts\Activate.ps1
+# Linux/macOS
+source venv/bin/activate
+
+pip install --upgrade pip
+pip install -r requirements.txt
+
+cp .env.example .env
+# .env에서 MONGODB_HOST=localhost, MYSQL_HOST=localhost, REDIS_HOST=localhost로
+# JWT_SECRET 동일하게 채움
+# BE_DEMO_STUB=true (기본 — mock 흐름 유지)
+
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+```
+
+로그에 `MongoDB`/`MySQL`/`Redis` 연결 성공 메시지 확인.
+
+확인:
+
+```bash
+curl http://localhost:8000/api/v1/health
+```
+
+## 5. DCA — Device Control API (venv)
+
+```bash
+cd edge/device_control_api
+python -m venv venv
+.\venv\Scripts\Activate.ps1     # Windows
+# source venv/bin/activate      # Linux/macOS
+
+pip install --upgrade pip
+pip install -r requirements.txt
+
+cp .env.example .env
+# .env에서:
+#   MQTT_BROKER_HOST=localhost (또는 mosquitto 컨테이너 IP)
+#   BACKEND_URL=http://localhost:8000
+#   SSS_DEMO_STUB=true (기본)
+
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8001
+```
+
+확인:
+
+```bash
+curl http://localhost:8001/api/v1/health
+```
+
+## 6. Frontend (Node)
+
+```bash
+cd frontend
+npm install
+# Vite dev 서버
+npm run dev
+```
+
+브라우저: `http://localhost:3000`
+
+로컬 BE 사용 시 `frontend/vite.config.js` 의 proxy 또는 `/api` base URL 환경변수 확인 필요.
+운영 endpoint 그대로 쓰려면 변경 불필요.
+
+확인 페이지:
+- `/#/login` — `admin` / `admin`
+- `/#/dashboard` — 18 SKU + 알림 카드
+- **`/#/sim` — 플로터 디지털 트윈** (Three.js)
+
+## 7. Vision (venv)
+
+> 풀스택 검증에는 vision 단독 실행 불필요 (DCA가 SSS mock 모드라 vision 없이도 흐름 동작).
+> 실제 카메라 트리거 시연하려면 [`vision/docs/01_quick_start.md`](../../vision/docs/01_quick_start.md) 참고.
+
+```bash
+cd vision
+py -3.11 -m venv venv          # Windows
+# python3 -m venv venv         # Linux/macOS
+.\venv\Scripts\activate
+pip install --upgrade pip
+pip install -r requirements.txt
+
+# 모델 weight 배치
+#   weights/yolox_s.pth
+#   weights/pose_landmarker_full.task
+
+cp .env.example .env
+# .env에서 ENABLE_DEVICE_CONTROL_API=true (로컬 풀스택 모드)
+# DEVICE_CONTROL_URL=http://localhost:8001
+
+python main.py --source video --video-path test_videos/01_baseline.mp4 --video-mode all-frames --log-level INFO
+```
+
+## 8. Tools (venv) — PDF 렌더 / STEP CAD 추출
+
+`tools/` 는 일회성 유틸. 풀스택 시연에 불필요. 통합 작업 검증 시만:
+
+```bash
+cd tools
+# 또는 프로젝트 루트에서 한 줄
+python -m venv tools/venv
+tools/venv/Scripts/Activate.ps1                # Windows
+# source tools/venv/bin/activate               # Linux/macOS
+pip install -r tools/requirements.txt
+
+# PDF → PNG 렌더 예시
+tools/venv/Scripts/python tools/scripts/render_pdf.py \
+  "edge/docs/Plotter/CoreXY Plotter 3D설계 정리본.pdf" tools/scratch/
+
+# STEP CAD 부품 치수 추출
+PYTHONIOENCODING=utf-8 tools/venv/Scripts/python -X utf8 tools/scripts/extract_step_dims.py
+```
+
+## 9. E2E (venv) — Playwright
+
+```bash
+cd e2e
+python -m venv venv
+.\venv\Scripts\Activate.ps1                    # Windows
+# source venv/bin/activate                     # Linux/macOS
+pip install -r requirements.txt
+playwright install chromium                    # 브라우저 binary 다운로드
+
+cp .env.example .env
+# .env에서 E2E_BASE_URL 설정
+#   로컬: E2E_BASE_URL=http://localhost:3000
+#   운영: E2E_BASE_URL=https://k14s302.p.ssafy.io
+
+# smoke만
+pytest -m smoke
+
+# 전체 + headed (화면 띄우기)
+pytest --headed
+```
+
+## 10. 시연 v2 흐름 검증 (mock-on)
+
+운영 환경 또는 로컬 풀스택 모두 동일하게 다음 흐름:
+
+1. `/#/login` → admin/admin
+2. `/#/dashboard` → 알림 카드 + SKU 카드 확인
+3. `/#/sim` → 디지털 트윈 → "Step 1 꺼냄" 버튼 → section 1 박스 1개 사라짐 + 헤드 이동
+4. `/#/alerts` → 재고 부족 알림 등장
+5. `/#/inventory/sku-detail?sku_id=tmp-20763000001136` → 입고 등록 → 알림 close
+
+상세: [`docs/demo/demo_scenario_v2.md`](../demo/demo_scenario_v2.md)
+
+## 11. mock 토글
+
+| Env | 위치 | 효과 |
+|---|---|---|
+| `SSS_DEMO_STUB` | edge/device_control_api/.env | DCA → SSS HTTP 우회 mock (default true) |
+| `BE_DEMO_STUB` | backend/.env | BE _map_sku 강제 + Last Scan mock (default true) |
+
+둘 다 `false`로 두면 real SSS 호출. SSS 복구 환경에서만 의미.
+
+## 12. 정지 / 정리
+
+```bash
+# 각 venv 비활성
+deactivate
+
+# Docker
+docker compose down
+# (volume까지 삭제하려면 -v)
+docker compose down -v
+
+# 다음 실행 시 다시 docker compose up -d ...
+```
+
+## 13. 트러블슈팅
+
+| 증상 | 대응 |
+|---|---|
+| `docker compose up` 시 mongo 컨테이너 즉시 종료 | replica set keyfile 권한 문제. [`infra/mongodb/README.md`](../../infra/mongodb/README.md) 참고 |
+| backend 부팅 시 `connection refused` | docker 컨테이너 healthy 대기 (start_period 30s) 후 재시도 |
+| FE에서 `/api/v1/*` 404 | vite.config.js proxy 또는 frontend/.env의 `VITE_API_BASE_URL` 확인 |
+| `/#/sim` 빈 화면 | `npm install` 후 `three` 모듈 설치됐는지 확인. browser console 에러 확인 |
+| Playwright `browser not found` | `playwright install chromium` 다시 실행 |
+| 시드 데이터 사라짐 | `docker compose down -v` 했으면 다음 부팅 시 init-data.js 자동 재시드 |
+| Korean filename 한글 깨짐 (CAD 추출 등) | `PYTHONIOENCODING=utf-8 python -X utf8 ...` 으로 실행 |
+
+## 14. 관련 문서
+
+- [`README.md`](../../README.md) — 프로젝트 개요
+- [`backend/README.md`](../../backend/README.md) (있다면)
+- [`frontend/src/components/sim/README.md`](../../frontend/src/components/sim/README.md) — 디지털 트윈 FE
+- [`vision/docs/01_quick_start.md`](../../vision/docs/01_quick_start.md) — vision 단독
+- [`vision/docs/10_real_sss_walkthrough.md`](../../vision/docs/10_real_sss_walkthrough.md) — mock 끄고 real SSS 시연
+- [`e2e/README.md`](../../e2e/README.md) — Playwright E2E
+- [`tools/README.md`](../../tools/README.md) — 유틸 venv
+- [`exec/db_dumps/README.md`](../../exec/db_dumps/README.md) — DB 시드/복원
+- [`exec/infra-frozen/README.md`](../../exec/infra-frozen/README.md) — freeze 인프라 재배포
+- [`docs/demo/demo_scenario_v2.md`](../demo/demo_scenario_v2.md) — v2 시연 walkthrough
+- [`docs/plan/plotter_digital_twin.md`](../plan/plotter_digital_twin.md) — 디지털 트윈 design
+- [`docs/plan/sss_partial_result_memory.md`](../plan/sss_partial_result_memory.md) — row/col grid memory design
