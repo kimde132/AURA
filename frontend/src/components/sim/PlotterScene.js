@@ -1,11 +1,20 @@
 /**
  * PlotterScene — Three.js 3D 디지털 트윈 scene.
  *
- * 좌표 변환:
- *   플로터 (mm, 좌하단 origin)  →  Three.js (m, center origin)
+ * 구조 (CAD 정합):
+ *   - 프레임: 알루미늄 프로파일 12개 + 후면 panel
+ *   - 모터 2개 (상단 코너, X gantry rail 양 끝, fixed)
+ *   - X gantry beam (frame 폭 가로질러, Y 따라 상하)
+ *   - Y carriage 2개 (X gantry 양 끝, 좌·우 frame rail 따라 슬라이딩)
+ *   - 헤드 (X gantry beam 위, body + lens + frustum)
+ *   - Z rail (헤드 측면, 카메라 in/out)
+ *   - 선반 2단 (section 1=상, 2=하)
+ *   - 박스 4개 × section, frame 뒤쪽 (수납 위치)
+ *
+ * 좌표 변환 (mm 플로터 좌표 → m three.js):
  *   x_three =  (x_mm / 1000) - W/2
  *   y_three =  (y_mm / 1000) - H/2
- *   z_three = -(z_mm / 1000)         // Z+ = 뒤로 = scene z 음수
+ *   head.z  =  HEAD_BASE_Z - (z_mm / 1000)   // Z+ = 박스에서 멀어짐
  *
  * 의존성: three ^0.169
  */
@@ -15,8 +24,18 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { PLOTTER_SPEC } from './spec.js';
 
 const MM_TO_M = 1 / 1000;
-const PROFILE_T = 0.02;   // 알루미늄 프로파일 두께 (20mm)
-const SHELF_T = 0.012;    // 선반 두께 (12mm)
+const PROFILE_T = 0.02;        // 알루미늄 프로파일 단면 20mm
+const SHELF_T = 0.012;         // 선반 12mm
+const BOX_SIZE = 0.05;         // 박스 50mm
+const BOX_Z = -0.10;           // 박스 center z (frame back 안쪽 20mm)
+const HEAD_BASE_Z = 0.085;     // 헤드 Z=0 일 때 base z (frame front 안쪽)
+const HEAD_BODY_W = 0.060;
+const HEAD_BODY_H = 0.060;
+const HEAD_BODY_D = 0.055;
+const Y_CARRIAGE_W = 0.04;
+const Y_CARRIAGE_H = 0.05;
+const Y_CARRIAGE_D = 0.04;
+const X_GANTRY_BEAM_T = 0.022; // X gantry beam 단면 22mm
 
 export class PlotterScene {
   constructor(canvasEl) {
@@ -31,9 +50,11 @@ export class PlotterScene {
     this._initCamera();
     this._initControls();
     this._buildFrame();
-    this._buildSections();
-    this._buildHead();
+    this._buildMotors();
+    this._buildShelves();
     this._buildBoxes();
+    this._buildGantry();    // X gantry beam + Y carriages + head — 동조 Y 이동
+    this._buildHead();      // head 그룹 (X 따라 좌우 이동, Z 따라 in/out)
 
     this._resizeHandler = () => this._onResize();
     window.addEventListener('resize', this._resizeHandler);
@@ -51,7 +72,6 @@ export class PlotterScene {
 
   _initScene() {
     this.scene = new THREE.Scene();
-    // ambient + 2 directional 으로 입체감
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.45));
     const key = new THREE.DirectionalLight(0xffffff, 0.7);
     key.position.set(1.5, 2.0, 1.5);
@@ -60,7 +80,6 @@ export class PlotterScene {
     const fill = new THREE.DirectionalLight(0x88aaff, 0.3);
     fill.position.set(-1.5, 1.0, -1.5);
     this.scene.add(fill);
-    // grid (바닥)
     const grid = new THREE.GridHelper(2.5, 25, 0x444444, 0x2a2a2a);
     grid.position.y = -this.H / 2 - 0.05;
     this.scene.add(grid);
@@ -70,7 +89,7 @@ export class PlotterScene {
     const rect = this.canvas.getBoundingClientRect();
     const aspect = rect.width / rect.height || 16 / 9;
     this.camera = new THREE.PerspectiveCamera(45, aspect, 0.05, 50);
-    this.camera.position.set(0.7, 0.5, 1.3);
+    this.camera.position.set(0.8, 0.5, 1.3);
     this.camera.lookAt(0, 0, 0);
   }
 
@@ -82,59 +101,102 @@ export class PlotterScene {
     this.controls.maxDistance = 4;
   }
 
-  /** 프레임 — 알루미늄 프로파일 12개 (4 corner posts + 4 top + 4 bottom). */
+  /** 프레임 — 알루미늄 프로파일 12개 + 후면 dark panel. */
   _buildFrame() {
     const profileMat = new THREE.MeshStandardMaterial({
-      color: 0x9aa4b0, metalness: 0.7, roughness: 0.35,
+      color: 0x8c96a3, metalness: 0.7, roughness: 0.35,
     });
-    const make = (w, h, d) => new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, d), profileMat,
-    );
+    const make = (w, h, d) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), profileMat);
+      m.castShadow = true;
+      return m;
+    };
 
     const W = this.W, H = this.H, D = this.D, t = PROFILE_T;
     const xL = -W / 2, xR = W / 2;
     const yB = -H / 2, yT = H / 2;
     const zF = D / 2,  zR = -D / 2;
 
-    // 4 vertical corner posts (height H)
+    // 4 vertical corner posts
     [[xL, zF], [xR, zF], [xL, zR], [xR, zR]].forEach(([x, z]) => {
       const m = make(t, H, t);
       m.position.set(x, 0, z);
-      m.castShadow = true;
       this.scene.add(m);
     });
-
-    // top + bottom horizontal beams (along X, width W)
+    // top + bottom horizontal beams (X 방향)
     [yB, yT].forEach((y) => {
       [zF, zR].forEach((z) => {
         const m = make(W + t, t, t);
         m.position.set(0, y, z);
-        m.castShadow = true;
         this.scene.add(m);
       });
     });
-    // top + bottom horizontal beams (along Z, depth D)
+    // top + bottom horizontal beams (Z 방향)
     [yB, yT].forEach((y) => {
       [xL, xR].forEach((x) => {
         const m = make(t, t, D);
         m.position.set(x, y, 0);
-        m.castShadow = true;
         this.scene.add(m);
       });
     });
 
-    // 후면 + 측면 dark panel (선반 보이게 transparent)
-    const panelMat = new THREE.MeshStandardMaterial({
-      color: 0x14171b, roughness: 0.9, transparent: true, opacity: 0.55, side: THREE.DoubleSide,
+    // 후면 panel
+    const panel = new THREE.Mesh(
+      new THREE.PlaneGeometry(W, H),
+      new THREE.MeshStandardMaterial({
+        color: 0x141719, roughness: 0.9, transparent: true, opacity: 0.6, side: THREE.DoubleSide,
+      }),
+    );
+    panel.position.set(0, 0, zR + 0.005);
+    this.scene.add(panel);
+
+    // 좌·우 Y rail (수직 봉, frame 안쪽 측면에 부착 — Y carriage 가 따라 슬라이딩)
+    const railMat = new THREE.MeshStandardMaterial({
+      color: 0xc0c4c8, metalness: 0.85, roughness: 0.2,
     });
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(W, H), panelMat);
-    back.position.set(0, 0, zR + 0.005);
-    this.scene.add(back);
+    const railR = 0.005;
+    [xL + t / 2 + 0.012, xR - t / 2 - 0.012].forEach((x) => {
+      const rail = new THREE.Mesh(
+        new THREE.CylinderGeometry(railR, railR, H - t * 2, 12),
+        railMat,
+      );
+      rail.position.set(x, 0, HEAD_BASE_Z - 0.03);
+      this.scene.add(rail);
+    });
   }
 
-  /** 선반 — 두께 있는 나무판자 느낌. */
-  _buildSections() {
-    this.sectionMeshes = [];
+  /** 상단 코너 모터 2개 (CoreXY 구동, fixed). */
+  _buildMotors() {
+    const motorMat = new THREE.MeshStandardMaterial({
+      color: 0x222629, metalness: 0.6, roughness: 0.4,
+    });
+    const orangeMat = new THREE.MeshStandardMaterial({
+      color: 0xd86838, metalness: 0.5, roughness: 0.5,
+    });
+    const W = this.W, t = PROFILE_T;
+    const yT = this.H / 2 - 0.025;
+    [-W / 2 + 0.06, W / 2 - 0.06].forEach((x) => {
+      // motor body (Nema 17 형태)
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.042, 0.042, 0.042),
+        motorMat,
+      );
+      body.position.set(x, yT, this.D / 2 - 0.04);
+      body.castShadow = true;
+      this.scene.add(body);
+      // 코너 mount (주황 — CAD 사진의 corner bracket)
+      const mount = new THREE.Mesh(
+        new THREE.BoxGeometry(0.07, 0.018, 0.06),
+        orangeMat,
+      );
+      mount.position.set(x, yT - 0.03, this.D / 2 - 0.04);
+      mount.castShadow = true;
+      this.scene.add(mount);
+    });
+  }
+
+  /** 선반 2단 — 두께 있는 나무판자. */
+  _buildShelves() {
     const shelfMat = new THREE.MeshStandardMaterial({
       color: 0xb8895a, roughness: 0.8, metalness: 0.0,
     });
@@ -150,95 +212,32 @@ export class PlotterScene {
       shelf.receiveShadow = true;
       this.scene.add(shelf);
 
-      // 선반 우측 끝에 작은 라벨용 마커 (section 색)
+      // 우측 마커 (section 색)
       const tag = new THREE.Mesh(
         new THREE.BoxGeometry(0.02, 0.04, 0.04),
-        new THREE.MeshStandardMaterial({ color: sec.color, emissive: sec.color, emissiveIntensity: 0.3 }),
+        new THREE.MeshStandardMaterial({
+          color: sec.color, emissive: sec.color, emissiveIntensity: 0.4,
+        }),
       );
       tag.position.set(this.W / 2 - 0.03, shelf.position.y + 0.025, this.D / 2 - 0.05);
       this.scene.add(tag);
-
-      this.sectionMeshes.push({ mesh: shelf, section: sec });
     }
   }
 
-  /** 헤드 — body + lens + frustum cone. CoreXY gantry rail 도 표시. */
-  _buildHead() {
-    const headSpec = this.spec.head;
-    const hw = headSpec.width_mm * MM_TO_M;
-    const hh = headSpec.height_mm * MM_TO_M;
-    const hd = headSpec.depth_mm * MM_TO_M;
-
-    // 그룹으로 묶어서 setHeadPosition 한 번에 옮기게
-    this.head = new THREE.Group();
-
-    // 본체 (camera mount housing)
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: 0x3a4252, metalness: 0.5, roughness: 0.4,
-    });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(hw, hh, hd * 0.7), bodyMat);
-    body.castShadow = true;
-    this.head.add(body);
-
-    // lens — 원통 (정면 z+ 방향)
-    const lensMat = new THREE.MeshStandardMaterial({
-      color: 0x202428, metalness: 0.8, roughness: 0.2,
-    });
-    const lensBarrel = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.018, 0.022, 0.04, 16),
-      lensMat,
-    );
-    lensBarrel.rotation.x = Math.PI / 2;
-    lensBarrel.position.z = hd / 2;
-    this.head.add(lensBarrel);
-
-    // lens glass — emissive blue
-    const glass = new THREE.Mesh(
-      new THREE.CircleGeometry(0.015, 24),
-      new THREE.MeshBasicMaterial({ color: 0x3aa2ff }),
-    );
-    glass.position.z = hd / 2 + 0.021;
-    this.head.add(glass);
-
-    // 카메라 frustum (좁은 wireframe pyramid)
-    const frustumGeom = new THREE.ConeGeometry(0.13, 0.22, 4, 1, true);
-    const frustumMat = new THREE.LineBasicMaterial({
-      color: 0xff9060, transparent: true, opacity: 0.6,
-    });
-    const frustumEdges = new THREE.EdgesGeometry(frustumGeom);
-    const frustum = new THREE.LineSegments(frustumEdges, frustumMat);
-    frustum.rotation.x = Math.PI / 2;
-    frustum.position.z = hd / 2 + 0.13;
-    frustum.rotation.z = Math.PI / 4;  // 정사각 단면 보정
-    this.head.add(frustum);
-
-    this.scene.add(this.head);
-
-    // 초기 위치 — section 1 위쪽
-    this.setHeadPosition(this.spec.sections[0].x_mm, this.spec.sections[0].y_mm + 80, 0);
-  }
-
-  /**
-   * 박스 — 모두 동일 크기(50x50x50mm), section 색상으로 구분.
-   * 한 section 당 4개 가로 배치.
-   */
+  /** 박스 4개 × section — frame 뒤쪽 (수납 위치). SKU별 색. */
   _buildBoxes() {
     this.boxes = [];
-    const BOX_SIZE = 0.05;  // 50mm
     const boxGeom = new THREE.BoxGeometry(BOX_SIZE, BOX_SIZE, BOX_SIZE);
-
     for (const sec of this.spec.sections) {
       const sectionBoxes = [];
       for (let i = 0; i < 4; i++) {
         const mat = new THREE.MeshStandardMaterial({
-          color: sec.color, roughness: 0.6, metalness: 0.1,
+          color: sec.color, roughness: 0.65, metalness: 0.05,
         });
         const box = new THREE.Mesh(boxGeom, mat);
-        // 선반 위 4개 가로 배치 — 50mm 박스 + 15mm 간격
         const x = (i - 1.5) * 0.065;
         const y = (sec.y_mm * MM_TO_M) - this.H / 2 + BOX_SIZE / 2;
-        const z = 0;
-        box.position.set(x, y, z);
+        box.position.set(x, y, BOX_Z);
         box.castShadow = true;
         box.receiveShadow = true;
         this.scene.add(box);
@@ -248,24 +247,119 @@ export class PlotterScene {
     }
   }
 
+  /**
+   * Gantry — X gantry beam + Y carriage 2개. 그룹 동조 Y 이동.
+   * 본 group 의 y position 이 헤드 y 동조.
+   */
+  _buildGantry() {
+    this.gantry = new THREE.Group();
+    this.scene.add(this.gantry);
+
+    const railMat = new THREE.MeshStandardMaterial({
+      color: 0x9aa4b0, metalness: 0.75, roughness: 0.3,
+    });
+    const carriageMat = new THREE.MeshStandardMaterial({
+      color: 0xc94060, metalness: 0.3, roughness: 0.4,    // 빨강 (CAD Y carriage)
+    });
+
+    // X gantry beam (수평, frame 폭, gantry 안쪽 z=head_base 근처)
+    const beam = new THREE.Mesh(
+      new THREE.BoxGeometry(this.W - PROFILE_T * 2, X_GANTRY_BEAM_T, X_GANTRY_BEAM_T),
+      railMat,
+    );
+    beam.position.set(0, 0, HEAD_BASE_Z - 0.03);
+    beam.castShadow = true;
+    this.gantry.add(beam);
+
+    // Y carriage 2개 (좌·우, frame Y rail에 매달림)
+    [-this.W / 2 + PROFILE_T / 2 + 0.015, this.W / 2 - PROFILE_T / 2 - 0.015].forEach((x) => {
+      const c = new THREE.Mesh(
+        new THREE.BoxGeometry(Y_CARRIAGE_W, Y_CARRIAGE_H, Y_CARRIAGE_D),
+        carriageMat,
+      );
+      c.position.set(x, 0, HEAD_BASE_Z - 0.03);
+      c.castShadow = true;
+      this.gantry.add(c);
+    });
+  }
+
+  /** 헤드 — body + lens + frustum, X gantry 안에서 좌우 + Z in/out. */
+  _buildHead() {
+    this.head = new THREE.Group();
+    this.gantry.add(this.head);
+
+    // 본체
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0x2c3a52, metalness: 0.45, roughness: 0.4,
+    });
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(HEAD_BODY_W, HEAD_BODY_H, HEAD_BODY_D),
+      bodyMat,
+    );
+    body.castShadow = true;
+    this.head.add(body);
+
+    // lens barrel
+    const lensBarrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.016, 0.020, 0.04, 16),
+      new THREE.MeshStandardMaterial({ color: 0x16191c, metalness: 0.8, roughness: 0.2 }),
+    );
+    lensBarrel.rotation.x = Math.PI / 2;
+    lensBarrel.position.z = HEAD_BODY_D / 2;
+    this.head.add(lensBarrel);
+
+    // lens glass (emissive blue)
+    const glass = new THREE.Mesh(
+      new THREE.CircleGeometry(0.014, 24),
+      new THREE.MeshBasicMaterial({ color: 0x3aa2ff }),
+    );
+    glass.position.z = HEAD_BODY_D / 2 + 0.021;
+    this.head.add(glass);
+
+    // 카메라 frustum (정면 z+ pyramid)
+    const frustumGeom = new THREE.ConeGeometry(0.10, 0.18, 4, 1, true);
+    const frustumMat = new THREE.LineBasicMaterial({
+      color: 0xff9060, transparent: true, opacity: 0.55,
+    });
+    const frustum = new THREE.LineSegments(
+      new THREE.EdgesGeometry(frustumGeom),
+      frustumMat,
+    );
+    frustum.rotation.x = Math.PI / 2;
+    frustum.rotation.z = Math.PI / 4;
+    frustum.position.z = HEAD_BODY_D / 2 + 0.10;
+    this.head.add(frustum);
+
+    // Z rail (헤드 좌측 세로 봉, Z 축 가이드 표현)
+    const zRail = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.004, 0.004, 0.13, 10),
+      new THREE.MeshStandardMaterial({ color: 0x9aa4b0, metalness: 0.85, roughness: 0.2 }),
+    );
+    zRail.position.set(-HEAD_BODY_W / 2 - 0.015, 0, 0);
+    this.head.add(zRail);
+
+    // 초기 위치 — section 1 (상단, y=340 + 약간 위)
+    this.setHeadPosition(this.spec.sections[0].x_mm, this.spec.sections[0].y_mm, 0);
+  }
+
   // ===== 외부 API =====
 
   setHeadPosition(x_mm, y_mm, z_mm) {
-    const x = (x_mm * MM_TO_M) - this.W / 2;
-    const y = (y_mm * MM_TO_M) - this.H / 2;
-    const z = -(z_mm * MM_TO_M);
-    if (this.head) this.head.position.set(x, y, z);
+    if (this.gantry) {
+      this.gantry.position.y = (y_mm * MM_TO_M) - this.H / 2;
+    }
+    if (this.head) {
+      this.head.position.x = (x_mm * MM_TO_M) - this.W / 2;
+      this.head.position.z = -(z_mm * MM_TO_M); // Z=0 → 0 (HEAD_BASE_Z 는 gantry/head 내부 layout 으로 처리)
+    }
   }
 
   setSectionQty(section_id, count) {
     const entry = this.boxes.find(b => b.section.id === section_id);
     if (!entry) return;
-    entry.boxes.forEach((b, i) => {
-      b.mesh.visible = i < count;
-    });
+    entry.boxes.forEach((b, i) => { b.mesh.visible = i < count; });
   }
 
-  /** 한 박스를 expired 색상(빨강)으로 또는 원래 section 색으로. */
   setSectionBoxExpired(section_id, box_index, expired = true) {
     const entry = this.boxes.find(b => b.section.id === section_id);
     if (!entry || !entry.boxes[box_index]) return;
