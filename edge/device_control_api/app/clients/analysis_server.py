@@ -13,6 +13,7 @@ None 값인 선택 필드는 form에 포함하지 않음 (SSS 선택 필드 생�
 from __future__ import annotations
 
 import logging
+import os
 from typing import Any, Optional
 
 import httpx
@@ -28,8 +29,11 @@ _HTTP_TIMEOUT = 60.0
 
 # 2026-05-21 시연 임시 — SSS 서버 다운 우회. HTTP 호출 자체 생략하고 mock 응답 즉시 반환.
 # 호출 카운트 토글로 detected_item_count를 4·3·4·3 순서 반환. next_action=SECTION_FINISH 고정.
-# SSS 복구 후 _SSS_DEMO_STUB=False 또는 본 분기 제거. docs/plan/z_motor_temp_clamp.md 참조.
-_SSS_DEMO_STUB = True
+#
+# env-driven (default true) — 2026-05-22 hardcoded 플래그에서 승격.
+# SSS 복구 후 운영 EC2의 /home/ubuntu/app/.env 에 SSS_DEMO_STUB=false 추가하고 DCA 재시작.
+# docs/plan/z_motor_temp_clamp.md 참조.
+_SSS_DEMO_STUB = os.getenv("SSS_DEMO_STUB", "true").lower() in {"true", "1", "yes"}
 _DEMO_CALL_COUNT = 0
 
 
