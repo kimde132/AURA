@@ -17,6 +17,44 @@
 | §8 tools venv | ✅ 기검증 | pymupdf + cascadio + trimesh |
 | §9 e2e venv + pytest collect | ✅ | 8 test collected, syntax OK. `playwright install chromium` 별도 |
 
+## ⚠️ 가장 자주 막히는 함정 (먼저 읽기)
+
+### 함정 1 — conda/miniforge Python으로 venv 생성
+
+PATH 앞에 conda/miniforge3가 있으면 `python -m venv venv` 명령이 **conda Python으로 venv를 생성**한다.
+이러면 venv를 활성화해도 `sys.executable` 은 conda Python을 가리키고, `pydantic-core` 같은 native binary 패키지에서 `ModuleNotFoundError: No module named 'pydantic_core._pydantic_core'` 가 발생한다.
+
+**진단**:
+
+```bash
+cat backend/venv/pyvenv.cfg
+# home = ...miniforge3... 또는 ...anaconda3...   ← ❌ 이러면 재생성 필요
+# home = ...Programs\Python\Python311            ← ✅ 정상
+```
+
+**예방** — venv 생성 시 시스템 Python 3.11 **절대경로** 사용:
+
+```bash
+# Windows (system Python 3.11 설치 가정)
+"/c/Users/<USER>/AppData/Local/Programs/Python/Python311/python" -m venv venv
+
+# 또는 py launcher 사용 + PATH 변경
+py -3.11 -m venv venv      # 단 py 가 conda 우선이면 안 됨. py -0p 로 목록 확인.
+```
+
+### 함정 2 — conda base 자동 활성 (`(venv) (base)` 동시 표시)
+
+```bash
+conda deactivate              # 즉시 비활성
+conda config --set auto_activate_base false   # 영구 끄기
+```
+
+### 함정 3 — `docker compose up` 단독 호출
+
+루트 `docker-compose.yml` 은 EC2 절대경로 의존. **반드시** `bash infra/up.sh` 또는 `-f infra/docker-compose.local.yml` 명시.
+
+---
+
 ## 0. 전제
 
 | 도구 | 버전 | 비고 |
@@ -152,13 +190,18 @@ docker compose -f infra/docker-compose.local.yml up -d
 
 ```bash
 cd backend
-python -m venv venv
-# Windows (PowerShell)
-.\venv\Scripts\Activate.ps1
-# Windows (Git Bash)
-source venv/Scripts/activate
-# Linux/macOS
-source venv/bin/activate
+
+# venv 생성 — 시스템 Python 3.11 절대경로 권장 (conda 충돌 회피, 함정 1 참고)
+"/c/Users/<USER>/AppData/Local/Programs/Python/Python311/python" -m venv venv
+# 또는 (PATH가 system Python 우선이라고 확신할 때만): py -3.11 -m venv venv
+
+# 활성화
+.\venv\Scripts\Activate.ps1     # Windows (PowerShell)
+# source venv/Scripts/activate  # Windows (Git Bash)
+# source venv/bin/activate      # Linux/macOS
+
+# 검증 — pyvenv.cfg 의 home 이 miniforge/anaconda 가리키면 함정 1로 가서 재생성
+cat venv/pyvenv.cfg | grep home
 
 PYTHONUTF8=1 pip install --upgrade pip
 PYTHONUTF8=1 pip install -r requirements.txt   # ← UTF-8 필수 (한글 주석)
@@ -351,6 +394,9 @@ docker compose down -v
 | `UnicodeDecodeError: 'cp949' codec ...` (pip install) | requirements.txt 한글 주석 때문. `PYTHONUTF8=1 pip install -r ...` (또는 PowerShell `$env:PYTHONUTF8="1"`) |
 | `cp .env.example .env` (PowerShell) 명령 없음 | PowerShell: `Copy-Item .env.example .env`. Git Bash/Linux/macOS는 `cp` 사용 가능 |
 | openssl 명령 없음 (Windows native PowerShell) | §3-1의 PowerShell `RandomNumberGenerator` 명령 사용 |
+| `ModuleNotFoundError: No module named 'pydantic_core._pydantic_core'` | **함정 1** — venv가 conda/miniforge Python으로 생성됨. `cat venv/pyvenv.cfg` 확인 후 시스템 Python 3.11 절대경로로 venv 재생성 |
+| 에러 trace에 `miniforge3/Lib/importlib` 등장 | 위와 동일 — venv base interpreter가 conda. 재생성 필요 |
+| `(venv) (base)` 두 환경 동시 표시 | `conda deactivate` (즉시) + `conda config --set auto_activate_base false` (영구) |
 
 ## 14. 관련 문서
 
