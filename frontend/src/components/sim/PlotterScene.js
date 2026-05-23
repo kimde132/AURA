@@ -56,8 +56,13 @@ export class PlotterScene {
     this._buildMotors();
     this._buildShelves();
     this._buildBoxes();
-    this._buildGantry();    // X gantry beam + Y carriages + head — 동조 Y 이동
-    this._buildHead();      // head 그룹 (X 따라 좌우 이동, Z 따라 in/out)
+    this._buildGantry();
+    this._buildHead();
+    this._buildAccessIndicators();   // 사람 접근 표시 (section 옆)
+    this._buildAlertIndicators();    // 알림 표시 (section 옆 위쪽)
+
+    // 헤드 애니메이션 — Lerp 보간용
+    this._anim = null;
 
     this._resizeHandler = () => this._onResize();
     window.addEventListener('resize', this._resizeHandler);
@@ -350,6 +355,45 @@ export class PlotterScene {
     this.setHeadPosition(this.spec.sections[0].x_mm, this.spec.sections[0].y_mm, 0);
   }
 
+  /** 사람 접근 indicator — section 좌측 빨간 sphere (초기 invisible). */
+  _buildAccessIndicators() {
+    this.accessIndicators = {};
+    for (const sec of this.spec.sections) {
+      const m = new THREE.Mesh(
+        new THREE.SphereGeometry(0.025, 16, 12),
+        new THREE.MeshStandardMaterial({
+          color: 0xff3a3a, emissive: 0xaa0000, emissiveIntensity: 0.6,
+        }),
+      );
+      m.position.set(-this.W / 2 - 0.08, (sec.y_mm * MM_TO_M) - this.H / 2 + 0.05, 0.05);
+      m.visible = false;
+      this.scene.add(m);
+      this.accessIndicators[sec.id] = m;
+    }
+  }
+
+  /** 알림 indicator — section 우측 노란 ! 아이콘(상자). */
+  _buildAlertIndicators() {
+    this.alertIndicators = {};
+    for (const sec of this.spec.sections) {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.015, 0.04, 0.015),
+        new THREE.MeshStandardMaterial({ color: 0xffc636, emissive: 0xaa7700, emissiveIntensity: 0.5 }),
+      );
+      const dot = new THREE.Mesh(
+        new THREE.BoxGeometry(0.015, 0.012, 0.015),
+        new THREE.MeshStandardMaterial({ color: 0xffc636, emissive: 0xaa7700, emissiveIntensity: 0.5 }),
+      );
+      dot.position.y = -0.035;
+      g.add(body); g.add(dot);
+      g.position.set(this.W / 2 + 0.06, (sec.y_mm * MM_TO_M) - this.H / 2 + 0.10, 0.05);
+      g.visible = false;
+      this.scene.add(g);
+      this.alertIndicators[sec.id] = g;
+    }
+  }
+
   // ===== 외부 API =====
 
   setHeadPosition(x_mm, y_mm, z_mm) {
@@ -378,6 +422,68 @@ export class PlotterScene {
     b.mesh.material.emissive = new THREE.Color(expired ? 0x441010 : 0x000000);
   }
 
+  /** 사람 접근 표시 ON/OFF (section 좌측 빨간 sphere). */
+  setAccessIndicator(section_id, visible) {
+    const m = this.accessIndicators?.[section_id];
+    if (m) m.visible = !!visible;
+  }
+
+  /** 알림 표시 ON/OFF (section 우측 ! 아이콘). */
+  setAlertIndicator(section_id, visible) {
+    const g = this.alertIndicators?.[section_id];
+    if (g) g.visible = !!visible;
+  }
+
+  /** Snap 강조 — 카메라 frustum 색을 잠시 emissive 로. */
+  flashSnap(durationMs = 600) {
+    const frustum = this.head?.children?.find(c =>
+      c.material?.isLineBasicMaterial && c.material?.color
+    );
+    if (!frustum) return;
+    const prev = frustum.material.color.getHex();
+    frustum.material.color.setHex(0xffffff);
+    frustum.material.opacity = 1.0;
+    setTimeout(() => {
+      frustum.material.color.setHex(prev);
+      frustum.material.opacity = 0.55;
+    }, durationMs);
+  }
+
+  /**
+   * 헤드를 (x_mm, y_mm, z_mm) 까지 Lerp 보간 이동. Promise 반환.
+   * 진행 중 _animate 가 ease 적용.
+   */
+  animateHeadTo(x_mm, y_mm, z_mm, durationMs = 1500) {
+    return new Promise((resolve) => {
+      const startX = this.gantry ? (this.gantry.position.x ?? 0) : 0;
+      // head x 는 group 안 local. gantry 는 y 만 변하므로 현재 head.x 그대로.
+      const fromX = this.head ? this.head.position.x : 0;
+      const fromY = this.gantry ? this.gantry.position.y : 0;
+      const fromZ = this.head ? this.head.position.z : HEAD_BASE_Z;
+      const toX = (x_mm * MM_TO_M) - this.W / 2;
+      const toY = (y_mm * MM_TO_M) - this.H / 2;
+      const toZ = HEAD_BASE_Z + (z_mm * MM_TO_M);
+      const startT = performance.now();
+
+      this._anim = (now) => {
+        const t = Math.min(1, (now - startT) / durationMs);
+        const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;  // easeInOutQuad
+        if (this.head) this.head.position.x = fromX + (toX - fromX) * e;
+        if (this.gantry) this.gantry.position.y = fromY + (toY - fromY) * e;
+        if (this.head) this.head.position.z = fromZ + (toZ - fromZ) * e;
+        if (t >= 1) {
+          this._anim = null;
+          resolve();
+        }
+      };
+    });
+  }
+
+  resetAllIndicators() {
+    for (const id of Object.keys(this.accessIndicators || {})) this.accessIndicators[id].visible = false;
+    for (const id of Object.keys(this.alertIndicators || {})) this.alertIndicators[id].visible = false;
+  }
+
   _onResize() {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
@@ -390,6 +496,7 @@ export class PlotterScene {
 
   _animate() {
     this._rafId = requestAnimationFrame(() => this._animate());
+    if (this._anim) this._anim(performance.now());
     this.controls?.update();
     this.renderer.render(this.scene, this.camera);
   }
