@@ -63,9 +63,12 @@ def post_access_event(
     event_type: str,
     current_person_count: int,
 ) -> dict:
-    """POST DCA /event/access — vision/api/device_control.py 의 send_access_event 정합."""
+    """POST DCA /event/access — vision/api/device_control.py 의 send_access_event 정합.
+
+    NOTE: DCA 는 /api/v1 prefix 없이 라우터 mount (motion router prefix=/event).
+    """
     assert event_type in {"PLOTTER_ENTER", "PLOTTER_EXIT"}
-    url = f"{cfg.dca_url.rstrip('/')}/api/v1/event/access"
+    url = f"{cfg.dca_url.rstrip('/')}/event/access"
     payload = {
         "event_type": event_type,
         "camera_id": cfg.camera_id,
@@ -80,9 +83,12 @@ def post_access_event(
     return r.json() if r.headers.get("content-type", "").startswith("application/json") else {"status": r.status_code}
 
 
-def post_scan_queue(cfg: SimConfig, sections: list[int]) -> dict:
-    """POST DCA /scan-queue — vision/api/device_control.py 의 send_scan_queue 정합."""
-    url = f"{cfg.dca_url.rstrip('/')}/api/v1/scan-queue"
+def post_scan_queue(cfg: SimConfig, sections: list) -> dict:
+    """POST DCA /scan-queue — vision/api/device_control.py 의 send_scan_queue 정합.
+
+    NOTE: DCA 는 /api/v1 prefix 없이 라우터 mount (scan_queue router prefix 없음).
+    """
+    url = f"{cfg.dca_url.rstrip('/')}/scan-queue"
     payload = {
         "sections": sections,
         "plotter_id": cfg.plotter_id,
