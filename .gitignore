@@ -205,6 +205,10 @@ pip-selfcheck.json
 !tools/scripts/
 !tools/scripts/**
 
+# 로컬 인프라 검증용 (infra/docker-compose.local.yml). 비밀값 + mongo keyfile.
+infra/.env.local
+infra/mongodb/keyfile.local
+
 ### VisualStudioCode ###
 .vscode/*
 !.vscode/settings.json

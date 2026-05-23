@@ -49,27 +49,67 @@ e2e/                      # Playwright E2E (Python)
 
 ## 3. 인프라 (Docker) — 가장 먼저
 
-운영 EC2의 `/home/ubuntu/app/.env` 비밀값 없이 로컬용 임시 .env 작성:
+> ⚠️ **루트 `docker-compose.yml` 은 운영 EC2 전용** — `/home/ubuntu/app/.env` ·
+> mongo keyfile · nginx conf · letsencrypt 등 절대경로에 의존해서 로컬에선 그대로 안 돈다.
+> 로컬 노트북 검증용으로는 **`infra/docker-compose.local.yml`** 을 별도로 둠.
+
+### 3-1. 로컬 인프라 사전 준비 (한 번만)
 
 ```bash
-# 프로젝트 루트
-cp backend/.env.example .env.local-infra
-# .env.local-infra 에서 비어있는 값들 채움:
-#   MONGO_INITDB_ROOT_USERNAME=admin
-#   MONGO_INITDB_ROOT_PASSWORD=local_dev_pw
-#   MYSQL_ROOT_PASSWORD=local_dev_pw
-#   JWT_SECRET=<32자 이상 임의 문자열>
-#   AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY (S3 미사용이면 비워두기)
+# 프로젝트 루트에서
+
+# (1) .env.local 작성 — gitignored
+cp infra/.env.local.example infra/.env.local
+# 비밀번호는 임의 문자열로 (기본값 local_dev_pw 그대로 써도 OK)
+
+# (2) MongoDB replica set 인증용 keyfile 생성 — gitignored
+# Linux/macOS/Git Bash:
+openssl rand -base64 756 > infra/mongodb/keyfile.local
+chmod 400 infra/mongodb/keyfile.local
+
+# PowerShell (Windows native):
+$bytes = New-Object byte[] 756
+[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+[Convert]::ToBase64String($bytes) | Set-Content -NoNewline infra\mongodb\keyfile.local
+# (Windows에서는 chmod 불가 — Docker Desktop on Windows는 keyfile 권한 검사 우회)
 ```
 
-Docker로 인프라만 띄우기:
+### 3-2. 띄우기
 
 ```bash
-docker compose up -d mongodb mysql redis mosquitto
-docker compose ps               # 4 컨테이너 healthy 확인
+docker compose -f infra/docker-compose.local.yml up -d
+docker compose -f infra/docker-compose.local.yml ps      # 4 컨테이너 healthy
 ```
 
-운영 EC2와 분리된 로컬 DB가 생성됨. 시드 데이터는 `infra/mongodb/init-data.js`가 mongo 컨테이너 최초 부팅 시 자동 적재. 다시 시드하려면 `docker compose down -v` (volume 삭제) 후 재부팅.
+- `aura-local-mongo`     : `localhost:27017`  (replica set rs0, Change Stream 활성)
+- `aura-local-mysql`     : `localhost:3306`
+- `aura-local-redis`     : `localhost:6379`
+- `aura-local-mosquitto` : `localhost:1883` (+ 9001 WebSocket)
+
+mongo init 스크립트(`init-replica.js` + `init-data.js`)가 최초 부팅 시 자동 실행.
+mysql init은 `infra/mysql/init/*.sql` 자동 적재.
+
+### 3-3. 검증
+
+```bash
+# mongo
+docker compose -f infra/docker-compose.local.yml exec mongodb \
+  mongosh aura --quiet -u admin -p local_dev_pw --authenticationDatabase admin \
+  --eval 'db.batches.countDocuments()'
+# → 시드 batches 18 docs
+
+# mysql
+docker compose -f infra/docker-compose.local.yml exec mysql \
+  mysql -uroot -plocal_dev_pw aura -e 'SELECT COUNT(*) FROM users;'
+# → 시드 users 다수
+```
+
+### 3-4. 다시 시드
+
+```bash
+docker compose -f infra/docker-compose.local.yml down -v   # 데이터 삭제
+docker compose -f infra/docker-compose.local.yml up -d     # init 스크립트 재실행
+```
 
 ## 4. Backend (venv)
 
