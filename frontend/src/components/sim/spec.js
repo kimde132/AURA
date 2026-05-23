@@ -14,7 +14,7 @@ export const PLOTTER_SPEC = {
   frame: {
     outer_width_mm:  430,
     outer_height_mm: 620,
-    outer_depth_mm:  300,  // 추정 — CAD 추출 후 갱신
+    outer_depth_mm:  280,  // STEP CAD 부품 단위만 — assembly 위치 미정. 상단 D=100 + 헤드 + 박스 추정.
   },
   strokes: {
     x_mm:           425,
@@ -26,9 +26,9 @@ export const PLOTTER_SPEC = {
     { id: 2, label: '상단 (section 2)', x_mm: 200, y_mm: 340, z_mm: 0, demo_label: '판콜에이' },
   ],
   head: {
-    // 헤드 박스 크기 (시각화용 추정)
-    width_mm:  60,
-    height_mm: 40,
-    depth_mm:  40,
+    // STEP CAD 헤드(중).step 기준 envelope (54×65×81mm). 위/뒤 패널 포함 81×81×65.
+    width_mm:  81,
+    height_mm: 81,
+    depth_mm:  65,
   },
 };
