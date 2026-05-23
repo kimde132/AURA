@@ -7,8 +7,8 @@
 
 | 섹션 | 상태 | 비고 |
 |---|---|---|
-| §3-1 env.local + keyfile | ✅ | openssl rand 1040 bytes 정상 |
-| §3-2 docker compose up | ⚠️ | Docker Desktop 켜져 있어야 함. 미실행 시 fail |
+| §3-1 env.local + keyfile | ✅ | `bash infra/setup.sh` 또는 PowerShell 수동 |
+| §3-2 docker compose up | ⚠️ | Docker Desktop ON + `bash infra/up.sh` (또는 `-f infra/docker-compose.local.yml` 옵션 필수). ❌ `docker compose up -d` 단독은 루트 운영 compose 사용 → `/home/ubuntu/app/.env not found` fail |
 | §3-3 mongo/mysql 검증 | ⚠️ | §3-2 의존 |
 | §4 backend venv | ✅ | 60+ 패키지 설치 정상 (단 `PYTHONUTF8=1` 필수) |
 | §5 DCA venv | ✅ | 40 패키지 설치 정상 |
@@ -67,32 +67,47 @@ e2e/                      # Playwright E2E (Python)
 > mongo keyfile · nginx conf · letsencrypt 등 절대경로에 의존해서 로컬에선 그대로 안 돈다.
 > 로컬 노트북 검증용으로는 **`infra/docker-compose.local.yml`** 을 별도로 둠.
 
-### 3-1. 로컬 인프라 사전 준비 (한 번만)
+### 3-1. 사전 준비 (한 번만)
+
+**가장 쉬운 방법** — wrapper 스크립트 (`infra/setup.sh` 가 .env.local + keyfile 자동 생성):
 
 ```bash
-# 프로젝트 루트에서
+# Linux/macOS/Git Bash
+bash infra/setup.sh
+```
 
-# (1) .env.local 작성 — gitignored
-cp infra/.env.local.example infra/.env.local
-# 비밀번호는 임의 문자열로 (기본값 local_dev_pw 그대로 써도 OK)
+**수동 (PowerShell)**:
 
-# (2) MongoDB replica set 인증용 keyfile 생성 — gitignored
-# Linux/macOS/Git Bash:
-openssl rand -base64 756 > infra/mongodb/keyfile.local
-chmod 400 infra/mongodb/keyfile.local
-
-# PowerShell (Windows native):
+```powershell
+Copy-Item infra\.env.local.example infra\.env.local
 $bytes = New-Object byte[] 756
 [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
 [Convert]::ToBase64String($bytes) | Set-Content -NoNewline infra\mongodb\keyfile.local
-# (Windows에서는 chmod 불가 — Docker Desktop on Windows는 keyfile 권한 검사 우회)
 ```
 
-### 3-2. 띄우기
+### 3-2. 띄우기 ⚠️ **반드시 `-f` 옵션** 또는 wrapper 사용
+
+루트 `docker-compose.yml` 은 EC2 전용. 로컬엔 `infra/docker-compose.local.yml` 사용 필수.
+
+**가장 쉬운 방법** — wrapper:
+
+```bash
+bash infra/up.sh                # 띄우기 + ps 자동
+bash infra/down.sh              # 정지 (데이터 유지)
+bash infra/down.sh -v           # 정지 + 데이터 삭제 (재시드)
+```
+
+**수동** — `-f` 옵션 꼭 붙이기:
 
 ```bash
 docker compose -f infra/docker-compose.local.yml up -d
-docker compose -f infra/docker-compose.local.yml ps      # 4 컨테이너 healthy
+docker compose -f infra/docker-compose.local.yml ps
+```
+
+❌ **틀린 명령** (루트 compose 사용돼서 EC2 경로 fail):
+
+```bash
+docker compose up -d mongodb mysql redis mosquitto   # ← /home/ubuntu/app/.env not found
 ```
 
 - `aura-local-mongo`     : `localhost:27017`  (replica set rs0, Change Stream 활성)
@@ -121,8 +136,12 @@ docker compose -f infra/docker-compose.local.yml exec mysql \
 ### 3-4. 다시 시드
 
 ```bash
-docker compose -f infra/docker-compose.local.yml down -v   # 데이터 삭제
-docker compose -f infra/docker-compose.local.yml up -d     # init 스크립트 재실행
+# wrapper
+bash infra/down.sh -v && bash infra/up.sh
+
+# 또는 수동
+docker compose -f infra/docker-compose.local.yml down -v
+docker compose -f infra/docker-compose.local.yml up -d
 ```
 
 ## 4. Backend (venv)
