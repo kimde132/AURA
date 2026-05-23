@@ -5,7 +5,7 @@
 기준 위치:
 
 ```powershell
-cd onpremise\ai
+cd vision
 ```
 
 ## 1. 준비물 체크

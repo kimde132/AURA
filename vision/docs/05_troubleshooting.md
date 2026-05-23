@@ -5,7 +5,7 @@
 기준 환경:
 
 ```powershell
-cd onpremise\ai
+cd vision
 .\venv\Scripts\activate
 ```
 

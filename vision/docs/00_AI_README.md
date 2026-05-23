@@ -9,7 +9,7 @@ AI 파트는 카메라 또는 테스트 영상을 입력으로 받아 사람 접
 Windows PowerShell 기준 최소 실행 절차입니다.
 
 ```powershell
-cd onpremise\ai
+cd vision
 
 py -3.11 -m venv venv
 .\venv\Scripts\activate
@@ -271,7 +271,7 @@ ai/
 Windows PowerShell 기준:
 
 ```powershell
-cd onpremise\ai
+cd vision
 py -3.11 -m venv venv
 .\venv\Scripts\activate
 python -m pip install --upgrade pip
