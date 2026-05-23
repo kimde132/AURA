@@ -28,14 +28,21 @@ services:
   mongodb:
     image: mongo:6
     container_name: aura-local-mongo
-    command: mongod --replSet rs0 --bind_ip_all --keyFile /etc/mongodb/keyfile
+    # Windows Docker Desktop의 bind mount는 keyfile permission을 too open으로 노출 →
+    # mongod 가 reject. 컨테이너 안에서 copy + chmod 400 + chown 후 mongod 실행.
+    # Linux/macOS 도 같은 명령으로 동일 동작 (host chmod 400 했어도 안전).
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        install -m 400 -o mongodb -g mongodb /etc/mongodb/keyfile.src /tmp/keyfile.mongo
+        exec docker-entrypoint.sh mongod --replSet rs0 --bind_ip_all --keyFile /tmp/keyfile.mongo
     env_file:
       - .env.local                  # infra/ 폴더 기준
     ports:
       - "127.0.0.1:27017:27017"
     volumes:
       - mongodb_data:/data/db
-      - ./mongodb/keyfile.local:/etc/mongodb/keyfile:ro
+      - ./mongodb/keyfile.local:/etc/mongodb/keyfile.src:ro
       - ./mongodb/init-replica.js:/docker-entrypoint-initdb.d/01-init-replica.js:ro
       - ./mongodb/init-data.js:/docker-entrypoint-initdb.d/02-init-data.js:ro
     networks:
