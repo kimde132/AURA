@@ -28,8 +28,8 @@ bcrypt==4.0.1
 # MQTT
 paho-mqtt>=2.0
 
-# Socket.io
-python-socketio[asyncio]==5.11.4
+# Socket.io  (5.x 부터 asyncio support 기본 포함 — [asyncio] extra 불필요)
+python-socketio==5.11.4
 
 # Scheduler
 APScheduler==3.10.4
