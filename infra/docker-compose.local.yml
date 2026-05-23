@@ -56,7 +56,10 @@ services:
       start_period: 30s
 
   mysql:
-    image: mysql:8
+    # mysql:8 tag 는 latest minor 인 8.4 를 가져오는데, aiomysql 0.3.2 /
+    # pymysql 1.2.0 의 caching_sha2_password 구현이 8.4 새 protocol 과 호환 안 됨.
+    # 운영 docker-compose.yml 의 mysql:8 도 같은 이슈 가능 — 보수적으로 8.0 LTS 사용.
+    image: mysql:8.0
     container_name: aura-local-mysql
     env_file:
       - .env.local
