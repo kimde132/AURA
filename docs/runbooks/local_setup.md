@@ -226,6 +226,10 @@ curl http://localhost:8000/api/v1/health
 
 ## 5. DCA — Device Control API (venv)
 
+> ⚠️ **Windows port 충돌**: 8001 은 svchost(IIS / WSL / Hyper-V dynamic) 가
+> reserve 했을 가능성 큼 (`WinError 10013`). 로컬 default 를 **8801** 로 사용.
+> 운영(docker network) 은 컨테이너 내부 :8001 그대로 — 영향 없음.
+
 ```bash
 cd edge/device_control_api
 python -m venv venv
@@ -242,13 +246,16 @@ cp .env.example .env
 #   BACKEND_URL=http://localhost:8000
 #   SSS_DEMO_STUB=true (기본)
 
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8001
+uvicorn app.main:app --reload --host 0.0.0.0 --port 8801
 ```
+
+> Backend 의 `.env` 에 `DCA_URL=http://localhost:8801` 도 같이 둬야 backend → DCA
+> 호출이 새 port 로 간다. 운영 default(`http://device_control:8001`) 와 다름.
 
 확인:
 
 ```bash
-curl http://localhost:8001/api/v1/health
+curl http://localhost:8801/api/v1/health
 ```
 
 ## 6. Frontend (Node)
@@ -401,6 +408,8 @@ docker compose down -v
 | backend에서 `inventory_events/alerts/batches Change Stream 오류: connection closed` | mongo가 keyfile 권한 문제로 시작 못함. 위 항목 참조 + `docker logs aura-local-mongo --tail 30` 확인 |
 | mongo 로그에 반복되는 `ReadConcernMajorityNotAvailableYet` / backend 가 연결되지만 Change Stream 안 됨 | replica set 미초기화 (rs.initiate 안 됨). `bash infra/up.sh` 가 자동 호출하지만 옛 버전이라면 수동: `docker exec aura-local-mongo mongosh ... --eval 'rs.initiate({_id:"rs0", members:[{_id:0, host:"localhost:27017"}]})'` |
 | 시드 데이터 0건 (`db.batches.countDocuments() === 0`) | mongo:6 의 init-data.js 자동 실행이 standalone 모드라 replSet 인증 흐름에서 fail. `bash infra/up.sh` 최신 버전이 자동 처리. 수동: `docker exec -i aura-local-mongo mongosh aura ... < infra/mongodb/init-data.js` |
+| uvicorn 띄울 때 `WinError 10013 액세스 권한에 의해 숨겨진 소켓에 액세스` | Windows excluded port range (svchost/IIS/WSL/Hyper-V dynamic). `netsh interface ipv4 show excludedportrange protocol=tcp` 로 확인 + 자유 port 로 변경 (예: 8001 → 8801). DCA 의 경우 backend `.env` 의 `DCA_URL` 도 같이 갱신 |
+| backend log `Connection refused: http://localhost:8001` | DCA 가 8801 로 떠 있는데 backend 가 8001 로 부름. `backend/.env` 의 `DCA_URL=http://localhost:8801` 설정 + backend 재시작 |
 
 ## 14. 관련 문서
 
