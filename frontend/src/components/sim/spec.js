@@ -21,9 +21,12 @@ export const PLOTTER_SPEC = {
     y_mm:           610,
     z_mm_back_safe:  55,
   },
+  // 운영 매핑: section 1 = 위층 (y=340), section 2 = 아래층 (y=0)
   sections: [
-    { id: 1, label: '하단 (section 1)', x_mm: 200, y_mm: 0,   z_mm: 0, demo_label: '타이레놀 500mg' },
-    { id: 2, label: '상단 (section 2)', x_mm: 200, y_mm: 340, z_mm: 0, demo_label: '판콜에이' },
+    { id: 1, label: '상단 (section 1)', x_mm: 200, y_mm: 340, z_mm: 0,
+      demo_label: '타이레놀 500mg', color: 0x4f8cff },  // blue
+    { id: 2, label: '하단 (section 2)', x_mm: 200, y_mm: 0,   z_mm: 0,
+      demo_label: '판콜에이',        color: 0xff8060 },  // coral
   ],
   head: {
     // STEP CAD 헤드(중).step 기준 envelope (54×65×81mm). 위/뒤 패널 포함 81×81×65.

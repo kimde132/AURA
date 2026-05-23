@@ -37,21 +37,23 @@
   "sections": [
     {
       "id": 1,
-      "label": "하단 (section 1)",
-      "x_mm": 200,
-      "y_mm": 0,
-      "z_mm": 0,
-      "demo_sku": "tmp-20763000001136",
-      "demo_label": "타이레놀 500mg"
-    },
-    {
-      "id": 2,
-      "label": "상단 (section 2)",
+      "label": "상단 (section 1)",
       "x_mm": 200,
       "y_mm": 340,
       "z_mm": 0,
+      "demo_sku": "tmp-20763000001136",
+      "demo_label": "타이레놀 500mg",
+      "_comment": "운영 매핑: section 1 = 위층 (y=340mm)"
+    },
+    {
+      "id": 2,
+      "label": "하단 (section 2)",
+      "x_mm": 200,
+      "y_mm": 0,
+      "z_mm": 0,
       "demo_sku": "tmp-20753000091136",
-      "demo_label": "판콜에이"
+      "demo_label": "판콜에이",
+      "_comment": "운영 매핑: section 2 = 아래층 (y=0mm)"
     }
   ],
 
