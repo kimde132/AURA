@@ -35,13 +35,16 @@ _HTTP_TIMEOUT = 60.0
 # docs/plan/z_motor_temp_clamp.md 참조.
 _SSS_DEMO_STUB = os.getenv("SSS_DEMO_STUB", "true").lower() in {"true", "1", "yes"}
 _DEMO_CALL_COUNT = 0
+# v2 시연 시퀀스 (2026-05-22): 4 → 3(꺼냄) → 2(expired 폐기) → 4(replenish 2개 입고) → 반복.
+# 이전 v1 (4·3 무한반복) 대비 다단 스토리. docs/demo/demo_scenario_v2.md 참조.
+_DEMO_COUNT_CYCLE = [4, 3, 2, 4]
 
 
 def _demo_mock_response(scan_id: str, section_id: int, frame_id: int, mode: str) -> AnalysisResponse:
-    """SSS 다운 우회 mock — call count 토글로 detected_item_count 4·3 반복."""
+    """SSS 다운 우회 mock — call count cycle로 v2 시나리오([4,3,2,4]) 반복."""
     global _DEMO_CALL_COUNT
     _DEMO_CALL_COUNT += 1
-    count = 4 if _DEMO_CALL_COUNT % 2 == 1 else 3
+    count = _DEMO_COUNT_CYCLE[(_DEMO_CALL_COUNT - 1) % len(_DEMO_COUNT_CYCLE)]
     log.info(
         "[SSS DEMO STUB] %s call #%d → detected_item_count=%d section_id=%d frame_id=%d",
         mode, _DEMO_CALL_COUNT, count, section_id, frame_id,

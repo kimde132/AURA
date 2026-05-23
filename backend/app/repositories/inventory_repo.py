@@ -30,6 +30,9 @@ _KST = timezone(timedelta(hours=9))
 _BE_DEMO_STUB = os.getenv("BE_DEMO_STUB", "true").lower() in {"true", "1", "yes"}
 _DEMO_LAST_SCAN_SECTIONS = {1, 2}
 _DEMO_LAST_SCAN_CALL = 0
+# v2 시연 시퀀스 (2026-05-22): 4 → 3(꺼냄) → 2(expired 폐기) → 4(replenish) → 반복.
+# DCA SSS mock의 _DEMO_COUNT_CYCLE 과 같은 길이/값.
+_DEMO_COUNT_CYCLE = [4, 3, 2, 4]
 
 
 class InventoryRepository(InventoryRepositoryInterface):
@@ -451,8 +454,9 @@ class InventoryRepository(InventoryRepositoryInterface):
         if _BE_DEMO_STUB and section_id in _DEMO_LAST_SCAN_SECTIONS:
             global _DEMO_LAST_SCAN_CALL
             _DEMO_LAST_SCAN_CALL += 1
-            total = 4 if _DEMO_LAST_SCAN_CALL % 2 == 1 else 3
-            prev = 3 if total == 4 else 4
+            cycle_len = len(_DEMO_COUNT_CYCLE)
+            total = _DEMO_COUNT_CYCLE[(_DEMO_LAST_SCAN_CALL - 1) % cycle_len]
+            prev = _DEMO_COUNT_CYCLE[(_DEMO_LAST_SCAN_CALL - 2) % cycle_len] if _DEMO_LAST_SCAN_CALL > 1 else total
             return {
                 "section_total_quantity": total,
                 "identified_quantity": total,
