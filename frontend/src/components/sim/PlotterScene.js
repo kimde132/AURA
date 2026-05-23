@@ -27,8 +27,8 @@ const MM_TO_M = 1 / 1000;
 const PROFILE_T = 0.02;        // 알루미늄 프로파일 단면 20mm
 const SHELF_T = 0.012;         // 선반 12mm
 const BOX_SIZE = 0.05;         // 박스 50mm
-const BOX_Z = -0.15;           // 박스 center z (frame back -0.20 안쪽 50mm)
-const HEAD_BASE_Z = 0.135;     // 헤드 Z=0 base z (frame front +0.20 안쪽 65mm — 시청자 쪽)
+const BOX_Z = -0.13;           // 박스 center z (frame back -0.20 안쪽 70mm)
+const HEAD_BASE_Z = 0.175;     // 헤드 Z=0 base z (frame front +0.20 안쪽 25mm — 선반 전면부 시작)
 const HEAD_BODY_W = 0.060;
 const HEAD_BODY_H = 0.060;
 const HEAD_BODY_D = 0.055;
