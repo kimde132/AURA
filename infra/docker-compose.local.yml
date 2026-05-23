@@ -1,0 +1,105 @@
+# 로컬 노트북 검증용 인프라 compose (mongo · mysql · redis · mosquitto)
+#
+# 운영 docker-compose.yml(루트) 은 EC2 절대경로(/home/ubuntu/app/.env, keyfile,
+# nginx conf, letsencrypt 등)에 의존해서 로컬에서 그대로 안 돈다.
+# 본 compose 는 인프라 4개만 로컬에서 띄울 수 있게 한 self-contained 사본.
+# 백엔드·DCA·프론트엔드는 venv 또는 npm 으로 호스트에서 직접 실행.
+#
+# 사용 (프로젝트 루트에서):
+#   docker compose -f infra/docker-compose.local.yml up -d
+#   docker compose -f infra/docker-compose.local.yml ps
+#   docker compose -f infra/docker-compose.local.yml logs -f mongodb
+#   docker compose -f infra/docker-compose.local.yml down       # 데이터 유지
+#   docker compose -f infra/docker-compose.local.yml down -v    # 데이터 삭제 (재시드)
+#
+# 운영 compose 와의 차이:
+#   - env_file 상대경로 (./infra/.env.local)
+#   - mongo keyfile: ./infra/mongodb/keyfile.local (로컬 생성, gitignored)
+#   - mongo init: replica + 시드 데이터 모두 init-data.js 로 자동 적재
+#   - mysql init: ./infra/mysql/init/ 자동 적재
+#   - mosquitto: ./infra/mosquitto/mosquitto.conf 그대로 사용
+#   - nginx / backend / dca / jenkins / pushgateway 미포함 (호스트에서 직접 실행)
+#
+# project name 'aura-local' 으로 분리해서 운영 compose 의 named volume 과 충돌 방지.
+
+name: aura-local
+
+services:
+  mongodb:
+    image: mongo:6
+    container_name: aura-local-mongo
+    command: mongod --replSet rs0 --bind_ip_all --keyFile /etc/mongodb/keyfile
+    env_file:
+      - .env.local                  # infra/ 폴더 기준
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - ./mongodb/keyfile.local:/etc/mongodb/keyfile:ro
+      - ./mongodb/init-replica.js:/docker-entrypoint-initdb.d/01-init-replica.js:ro
+      - ./mongodb/init-data.js:/docker-entrypoint-initdb.d/02-init-data.js:ro
+    networks:
+      - aura-local
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  mysql:
+    image: mysql:8
+    container_name: aura-local-mysql
+    env_file:
+      - .env.local
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - aura-local
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    container_name: aura-local-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - aura-local
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:latest
+    container_name: aura-local-mosquitto
+    ports:
+      - "127.0.0.1:1883:1883"
+      - "127.0.0.1:9001:9001"      # WebSocket (디지털 트윈 향후 mqtt-over-ws 용)
+    volumes:
+      - ./mosquitto:/mosquitto/config:ro
+      - mosquitto_data:/mosquitto/data
+      - mosquitto_log:/mosquitto/log
+    networks:
+      - aura-local
+    restart: unless-stopped
+
+networks:
+  aura-local:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+  mysql_data:
+  redis_data:
+  mosquitto_data:
+  mosquitto_log:
