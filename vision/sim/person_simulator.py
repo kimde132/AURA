@@ -148,9 +148,13 @@ def serve(host: str, port: int, cfg: SimConfig) -> None:
         allow_headers=["*"],
     )
 
+    # pydantic v2 + `from __future__ import annotations` 환경에서 union syntax 가
+    # string 으로 평가돼 fail 가능. Optional 사용 + Field default 명시로 안전화.
+    from typing import Optional
+
     class RunRequest(BaseModel):
         section_id: int = 1
-        dwell_sec: float | None = None
+        dwell_sec: Optional[float] = None
 
     @app.get("/sim/health")
     def health():
