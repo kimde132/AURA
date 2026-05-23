@@ -143,7 +143,7 @@ export default function SimPage() {
       scene.setSectionQty(SEC_1, 4);
       scene.setSectionBoxExpired(SEC_1, 3, true);     // 4번째 박스 expired
       scene.setSectionQty(2, 4);
-      await scene.animateHeadTo(200, 600, 0, 1200);   // 대기 위치
+      await scene.animateHeadTo(0, 0, 0, 1200);       // home = 좌하단 (0,0)
       await yield_(800);
 
       // Step 1 — 사람 접근
@@ -218,7 +218,7 @@ export default function SimPage() {
     scene.setSectionBoxExpired(1, 3, true);   // 초기 expired 1개
     for (let i = 0; i < 3; i++) scene.setSectionBoxExpired(1, i, false);
     for (let i = 0; i < 4; i++) scene.setSectionBoxExpired(2, i, false);
-    scene.animateHeadTo(200, 600, 0, 800);
+    scene.animateHeadTo(0, 0, 0, 800);                 // home = 좌하단 (0,0)
     appendLog('— 초기 상태로 리셋');
     setStatus('');
   }
