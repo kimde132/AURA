@@ -14,7 +14,7 @@ export const PLOTTER_SPEC = {
   frame: {
     outer_width_mm:  430,
     outer_height_mm: 620,
-    outer_depth_mm:  300,  // 상단 D=100 + 박스 50 + gantry 65 + 운동 여유 → 시각화 300mm.
+    outer_depth_mm:  400,  // D₀(calibration §8 ≈ 231mm) lens-박스 거리 + 박스/헤드 분리 위해 400.
   },
   strokes: {
     x_mm:           425,

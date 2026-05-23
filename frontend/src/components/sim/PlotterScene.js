@@ -27,15 +27,17 @@ const MM_TO_M = 1 / 1000;
 const PROFILE_T = 0.02;        // 알루미늄 프로파일 단면 20mm
 const SHELF_T = 0.012;         // 선반 12mm
 const BOX_SIZE = 0.05;         // 박스 50mm
-const BOX_Z = -0.10;           // 박스 center z (frame back 안쪽 20mm)
-const HEAD_BASE_Z = 0.085;     // 헤드 Z=0 일 때 base z (frame front 안쪽)
+const BOX_Z = -0.15;           // 박스 center z (frame back -0.20 안쪽 50mm)
+const HEAD_BASE_Z = 0.135;     // 헤드 Z=0 base z (frame front +0.20 안쪽 65mm — 시청자 쪽)
 const HEAD_BODY_W = 0.060;
 const HEAD_BODY_H = 0.060;
 const HEAD_BODY_D = 0.055;
 const Y_CARRIAGE_W = 0.04;
 const Y_CARRIAGE_H = 0.05;
 const Y_CARRIAGE_D = 0.04;
-const X_GANTRY_BEAM_T = 0.022; // X gantry beam 단면 22mm
+const X_GANTRY_BEAM_T = 0.022;
+// 카메라 lens / frustum 은 head body 의 z− 방향 (frame 안쪽 = 박스 향함).
+// plotter Z+ = 박스에서 멀어짐 = scene z 양수 (frame front 쪽으로 더 빠짐).
 
 export class PlotterScene {
   constructor(canvasEl) {
@@ -151,16 +153,18 @@ export class PlotterScene {
     this.scene.add(panel);
 
     // 좌·우 Y rail (수직 봉, frame 안쪽 측면에 부착 — Y carriage 가 따라 슬라이딩)
+    // gantry 와 같은 z 평면 (frame 정면 쪽).
     const railMat = new THREE.MeshStandardMaterial({
       color: 0xc0c4c8, metalness: 0.85, roughness: 0.2,
     });
     const railR = 0.005;
+    const RAIL_Z = HEAD_BASE_Z - 0.02;   // gantry 와 동일 평면
     [xL + t / 2 + 0.012, xR - t / 2 - 0.012].forEach((x) => {
       const rail = new THREE.Mesh(
         new THREE.CylinderGeometry(railR, railR, H - t * 2, 12),
         railMat,
       );
-      rail.position.set(x, 0, HEAD_BASE_Z - 0.03);
+      rail.position.set(x, 0, RAIL_Z);
       this.scene.add(rail);
     });
   }
@@ -262,12 +266,14 @@ export class PlotterScene {
       color: 0xc94060, metalness: 0.3, roughness: 0.4,    // 빨강 (CAD Y carriage)
     });
 
-    // X gantry beam (수평, frame 폭, gantry 안쪽 z=head_base 근처)
+    const BEAM_Z = HEAD_BASE_Z - 0.02;   // gantry 평면 (Y rail 과 동일)
+
+    // X gantry beam (수평, frame 폭)
     const beam = new THREE.Mesh(
       new THREE.BoxGeometry(this.W - PROFILE_T * 2, X_GANTRY_BEAM_T, X_GANTRY_BEAM_T),
       railMat,
     );
-    beam.position.set(0, 0, HEAD_BASE_Z - 0.03);
+    beam.position.set(0, 0, BEAM_Z);
     beam.castShadow = true;
     this.gantry.add(beam);
 
@@ -277,7 +283,7 @@ export class PlotterScene {
         new THREE.BoxGeometry(Y_CARRIAGE_W, Y_CARRIAGE_H, Y_CARRIAGE_D),
         carriageMat,
       );
-      c.position.set(x, 0, HEAD_BASE_Z - 0.03);
+      c.position.set(x, 0, BEAM_Z);
       c.castShadow = true;
       this.gantry.add(c);
     });
@@ -299,24 +305,25 @@ export class PlotterScene {
     body.castShadow = true;
     this.head.add(body);
 
-    // lens barrel
+    // lens barrel — head body 의 z− 방향 (frame 안쪽, 박스 향함)
     const lensBarrel = new THREE.Mesh(
       new THREE.CylinderGeometry(0.016, 0.020, 0.04, 16),
       new THREE.MeshStandardMaterial({ color: 0x16191c, metalness: 0.8, roughness: 0.2 }),
     );
     lensBarrel.rotation.x = Math.PI / 2;
-    lensBarrel.position.z = HEAD_BODY_D / 2;
+    lensBarrel.position.z = -HEAD_BODY_D / 2;
     this.head.add(lensBarrel);
 
-    // lens glass (emissive blue)
+    // lens glass (emissive blue) — 박스 향함
     const glass = new THREE.Mesh(
       new THREE.CircleGeometry(0.014, 24),
       new THREE.MeshBasicMaterial({ color: 0x3aa2ff }),
     );
-    glass.position.z = HEAD_BODY_D / 2 + 0.021;
+    glass.position.z = -HEAD_BODY_D / 2 - 0.021;
+    glass.rotation.y = Math.PI;   // normal 이 z− 향하도록
     this.head.add(glass);
 
-    // 카메라 frustum (정면 z+ pyramid)
+    // 카메라 frustum — 박스 향함 (z− 방향 apex, head body 쪽 base)
     const frustumGeom = new THREE.ConeGeometry(0.10, 0.18, 4, 1, true);
     const frustumMat = new THREE.LineBasicMaterial({
       color: 0xff9060, transparent: true, opacity: 0.55,
@@ -325,9 +332,9 @@ export class PlotterScene {
       new THREE.EdgesGeometry(frustumGeom),
       frustumMat,
     );
-    frustum.rotation.x = Math.PI / 2;
+    frustum.rotation.x = -Math.PI / 2;   // 회전 부호 반대 → apex 가 z−
     frustum.rotation.z = Math.PI / 4;
-    frustum.position.z = HEAD_BODY_D / 2 + 0.10;
+    frustum.position.z = -HEAD_BODY_D / 2 - 0.10;
     this.head.add(frustum);
 
     // Z rail (헤드 좌측 세로 봉, Z 축 가이드 표현)
@@ -350,7 +357,9 @@ export class PlotterScene {
     }
     if (this.head) {
       this.head.position.x = (x_mm * MM_TO_M) - this.W / 2;
-      this.head.position.z = -(z_mm * MM_TO_M); // Z=0 → 0 (HEAD_BASE_Z 는 gantry/head 내부 layout 으로 처리)
+      // Z=0 = 박스에 가장 가까움 = HEAD_BASE_Z (frame 정면 안쪽).
+      // Z+ = 박스에서 멀어짐 = scene z 양수 (frame front 쪽으로 더 빠짐).
+      this.head.position.z = HEAD_BASE_Z + (z_mm * MM_TO_M);
     }
   }
 
