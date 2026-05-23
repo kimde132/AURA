@@ -40,6 +40,40 @@ _DEMO_CALL_COUNT = 0
 _DEMO_COUNT_CYCLE = [4, 3, 2, 4]
 
 
+# ── 시연 cycle 제어 helper (DCA /debug/sss-mock/* 라우터에서 사용) ─────
+# 시연자가 박스 꺼냈다 다시 진열해서 cycle 을 정렬하던 hack 을 endpoint 한 줄로 대체.
+# 시연 시작 전 cycle 을 원하는 index 로 맞춰두면 첫 액션이 정확한 count 반환.
+
+def mock_cycle_state() -> dict:
+    """현재 mock cycle 상태 — call_count, cycle[], next_count 반환."""
+    next_idx = _DEMO_CALL_COUNT % len(_DEMO_COUNT_CYCLE)
+    return {
+        "stub_enabled": _SSS_DEMO_STUB,
+        "call_count": _DEMO_CALL_COUNT,
+        "cycle": list(_DEMO_COUNT_CYCLE),
+        "next_count": _DEMO_COUNT_CYCLE[next_idx],
+        "next_index": next_idx,
+    }
+
+
+def mock_cycle_advance(n: int = 1) -> dict:
+    """cycle 을 n 칸 강제 진행 — 시연 warm-up 용. 음수/0 거부."""
+    global _DEMO_CALL_COUNT
+    if n < 1:
+        raise ValueError("n must be >= 1")
+    _DEMO_CALL_COUNT += n
+    log.info("[SSS DEMO STUB] cycle advanced by %d → call_count=%d", n, _DEMO_CALL_COUNT)
+    return mock_cycle_state()
+
+
+def mock_cycle_reset() -> dict:
+    """cycle 을 처음(0)으로 리셋."""
+    global _DEMO_CALL_COUNT
+    _DEMO_CALL_COUNT = 0
+    log.info("[SSS DEMO STUB] cycle reset to 0")
+    return mock_cycle_state()
+
+
 def _demo_mock_response(scan_id: str, section_id: int, frame_id: int, mode: str) -> AnalysisResponse:
     """SSS 다운 우회 mock — call count cycle로 v2 시나리오([4,3,2,4]) 반복."""
     global _DEMO_CALL_COUNT

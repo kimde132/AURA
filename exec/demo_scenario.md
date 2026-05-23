@@ -225,7 +225,11 @@ curl -X POST https://k14s302.p.ssafy.io/api/v1/admin/alerts/trigger-stock \
 1. **라이브 박스 꺼냄** (vision DCA) → 재고 부족 알림 (`stock_warning`).
 2. **입고 modal** (qty=1, expiry=*오늘*) → 재고 회복 + expiry 실수 즉시 발견 (`expired`).
 
-별도 mongo seed 불필요. v1 §4-1~§4-4 pre-setup 그대로 + (mock 환경) §5 mock cycle warm-up.
+별도 mongo seed 불필요. 사전 세팅:
+```bash
+# v1 §4-1~§4-4 pre-setup 그대로 (박스 reset + 알림 close + redis flush + trigger-stock)
+bash exec/demo/v2-mock-warmup.sh   # SSS_DEMO_STUB=true 환경에서 mock cycle 정렬
+```
 
 ⚠️ Action 2 의 expired 알림이 안 뜨면 [backend/app/api/v1/inventory.py:321-326](../backend/app/api/v1/inventory.py#L321-L326) 의 `check_expiry_alerts` 자동 트리거가 정상 동작하는지 확인.
 
