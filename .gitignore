@@ -210,12 +210,8 @@ pip-selfcheck.json
 infra/mongodb/keyfile.local
 
 ### VisualStudioCode ###
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-!.vscode/*.code-snippets
+# .vscode 전체 무시 (개인 환경 — 팀 공유 추천 설정은 README/runbook 으로).
+.vscode/
 
 # Local History for Visual Studio Code
 .history/
