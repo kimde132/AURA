@@ -221,17 +221,22 @@ curl -X POST https://k14s302.p.ssafy.io/api/v1/admin/alerts/trigger-stock \
 ### 시연 v2 (라이브 scan + 실수 입고 expiry safety net) 흐름
 시나리오 상세: [`docs/demo/demo_scenario_v2.md`](../docs/demo/demo_scenario_v2.md).
 
-행동 2번 narrative:
-1. **라이브 박스 꺼냄** (vision DCA) → 재고 부족 알림 (`stock_warning`).
-2. **입고 modal** (qty=1, expiry=*오늘*) → 재고 회복 + expiry 실수 즉시 발견 (`expired`).
+행동 2번 narrative (시작 qty=6, standard_qty=6):
+1. **라이브 박스 3개 꺼냄** (vision DCA) → 6→3 → 재고 부족 알림 (`stock_warning`).
+2. **입고 2개** (qty=1 expiry=*내일* + qty=1 expiry=미래) → expiry 1일 남음 batch 즉시 발견 (`expiry_critical`).
 
-별도 mongo seed 불필요. 사전 세팅:
+종료 상태: 알림 2건 pending (stock_warning + expiry_critical). 후속 폐기 SOP 자연 연결.
+
+사전 세팅:
 ```bash
-# v1 §4-1~§4-4 pre-setup 그대로 (박스 reset + 알림 close + redis flush + trigger-stock)
-bash exec/demo/v2-mock-warmup.sh   # SSS_DEMO_STUB=true 환경에서 mock cycle 정렬
+# v1 §4-1~§4-4 pre-setup 그대로
+bash exec/demo/v2-setup.sh         # 타이레놀 standard_qty=6, total_qty=6
+bash exec/demo/v2-mock-warmup.sh   # SSS_DEMO_STUB=true 환경: cycle index 1 정렬
+# 시연 종료 후
+bash exec/demo/v2-teardown.sh      # standard_qty=4 복원
 ```
 
-⚠️ Action 2 의 expired 알림이 안 뜨면 [backend/app/api/v1/inventory.py:321-326](../backend/app/api/v1/inventory.py#L321-L326) 의 `check_expiry_alerts` 자동 트리거가 정상 동작하는지 확인.
+⚠️ Action 2 의 expiry 알림이 안 뜨면 [backend/app/api/v1/inventory.py:321-326](../backend/app/api/v1/inventory.py#L321-L326) 의 `check_expiry_alerts` 자동 트리거 정상 동작 확인.
 
 ### Mosquitto 실시간 보기 (시연 중 라이브 스캔)
 ```bash
