@@ -407,19 +407,19 @@ export class PlotterScene {
   _buildPerson() {
     // 인체 비율 (170cm 정확):
     //   다리 0.85 + 다리위~어깨 0.55 + 머리 정수리 0.30 = 1.70m
-    //   다리 cylinder: 0.85m
-    //   torso capsule: r=0.12, h=0.41 → total 0.65m (어깨 폭 24cm)
+    //   다리 cylinder: 0.80m
+    //   torso capsule: r=0.12, h=0.36 → total 0.60m (어깨 폭 24cm)
     //   목 gap: 0.02m
     //   머리 sphere: r=0.09m → dia 0.18m
-    //   총: 0.85 + 0.65/2 (torso center 위) ... 아래에서 직접 계산
+    //   총: 0.80 + 0.60 + 0.02 + 0.18 = 1.60m (시연 시 거인 보임 완화)
     const tableBaseY = -this.H / 2 - 0.04 - 0.70;  // 사람 발 y
-    const LEG_H = 0.85;
+    const LEG_H = 0.80;
     const TORSO_R = 0.12;
-    const TORSO_CYL_H = 0.41;         // capsule cylinder 부분
-    const TORSO_TOTAL = TORSO_CYL_H + 2 * TORSO_R;  // 0.65
+    const TORSO_CYL_H = 0.36;         // capsule cylinder 부분
+    const TORSO_TOTAL = TORSO_CYL_H + 2 * TORSO_R;  // 0.60
     const NECK_GAP = 0.02;
     const HEAD_R = 0.09;
-    // 키 = 0.85 + 0.65 + 0.02 + 0.18 = 1.70m  ✓
+    // 키 = 0.80 + 0.60 + 0.02 + 0.18 = 1.60m  ✓
 
     this.person = new THREE.Group();
     this.person.visible = false;
@@ -644,11 +644,13 @@ export class PlotterScene {
     });
   }
 
-  /** 오른팔 들기 (0=down, 1=fully raised forward). */
+  /** 오른팔 들기 (0=down, 1=fully raised forward into shelf, -z 방향). */
   setHandRaise(amount) {
     if (this.armRPivot) {
-      // 0 → rotation 0 (아래) / 1 → rotation +Math.PI/2 (앞으로)
-      this.armRPivot.rotation.x = -Math.PI / 2 * Math.max(0, Math.min(1, amount));
+      // 0 → rotation 0 (아래)
+      // 1 → rotation +Math.PI/2 (앞으로, 선반 안쪽 -z 방향)
+      // x-rotation 양수 → arm vector (0,-y,0) → (0,0,-y) → -z 방향(선반 안)
+      this.armRPivot.rotation.x = +Math.PI / 2 * Math.max(0, Math.min(1, amount));
     }
   }
 

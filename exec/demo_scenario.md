@@ -221,19 +221,16 @@ curl -X POST https://k14s302.p.ssafy.io/api/v1/admin/alerts/trigger-stock \
 ### 시연 v2 (라이브 scan + 실수 입고 expiry safety net) 흐름
 시나리오 상세: [`docs/demo/demo_scenario_v2.md`](../docs/demo/demo_scenario_v2.md).
 
-행동 2번 narrative (시작 qty=6, standard_qty=6):
-1. **라이브 박스 3개 꺼냄** (vision DCA) → 6→3 → 재고 부족 알림 (`stock_warning`).
-2. **입고 2개** (qty=1 expiry=*내일* + qty=1 expiry=미래) → expiry 1일 남음 batch 즉시 발견 (`expiry_critical`).
+행동 2번 narrative (시작 qty=4, standard_qty=4 default 그대로):
+1. **라이브 박스 2개 꺼냄** (vision DCA) → 4→2 → 재고 부족 알림 (`stock_warning`).
+2. **입고 modal qty=2, expiry=*내일*** → 4/4 normal → **stock_warning auto-close** + `expiry_critical` 신규.
 
-종료 상태: 알림 2건 pending (stock_warning + expiry_critical). 후속 폐기 SOP 자연 연결.
+종료 상태: 알림 1건 (expiry_critical) pending. 후속 폐기 SOP 자연 연결.
 
 사전 세팅:
 ```bash
-# v1 §4-1~§4-4 pre-setup 그대로
-bash exec/demo/v2-setup.sh         # 타이레놀 standard_qty=6, total_qty=6
-bash exec/demo/v2-mock-warmup.sh   # SSS_DEMO_STUB=true 환경: cycle index 1 정렬
-# 시연 종료 후
-bash exec/demo/v2-teardown.sh      # standard_qty=4 복원
+# v1 §4-1~§4-4 그대로 (박스 qty=4 reset + 알림 close + redis flush + trigger-stock)
+bash exec/demo/v2-mock-warmup.sh   # SSS_DEMO_STUB=true 환경: cycle index 2 정렬
 ```
 
 ⚠️ Action 2 의 expiry 알림이 안 뜨면 [backend/app/api/v1/inventory.py:321-326](../backend/app/api/v1/inventory.py#L321-L326) 의 `check_expiry_alerts` 자동 트리거 정상 동작 확인.
