@@ -27,8 +27,9 @@ const MM_TO_M = 1 / 1000;
 const PROFILE_T = 0.02;        // 알루미늄 프로파일 단면 20mm
 const SHELF_T = 0.012;         // 선반 12mm
 const BOX_SIZE = 0.05;         // 박스 50mm
-const BOX_Z = -0.13;           // 박스 center z (frame back -0.20 안쪽 70mm)
-const HEAD_BASE_Z = 0.175;     // 헤드 Z=0 base z (frame front +0.20 안쪽 25mm — 선반 전면부 시작)
+const BOX_Z = -0.10;           // 박스 center z (frame back -0.20 안쪽 100mm)
+const HEAD_BASE_Z = 0.245;     // 헤드 Z=0 base z (frame outer +0.20 외부 +45mm — gantry가 frame 앞면 밖으로 돌출)
+const GANTRY_Z = 0.225;        // X gantry beam / Y rail / Y carriage 평면 (head 보다 z- 약간)
 const HEAD_BODY_W = 0.060;
 const HEAD_BODY_H = 0.060;
 const HEAD_BODY_D = 0.055;
@@ -152,24 +153,23 @@ export class PlotterScene {
     panel.position.set(0, 0, zR + 0.005);
     this.scene.add(panel);
 
-    // 좌·우 Y rail (수직 봉, frame 안쪽 측면에 부착 — Y carriage 가 따라 슬라이딩)
-    // gantry 와 같은 z 평면 (frame 정면 쪽).
+    // 좌·우 Y rail (수직 봉, frame 외부 정면 쪽으로 돌출 — Y carriage 가 따라 슬라이딩)
+    // CAD 정합: gantry/rail 이 frame 앞면 밖으로 빠져나옴.
     const railMat = new THREE.MeshStandardMaterial({
       color: 0xc0c4c8, metalness: 0.85, roughness: 0.2,
     });
     const railR = 0.005;
-    const RAIL_Z = HEAD_BASE_Z - 0.02;   // gantry 와 동일 평면
     [xL + t / 2 + 0.012, xR - t / 2 - 0.012].forEach((x) => {
       const rail = new THREE.Mesh(
         new THREE.CylinderGeometry(railR, railR, H - t * 2, 12),
         railMat,
       );
-      rail.position.set(x, 0, RAIL_Z);
+      rail.position.set(x, 0, GANTRY_Z);
       this.scene.add(rail);
     });
   }
 
-  /** 상단 코너 모터 2개 (CoreXY 구동, fixed). */
+  /** 상단 코너 모터 2개 — frame top profile 위에 올려짐 (CAD 정합). */
   _buildMotors() {
     const motorMat = new THREE.MeshStandardMaterial({
       color: 0x222629, metalness: 0.6, roughness: 0.4,
@@ -177,25 +177,26 @@ export class PlotterScene {
     const orangeMat = new THREE.MeshStandardMaterial({
       color: 0xd86838, metalness: 0.5, roughness: 0.5,
     });
-    const W = this.W, t = PROFILE_T;
-    const yT = this.H / 2 - 0.025;
-    [-W / 2 + 0.06, W / 2 - 0.06].forEach((x) => {
-      // motor body (Nema 17 형태)
+    const W = this.W;
+    const yTop = this.H / 2;          // frame top profile 위쪽
+    [-W / 2 + 0.04, W / 2 - 0.04].forEach((x) => {
+      // 주황 corner bracket — top profile 바로 위, gantry 평면(z=GANTRY_Z)에 부착
+      const mount = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.022, 0.06),
+        orangeMat,
+      );
+      mount.position.set(x, yTop + 0.015, GANTRY_Z);
+      mount.castShadow = true;
+      this.scene.add(mount);
+
+      // motor body (Nema 17, mount 위에 올려짐)
       const body = new THREE.Mesh(
         new THREE.BoxGeometry(0.042, 0.042, 0.042),
         motorMat,
       );
-      body.position.set(x, yT, this.D / 2 - 0.04);
+      body.position.set(x, yTop + 0.05, GANTRY_Z);
       body.castShadow = true;
       this.scene.add(body);
-      // 코너 mount (주황 — CAD 사진의 corner bracket)
-      const mount = new THREE.Mesh(
-        new THREE.BoxGeometry(0.07, 0.018, 0.06),
-        orangeMat,
-      );
-      mount.position.set(x, yT - 0.03, this.D / 2 - 0.04);
-      mount.castShadow = true;
-      this.scene.add(mount);
     });
   }
 
@@ -266,14 +267,14 @@ export class PlotterScene {
       color: 0xc94060, metalness: 0.3, roughness: 0.4,    // 빨강 (CAD Y carriage)
     });
 
-    const BEAM_Z = HEAD_BASE_Z - 0.02;   // gantry 평면 (Y rail 과 동일)
+    // gantry beam 과 Y carriage 모두 GANTRY_Z (frame 외부 정면 쪽)
 
     // X gantry beam (수평, frame 폭)
     const beam = new THREE.Mesh(
       new THREE.BoxGeometry(this.W - PROFILE_T * 2, X_GANTRY_BEAM_T, X_GANTRY_BEAM_T),
       railMat,
     );
-    beam.position.set(0, 0, BEAM_Z);
+    beam.position.set(0, 0, GANTRY_Z);
     beam.castShadow = true;
     this.gantry.add(beam);
 
@@ -283,7 +284,7 @@ export class PlotterScene {
         new THREE.BoxGeometry(Y_CARRIAGE_W, Y_CARRIAGE_H, Y_CARRIAGE_D),
         carriageMat,
       );
-      c.position.set(x, 0, BEAM_Z);
+      c.position.set(x, 0, GANTRY_Z);
       c.castShadow = true;
       this.gantry.add(c);
     });
