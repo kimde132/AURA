@@ -1,11 +1,10 @@
 /**
  * SimPage — 플로터 디지털 트윈 화면 (/#/sim).
  *
- * MVP:
- *   - Three.js scene (PlotterScene)
- *   - 우측 패널: section 박스 qty 슬라이더 + 헤드 위치 manual 조작
- *   - mock 모드: 입력 변경 시 scene 즉시 반영
- *   - 향후 socket.io 좌표 채널 연결로 real-time head 표시
+ * v2 시연 시나리오 자동 재생:
+ *   사람 접근 → 헤드 이동 → 카메라 snap → 박스 변화 → 알림 → 운영자 액션 → 알림 해제
+ *
+ * 우측 패널 — 수동 슬라이더는 디버그 용도로 유지, 메인은 "▶ Play v2" 자동.
  */
 
 import { PlotterScene } from './PlotterScene.js';
@@ -13,6 +12,9 @@ import { PLOTTER_SPEC } from './spec.js';
 
 const ROOT_ID = 'sim-root';
 const CANVAS_ID = 'sim-canvas';
+const LOG_ID = 'sim-log';
+
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 function html() {
   return `
@@ -23,14 +25,34 @@ function html() {
             <div class="card-body p-0 d-flex">
               <canvas id="${CANVAS_ID}" style="width: 100%; height: 100%; display: block;"></canvas>
             </div>
-            <div class="card-footer small text-muted">
-              마우스 드래그 = 회전 / 휠 = 줌 / 우클릭 드래그 = 이동
+            <div class="card-footer small text-muted d-flex justify-content-between">
+              <span>마우스 드래그 = 회전 / 휠 = 줌 / 우클릭 드래그 = 이동</span>
+              <span id="sim-status" class="text-info"></span>
             </div>
           </div>
         </div>
         <div class="col-md-3">
-          <div class="card mb-2">
-            <div class="card-header py-2"><strong>헤드 위치 (mm)</strong></div>
+          <div class="card mb-2 border-primary">
+            <div class="card-header py-2 bg-primary text-white">
+              <strong>▶ v2 시연 시나리오 (자동)</strong>
+            </div>
+            <div class="card-body py-2">
+              <div class="d-grid gap-1 mb-2">
+                <button id="sim-play" class="btn btn-primary">▶ 재생</button>
+                <button id="sim-stop" class="btn btn-outline-secondary btn-sm" disabled>■ 정지</button>
+                <button id="sim-reset-scenario" class="btn btn-outline-secondary btn-sm">↺ 초기 상태</button>
+              </div>
+              <div class="small text-muted">
+                흐름: 사람 접근 → 헤드 이동 → 스캔 → 박스 변화 → 알림 → 운영자 액션 → 회복
+              </div>
+              <pre id="${LOG_ID}" class="small mb-0 mt-2" style="max-height: 18vh; overflow-y: auto; background: #f6f8fa; padding: 6px; font-size: 11px;"></pre>
+            </div>
+          </div>
+
+          <details class="card">
+            <summary class="card-header py-2 small text-muted" style="cursor: pointer;">
+              디버그 — 수동 조작
+            </summary>
             <div class="card-body py-2">
               <label class="form-label small mb-0">X (0 ~ ${PLOTTER_SPEC.strokes.x_mm})</label>
               <input id="sim-x" type="range" class="form-range" min="0" max="${PLOTTER_SPEC.strokes.x_mm}" value="200" step="5">
@@ -44,38 +66,13 @@ function html() {
               <input id="sim-z" type="range" class="form-range" min="0" max="${PLOTTER_SPEC.strokes.z_mm_back_safe}" value="0" step="1">
               <div class="small text-muted mb-2" id="sim-z-val">0</div>
 
-              <div class="d-grid gap-2 mt-2">
-                <button id="sim-goto-1" class="btn btn-sm btn-outline-primary">section 1 이동</button>
-                <button id="sim-goto-2" class="btn btn-sm btn-outline-primary">section 2 이동</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="card mb-2">
-            <div class="card-header py-2"><strong>박스 qty (mock)</strong></div>
-            <div class="card-body py-2">
               ${PLOTTER_SPEC.sections.map(sec => `
-                <label class="form-label small mb-0">section ${sec.id} (${sec.demo_label})</label>
+                <label class="form-label small mb-0">section ${sec.id} qty</label>
                 <input id="sim-qty-${sec.id}" type="range" class="form-range" min="0" max="4" value="4" step="1">
                 <div class="small text-muted mb-2" id="sim-qty-${sec.id}-val">4</div>
               `).join('')}
             </div>
-          </div>
-
-          <div class="card">
-            <div class="card-header py-2"><strong>v2 시연 스크립트</strong></div>
-            <div class="card-body py-2">
-              <div class="d-grid gap-1">
-                <button id="sim-v2-reset" class="btn btn-sm btn-outline-secondary">초기 (section 1: 4 + expired 1)</button>
-                <button id="sim-v2-step1" class="btn btn-sm btn-outline-warning">Step 1 꺼냄 (4 → 3)</button>
-                <button id="sim-v2-step3" class="btn btn-sm btn-outline-danger">Step 3 폐기 (3 → 2)</button>
-                <button id="sim-v2-step4" class="btn btn-sm btn-outline-success">Step 4 입고 (2 → 4)</button>
-              </div>
-              <div class="small text-muted mt-2">
-                <a href="#/demo/scenario_v2" tabindex="-1">v2 시나리오 문서</a>
-              </div>
-            </div>
-          </div>
+          </details>
         </div>
       </div>
     </section>
@@ -85,6 +82,20 @@ function html() {
 export default function SimPage() {
   let scene = null;
   const handlers = [];
+  let scenarioRunning = false;
+  let scenarioCancel = false;
+
+  function appendLog(line) {
+    const el = document.getElementById(LOG_ID);
+    if (!el) return;
+    const t = new Date().toLocaleTimeString();
+    el.textContent += `[${t}] ${line}\n`;
+    el.scrollTop = el.scrollHeight;
+  }
+  function setStatus(text) {
+    const el = document.getElementById('sim-status');
+    if (el) el.textContent = text;
+  }
 
   function wireRange(id, valId, onChange) {
     const input = document.getElementById(id);
@@ -97,55 +108,119 @@ export default function SimPage() {
     input.addEventListener('input', fn);
     handlers.push(() => input.removeEventListener('input', fn));
   }
-
   function setHeadFromRanges() {
+    if (!scene || scenarioRunning) return;
     const x = Number(document.getElementById('sim-x').value);
     const y = Number(document.getElementById('sim-y').value);
     const z = Number(document.getElementById('sim-z').value);
-    scene?.setHeadPosition(x, y, z);
+    scene.setHeadPosition(x, y, z);
   }
 
-  function gotoSection(secId) {
-    const sec = PLOTTER_SPEC.sections.find(s => s.id === secId);
-    if (!sec) return;
-    const xInput = document.getElementById('sim-x');
-    const yInput = document.getElementById('sim-y');
-    const zInput = document.getElementById('sim-z');
-    xInput.value = sec.x_mm;
-    yInput.value = sec.y_mm + 80;  // 약간 위
-    zInput.value = 0;
-    xInput.dispatchEvent(new Event('input'));
-    yInput.dispatchEvent(new Event('input'));
-    zInput.dispatchEvent(new Event('input'));
-  }
+  /** v2 시나리오 step-by-step 자동 재생. */
+  async function runScenario() {
+    if (!scene || scenarioRunning) return;
+    scenarioRunning = true;
+    scenarioCancel = false;
 
-  function runV2Step(step) {
-    // 시연 v2 시나리오 step별 박스 상태 + 헤드 위치 동기화
-    const SEC_1 = 1;
-    if (step === 'reset') {
-      scene?.setSectionQty(SEC_1, 4);
-      scene?.setSectionBoxExpired(SEC_1, 3, true);
-      scene?.setSectionQty(2, 4);
-      document.getElementById('sim-qty-1').value = 4;
-      document.getElementById('sim-qty-1-val').textContent = 4;
-    } else if (step === 'step1') {
-      scene?.setSectionQty(SEC_1, 3);
-      scene?.setSectionBoxExpired(SEC_1, 2, true);
-      document.getElementById('sim-qty-1').value = 3;
-      document.getElementById('sim-qty-1-val').textContent = 3;
-      gotoSection(1);
-    } else if (step === 'step3') {
-      scene?.setSectionQty(SEC_1, 2);
-      scene?.setSectionBoxExpired(SEC_1, 1, false);
-      document.getElementById('sim-qty-1').value = 2;
-      document.getElementById('sim-qty-1-val').textContent = 2;
-    } else if (step === 'step4') {
-      scene?.setSectionQty(SEC_1, 4);
-      // 폐기 후 expired 없음 — 모두 normal 색상
-      for (let i = 0; i < 4; i++) scene?.setSectionBoxExpired(SEC_1, i, false);
-      document.getElementById('sim-qty-1').value = 4;
-      document.getElementById('sim-qty-1-val').textContent = 4;
+    const SEC_1 = 1;   // section 1 (상단, 타이레놀)
+    const sec1 = PLOTTER_SPEC.sections.find(s => s.id === SEC_1);
+    const playBtn = document.getElementById('sim-play');
+    const stopBtn = document.getElementById('sim-stop');
+    if (playBtn) playBtn.disabled = true;
+    if (stopBtn) stopBtn.disabled = false;
+
+    const yield_ = async (ms) => {
+      for (let i = 0; i < ms; i += 50) {
+        if (scenarioCancel) throw new Error('cancelled');
+        await sleep(50);
+      }
+    };
+
+    try {
+      // 초기 상태
+      appendLog('초기 상태 — section 1: 타이레놀 4개 (1개 expired)');
+      scene.resetAllIndicators();
+      scene.setSectionQty(SEC_1, 4);
+      scene.setSectionBoxExpired(SEC_1, 3, true);     // 4번째 박스 expired
+      scene.setSectionQty(2, 4);
+      await scene.animateHeadTo(200, 600, 0, 1200);   // 대기 위치
+      await yield_(800);
+
+      // Step 1 — 사람 접근
+      appendLog('Step 1: 사람이 section 1 에 접근');
+      setStatus('▶ Step 1 — 사람 접근');
+      scene.setAccessIndicator(SEC_1, true);
+      await yield_(2000);
+
+      // 헤드 이동 → snap
+      appendLog('  헤드가 section 1 로 이동');
+      setStatus('▶ Step 1 — 헤드 이동');
+      await scene.animateHeadTo(sec1.x_mm, sec1.y_mm, 0, 2000);
+      await yield_(400);
+      appendLog('  📷 snap');
+      setStatus('▶ Step 1 — 스캔 (snap)');
+      scene.flashSnap(700);
+      await yield_(900);
+
+      // 박스 1개 꺼냄
+      appendLog('  → 박스 1개 꺼냄 (4→3, expired 잔존)');
+      scene.setSectionQty(SEC_1, 3);
+      scene.setSectionBoxExpired(SEC_1, 2, true);   // 남은 3번째가 expired
+      scene.setAccessIndicator(SEC_1, false);
+      await yield_(1000);
+
+      // 알림 2건 (stock low + expired) — 시각화는 단일 indicator
+      appendLog('  ⚠️  알림: 재고 부족 + 유통기한 만료');
+      setStatus('⚠️ Step 2 — 알림 2건');
+      scene.setAlertIndicator(SEC_1, true);
+      await yield_(2500);
+
+      // Step 3 — 운영자 expired 폐기
+      appendLog('Step 3: 운영자 expired batch 폐기 (3→2)');
+      setStatus('▶ Step 3 — expired 폐기');
+      scene.setSectionQty(SEC_1, 2);
+      scene.setSectionBoxExpired(SEC_1, 1, false);
+      await yield_(1500);
+      appendLog('  ✓ expired 알림 close');
+
+      // Step 4 — replenish
+      appendLog('Step 4: 운영자 replenish 2개 입고 (2→4)');
+      setStatus('▶ Step 4 — replenish');
+      scene.setSectionQty(SEC_1, 4);
+      await yield_(1500);
+      appendLog('  ✓ stock low 알림 close');
+      scene.setAlertIndicator(SEC_1, false);
+      await yield_(800);
+
+      appendLog('완료 — section 1: 정상 4개 (expired 0)');
+      setStatus('✓ 완료');
+    } catch (err) {
+      if (err.message === 'cancelled') {
+        appendLog('— 정지됨');
+        setStatus('정지됨');
+      } else {
+        appendLog(`error: ${err.message}`);
+        setStatus('에러');
+      }
+    } finally {
+      scenarioRunning = false;
+      if (playBtn) playBtn.disabled = false;
+      if (stopBtn) stopBtn.disabled = true;
     }
+  }
+
+  function resetScenario() {
+    if (!scene) return;
+    scenarioCancel = true;
+    scene.resetAllIndicators();
+    scene.setSectionQty(1, 4);
+    scene.setSectionQty(2, 4);
+    scene.setSectionBoxExpired(1, 3, true);   // 초기 expired 1개
+    for (let i = 0; i < 3; i++) scene.setSectionBoxExpired(1, i, false);
+    for (let i = 0; i < 4; i++) scene.setSectionBoxExpired(2, i, false);
+    scene.animateHeadTo(200, 600, 0, 800);
+    appendLog('— 초기 상태로 리셋');
+    setStatus('');
   }
 
   return {
@@ -153,14 +228,12 @@ export default function SimPage() {
     mount() {
       const canvas = document.getElementById(CANVAS_ID);
       if (!canvas) {
-        console.error('[SimPage] canvas 요소 없음');
+        console.error('[SimPage] canvas 없음');
         return;
       }
-      // 약간 지연 — layout 완료 후 canvas size 정확히
       requestAnimationFrame(() => {
         scene = new PlotterScene(canvas);
-        // 초기 v2 reset (section 1에 expired batch 1개 표시)
-        runV2Step('reset');
+        resetScenario();
       });
 
       wireRange('sim-x', 'sim-x-val', () => setHeadFromRanges());
@@ -168,7 +241,7 @@ export default function SimPage() {
       wireRange('sim-z', 'sim-z-val', () => setHeadFromRanges());
       for (const sec of PLOTTER_SPEC.sections) {
         wireRange(`sim-qty-${sec.id}`, `sim-qty-${sec.id}-val`, (v) => {
-          scene?.setSectionQty(sec.id, v);
+          if (!scenarioRunning) scene?.setSectionQty(sec.id, v);
         });
       }
 
@@ -178,14 +251,12 @@ export default function SimPage() {
         el.addEventListener('click', fn);
         handlers.push(() => el.removeEventListener('click', fn));
       };
-      wireBtn('sim-goto-1', () => gotoSection(1));
-      wireBtn('sim-goto-2', () => gotoSection(2));
-      wireBtn('sim-v2-reset', () => runV2Step('reset'));
-      wireBtn('sim-v2-step1', () => runV2Step('step1'));
-      wireBtn('sim-v2-step3', () => runV2Step('step3'));
-      wireBtn('sim-v2-step4', () => runV2Step('step4'));
+      wireBtn('sim-play', () => runScenario());
+      wireBtn('sim-stop', () => { scenarioCancel = true; });
+      wireBtn('sim-reset-scenario', () => resetScenario());
     },
     destroy() {
+      scenarioCancel = true;
       handlers.forEach(off => off());
       handlers.length = 0;
       scene?.destroy();
