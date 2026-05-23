@@ -129,6 +129,7 @@ def serve(host: str, port: int, cfg: SimConfig) -> None:
     """FastAPI server — POST /sim/run 받으면 background 로 run_scenario 실행."""
     try:
         from fastapi import BackgroundTasks, FastAPI
+        from fastapi.middleware.cors import CORSMiddleware
         from pydantic import BaseModel
         import uvicorn
     except ImportError:
@@ -136,6 +137,16 @@ def serve(host: str, port: int, cfg: SimConfig) -> None:
         sys.exit(1)
 
     app = FastAPI(title="Person Simulator", version="0.1")
+
+    # CORS — 로컬 FE (vite 3000 / 5173) 에서 fetch 가능하게.
+    # 로컬 dev 전용이므로 모든 origin 허용.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=False,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     class RunRequest(BaseModel):
         section_id: int = 1
