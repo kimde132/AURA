@@ -67,12 +67,12 @@ paho-mqtt는 동기 콜백 기반이라 FastAPI의 asyncio 루프와
   실용적으로 무해하나, 역방향 버퍼 미구현 (Post-MVP)
 
 ## 영향 범위
-- onpremise/embedded/device_control_api/app/real/mqtt_publisher_real.py
-- onpremise/embedded/device_control_api/app/real/jetson_client_real.py
-- onpremise/embedded/device_control_api/app/mock/jetson_client_mock.py
-- onpremise/embedded/device_control_api/app/services/interfaces/jetson_client_interface.py
-- onpremise/embedded/device_control_api/app/services/plotter_service.py
-- onpremise/embedded/device_control_api/app/api/v1/plotter.py
-- onpremise/embedded/device_control_api/app/api/v1/internal.py
-- onpremise/embedded/device_control_api/app/core/config.py
-- onpremise/embedded/device_control_api/app/core/deps.py
+- edge/device_control_api/app/real/mqtt_publisher_real.py
+- edge/device_control_api/app/real/jetson_client_real.py
+- edge/device_control_api/app/mock/jetson_client_mock.py
+- edge/device_control_api/app/services/interfaces/jetson_client_interface.py
+- edge/device_control_api/app/services/plotter_service.py
+- edge/device_control_api/app/api/v1/plotter.py
+- edge/device_control_api/app/api/v1/internal.py
+- edge/device_control_api/app/core/config.py
+- edge/device_control_api/app/core/deps.py

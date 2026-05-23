@@ -22,11 +22,11 @@
 
 | 항목 | 버전·설정 | 비고 |
 |---|---|---|
-| Python | 3.11 | `onpremise/embedded/device_control_api/Dockerfile` |
+| Python | 3.11 | `edge/device_control_api/Dockerfile` |
 | 포트 | 8001 | nginx 미경유 시 직접 노출 |
 | MQTT 라이브러리 | paho-mqtt 2.x | callback API VERSION2 |
 | HTTP 클라이언트 | httpx 0.27+ | SSS · BE 호출 |
-| 의존성 정의 | `onpremise/embedded/device_control_api/requirements.txt` | |
+| 의존성 정의 | `edge/device_control_api/requirements.txt` | |
 
 ### 1-3. 프론트엔드 (Vanilla JS SPA + Vite)
 
@@ -50,7 +50,7 @@
 | Redis | redis:7 | 알림 상태 캐시 |
 | Mosquitto | eclipse-mosquitto:latest | MQTT 1883 + WebSocket 9001 |
 | Jenkins | jenkins/jenkins:lts | changeset 기반 자동 배포 |
-| ROS 2 | Humble (Jetson Orin) | `onpremise/embedded/plotter_ws/` |
+| ROS 2 | Humble (Jetson Orin) | `edge/plotter_ws/` |
 
 ### 1-5. 외부 서비스
 
@@ -213,7 +213,7 @@ sudo docker compose -f docker-compose.yml up -d --build
 
 Jenkins가 `changeset`별로 자동 트리거:
 - `backend/**` → backend 재빌드·재기동
-- `onpremise/embedded/device_control_api/**` → device_control 재빌드·재기동
+- `edge/device_control_api/**` → device_control 재빌드·재기동
 - `frontend/**` → frontend 빌드 후 nginx 재기동
 - `infra/**` or `docker-compose.yml` → 모두 reload (`up -d --no-recreate`)
 
@@ -333,7 +333,7 @@ infra/mongodb/migrations/20260521_expiry_date_to_string.js
 |---|---|
 | `/home/ubuntu/app/.env` | 운영 EC2 SSOT 시크릿 |
 | `backend/app/core/config.py` | BE settings 정의 (BaseSettings) |
-| `onpremise/embedded/device_control_api/app/core/config.py` | DCA settings 정의 |
+| `edge/device_control_api/app/core/config.py` | DCA settings 정의 |
 | `frontend/.env` | FE Vite 빌드 환경변수 |
 | `docker-compose.yml` | 서비스 정의 + env_file 참조 |
 | `infra/mongodb/init-replica.js` | rs0 초기화 |
@@ -436,7 +436,7 @@ npm run build && npm run preview
 ### 11-3. DCA
 
 ```bash
-cd onpremise/embedded/device_control_api
+cd edge/device_control_api
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt

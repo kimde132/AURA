@@ -6,49 +6,38 @@
 ---
 ## 프로젝트 구조
 ```
-ai/
-backend/
-onpremise/embedded/
-  ├── device_control_api/    ← Device Control API (FastAPI)
-  │   ├── app/
-  │   │   ├── main.py
-  │   │   ├── routers/
-  │   │   │   ├── move.py
-  │   │   │   ├── shot.py
-  │   │   │   ├── analyze.py
-  │   │   │   ├── submit.py
-  │   │   │   └── events.py
-  │   │   ├── services/
-  │   │   │   ├── mqtt.py
-  │   │   │   ├── s3.py
-  │   │   │   ├── homography.py
-  │   │   │   └── depth.py
-  │   │   └── core/
-  │   │       └── config.py
-  │   ├── .env.example
-  │   └── requirements.txt
-  │
-  └── jetson/                ← Jetson 코드
-      ├── motor_control/     ← 모터 제어
-      ├── depth_inference/   ← Depth Anything V2 추론
-      └── camera/            ← RGB Camera 트리거
-frontend/
-infra/
-docs/
+backend/                      ← FastAPI 백엔드 (Mongo / MySQL / Redis)
+frontend/                     ← React/Vite 대시보드
+edge/                         ← 현장(On-Premise) 컴포넌트
+  ├── device_control_api/     ← DCA — FastAPI, 플로터·AI 중계
+  ├── plotter_ws/             ← ROS2 워크스페이스 (CoreXY + Z 서보 + 카메라 + MQTT)
+  └── docs/                   ← Plotter/CAD, MQTT API, build manual 등
+vision/                       ← AI/비전 (모션 추론 + SSS forward)
+  ├── pipeline/ · detectors/ · logic/
+  ├── api/ (DCA·SSS·BE 클라이언트)
+  ├── config/ · weights/ · models/
+  └── docs/                   ← AI quick start, calibration, monitoring 등
+infra/                        ← Docker, Nginx, Mosquitto, MySQL/Mongo 시드
+exec/                         ← 제출·시연·복원 자료
+docs/                         ← cross-cutting 문서 (ADR, API, 다이어그램, runbook)
+tools/                        ← 통합/유틸 스크립트 (gitignored venv)
 ```
 
-## 문서 구조
+## 문서
 
-| 문서 | 설명 |
+| 영역 | 위치 |
 |---|---|
-| [01. 요구사항 명세](docs/external/01_요구사항_명세.md) | 배경, 목적, 용어 정의, 기능 요구사항, 비기능 요구사항 |
-| [00. 프로젝트 개요](docs/internal/00_프로젝트_개요.md) | 시스템 아키텍처, 기술 스택, 아키텍처 결정 근거 |
-| [01. 핵심 개념 정의](docs/internal/01_핵심_개념_정의.md) | 기술 도메인 용어 정의 |
-| [02. MVP 범위](docs/internal/02_MVP_범위.md) | 기능 ID별 MVP/Post-MVP 분류 |
-| [03. 기능 명세](docs/internal/03_기능_명세/) | 도메인별 요구사항 + 기능 명세 통합 |
-| [04. 화면 설계](docs/internal/04_화면_설계.md) | 대시보드 레이아웃, 메뉴 구조, 컴포넌트 명세 |
-| [05. 개발 일정](docs/internal/05_개발_일정.md) | Sprint별 태스크 및 담당 |
-| [06. 하드웨어/인프라](docs/internal/06_하드웨어_인프라.md) | Jetson, OAK-D Pro, MQTT 구성 |
+| 아키텍처 결정 (ADR) | [`docs/adr/`](docs/adr/) |
+| API 명세 (DCA·MQTT·SSS·legacy) | [`docs/api/`](docs/api/) |
+| 다이어그램 (시스템·시퀀스·ERD) | [`docs/diagrams/`](docs/diagrams/) |
+| 운영 plan · runbook | [`docs/plan/`](docs/plan/) |
+| 프로젝트 컨텍스트 (01~07) | [`docs/project/`](docs/project/) |
+| 제출 문서 (요구사항·API·ERD) | [`docs/submission/`](docs/submission/) |
+| 시연 시나리오 | [`docs/demo/demo_scenario.md`](docs/demo/demo_scenario.md) |
+| 임베디드 (DCA·플로터·MQTT API·CAD) | [`edge/docs/`](edge/docs/) |
+| AI / Vision (quick start·calibration·monitoring) | [`vision/docs/`](vision/docs/) |
+| 인프라 가이드 (EC2 setup·runbook) | [`infra/docs/`](infra/docs/) |
+| 시연·제출 자료 (porting·db_dumps·infra-frozen) | [`exec/`](exec/) |
 
 ---
 

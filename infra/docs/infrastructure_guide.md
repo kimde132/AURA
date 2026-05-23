@@ -61,7 +61,7 @@
 ```
 backend/**               → Deploy Backend  (Docker 이미지 빌드 + 컨테이너 교체)
 frontend/**              → Deploy Frontend (빌드 결과물 → /home/ubuntu/app/frontend/)
-onpremise/embedded/
+edge/
   device_control_api/**  → Deploy Device Control
 infra/**, docker-compose.yml → Reload Infra
 ```

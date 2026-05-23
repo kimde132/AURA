@@ -247,7 +247,7 @@ GET /endpoint?page=1&limit=20
 
 ## 4. DCA HTTP API (port 8001)
 
-운영 EC2 내부 또는 온프레미스. 정본: `docs/api/dca/http_api.md`, `onpremise/embedded/device_control_api/app/api/v1/*.py`.
+운영 EC2 내부 또는 온프레미스. 정본: `docs/api/dca/http_api.md`, `edge/device_control_api/app/api/v1/*.py`.
 
 ### 4-1. `/event/access` — AI 이벤트 수신 (ADR-029)
 

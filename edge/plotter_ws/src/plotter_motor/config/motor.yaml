@@ -1,0 +1,80 @@
+/**:
+  ros__parameters:
+    # ============================================================
+    # 백엔드 선택
+    # ============================================================
+    # dry_run=true  : ESP32 시리얼 미연결. cmd_xy 등 콜백은 로그만 찍음.
+    # dry_run=false : /dev/ttyUSB0 통해 ESP32(motor_bridge.ino)와 통신.
+    # ============================================================
+    dry_run: false
+
+    # ESP32 시리얼 연결 (dry_run=false일 때 사용)
+    esp_serial:
+      device: "/dev/ttyUSB0"
+      baudrate: 115200
+
+    # ============================================================
+    # CoreXY 메커니즘
+    # ============================================================
+    # 좌표계: 표준 수학 convention
+    #   원점 (0,0) = 선반 좌하단
+    #   +X = 우, +Y = 위
+    #   shelf 우상단 = (width, height)
+    #
+    # 변환:
+    #   a_mm = sign_x_a × x_mm + sign_y_a × y_mm
+    #   b_mm = sign_x_b × x_mm + sign_y_b × y_mm
+    #
+    # 부호 결정 (2026-05-12 실측):
+    #   - move_cm.py(MOVE_REL): F1+F2 → 우, F1+R2 → 상 (사용자 매핑)
+    #   - 그러나 MKS 드라이버의 step counter는 F 방향과 반대로 증가
+    #   - MOVE_ABS는 step counter target으로 가는 방향이 자동 결정됨
+    #     → MOVE_ABS +값 = R 방향 회전 (모터 1: 좌하, 모터 2: 좌상)
+    #   - 따라서 ROS 코드(MOVE_ABS 사용)에서는 부호 4개 모두 반전이 필요
+    # ============================================================
+    corexy:
+      motor_a_id: 1     # M1 CAN ID
+      motor_b_id: 2     # M2 CAN ID
+      sign_x_a: -1      # a = -x - y
+      sign_y_a: -1
+      sign_x_b: -1      # b = -x + y
+      sign_y_b: 1
+
+    # ============================================================
+    # 기계 파라미터 (양 축 공통 가정)
+    # ============================================================
+    mechanical:
+      mm_per_rev: 40.0       # GT2 + 20T 풀리 (실측 후 조정 권장)
+      steps_per_rev: 3200    # 200 step × 16 microstep (MOVE_ABS 입력 단위)
+      encoder_per_rev: 16384 # MKS 인코더 고정값 (READ_POS 응답 단위)
+
+    # ============================================================
+    # 운전 파라미터 (모든 축 공통)
+    # ============================================================
+    motion:
+      default_speed: 50      # RPM (0~3000) — 하드웨어 보호 위해 10으로 고정
+      default_accel: 2       # 0~255
+
+    # ============================================================
+    # 선반(작업 영역) shelf.width / shelf.height는 sections.yaml로 이관.
+    # plotter_section/config/sections.yaml이 단일 소스.
+    # 노드 시작 시 sections_config_path가 가리키는 yaml에서 읽음.
+    # ============================================================
+    sections_config_path: "/home/s302/S14P31S302/edge/plotter_ws/src/plotter_section/config/sections.yaml"
+
+    # 상태 publish 주기 (초)
+    state_pub_period_sec: 0.5
+
+    # ============================================================
+    # Z축 카메라 서보 (motor_servo_bridge 펌웨어 Z_* 명령군)
+    # ============================================================
+    # 좌표계:
+    #   z = 0 : 카메라가 선반에 밀착 (평상시, 부팅 시 가정)
+    #   z > 0 : 카메라가 선반에서 멀어짐 (스냅용)
+    # 인코더 없이 시간 적분으로 위치 추정 → 매 부팅 z_home 필요.
+    # ============================================================
+    z_servo:
+      enabled: true            # false면 Z_* 시리얼 미사용, cmd_z 로그만
+      rate_mm_per_s: 4.0       # Z_SET_RATE 인자. 실측 후 조정 (펌웨어 max 200)
+      travel_max_mm: 55.0      # 안전 한계 (펌웨어 TRAVEL_MAX_MM과 동일, 랙앤피니언 트래블 실측)
+      shelf_off_on_start: false  # true면 부팅 시 Z_SHELF_OFF 자동 호출 (캘리브 끝난 뒤에만)
