@@ -399,6 +399,8 @@ docker compose down -v
 | `(venv) (base)` 두 환경 동시 표시 | `conda deactivate` (즉시) + `conda config --set auto_activate_base false` (영구) |
 | mongo 로그에 `permissions on /etc/mongodb/keyfile are too open` | Windows Docker Desktop이 bind mount keyfile 권한을 too open으로 노출. `infra/docker-compose.local.yml` 의 entrypoint wrapper(`install -m 400 -o mongodb`)가 컨테이너 내부에서 권한 정정. fix 미적용 환경이면 `git pull` 후 `bash infra/down.sh -v && bash infra/up.sh` |
 | backend에서 `inventory_events/alerts/batches Change Stream 오류: connection closed` | mongo가 keyfile 권한 문제로 시작 못함. 위 항목 참조 + `docker logs aura-local-mongo --tail 30` 확인 |
+| mongo 로그에 반복되는 `ReadConcernMajorityNotAvailableYet` / backend 가 연결되지만 Change Stream 안 됨 | replica set 미초기화 (rs.initiate 안 됨). `bash infra/up.sh` 가 자동 호출하지만 옛 버전이라면 수동: `docker exec aura-local-mongo mongosh ... --eval 'rs.initiate({_id:"rs0", members:[{_id:0, host:"localhost:27017"}]})'` |
+| 시드 데이터 0건 (`db.batches.countDocuments() === 0`) | mongo:6 의 init-data.js 자동 실행이 standalone 모드라 replSet 인증 흐름에서 fail. `bash infra/up.sh` 최신 버전이 자동 처리. 수동: `docker exec -i aura-local-mongo mongosh aura ... < infra/mongodb/init-data.js` |
 
 ## 14. 관련 문서
 
