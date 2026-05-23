@@ -19,7 +19,11 @@
     plotter_id: plotter-001
     camera_id: camera-001
 """
-from __future__ import annotations
+
+# 'from __future__ import annotations' 제거.
+# FastAPI 가 endpoint signature 의 BaseModel 타입을 body 로 인식하려면
+# annotation 이 runtime 에 evaluate 돼야 함. lazy(string) annotation 이면
+# req:RunRequest 를 query 로 오인 → 422.
 
 import argparse
 import logging
