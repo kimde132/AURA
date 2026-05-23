@@ -2,12 +2,29 @@
 
 > 운영 EC2 DB의 dump 파일 보관 위치. 시연·복구·이관 시 사용.
 
+## 0. Freeze 상태 (2026-05-22)
+
+- 본 디렉토리의 dump 파일은 **`demo-frozen-2026-05-22` tag 시점**의 운영 DB 상태로 동결됨
+- 무결성 검증: `sha256sum -c CHECKSUMS.sha256` (모든 파일 OK 확인 완료)
+- 파일이 변경되거나 새 dump로 교체된 경우 `CHECKSUMS.sha256`도 함께 갱신할 것
+- 같은 디렉토리에 새 dump를 추가할 때는 **`<DB>_aura_<YYYYMMDD>.sql/archive` 형식**으로 명명하여 freeze 본과 구분
+
+```
+exec/db_dumps/
+├── aura_mysql_dump.sql           ← freeze 본 (5/22)
+├── mongodump/                    ← freeze 본 (5/22)
+├── CHECKSUMS.sha256              ← 위 두 파일의 무결성 보장
+└── README.md                     ← (이 파일)
+```
+
 ## 1. 파일 (제출 시점 최신본)
 
 | 파일 | DB | 용량 (대략) | 비고 |
 |---|---|---|---|
-| `mysql_aura_<YYYYMMDD>.sql` | MySQL `aura` | ~수십 KB | 시드 + 일부 운영 데이터 |
-| `mongo_aura_<YYYYMMDD>.archive` | MongoDB `aura` | ~수백 KB | 시드 + 시연 데이터 |
+| `aura_mysql_dump.sql` | MySQL `aura` | ~78 KB | freeze 본 (2026-05-22) |
+| `mongodump/aura/*` | MongoDB `aura` | — | freeze 본 (2026-05-22) |
+| `mysql_aura_<YYYYMMDD>.sql` | MySQL `aura` | — | 향후 추가 dump (운영자 생성) |
+| `mongo_aura_<YYYYMMDD>.archive` | MongoDB `aura` | — | 향후 추가 dump (운영자 생성) |
 
 ## 2. 생성 방법 (운영 EC2에서)
 
