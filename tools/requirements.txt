@@ -1,1 +1,6 @@
 pymupdf==1.24.10
+
+# STEP CAD bbox 추출용 (extract_step_dims.py)
+cascadio==0.0.17
+trimesh==4.4.9
+numpy>=2.0

@@ -1,14 +1,14 @@
 {
   "$schema": "./spec.schema.json",
-  "version": "1.0.0-draft",
+  "version": "1.1.0-draft",
   "generated_at": "2026-05-22",
-  "source": "calibration.md §1~§3 (✅ 검증됨) + sections.yaml (✅ 펌웨어 정합)",
+  "source": "calibration.md §1~§3 (✅) + sections.yaml (✅) + STEP CAD parts (tools/scripts/extract_step_dims.py)",
 
   "frame": {
     "outer_width_mm": 430,
     "outer_height_mm": 620,
-    "outer_depth_mm": null,
-    "comment": "outer = shelf 외형(sections.yaml shelf.width/height). 정확한 depth는 측정 미정. CAD STEP 파일에서 추출 가능 (vision/sim/extract_dims.py 추후 작성)."
+    "outer_depth_mm": 280,
+    "comment": "W/H는 sections.yaml shelf 외형. depth는 STEP CAD 상단(L) D=100 + 헤드 정면 deflection + 박스 50mm 가정으로 추정 280. 정확한 assembly STEP 또는 실측 필요."
   },
 
   "strokes": {
@@ -91,7 +91,29 @@
     "type": "CoreXY gantry + Z rack-and-pinion",
     "camera_mount_xy_offset_mm": [0, 0],
     "z_rate_mm_per_s": 4.0,
+    "envelope_mm": {
+      "width": 81,
+      "height": 81,
+      "depth": 65,
+      "source": "STEP 헤드(중).step bbox (54×65×81mm) + 위/뒤 패널 envelope. CAD 추출 2026-05-22."
+    },
     "comment": "헤드 중심에 카메라 고정. CoreXY는 motor.yaml의 mm_per_rev=40.0 (GT2+20T 풀리)."
+  },
+
+  "cad_extracted_parts_mm": {
+    "_source": "tools/scripts/extract_step_dims.py (cascadio 0.0.17 + trimesh 4.4.9), 2026-05-22",
+    "_note": "각 부품은 local origin 기준. assembly 위치 정보 없음.",
+    "기어":        [21.5,   8.5,  21.8],
+    "랙":          [84.7,  50.0,  85.0],
+    "상단_L":      [145.0, 100.0, 38.0],
+    "상단_R":      [145.0, 100.0, 38.0],
+    "중단_L":      [39.6,  54.0,  41.1],
+    "중단_R":      [39.6,  54.0,  41.1],
+    "하단_L":      [95.0,  40.0,  58.0],
+    "하단_R":      [95.0,  40.0,  58.0],
+    "헤드_뒤":     [65.0,   3.5,  56.0],
+    "헤드_위":     [81.1,  65.0,   2.0],
+    "헤드_중":     [54.0,  65.0,  81.1]
   },
 
   "demo_box": {
@@ -109,7 +131,7 @@
   },
 
   "todo": [
-    "CAD STEP 파일에서 frame depth 추출 (vision/sim/extract_dims.py + cascadio + trimesh 권장)",
+    "frame.outer_depth_mm 정밀화 — 부품 단위 CAD만 있고 assembly 위치 없음. assembly STEP 또는 실측 필요",
     "박스 외형 mm 측정",
     "4K 기준 px/mm 재측정 (cv2.phaseCorrelate 50mm 이동)",
     "Z stroke 55 vs 80 임베디드 팀 확정",
