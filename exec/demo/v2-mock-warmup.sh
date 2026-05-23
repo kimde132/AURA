@@ -2,19 +2,18 @@
 # 시연 v2 — SSS mock cycle warm-up (DCA /debug/sss-mock/* 사용).
 #
 # v2 시연 흐름:
-#   [Action 1] 라이브 박스 꺼냄 → 시스템이 detected=3 받아서 4→3 reconcile.
-# 그러나 mock cycle = [4, 3, 2, 4] 가 index 0 부터 시작하므로
-# 첫 SSS 호출은 4 를 반환 → reconcile 4→4 (변화 없음 ✗).
+#   시작 qty=6 (v2-setup.sh)
+#   [Action 1] 라이브 박스 *3개* 꺼냄 → mock detected=3 반환 → reconcile 6→3 ✓
 #
-# 이 스크립트는 cycle 을 index 1 (다음 호출이 3 반환) 로 정렬.
-# 박스를 물리적으로 꺼냈다 넣는 hack 없이 즉시 시연 가능.
+# mock cycle = [4, 3, 2, 4]. index 1 = 3 이 필요 → reset + advance n=1.
+# 박스 물리적으로 꺼냈다 넣는 hack 없이 cycle 정렬.
 #
 # 사용 (EC2):
 #   bash exec/demo/v2-mock-warmup.sh
 #
 # 옵션:
-#   DCA_URL  — default http://localhost:8001  (EC2 docker network 외부 노출 port)
-#   ADVANCE  — default 1  (cycle 진행 칸 수)
+#   DCA_URL  — default http://localhost:8001
+#   ADVANCE  — default 1 (cycle index 1 → detected=3 반환)
 
 set -e
 
