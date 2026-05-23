@@ -14,7 +14,7 @@ export const PLOTTER_SPEC = {
   frame: {
     outer_width_mm:  430,
     outer_height_mm: 620,
-    outer_depth_mm:  280,  // STEP CAD 부품 단위만 — assembly 위치 미정. 상단 D=100 + 헤드 + 박스 추정.
+    outer_depth_mm:  300,  // 상단 D=100 + 박스 50 + gantry 65 + 운동 여유 → 시각화 300mm.
   },
   strokes: {
     x_mm:           425,

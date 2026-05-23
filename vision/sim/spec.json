@@ -7,8 +7,8 @@
   "frame": {
     "outer_width_mm": 430,
     "outer_height_mm": 620,
-    "outer_depth_mm": 280,
-    "comment": "W/H는 sections.yaml shelf 외형. depth는 STEP CAD 상단(L) D=100 + 헤드 정면 deflection + 박스 50mm 가정으로 추정 280. 정확한 assembly STEP 또는 실측 필요."
+    "outer_depth_mm": 300,
+    "comment": "W/H는 sections.yaml shelf 외형. depth는 STEP CAD 상단(L) D=100 + 박스 50 + gantry 65 + 운동 여유 → 시각화 300mm. 정확한 assembly STEP 또는 실측 필요."
   },
 
   "strokes": {
