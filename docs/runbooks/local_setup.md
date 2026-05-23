@@ -236,7 +236,12 @@ npm run dev
 cd vision
 py -3.11 -m venv venv          # Windows
 # python3 -m venv venv         # Linux/macOS
-.\venv\Scripts\activate
+
+# activate (shell 별)
+.\venv\Scripts\Activate.ps1    # Windows (PowerShell)
+# source venv/Scripts/activate # Windows (Git Bash)
+# source venv/bin/activate     # Linux/macOS
+
 PYTHONUTF8=1 pip install --upgrade pip
 PYTHONUTF8=1 pip install -r requirements.txt   # ← UTF-8 필수 (§4 동일)
 
@@ -256,11 +261,14 @@ python main.py --source video --video-path test_videos/01_baseline.mp4 --video-m
 `tools/` 는 일회성 유틸. 풀스택 시연에 불필요. 통합 작업 검증 시만:
 
 ```bash
-cd tools
-# 또는 프로젝트 루트에서 한 줄
+# 프로젝트 루트에서
 python -m venv tools/venv
-tools/venv/Scripts/Activate.ps1                # Windows
+
+# activate (shell 별)
+.\tools\venv\Scripts\Activate.ps1              # Windows (PowerShell)
+# source tools/venv/Scripts/activate           # Windows (Git Bash)
 # source tools/venv/bin/activate               # Linux/macOS
+
 PYTHONUTF8=1 pip install -r tools/requirements.txt   # ← UTF-8 필수 (§4 동일)
 
 # PDF → PNG 렌더 예시
