@@ -159,11 +159,10 @@ export default function SimPage() {
     };
 
     try {
-      // 초기 상태
-      appendLog('초기 상태 — section 1: 4개 (1 expired)');
+      // 초기 상태 — v2 narrative: 4/4 normal, 알림 0건
+      appendLog('초기 상태 — section 1: 4개 (normal, 알림 0건)');
       scene.resetAllIndicators();
       scene.setSectionQty(SEC_1, 4);
-      scene.setSectionBoxExpired(SEC_1, 3, true);
       scene.setSectionQty(2, 4);
       scene.setPersonVisible(false);
       scene.setPersonHoldingBox(false);
@@ -177,68 +176,72 @@ export default function SimPage() {
 
       // ─── FE 시각화 동시 진행 (simulator dwell 2s 와 sync) ─────────────
       // 1) 사람 등장 + 좌→플로터 정면
-      appendLog('[1/4] 사람 PLOTTER_ENTER');
+      appendLog('[1/5] 사람 PLOTTER_ENTER');
       setStatus('▶ 사람 접근 중');
       scene.setPersonVisible(true);
       scene.setPersonPosition(-1.1, 0.45);
       await scene.animatePersonTo(-0.30, 0.35, 1800);
       await yield_(200);
 
-      // 2) 손 들기 (APPROACH_CONFIRMED)
-      appendLog('[2/4] APPROACH_CONFIRMED — section 1 손 들기');
+      // 2) 손 들기 — APPROACH_CONFIRMED (선반 안쪽으로 reach)
+      appendLog('[2/5] APPROACH_CONFIRMED — section 1 손 들기 (선반 안쪽)');
       setStatus('🤚 접근 확정');
       scene.setAccessIndicator(SEC_1, true);
       await new Promise(r => setTimeout(r, 0));
-      // 손 점진 들기 600ms
+      // 손 점진 들기 600ms — +PI/2 회전으로 선반 안 -z 방향
       for (let i = 0; i <= 10; i++) {
         scene.setHandRaise(i / 10);
         await yield_(60);
       }
-      await yield_(1400);
+      await yield_(1000);
 
-      // 3) 박스 꺼냄 — 헤드 이동 + snap + qty 변화
-      appendLog('[3/4] 박스 꺼냄 — 헤드 section 1 로 이동 + scan-queue');
-      setStatus('📷 스캔');
-      // 손 내림 + 박스 든 채로
+      // 3) 박스 2개 꺼냄 (손 내림 + held box visible)
+      appendLog('[3/5] 박스 2개 꺼냄');
+      setStatus('📦 박스 꺼냄');
       scene.setHandRaise(0);
       scene.setPersonHoldingBox(true);
       scene.setAccessIndicator(SEC_1, false);
-      // 헤드 이동 (병렬)
+      await yield_(500);
+
+      // 4) 사람 이탈 — PLOTTER_EXIT (ADR-014: 플로터는 사람 나간 *후* 움직임)
+      appendLog('[4/5] 사람 이탈 (PLOTTER_EXIT) — 플로터 대기');
+      setStatus('🚶 사람 이탈');
+      const exitPromise = scene.animatePersonTo(-1.1, 0.45, 1800);
+      await exitPromise;
+      scene.setPersonVisible(false);
+      scene.setPersonHoldingBox(false);
+
+      // ADR-014 delay (운영 5s → 시연 1.5s 압축, 멘트로 정책 강조)
+      appendLog('  ADR-014: section ROI 사람==0 후 N초 대기 → 플로터 시동');
+      setStatus('⏱️ ADR-014 delay');
+      await yield_(1500);
+
+      // 5) 플로터 section 1 로 이동 + snap → qty 갱신 + 알림 발생
+      appendLog('[5/5] 플로터 → section 1 + scan + reconcile 4→2');
+      setStatus('📷 플로터 scan');
       const headPromise = scene.animateHeadTo(sec1.x_mm, sec1.y_mm, 0, 1800);
       await yield_(900);
       scene.flashSnap(700);
       await headPromise;
       await yield_(300);
-      scene.setSectionQty(SEC_1, 3);
-      scene.setSectionBoxExpired(SEC_1, 2, true);
-      await yield_(700);
-
-      // 4) 알림 ON + 사람 이탈 (PLOTTER_EXIT)
-      appendLog('⚠️ 알림 2건 (재고 부족 + 만료) + PLOTTER_EXIT');
-      setStatus('⚠️ 알림 발생');
-      scene.setAlertIndicator(SEC_1, true);
-      const exitPromise = scene.animatePersonTo(-1.1, 0.45, 1800);
-      await yield_(2000);
-      await exitPromise;
-      scene.setPersonVisible(false);
-      scene.setPersonHoldingBox(false);
-      await yield_(500);
-
-      // ─── 운영자 액션 (자동 시뮬) ─────
-      appendLog('운영자 폐기 (3→2)');
-      setStatus('🗑️ expired 폐기');
       scene.setSectionQty(SEC_1, 2);
-      scene.setSectionBoxExpired(SEC_1, 1, false);
-      await yield_(1300);
+      appendLog('⚠️ 알림 +1: stock_warning (2/4)');
+      scene.setAlertIndicator(SEC_1, true);
+      await yield_(1500);
 
-      appendLog('운영자 replenish (2→4)');
-      setStatus('📦 replenish');
+      // ─── 운영자 액션 (입고 modal qty=2 expiry=내일) — 자동 시뮬 ─────
+      appendLog('운영자 입고 modal: qty=2, expiry=*내일* (실수)');
+      setStatus('📥 입고 (실수 expiry)');
       scene.setSectionQty(SEC_1, 4);
+      scene.setSectionBoxExpired(SEC_1, 3, true);   // 새 batch 2 박스 중 표시
+      await yield_(1000);
+      appendLog('  stock_warning auto-close (4/4 normal)');
+      appendLog('  ⚠️ 알림 신규: expiry_critical (1일 남음)');
+      // stock 알림 indicator off → expiry indicator on (단순화: 같은 indicator 노란→빨강 토글 없어 그대로 유지)
       await yield_(1200);
-      scene.setAlertIndicator(SEC_1, false);
       await scene.animateHeadTo(0, 0, 0, 1000);    // home 복귀
 
-      appendLog('✓ 완료');
+      appendLog('✓ 완료 — expiry_critical 알림만 pending (후속 폐기 SOP)');
       setStatus('✓ 완료');
     } catch (err) {
       if (err.message === 'cancelled') {
