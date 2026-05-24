@@ -2,22 +2,28 @@
 # 시연 v2 — SSS mock cycle warm-up (DCA /debug/sss-mock/* 사용).
 #
 # v2 시연 흐름:
-#   시작 qty=4 (v1 §4-1 reset 그대로)
-#   [Action 1] 라이브 박스 *2개* 꺼냄 → mock detected=2 반환 → reconcile 4→2 ✓
+#   시작 qty=6 (v2-setup.sh 로 total_qty=6 세팅)
+#   [Action 1] 사람이 박스 3개 꺼냄 → mock detected=3 반환 → reconcile 6→3 (stock_warning)
+#   [Action 2] 사람이 박스 2개 보충 + access event → mock detected=5 반환
+#              → 박스 5개 중 1개가 today+1d expiry → 새 batch (qty=1) 자동 등록
+#              → reconcile total_qty=5 + expiry_critical 신규
 #
-# mock cycle = [4, 3, 2, 4]. index 2 = 2 이 필요 → reset + advance n=2.
+# mock cycle = _DEMO_SCENARIO_CYCLE = [(3,[180,180,180]), (5,[180,180,180,1,180]) × 3]
+# (count + per-box expiry delta in days). reset 만 하고 advance 안 함.
+# 첫 scan = index 0 (count 3, expiry [+180d]×3),
+# 두 번째 scan = index 1 (count 5, expiry [+180,+180,+180,+1d,+180] — critical 1개 포함).
 #
 # 사용 (EC2):
 #   bash exec/demo/v2-mock-warmup.sh
 #
 # 옵션:
 #   DCA_URL  — default http://localhost:8001
-#   ADVANCE  — default 2 (cycle index 2 → detected=2 반환)
+#   ADVANCE  — default 0 (reset 만, advance 안 함). 다른 narrative 면 override.
 
 set -e
 
 DCA_URL="${DCA_URL:-http://localhost:8001}"
-ADVANCE="${ADVANCE:-2}"
+ADVANCE="${ADVANCE:-0}"
 
 echo "▶ SSS mock cycle warm-up"
 echo "   DCA = $DCA_URL"
@@ -36,13 +42,19 @@ if [ "$stub_enabled" != "True" ]; then
     exit 0
 fi
 
-# 2. 리셋 후 advance — 매 시연 시작 시 cycle index 가 잡혀 있도록.
+# 2. 리셋 — 매 시연 시작 시 cycle index 가 0 부터.
 echo ""
 echo "→ reset"
 curl -s -X POST "$DCA_URL/debug/sss-mock/reset" > /dev/null
 
-echo "→ advance n=$ADVANCE"
-after=$(curl -s -X POST "$DCA_URL/debug/sss-mock/advance?n=$ADVANCE")
+# 3. (옵션) advance — ADVANCE >= 1 일 때만. 0 이면 reset 직후 그대로.
+if [ "$ADVANCE" -gt 0 ]; then
+    echo "→ advance n=$ADVANCE"
+    after=$(curl -s -X POST "$DCA_URL/debug/sss-mock/advance?n=$ADVANCE")
+else
+    echo "→ advance skip (reset 직후 cycle 첫 인덱스)"
+    after=$(curl -s "$DCA_URL/debug/sss-mock/state")
+fi
 echo ""
 echo "완료: $after"
 echo ""
