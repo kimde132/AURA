@@ -1,5 +1,17 @@
 # 시스템 아키텍처 — 전체 컴포넌트 관계도
 
+## 디렉토리 영역 분류 (repo top-level)
+
+| 디렉토리 | 영역 | 비고 |
+|---|---|---|
+| [`backend/`](../../backend/) | cloud BE (FastAPI) | 단일 인스턴스. mongo/mysql/redis 연결 |
+| [`frontend/`](../../frontend/) | 대시보드 FE (Vite + Vanilla JS) | 단일 SPA |
+| [`edge/`](../../edge/) | on-premise edge | DCA (device_control_api), 플로터 ROS2 (plotter_ws) |
+| [`vision/`](../../vision/) | **우리 자체 AI/CV pipeline** (사람 감지·행동 분석) | YOLOX-S + VLM. 결과를 DCA `/event/access` 로 push |
+| (외부 SSS) | **외부 enterprise barcode/OCR scan** (`paymentinapp.iptime.org:9000`) | repo 코드 없음. client만 [edge/device_control_api/app/clients/analysis_server.py](../../edge/device_control_api/app/clients/analysis_server.py) |
+
+광의의 "vision/scan" 영역이 두 군데로 나뉜다: **사람 측 인식 = vision/**, **박스 측 인식 = 외부 SSS**. 디렉토리 이름의 모호함 (vision/ 가 우리 자체 AI 만 가리키는 좁은 의미) 은 인지된 채로 backlog — 향후 통합 재구성 시 `ai/` 로 재정렬 검토.
+
 ```mermaid
 %%{init: {"flowchart": {"defaultRenderer": "elk"}} }%%
 flowchart LR

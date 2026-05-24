@@ -1,5 +1,15 @@
 # Intelligent Shelf Monitoring & Action Analysis System
 
+> **이 디렉토리(`vision/`)의 범위 — 우리 자체 AI/CV pipeline.**
+> 사람 감지·접근 인식·행동 분석 (YOLOX-S + VLM). 결과를 DCA `/event/access` 로 push.
+>
+> 박스의 barcode/expiry 인식은 **외부 enterprise SSS** (paymentinapp.iptime.org:9000) 가
+> 별도로 담당 — 본 디렉토리에 코드 없음. SSS client만 [edge/device_control_api/app/clients/analysis_server.py](../edge/device_control_api/app/clients/analysis_server.py) 에 있음.
+>
+> 즉 광의의 "vision/scan" 영역 중 *사람 측 인식*만 `vision/`, *박스 측 인식*은
+> SSS (외부) 가 담당. 분류 모호함은 backlog — 향후 self-deploy SSS 통합 시
+> `ai/` 디렉토리로 재구성 검토.
+
 이 프로젝트는 **YOLOX-S** 기반의 실시간 객체 탐지/추적과 **NVIDIA Cosmos-Reason2-2B** VLM(Vision-Language Model)을 결합하여, 특정 plotter(사람이 실제로 접근하는 선반/작업대 단위) 내에서의 사용자 행동을 정밀하게 분석하고 결과를 데이터화하는 지능형 시스템입니다.
 
 ## 🚀 주요 기능
