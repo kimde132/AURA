@@ -33,7 +33,7 @@ tools/                        ← 통합/유틸 스크립트 (gitignored venv)
 | 운영 plan · runbook | [`docs/plan/`](docs/plan/) |
 | 프로젝트 컨텍스트 (01~07) | [`docs/project/`](docs/project/) |
 | 제출 문서 (요구사항·API·ERD) | [`docs/submission/`](docs/submission/) |
-| 시연 시나리오 | [`docs/demo/demo_scenario.md`](docs/demo/demo_scenario.md) |
+| 시연 시나리오 | [`docs/demo/demo_scenario_v2.md`](docs/demo/demo_scenario_v2.md) (v1 historical: [`demo_scenario_v1.md`](docs/demo/demo_scenario_v1.md)) |
 | 임베디드 (DCA·플로터·MQTT API·CAD) | [`edge/docs/`](edge/docs/) |
 | AI / Vision (quick start·calibration·monitoring) | [`vision/docs/`](vision/docs/) |
 | 인프라 가이드 (EC2 setup·runbook) | [`infra/docs/`](infra/docs/) |

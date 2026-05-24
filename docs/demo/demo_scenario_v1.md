@@ -1,4 +1,13 @@
-# AURA 시연 walkthrough
+# AURA 시연 walkthrough (v1, 2026-05-20)
+
+> **현재 시연 narrative는 [v2](./demo_scenario_v2.md) 사용.** 본 문서는 v1 (hotfix/be) 시점 historical record.
+>
+> v1 → v2 핵심 변화:
+> - v1: 보충 후 "Inbound modal로 qty +1 등록"이 primary 옵션의 하나로 묘사됨 (§5-A Step 6).
+> - v2: 보충은 SSS scan 응답의 `ScanItem.expiry_date`로 backend가 batches 자동 reconcile + 등록. 수동 modal 호출은 fallback (SSS 다운/미등록 SKU/인식 실패 보정)에만 사용.
+> - 알림 fanout: scan result 처리 시 `check_stock_alerts` + `check_expiry_alerts` 모두 fire-and-forget ([internal.py:85-87](../../backend/app/api/v1/internal.py#L85-L87)). v1에서는 expiry 알림이 누락되어 cron 대기 필요했음.
+>
+> 본 v1 문서의 §5 scenarios는 historical reference. 시연 진행은 v2 따라가기.
 
 > AI 비전 기반 지능형 재고 관리 — 라이브 시연 시나리오.
 > 브랜치: `hotfix/be` (→ `master` 머지). 작성일: 2026-05-20.
@@ -145,8 +154,9 @@ curl -s "https://k14s302.p.ssafy.io/api/v1/alerts?status=pending" \
 [Step 5] FE Stock Watchlist에 즉시 반영 — MongoDB change stream + socket.io.
         "타이레놀 500mg — 재고 부족 (현재 3/4)" 카드가 severity와 함께 노출.
 
-[Step 6] 보충: 박스를 다시 넣거나, Inbound modal로 qty +1 등록.
-        BE: 새 스캔 또는 POST /api/v1/inventory/inbound.
+[Step 6] 보충: 박스를 다시 넣음 (v2 primary). v1 본 문서 시점에는 Inbound modal로 qty +1 등록도 옵션이었으나
+        v2에선 SSS scan이 새 박스 expiry까지 자동 등록 → 수동 modal은 fallback (SSS 다운 시).
+        BE: 새 스캔 (auto) 또는 POST /api/v1/inventory/inbound (manual fallback).
         batches.total_qty: 3 → 4 → check_stock_alerts → _should_close_alert(watch, normal)=True
         alerts.updateMany({ status: "pending" } → { status: "completed" }).
 

@@ -4,7 +4,16 @@
 2026-05-17
 
 ## 상태
-확정
+확정 (2026-05-24 노트 추가 — expiry_date 출처 우선순위 명시)
+
+> **2026-05-24 갱신 노트 — expiry_date 출처**
+>
+> 본 ADR이 `expiry_date`를 batch entry 키로 정의했으나, 그 값이 어디서 오는지는 명시 안 했음. v2 narrative에서 명확히:
+>
+> 1. **Primary (auto)** — `POST /internal/scan/result` 의 `ScanItem.expiry_date` ([backend/app/models/internal.py:17-29](../../backend/app/models/internal.py#L17-L29)). SSS가 박스의 GS1-128 (ADR-043) 또는 OCR로 expiry 읽어 응답에 포함. `process_scan_result`가 이 값으로 batch entry를 자동 등록/누적.
+> 2. **Fallback (manual)** — `POST /inventory/inbound` 의 `expiry_date` 입력. SSS 다운/미등록 SKU/인식 실패 보정 경로에서만 사용. [page_layout_outline §02-4](../../frontend/docs/specs/page_layout_outline.md) 참조.
+>
+> 두 path 모두 같은 doc의 `batches[]` entry로 합쳐짐 (같은 expiry → qty 합산, 다른 expiry → 새 entry). v2 시연 narrative ([demo_scenario_v2.md](../demo/demo_scenario_v2.md))에서는 primary path만 사용.
 
 ## 배경
 

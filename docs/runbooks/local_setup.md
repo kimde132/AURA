@@ -229,8 +229,12 @@ cp .env.example .env
 # MYSQL_ROOT_PASSWORD 도 infra/.env.local 과 동일하게
 # BE_DEMO_STUB=true (기본 — mock 흐름 유지)
 
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+uvicorn app.main:socket_app --reload --host 0.0.0.0 --port 8000
 ```
+
+> ⚠️ **`socket_app` (not `app`)** — Socket.io ASGI wrap 된 진입점.
+> `app.main:app` 으로 띄우면 `/socket.io/*` 가 404 라 실시간 알림 push 안 됨.
+> 운영 Dockerfile CMD 도 `app.main:socket_app` 사용.
 
 로그에 `MongoDB`/`MySQL`/`Redis` 연결 성공 메시지 확인.
 
@@ -261,6 +265,8 @@ cp .env.example .env
 #   MQTT_BROKER_HOST=localhost (또는 mosquitto 컨테이너 IP)
 #   BACKEND_URL=http://localhost:8000
 #   SSS_DEMO_STUB=true (기본)
+#   PLOTTER_MOCK_MODE=true ← local 에서 mosquitto/plotter 없을 때 필수.
+#                            JetsonClient 가 MQTT round-trip 우회하고 canned 응답.
 
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8801
 ```
@@ -372,22 +378,29 @@ pytest --headed
 
 운영 환경 또는 로컬 풀스택 모두 동일하게 다음 흐름:
 
+0. (로컬) `.\exec\demo\reset-local.ps1` — mongo batches 6/6 baseline, alerts close, redis status 키 삭제, DCA mock cycle reset
 1. `/#/login` → admin/admin
-2. `/#/dashboard` → 알림 카드 + SKU 카드 확인
-3. `/#/sim` → 디지털 트윈 → "Step 1 꺼냄" 버튼 → section 1 박스 1개 사라짐 + 헤드 이동
-4. `/#/alerts` → 재고 부족 알림 등장
-5. `/#/inventory/sku-detail?sku_id=tmp-20763000001136` → 입고 등록 → 알림 close
+2. `/#/dashboard` → 알림 0건, 타이레놀 6/6 normal
+3. `/#/sim` → 디지털 트윈 → **▶ 재생** (v2 자동 narrative) → Action 1 (꺼냄 3개) + Action 2 (보충 2개) 자동 진행
+4. `/#/alerts` → 알림 2건 등장:
+   - `stock_warning` (재고 주의, 3/6)
+   - `expiry_critical` (유통기한 1일 남음, 신규 보충 박스)
+5. (선택) `/#/inventory/sku-detail?sku_id=tmp-20763000001136` → batches 5/6 + expiry=내일 batch 확인
 
-상세: [`docs/demo/demo_scenario_v2.md`](../demo/demo_scenario_v2.md)
+v2 narrative는 **sim ▶ 재생**이 완전 자동. 수동 modal 클릭 불필요 (SSS가 보충 박스 expiry까지 자동 등록 → backend `process_scan_result` → `check_expiry_alerts` fanout).
+
+상세: [`docs/demo/demo_scenario_v2.md`](../demo/demo_scenario_v2.md). 수동 modal은 SSS 다운/미등록 SKU/인식 실패 보정용 fallback 으로만 살아있음 ([page_layout_outline §02-4](../../frontend/docs/specs/page_layout_outline.md)).
 
 ## 11. mock 토글
 
-| Env | 위치 | 효과 |
-|---|---|---|
-| `SSS_DEMO_STUB` | edge/device_control_api/.env | DCA → SSS HTTP 우회 mock (default true) |
-| `BE_DEMO_STUB` | backend/.env | BE _map_sku 강제 + Last Scan mock (default true) |
+| Env | 위치 | 효과 | default |
+|---|---|---|---|
+| `SSS_DEMO_STUB` | edge/device_control_api/.env | DCA → SSS HTTP 우회 mock | true |
+| `BE_DEMO_STUB` | backend/.env | BE _map_sku 강제 + Last Scan mock | true |
+| `PLOTTER_MOCK_MODE` | edge/device_control_api/.env | JetsonClient MQTT round-trip 우회 (local 검증용) | false |
 
-둘 다 `false`로 두면 real SSS 호출. SSS 복구 환경에서만 의미.
+- `SSS_DEMO_STUB` / `BE_DEMO_STUB` 둘 다 `false` → real SSS 호출 (SSS 복구 환경).
+- `PLOTTER_MOCK_MODE=true` → mosquitto/plotter 없이 DCA 스캔 흐름 검증 가능. 한계: paho callback threading + T_ID 매칭은 우회됨. 운영 EC2 에선 반드시 `false`.
 
 ## 12. 정지 / 정리
 

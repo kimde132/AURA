@@ -272,4 +272,4 @@ rm docs/plan/z_motor_temp_clamp.md
 ## 관련 문서
 
 - [`docs/api/mqtt/protocol.md` §3-8](../api/mqtt/protocol.md) — `move_z` 액션 정의
-- [`docs/demo/demo_scenario.md`](../demo/demo_scenario.md) — 시연 walkthrough (Z 임시 강제 상태에서도 동작)
+- [`docs/demo/demo_scenario_v2.md`](../demo/demo_scenario_v2.md) — 시연 walkthrough (Z 임시 강제 상태에서도 동작; v1: [`demo_scenario_v1.md`](../demo/demo_scenario_v1.md))

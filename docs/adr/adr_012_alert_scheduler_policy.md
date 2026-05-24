@@ -1,7 +1,15 @@
 # ADR-012: 알림 스케줄러 정책
 
-- **상태**: 확정
+- **상태**: 확정 (2026-05-24 노트 추가 — reconcile-time fanout 도입)
 - **날짜**: 2026-05-07
+
+> **2026-05-24 갱신 노트** — 본 ADR이 정의한 cron 기반 스케줄러는 그대로 유효한 fallback. 그 위에 **reconcile-time fanout**이 추가됨:
+> - `POST /internal/scan/result` 처리 후 `check_stock_alerts` + `check_expiry_alerts` 둘 다 fire-and-forget ([backend/app/api/v1/internal.py:85-87](../../backend/app/api/v1/internal.py#L85-L87))
+> - `POST /inventory/inbound` 처리 후 동일 두 fanout ([backend/app/api/v1/inventory.py:324-326](../../backend/app/api/v1/inventory.py#L324-L326))
+> - `POST /inventory/manual` 처리 후 stock만 fanout (qty만 바뀜)
+>
+> Daily cron은 누락 보정용 fallback으로 유지. 즉시 알림이 필요한 시연/실시간 흐름은 reconcile fanout이 담당.
+> Background: SSS scan으로 새 batch가 critical expiry로 들어와도 cron 돌기 전까지 알림 안 뜨는 버그가 있었음 → fanout 도입으로 즉시성 보장.
 
 ## 배경
 
