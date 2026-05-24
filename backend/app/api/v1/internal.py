@@ -78,10 +78,13 @@ async def post_scan_result(
     session: AsyncSession = Depends(get_mysql_session),
 ):
     data = await _service(db, session).process_scan_result(payload.model_dump())
-    # reconcile 결과로 batches.total_qty가 바뀌었을 수 있음 → 알림 잡 fire-and-forget.
-    # 시연 즉시 알림 발생용. 운영에선 cron(daily)이 fallback.
-    from app.core.alert_jobs import check_stock_alerts
+    # scan result는 stock(qty)과 expiry(new batch)를 동시에 바꾸는 입력이므로
+    # 두 알림 평가를 모두 fire-and-forget. 누락 시 batch가 critical expiry로
+    # 들어와도 daily cron 돌기 전까지 expiry_critical 이 안 뜨는 버그가 됨.
+    # 운영에선 cron이 fallback.
+    from app.core.alert_jobs import check_stock_alerts, check_expiry_alerts
     asyncio.create_task(check_stock_alerts(request.app))
+    asyncio.create_task(check_expiry_alerts(request.app))
     return SuccessResponse(data=data)
 
 
@@ -425,6 +428,11 @@ async def post_scan_state(
     - scan_sessions doc의 status_history[]에 push + 최신 status 갱신
     - Socket.io scan_state 이벤트 emit (사이트별 room 분기는 추후 도입)
     """
+    log.info(
+        "[scan_state] scan_id=%s status=%s section=%s action=%s",
+        payload.scan_id, payload.status, payload.section_id,
+        payload.current_action or "-",
+    )
     now = payload.ts or datetime.now(dt_tz.utc)
     entry = {
         "status": payload.status,
