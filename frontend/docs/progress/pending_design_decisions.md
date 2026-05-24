@@ -534,38 +534,6 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 
 협의 채널 + 시점 미정. **본 마일스톤 (~2026-05-19) 범위 밖**.
 
-### 2.50 F-011 재고 변화량 — 02-1 SKU List 행별 컬럼 보류 (2026-05-17 등록)
-
-**배경**: F-011 "재고 변화 시각화 (전후 수량)" 을 02-1 SKU List 에 **행별 변화량 컬럼**("3 → 2")으로 넣으려 검토하다, 출처·권위 추적 결과 보류로 결정.
-
-**출처 5중 추적 결과** (checklist line 176 은 출처를 `page_layout §7-8` 로 표기):
-
-| 출처 후보 | 결과 |
-|---|---|
-| 고객 SSAFY §22-2 (SKU별 재고) | ❌ 행별 변화량 없음 (`SKU\|Barcode\|유통기한\|수량` 4컬럼) |
-| 고객 SSAFY §22-1 (section 요약) | ✅ 단 **section 통째 "이전 scan 대비 전체 변화량 -3개"** — SKU 행별 아님 |
-| page_layout §7-8 (checklist 명시 출처) | ❌ 02-1 영역에 변화량 컬럼 명세 없음 (checklist 표기와 불일치) |
-| 팀 기능명세 F-011 원문 | ⚠️ `docs/03_기능_명세.md` repo 부재로 직접 확인 불가 |
-| 백엔드 주장 / `backend_api_audit_findings` | ❌ 무관 |
-
-→ "02-1 SKU List 행별 변화량 컬럼" 은 checklist 작성 단계(구 Track1)의 **근거 약한 매핑 추정**. 고객이 실제 요구한 형태(§22-1 = section 요약)와 어긋남.
-
-**"직전" 정의**: 직전 scan 시점 (정기/매일 고정 아님 — 1시간 전 scan 작동했으면 1시간 전과 비교). SSAFY §21-2 상 scan 은 "사용자가 section 선택 → 시작"이라 주기 미보장. scan 트리거 모호성은 **[pending §2.45 Scan 수동 트리거]** 와 연결 (ADR-029 자동 흐름 ↔ SSAFY §21.2 수동 흐름 충돌).
-
-**계산 주체**: frontend 직접 delta 누적 ❌ (`backend_inventory_agreements` line 325 가 누적오차/누락이벤트 위험 경고). backend snapshot 비교 → 응답 제공이 정석. 단 `/inventory/stock` 응답에 SKU별 `prev_qty`/`change` 필드는 **미합의·미구현** (요청 이력도 없음).
-
-**고객 요구는 03-3 Section Detail 로 충족** (별도 항목, F-011 02-1 행별과 무관):
-- ① 이벤트별 변화량(±N): 03-3 Recent Events "Change" 컬럼 — ✅ **이미 반영** (checklist §6.6 "현재 그대로 유지")
-- ② scan 요약 전체 변화량(-3개): 03-3 상단 KPI 4개 (`scan_sessions.delta_qty`) — 🟡 부분 반영, 백엔드 데이터 이미 존재 (checklist §6.5)
-
-**결정**: **02-1 SKU List 행별 변화량 컬럼 = 보류.** 고객 변화량 요구는 03-3 으로 정리되므로, 행별의 추가 운영 타당성이 확인되기 전까지 02-1 진입 안 함.
-
-**mock 영향**: `inventoryMock.js` SKU_MASTER 12건에 검토 중 임의 추가된 `prev_qty` 필드 존재. 행별 보류이므로 불필요하나 현재 화면 미사용(렌더 안 함)이라 무해. 제거 여부는 재진입 시점에 결정.
-
-**재진입 트리거**: (a) 02-1 행별 변화량의 운영 타당성이 별도로 확인되거나 (b) backend `/inventory/stock` 응답에 SKU별 변화 필드가 합의되면 재검토.
-
-**2026-05-17 갱신**: checklist line 174(F-009)/176(F-011)/188(F-015) 를 `backend_inventory_agreements §3.2` 합의 기준으로 교정 완료 — 단일 진실은 checklist 로 이관됨. 본 §2.50 은 결정 맥락 추적 포인터로만 유지 (pending 난립 방지, BK 2026-05-17 지침). 부족수량 standard↔safety 기준 논의는 checklist 교정 후 별도 진행 (보류).
-
 ### 2.51 audit findings 후속 추적 — 미반영/검증대기 3건 (2026-05-17 등록)
 
 **배경**: `backend_api_audit_findings.md` §2.1~§2.8 의 백엔드 반영 여부를 백엔드 코드로 전수 확인 (2026-05-17). 8건 중 6건 ✅ 반영 (§2.1/§2.3/§2.4/§2.6/§2.7 + §2.5 코드레벨), 문서는 agreements 로 이동 예정. 본 항목은 **이동 후에도 추적이 필요한 미반영/검증대기 3건**.
@@ -579,30 +547,6 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 **문서 처리**: 반영 6건은 audit findings 에 "반영 상태" 표시 후 `agreements/` 로 이동 (파일 이동은 BK 수행). 미해결 3건(위 표)은 본 §2.51 로 추적 잔존.
 
 **재진입 트리거**: §2.2 백엔드 답장 / §2.5 검증 완료 / §2.8 합동 검증 완료 시 각각 종결 처리.
-
-### 2.53 부족 수량 동적 기준 표시 — 재검토 아이디어 (현행 유지, 2026-05-17 등록)
-
-> ⚠️ **결론: 현행 유지 (A안). 본 항목은 "이런 아이디어가 있었다" 재검토용 기록일 뿐, MVP 변경 없음.**
-
-**배경**: §2.50 부족수량 논의 중 BK 가 제안한 대안 아이디어. 02-2 SKU Detail 에서 부족수량을 **고정 기준(항상 Standard)** 이 아니라 **재고 수준에 따라 비교 기준을 동적 전환**해 한 줄로 보여주는 방식.
-
-```
-재고 80% → "적정(Standard)보다 20% 부족"      (standard 기준 = 보충 계획 모드)
-재고 30% → "안전재고까지 10개 남음 ⚠"          (safety 기준 = 위험 경보 모드)
-          └ 임계값에서 기준이 자동 전환
-```
-
-**현행 결정 (A안 유지)**: 02-2 SKU Detail 은 현재 구현대로 — `Below Standard N / target M` 고정 표시 + Capacity% KPI (`SkuDetailPage.js:246-271`). safety 미달은 화면 숫자 X, `stock_status` critical 뱃지 + F-013 alert(`alert_jobs.py` 20%↓ critical 전이) 가 담당.
-
-**X안 보류 사유**:
-- safety 를 MVP 제외(BK 결정)했는데 X안은 safety 를 화면에 재도입 → MVP 범위 충돌
-- 기준이 동적이라 사용자가 매번 "이 숫자가 standard 냐 safety 냐" 확인 필요 (인지 부담)
-- 전환 임계값(언제 standard→safety 로 바꾸나)을 새로 정해야 함
-- 조건 분기 + 동적 라벨 구현 복잡 (현행은 0)
-
-**재검토 가치 (Post-MVP)**: F-021 소비 패턴 예측(Post-MVP)과 묶으면 "재고 수준 + 예측 + 상황별 안내"로 스마트해질 여지. 그때 재검토.
-
-**재진입 트리거**: Post-MVP 단계 또는 F-021 시계열 예측 진입 시.
 
 ### 2.55 실 배포 TopBar scope 단일 표시 — backend customer/region seed·응답 필요 (2026-05-17 등록)
 
@@ -1150,6 +1094,22 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] (b) section_id 타입 우려 = §3.48 로 해소 (mock SKU_MASTER INT 일괄 변환·`toIntOrRaw`). §2.41 구 bullet3 stale
 - [x] (c) 실 API smoke 블로커(배포 DB inventory/batches seed 미비) = **Q-5 line 68-70 가 정확히 추적 중** 확인 — 배포 `GET /inventory/stock` empty · `register_inbound` 선행 Mongo `batches` 요구 · seed 경로(scan/스크립트) 명시. seed 해소 시 inbound 동시 검증 → 별도 inbound Q 불요(난립 방지)
 - 잔여 (d) 400 메시지 시그니처 취약점만 pending §2.41 에 추적 보존
+
+### 3.53 02-2 SKU Detail 부족수량 — 동적 기준 X안 보류, 현행 A안 유지 (2026-05-24, §2.53 종결)
+
+- [x] 현행 A안 = `Below Standard N / target M` 고정 표시 + Capacity% KPI (`SkuDetailPage.js:246-271`)
+- [x] X안(standard/safety 동적 전환) 보류 — safety MVP 제외 결정 충돌·인지 부담·전환 임계값 결정 부담·구현 복잡
+- safety 미달 = `stock_status` critical 뱃지 + F-013 alert (`alert_jobs.py` 20%↓ critical 전이) 가 담당
+- **BE 구현과 별 영역 확인**: BE `PATCH /admin/capacity-settings` 는 `standard_qty` 절대값 변경(운영자 가능), BE `PATCH /alerts/settings/{type}` 는 알림 임계값 변경(운영자 가능). 두 endpoint 모두 §2.53 X안의 "화면 표시 기준 동적 전환" 과 다른 계층 — BE 가 endpoint 추가해도 X안 자체는 FE 표시 로직 영역
+- **재진입 트리거** (post_mvp): F-021 소비 패턴 예측 진입 시 동적 기준 + 예측 + 상황별 안내 묶음으로 재검토
+
+### 3.50 F-011 재고 변화량 02-1 SKU List 행별 컬럼 — 보류 확정 (2026-05-24, §2.50 종결)
+
+- [x] **02-1 SKU List 행별 변화량 컬럼 = 보류** — checklist 의 출처(`page_layout §7-8`) 실확인 시 02-1 영역에 해당 컬럼 명세 없음. 고객 SSAFY §22-2(SKU별)에도 행별 변화량 없음. checklist 초기 매핑이 근거 약한 추정이었음
+- [x] 고객 변화량 요구는 **03-3 Section Detail 로 충족**: ① 이벤트별 변화량(±N) = Recent Events Change 컬럼 ✅ / ② scan 요약 전체 변화량 = 상단 KPI 4개(scan_sessions.delta_qty) 🟡 부분
+- [x] mock 정리 — `inventoryMock.js` SKU_MASTER 의 임의 `prev_qty` 필드 12건 제거 (사용처 0)
+- [x] checklist line 174(F-009)/176(F-011)/188(F-015) `backend_inventory_agreements §3.2` 합의 기준 교정 완료 — 단일 진실 = checklist
+- **재진입 트리거** (post_mvp): (a) 02-1 행별 변화량 운영 타당성 별도 확인 / (b) backend `/inventory/stock` 응답에 SKU별 `prev_qty`·`change` 필드 합의
 
 ## 4. 문서 반영 위치 (요약 표)
 
