@@ -7,6 +7,12 @@ ZONE_EXIT + count==0 수신 시 큐를 순차 드레인하여 HTTP 응답을 반
 큐 항목은 (section_id, action_fn, asyncio.Future) 튜플로 저장한다.
 section_id는 스캔 큐 가시화 용 — 운영 로그에서 어떤 섹션이 대기 중인지 보기 위함.
 section 정보가 없는 호출(/shot-image, /move 등)은 section_id=None.
+
+scan in-flight serialize (2026-05-24):
+plotter_id별 asyncio.Lock으로 같은 plotter에서 동시 다발 _run_scan을 직렬화한다.
+person_count==0 분기에서 즉시 실행하던 path가 lock 보호 — 짧은 간격으로 scan-queue가
+두 번 도착해도 두 번째는 첫 번째 끝날 때까지 대기 (Jetson "snap in progress (busy)"
+race condition 차단).
 """
 from __future__ import annotations
 
@@ -24,6 +30,10 @@ class QueueService:
     def __init__(self) -> None:
         self._queues: dict[str, asyncio.Queue] = {}
         self._counts: dict[str, int] = {}
+        # plotter_id별 in-flight scan lock — 같은 plotter 동시 _run_scan 직렬화.
+        # Jetson snap 명령이 진행 중인데 두 번째 scan-queue 가 즉시 시작해
+        # "busy" 응답 받는 race condition 차단.
+        self._scan_locks: dict[str, asyncio.Lock] = {}
 
     # ── person_count ──────────────────────────────────────────────────────
 
@@ -42,13 +52,23 @@ class QueueService:
         action_fn: Callable[[], Coroutine[Any, Any, T]],
         section_id: int | None = None,
     ) -> T:
-        """person_count == 0이면 즉시 실행, > 0이면 큐에 넣고 Future 대기.
+        """person_count == 0이면 (scan lock 보호하에) 즉시 실행, > 0이면 큐에 넣고 Future 대기.
 
         section_id: scan-queue 호출 시 어떤 섹션이 대기 중인지 로그에 표기.
+
+        scan lock: 같은 plotter_id 에서 _run_scan 이 이미 진행 중이면 이번 호출은
+        끝날 때까지 await — Jetson snap 동시 호출로 인한 "busy" race condition 차단.
         """
         count = await self.get_person_count(plotter_id)
         if count == 0:
-            return await action_fn()
+            lock = self._get_scan_lock(plotter_id)
+            if lock.locked():
+                log.info(
+                    "[queue] plotter=%s scan in-flight — 직전 _run_scan 끝날 때까지 wait (section=%s)",
+                    plotter_id, section_id if section_id is not None else "-",
+                )
+            async with lock:
+                return await action_fn()
 
         loop = asyncio.get_event_loop()
         fut: asyncio.Future[T] = loop.create_future()
@@ -99,8 +119,10 @@ class QueueService:
                 "[queue] DRAIN → plotter=%s section=%s (remaining=%d)",
                 plotter_id, section_id if section_id is not None else "-", queue.qsize(),
             )
+            lock = self._get_scan_lock(plotter_id)
             try:
-                result = await action_fn()
+                async with lock:
+                    result = await action_fn()
                 fut.set_result(result)
             except Exception as exc:
                 log.warning("[queue] DRAIN 실행 실패: %s", exc)
@@ -110,6 +132,11 @@ class QueueService:
         if plotter_id not in self._queues:
             self._queues[plotter_id] = asyncio.Queue()
         return self._queues[plotter_id]
+
+    def _get_scan_lock(self, plotter_id: str) -> asyncio.Lock:
+        if plotter_id not in self._scan_locks:
+            self._scan_locks[plotter_id] = asyncio.Lock()
+        return self._scan_locks[plotter_id]
 
     def _section_snapshot(self, plotter_id: str) -> list[int | str]:
         """현재 큐에 쌓여 있는 section_id 스냅샷. 운영 로그용 — 정확도 best-effort.
