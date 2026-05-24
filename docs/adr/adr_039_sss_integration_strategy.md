@@ -52,9 +52,9 @@ next_action 분기:
 
 ## 영향 범위
 
-- `onpremise/embedded/device_control_api/app/api/v1/scan_queue.py` — `_scan_section` 루프, retry 분기 (RETRY 죽은 코드 제거 + `_run_post_recapture_analysis` helper)
-- `onpremise/embedded/device_control_api/app/services/motion_service.py` — `execute_analyze_overview` / `execute_analyze_retry`
-- `onpremise/embedded/device_control_api/app/real/analysis_server_real.py` — SSS HTTP multipart
+- `edge/device_control_api/app/api/v1/scan_queue.py` — `_scan_section` 루프, retry 분기 (RETRY 죽은 코드 제거 + `_run_post_recapture_analysis` helper)
+- `edge/device_control_api/app/services/motion_service.py` — `execute_analyze_overview` / `execute_analyze_retry`
+- `edge/device_control_api/app/real/analysis_server_real.py` — SSS HTTP multipart
 - `docs/api/sss/external_api.md` — SSS 컨트랙트 정본
 - `docs/api/mqtt/protocol.md` §4-3 — retry 흐름 다이어그램
 - `docs/plan/scan_queue_retry_branch_alignment.md` — 분기 정합 plan

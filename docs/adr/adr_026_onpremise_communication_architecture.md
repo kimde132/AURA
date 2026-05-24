@@ -66,6 +66,6 @@ AI 서버가 zone_id 하드코딩 시 현장 변경 때마다 AI 서버 재배�
 ## 영향 범위
 - infra/mysql/init/01_ddl.sql (camera_roi_mappings 테이블)
 - backend/app/api/v1/events.py (POST /events/access)
-- onpremise/embedded/device_control_api/app/api/v1/motion.py (relay)
-- onpremise/embedded/device_control_api/app/core/config.py (CAMERA_ID)
-- onpremise/ai/ (AI팀 구현 대기)
+- edge/device_control_api/app/api/v1/motion.py (relay)
+- edge/device_control_api/app/core/config.py (CAMERA_ID)
+- vision/ (AI팀 구현 대기)

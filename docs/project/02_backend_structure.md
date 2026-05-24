@@ -117,7 +117,7 @@ session.commit()이 service 레이어에 있음
 ## Device Control API 구조 (온프레미스)
 
 ```
-onpremise/embedded/device_control_api/app/
+edge/device_control_api/app/
 
   api/v1/
     motion.py      → POST /event/access (AI 서버 이벤트 수신 + 클라우드 relay)

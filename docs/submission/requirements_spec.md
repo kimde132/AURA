@@ -402,7 +402,7 @@ AURA는 단독 SaaS가 아닌 **하이브리드 시스템**이다:
 
 | 요구사항 카테고리 | 검증 방법 |
 |---|---|
-| 기능 요구사항 | E2E 시연 (`docs/demo/demo_scenario.md`) + Postman/curl 테스트 |
+| 기능 요구사항 | E2E 시연 (`docs/demo/demo_scenario_v2.md`) + Postman/curl 테스트 |
 | 성능 NFR-PERF | k6 또는 Locust load test + 운영 로그 측정 |
 | 보안 NFR-SEC | OWASP top 10 체크리스트 + 외부 침투 테스트 (향후) |
 | 가용성 NFR-AVAIL | 일주일 운영 무중단 모니터링 |

@@ -1,7 +1,7 @@
 # AURA 시연 시나리오
 
 > 시연 평가관용 — site 화면별·실행별 상세 클릭 흐름.
-> 운영자 walkthrough는 [`docs/demo/demo_scenario.md`](../docs/demo/demo_scenario.md) 참조.
+> 운영자 walkthrough는 [`docs/demo/demo_scenario_v1.md`](../docs/demo/demo_scenario_v1.md) 참조.
 
 ## 1. 시연 환경
 
@@ -14,6 +14,9 @@
 | 시연 박스 | 타이레놀 500mg(section 1), 판콜에이(section 2) |
 
 ## 2. 시연 흐름 (5~7분, site 화면 순)
+
+> **§2 status**: 본 §2 (Step 1-9) 는 modal 수동 조작으로 화면 walkthrough 하는 v1 시각 기준 흐름. v2 라이브 narrative (사람 행동 + SSS auto reconcile) 는 §3 (라이브 스캔) + §5 (v2 흐름) 참고.
+> v2 정상 시나리오에서는 Step 4 (Adjust Stock modal) / Step 6 (Inbound modal) 가 **fallback 경로**로만 사용됨 — SSS가 박스 expiry까지 자동 등록.
 
 ### Step 1. 로그인 (30초)
 
@@ -162,7 +165,7 @@ URL: `#/admin/skus` 또는 동일 inventory/skus
 
 ### Pre-Demo Setup (운영자, 시연 시작 전)
 
-[`docs/demo/demo_scenario.md` §4](../docs/demo/demo_scenario.md) 그대로:
+[`docs/demo/demo_scenario_v1.md` §4](../docs/demo/demo_scenario_v1.md) 그대로:
 - 박스 2개 `qty=4` reset
 - pending 알림 close
 - Redis 캐시 flush
@@ -216,7 +219,39 @@ curl -X POST https://k14s302.p.ssafy.io/api/v1/admin/alerts/trigger-stock \
 ```
 
 ### 박스 4개 reset
-[`docs/demo/demo_scenario.md` §4-1](../docs/demo/demo_scenario.md) 명령 그대로.
+[`docs/demo/demo_scenario_v1.md` §4-1](../docs/demo/demo_scenario_v1.md) 명령 그대로.
+
+### 시연 v2 (사람 행동 중심 + expiry safety net) 흐름
+시나리오 상세: [`docs/demo/demo_scenario_v2.md`](../docs/demo/demo_scenario_v2.md).
+
+행동 2번 narrative (시작 qty=6, standard_qty=6 으로 임시 변경, 사람 행동만 — modal 입력 없음):
+1. **사람이 박스 3개 꺼냄** → vision PLOTTER_EXIT → ADR-014 compute lag → DCA `/scan-queue` → SSS scan (mock cycle index 0, count=3, expiry=[+180d]×3) → BE `process_scan_result` reconcile 6→3 → `check_stock_alerts` fanout → `stock_warning` 신규.
+2. **사람이 박스 2개 보충** → vision PLOTTER_EXIT → 재 scan (mock cycle index 1, count=5, expiry=[+180,+180,+180,**+1d**,+180]) → BE reconcile:
+   - 기존 batch qty 3→4 (정상 expiry 박스 1개 추가)
+   - **새 batch (qty=1, expiry=+1d) 자동 등록**
+   - `check_stock_alerts` + **`check_expiry_alerts`** fanout 동시 fire → `expiry_critical` 신규 (1일 남음)
+   - stock_warning 회복 여부는 standard_qty=6 기준 watch 잔류
+
+종료 상태: 알림 2건 (stock_warning + expiry_critical) pending. 후속 폐기·보충 행위로 자연 연결.
+
+> v2 narrative는 **modal 수동 입력이 없음** — SSS scan 응답의 `ScanItem.expiry_date`로 backend가 batches를 자동 reconcile + 등록 (보충 박스의 expiry도 SSS가 barcode/OCR로 읽어 응답에 포함).
+> 수동 modal (`POST /inventory/inbound`)은 SSS 다운/미등록 SKU/인식 실패 보정용 fallback 경로로만 살아있음.
+>
+> `#/sim` 디지털 트윈에서 ▶ 재생 → 위 흐름 한 번에 자동 시연. 라이브 실 박스로 검증할 땐 사람이 직접 박스 들고 와서 채우면 끝 (FE modal 조작 불필요 — SSS가 알아서 expiry까지 읽음).
+
+사전 세팅 — 로컬:
+```powershell
+.\exec\demo\reset-local.ps1        # DCA mock cycle reset + mongo batches 재시드 (6/6) + alerts close + redis flush
+```
+
+사전 세팅 — 운영 EC2:
+```bash
+bash exec/demo/v2-setup.sh         # standard_qty=6 + batches total_qty=6 으로 변경
+bash exec/demo/v2-mock-warmup.sh   # SSS_DEMO_STUB=true 환경: mock cycle reset
+bash exec/demo/v2-teardown.sh      # 시연 후 standard_qty=4 복원
+```
+
+⚠️ Action 2 의 expiry 알림이 안 뜨면 [backend/app/api/v1/internal.py:85-87](../backend/app/api/v1/internal.py#L85-L87) 의 `check_expiry_alerts` fanout (`process_scan_result` 후 fire-and-forget) 정상 동작 확인.
 
 ### Mosquitto 실시간 보기 (시연 중 라이브 스캔)
 ```bash
@@ -237,7 +272,7 @@ sudo docker exec -it mosquitto mosquitto_sub -h localhost -p 1883 -t 'plotter/#'
 
 - [`exec/porting_manual.md`](porting_manual.md) — 빌드·배포 상세
 - [`exec/external_services.md`](external_services.md) — 외부 서비스 정보
-- [`docs/demo/demo_scenario.md`](../docs/demo/demo_scenario.md) — 운영자용 walkthrough (사전 세팅 명령 포함)
+- [`docs/demo/demo_scenario_v1.md`](../docs/demo/demo_scenario_v1.md) — 운영자용 walkthrough (사전 세팅 명령 포함)
 - [`docs/api/dca/http_api.md`](../docs/api/dca/http_api.md) — DCA HTTP API
 - [`docs/api/sss/external_api.md`](../docs/api/sss/external_api.md) — SSS 컨트랙트
 - [`docs/api/mqtt/protocol.md`](../docs/api/mqtt/protocol.md) — Jetson MQTT

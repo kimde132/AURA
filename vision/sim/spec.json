@@ -1,0 +1,143 @@
+{
+  "$schema": "./spec.schema.json",
+  "version": "1.1.0-draft",
+  "generated_at": "2026-05-22",
+  "source": "calibration.md §1~§3 (✅) + sections.yaml (✅) + STEP CAD parts (tools/scripts/extract_step_dims.py)",
+
+  "frame": {
+    "outer_width_mm": 430,
+    "outer_height_mm": 620,
+    "outer_depth_mm": 400,
+    "comment": "W/H는 sections.yaml shelf 외형. depth는 lens-박스 D₀ 231mm (calibration §8) + 박스/헤드 분리 위해 400mm. 정확한 assembly STEP 또는 실측 필요."
+  },
+
+  "strokes": {
+    "x_mm": 425,
+    "y_mm": 610,
+    "z_mm_back_max": 80,
+    "z_mm_back_safe": 55,
+    "comment": "x/y는 calibration.md §1 (425×610 안전 명령 범위). z는 펌웨어 motor.yaml(55) vs router(80) 모순 — 본 spec은 80을 max로, 55를 safe 운영 한계로 분리."
+  },
+
+  "coordinate_system": {
+    "origin": "bottom_left",
+    "x_positive": "right",
+    "y_positive": "up",
+    "z_positive": "back_from_shelf",
+    "image_axes": {
+      "u_positive": "right",
+      "v_positive": "down",
+      "sign_mapping": {
+        "delta_u_vs_plotter_x": "opposite",
+        "delta_v_vs_plotter_y": "same"
+      }
+    }
+  },
+
+  "sections": [
+    {
+      "id": 1,
+      "label": "상단 (section 1)",
+      "x_mm": 200,
+      "y_mm": 340,
+      "z_mm": 0,
+      "demo_sku": "tmp-20763000001136",
+      "demo_label": "타이레놀 500mg",
+      "_comment": "운영 매핑: section 1 = 위층 (y=340mm)"
+    },
+    {
+      "id": 2,
+      "label": "하단 (section 2)",
+      "x_mm": 200,
+      "y_mm": 0,
+      "z_mm": 0,
+      "demo_sku": "tmp-20753000091136",
+      "demo_label": "판콜에이",
+      "_comment": "운영 매핑: section 2 = 아래층 (y=0mm)"
+    }
+  ],
+
+  "camera": {
+    "device": "OAK-D Pro (assumed — TODO: 임베디드 팀 확정)",
+    "resolution_w": 4056,
+    "resolution_h": 3040,
+    "manual_focus": 145,
+    "fps": 2.0,
+    "isp_scale": false,
+    "comment": "camera.yaml (12MP)와 정합. focus·fps 모두 펌웨어 값.",
+    "_legacy_resolution": {
+      "w": 1280,
+      "h": 720,
+      "px_per_mm_x": 4.062,
+      "px_per_mm_y": 4.026,
+      "comment": "calibration §2/§5의 1280×720 기준 측정값 (stale). 4K 재측정 권장."
+    },
+    "estimated_4k": {
+      "px_per_mm_approx": 12.8,
+      "fov_h_mm_approx": 316.8,
+      "fov_v_mm_approx": 178.2,
+      "d0_optical_mm": 231,
+      "comment": "1280p 기준 px/mm × (4056/1280) 비례 추정. 광학값 D₀ ≈ 231 mm는 해상도 무관."
+    }
+  },
+
+  "shelf_slots": {
+    "side_slots_count_each": 13,
+    "front_back_pattern": "⊥-keyhole",
+    "shelf_height_configurable": true,
+    "current_shelf_y_mm": [0, 340],
+    "comment": "PDF 가동부 배치(p5) 기준 13개 (양 측판 + 중앙). 가운데 컬럼은 보강 슬롯, 박스 분할용 아님 (4-section 가설 폐기). 현재 2단 운용."
+  },
+
+  "head": {
+    "type": "CoreXY gantry + Z rack-and-pinion",
+    "camera_mount_xy_offset_mm": [0, 0],
+    "z_rate_mm_per_s": 4.0,
+    "envelope_mm": {
+      "width": 81,
+      "height": 81,
+      "depth": 65,
+      "source": "STEP 헤드(중).step bbox (54×65×81mm) + 위/뒤 패널 envelope. CAD 추출 2026-05-22."
+    },
+    "comment": "헤드 중심에 카메라 고정. CoreXY는 motor.yaml의 mm_per_rev=40.0 (GT2+20T 풀리)."
+  },
+
+  "cad_extracted_parts_mm": {
+    "_source": "tools/scripts/extract_step_dims.py (cascadio 0.0.17 + trimesh 4.4.9), 2026-05-22",
+    "_note": "각 부품은 local origin 기준. assembly 위치 정보 없음.",
+    "기어":        [21.5,   8.5,  21.8],
+    "랙":          [84.7,  50.0,  85.0],
+    "상단_L":      [145.0, 100.0, 38.0],
+    "상단_R":      [145.0, 100.0, 38.0],
+    "중단_L":      [39.6,  54.0,  41.1],
+    "중단_R":      [39.6,  54.0,  41.1],
+    "하단_L":      [95.0,  40.0,  58.0],
+    "하단_R":      [95.0,  40.0,  58.0],
+    "헤드_뒤":     [65.0,   3.5,  56.0],
+    "헤드_위":     [81.1,  65.0,   2.0],
+    "헤드_중":     [54.0,  65.0,  81.1]
+  },
+
+  "demo_box": {
+    "width_mm": null,
+    "height_mm": null,
+    "depth_mm": null,
+    "qty_per_section_normal": 4,
+    "qty_per_section_capacity": 4,
+    "demo_v2_initial": {
+      "section_1_normal_qty": 4,
+      "section_1_expired_qty": 1,
+      "section_2_normal_qty": 4
+    },
+    "comment": "박스 외형 치수 미측정. 시연 박스(타이레놀, 판콜에이) 줄자 측정 필요."
+  },
+
+  "todo": [
+    "frame.outer_depth_mm 정밀화 — 부품 단위 CAD만 있고 assembly 위치 없음. assembly STEP 또는 실측 필요",
+    "박스 외형 mm 측정",
+    "4K 기준 px/mm 재측정 (cv2.phaseCorrelate 50mm 이동)",
+    "Z stroke 55 vs 80 임베디드 팀 확정",
+    "OAK-D Pro 모델명 확정",
+    "camera mount offset 실측 (헤드 origin vs 카메라 렌즈 광심)"
+  ]
+}

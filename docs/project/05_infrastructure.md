@@ -7,7 +7,7 @@
 Checkout              → GitLab에서 소스 체크아웃
                          (workspace: /var/jenkins_home/workspace/S14P31S302/)
 Deploy Backend        → backend/** 변경 시 Docker 빌드+배포
-Deploy Device Control → onpremise/embedded/device_control_api/** 변경 시
+Deploy Device Control → edge/device_control_api/** 변경 시
                          docker compose up -d --build device_control
 Deploy Frontend       → frontend/** 변경 시 배포
 Reload Infra          → infra/**, docker-compose.yml 변경 시

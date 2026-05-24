@@ -134,7 +134,7 @@ mattermostSend(
 
 ### 7-2. Jetson 플로터
 - Jetson Orin 모듈 + ROS 2 Humble
-- `onpremise/embedded/plotter_ws/` 참조
+- `edge/plotter_ws/` 참조
 - MQTT로 DCA와 통신 (`plotter/cmd` 구독, `plotter/res`·`plotter/state` 발행)
 - 모터 제어: CoreXY + Z 서보
 

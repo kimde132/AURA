@@ -64,12 +64,12 @@ Real 전환 시 최소한의 교체만 필요하도록 설계.
 - ~~`skus.barcode` 서버 DB 반영~~ ✅ DDL 반영 완료
 
 ## 영향 범위
-- onpremise/embedded/device_control_api/app/models/analysis.py
-- onpremise/embedded/device_control_api/app/services/interfaces/analysis_server_interface.py
-- onpremise/embedded/device_control_api/app/services/interfaces/site_config_interface.py
-- onpremise/embedded/device_control_api/app/mock/analysis_server_mock.py
-- onpremise/embedded/device_control_api/app/mock/site_config_mock.py
-- onpremise/embedded/device_control_api/app/repositories/interfaces/scan_repo_interface.py
-- onpremise/embedded/device_control_api/app/repositories/scan_repo_memory.py
-- onpremise/embedded/device_control_api/app/services/motion_service.py
+- edge/device_control_api/app/models/analysis.py
+- edge/device_control_api/app/services/interfaces/analysis_server_interface.py
+- edge/device_control_api/app/services/interfaces/site_config_interface.py
+- edge/device_control_api/app/mock/analysis_server_mock.py
+- edge/device_control_api/app/mock/site_config_mock.py
+- edge/device_control_api/app/repositories/interfaces/scan_repo_interface.py
+- edge/device_control_api/app/repositories/scan_repo_memory.py
+- edge/device_control_api/app/services/motion_service.py
 - infra/mysql/init/01_ddl.sql (skus.barcode 컬럼 추가)

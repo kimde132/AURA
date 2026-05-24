@@ -47,9 +47,9 @@
 
 - `docs/api/dca/http_api.md` §1, §8-1 — 큐 게이팅 정책 + 타임아웃 표
 - `docs/api/mqtt/protocol.md` §5 — 타임아웃 권장값 표
-- `onpremise/embedded/device_control_api/app/api/v1/plotter.py` — `/set-position` 큐 게이팅 적용
-- `onpremise/embedded/device_control_api/app/services/queue_service.py` — 큐 enqueue 경로
-- `onpremise/embedded/device_control_api/app/real/jetson_client_real.py` — 액션별 타임아웃 dict
+- `edge/device_control_api/app/api/v1/plotter.py` — `/set-position` 큐 게이팅 적용
+- `edge/device_control_api/app/services/queue_service.py` — 큐 enqueue 경로
+- `edge/device_control_api/app/real/jetson_client_real.py` — 액션별 타임아웃 dict
 
 ## 관계
 - ADR-014 (딜레이 정책) → 큐 게이팅 정책과 정합 (PLOTTER_EXIT 후 N초 + 큐 drain)

@@ -8,7 +8,7 @@
 
 ### 현재 동작
 - BE `POST /internal/ai/settings-sync` 응답에는 `section_mappings: [{section_code, section_id, section_no}, ...]`가 포함된다 (`backend/app/api/v1/internal.py:397-408`).
-- AI는 이를 `DeviceControlClient.settings_cache.section_mappings`에 `{"S-1": 1, "S-2": 2, ...}` 형태로 저장한다 (`onpremise/ai/api/device_control.py:102-119`).
+- AI는 이를 `DeviceControlClient.settings_cache.section_mappings`에 `{"S-1": 1, "S-2": 2, ...}` 형태로 저장한다 (`vision/api/device_control.py:102-119`).
 - AI가 DCA `POST /scan-queue` 호출 시 `section_code → section_id` 변환이 필요하다. 혹은 `section_code` 그대로 쓰는 것을 권한다.
 
 > 참고: 현재 시드 데이터에서는 `section_id == section_no == "S-N"의 N`이 모두 일치하는 **삼중 일치 가정** 위에서 우연히 동작하고 있다. seed/마이그레이션 작업 시 이 암묵적 계약이 깨지지 않도록 유지해야 하며, 깨질 가능성이 보이면 본 webhook 도입 + 캐시 사용을 우선 적용한다.
@@ -105,23 +105,23 @@ Content-Type: application/json
    - 인증: `X-Internal-Token` 헤더 검증.
    - 즉시 202 응답 후 백그라운드 task로 `device_control_client.sync_settings()` 실행.
    - `site_id/camera_id` 검증: 자기 인스턴스와 다르면 무시 + WARN.
-2. **`map_section_codes` 변경** — `onpremise/ai/api/device_control.py:214-215`을 캐시 우선 조회 + 미스 fallback 로직으로 교체 (이전 회의에서 합의한 패턴).
+2. **`map_section_codes` 변경** — `vision/api/device_control.py:214-215`을 캐시 우선 조회 + 미스 fallback 로직으로 교체 (이전 회의에서 합의한 패턴).
 3. **fallback 정책 구현** — 캐시 미스 시 `sync_settings()` 1회 재호출 후 재조회, 그래도 미스면 정규식 fallback + WARN.
-4. **메트릭 추가 (선택)** — `onpremise/ai/monitoring/metrics.py`에 `section_mapping_cache_miss_total`, `section_mapping_cache_resync_total` 카운터.
+4. **메트릭 추가 (선택)** — `vision/monitoring/metrics.py`에 `section_mapping_cache_miss_total`, `section_mapping_cache_resync_total` 카운터.
 5. **환경변수 추가**
    - `INTERNAL_TOKEN` (BE와 동일한 시크릿)
    - `AI_INTERNAL_PORT` (webhook 수신 포트)
-   - `onpremise/ai/.env.example` 갱신.
+   - `vision/.env.example` 갱신.
 6. **테스트**
    - `map_section_codes` 단위 테스트 3종: (1) 캐시 명중 (2) 캐시 미스 → re-sync 후 명중 (3) 모두 실패 → fallback.
    - webhook 핸들러 단위 테스트: 토큰 누락 시 401, 정상 시 202 + 백그라운드 sync 호출.
 
 영향 파일 (예상):
-- `onpremise/ai/api/internal_webhook.py` (신규) 또는 기존 FastAPI 진입점에 라우터 추가
-- `onpremise/ai/api/device_control.py` (`map_section_codes`)
-- `onpremise/ai/config/settings.py` (env 2개)
-- `onpremise/ai/monitoring/metrics.py` (선택, 카운터 2개)
-- `onpremise/ai/.env.example`
+- `vision/api/internal_webhook.py` (신규) 또는 기존 FastAPI 진입점에 라우터 추가
+- `vision/api/device_control.py` (`map_section_codes`)
+- `vision/config/settings.py` (env 2개)
+- `vision/monitoring/metrics.py` (선택, 카운터 2개)
+- `vision/.env.example`
 
 ### 5-3. DCA / FE / 인프라
 - **DCA**: 변경 없음. DCA는 이미 `sections: list[int]`만 받아 그대로 plotter 이동에 사용하므로, AI의 변환 정확도 향상이 곧 DCA의 신뢰성 향상.

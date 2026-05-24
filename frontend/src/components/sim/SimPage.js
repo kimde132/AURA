@@ -1,0 +1,416 @@
+/**
+ * SimPage — 플로터 디지털 트윈 화면 (/#/sim).
+ *
+ * v2 시연 시나리오 자동 재생 (사람 행동 중심, 운영자 역할 분리 없음).
+ * 호출 순서는 production vision pipeline 과 정확히 1:1 (master 브랜치 SSS-only mock
+ * 시연 정합):
+ *   [1/7] ENTER access  — DCA POST /event/access PLOTTER_ENTER
+ *   [2/7] APPROACH      — visual only (vision pose 가 backend 통지 안 함)
+ *   [3/7] 박스 3개 꺼냄  — visual only
+ *   [4/7] EXIT access   — DCA POST /event/access PLOTTER_EXIT
+ *         → compute lag (vision joint detection)
+ *         → DCA POST /scan-queue → SSS mock(=3) → BE reconcile 6→3 → stock_warning
+ *   [5/7] ENTER access  — 보충용 사람 진입
+ *   [6/7] 박스 2개 release (visual only — SSS scan 이 expiry 까지 자동 인식)
+ *   [7/7] EXIT access   — 보충 사람 이탈
+ *         → compute lag → scan-queue → SSS mock(=5, 박스별 expiry 포함)
+ *         → BE reconcile + batches 자동 등록 (수동 inbound API 호출 없음)
+ *
+ * 자동 입출고 path: SSS scan 응답의 ScanItem.expiry_date 가 batches 를 자동 갱신.
+ * `POST /inventory/inbound` (수동 modal) 는 미등록/예외 fallback 용으로 별도 유지.
+ *
+ * 우측 패널 — 수동 슬라이더는 디버그 용도로 유지, 메인은 "▶ Play v2" 자동.
+ */
+
+import { PlotterScene } from './PlotterScene.js';
+import { PLOTTER_SPEC } from './spec.js';
+
+const ROOT_ID = 'sim-root';
+const CANVAS_ID = 'sim-canvas';
+const LOG_ID = 'sim-log';
+
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+function html() {
+  return `
+    <section id="${ROOT_ID}" class="container-fluid py-3">
+      <div class="row g-3">
+        <div class="col-md-9">
+          <div class="card bg-dark text-light" style="height: 78vh;">
+            <div class="card-body p-0 d-flex">
+              <canvas id="${CANVAS_ID}" style="width: 100%; height: 100%; display: block;"></canvas>
+            </div>
+            <div class="card-footer small text-muted d-flex justify-content-between">
+              <span>마우스 드래그 = 회전 / 휠 = 줌 / 우클릭 드래그 = 이동</span>
+              <span id="sim-status" class="text-info"></span>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-3">
+          <div class="card mb-2 border-primary">
+            <div class="card-header py-2 bg-primary text-white">
+              <strong>▶ v2 시연 시나리오 (자동)</strong>
+            </div>
+            <div class="card-body py-2">
+              <div class="d-grid gap-1 mb-2">
+                <button id="sim-play" class="btn btn-primary">▶ 재생</button>
+                <button id="sim-stop" class="btn btn-outline-secondary btn-sm" disabled>■ 정지</button>
+                <button id="sim-reset-scenario" class="btn btn-outline-secondary btn-sm">↺ 초기 상태</button>
+              </div>
+              <div class="small text-muted">
+                흐름 (production 호출 순서): ENTER → 꺼냄 → EXIT → scan → 알림 → ENTER → 보충 → EXIT → 재 scan (SSS 가 expiry 자동 등록)
+              </div>
+              <pre id="${LOG_ID}" class="small mb-0 mt-2" style="max-height: 18vh; overflow-y: auto; background: #f6f8fa; padding: 6px; font-size: 11px;"></pre>
+            </div>
+          </div>
+
+          <details class="card">
+            <summary class="card-header py-2 small text-muted" style="cursor: pointer;">
+              디버그 — 수동 조작
+            </summary>
+            <div class="card-body py-2">
+              <label class="form-label small mb-0">X (0 ~ ${PLOTTER_SPEC.strokes.x_mm})</label>
+              <input id="sim-x" type="range" class="form-range" min="0" max="${PLOTTER_SPEC.strokes.x_mm}" value="200" step="5">
+              <div class="small text-muted mb-2" id="sim-x-val">200</div>
+
+              <label class="form-label small mb-0">Y (0 ~ ${PLOTTER_SPEC.strokes.y_mm})</label>
+              <input id="sim-y" type="range" class="form-range" min="0" max="${PLOTTER_SPEC.strokes.y_mm}" value="340" step="5">
+              <div class="small text-muted mb-2" id="sim-y-val">340</div>
+
+              <label class="form-label small mb-0">Z (0 ~ ${PLOTTER_SPEC.strokes.z_mm_back_safe})</label>
+              <input id="sim-z" type="range" class="form-range" min="0" max="${PLOTTER_SPEC.strokes.z_mm_back_safe}" value="0" step="1">
+              <div class="small text-muted mb-2" id="sim-z-val">0</div>
+
+              ${PLOTTER_SPEC.sections.map(sec => `
+                <label class="form-label small mb-0">section ${sec.id} qty</label>
+                <input id="sim-qty-${sec.id}" type="range" class="form-range" min="0" max="4" value="4" step="1">
+                <div class="small text-muted mb-2" id="sim-qty-${sec.id}-val">4</div>
+              `).join('')}
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+export default function SimPage() {
+  let scene = null;
+  const handlers = [];
+  let scenarioRunning = false;
+  let scenarioCancel = false;
+
+  function appendLog(line) {
+    const el = document.getElementById(LOG_ID);
+    if (!el) return;
+    const t = new Date().toLocaleTimeString();
+    el.textContent += `[${t}] ${line}\n`;
+    el.scrollTop = el.scrollHeight;
+  }
+  function setStatus(text) {
+    const el = document.getElementById('sim-status');
+    if (el) el.textContent = text;
+  }
+
+  function wireRange(id, valId, onChange) {
+    const input = document.getElementById(id);
+    const valEl = document.getElementById(valId);
+    if (!input || !valEl) return;
+    const fn = () => {
+      valEl.textContent = input.value;
+      onChange(Number(input.value));
+    };
+    input.addEventListener('input', fn);
+    handlers.push(() => input.removeEventListener('input', fn));
+  }
+  function setHeadFromRanges() {
+    if (!scene || scenarioRunning) return;
+    const x = Number(document.getElementById('sim-x').value);
+    const y = Number(document.getElementById('sim-y').value);
+    const z = Number(document.getElementById('sim-z').value);
+    scene.setHeadPosition(x, y, z);
+  }
+
+  // DCA endpoint — production 의 vision pipeline 이 호출하는 것과 동일.
+  // sim 은 vision 대체로 SimPage 가 직접 호출 (person_simulator 우회).
+  const DCA_URL = 'http://localhost:8801';
+  const PLOTTER_ID = 'plotter-001';
+  const CAMERA_ID = 'camera-001';
+
+  function _utcNow() {
+    return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+  }
+
+  /** DCA /event/access 직접 호출 — production vision 의 ENTER/EXIT 발사 모사. */
+  async function triggerAccessEvent({ eventType, count }) {
+    try {
+      const r = await fetch(`${DCA_URL}/event/access`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          event_type:           eventType,
+          camera_id:            CAMERA_ID,
+          plotter_id:           PLOTTER_ID,
+          current_person_count: count,
+          timestamp:            _utcNow(),
+        }),
+      });
+      if (r.ok) {
+        appendLog(`✓ DCA /event/access ${eventType} (count=${count})`);
+      } else {
+        appendLog(`⚠️ DCA /event/access ${eventType} 응답 ${r.status}`);
+      }
+    } catch (e) {
+      appendLog(`⚠️ DCA 미실행 (${DCA_URL}) — 시각화만 진행`);
+    }
+  }
+
+  /** DCA /scan-queue 직접 호출 — production vision 의 joint compute 결과 발사 모사. */
+  async function triggerScanQueue(sectionId) {
+    try {
+      const r = await fetch(`${DCA_URL}/scan-queue`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sections:       [sectionId],
+          plotter_id:     PLOTTER_ID,
+          trigger_source: 'access',
+        }),
+      });
+      if (r.ok) {
+        appendLog(`✓ DCA /scan-queue section=${sectionId}`);
+      } else {
+        appendLog(`⚠️ DCA /scan-queue 응답 ${r.status}`);
+      }
+    } catch (e) {
+      appendLog(`⚠️ DCA 미실행 (${DCA_URL}) — 시각화만 진행`);
+    }
+  }
+
+  /** v2 시나리오 자동 재생 — 사람 + 헤드 + 박스 동시 진행 + person_simulator 실 호출. */
+  async function runScenario() {
+    if (!scene || scenarioRunning) return;
+    scenarioRunning = true;
+    scenarioCancel = false;
+
+    const SEC_1 = 1;
+    const sec1 = PLOTTER_SPEC.sections.find(s => s.id === SEC_1);
+    const playBtn = document.getElementById('sim-play');
+    const stopBtn = document.getElementById('sim-stop');
+    if (playBtn) playBtn.disabled = true;
+    if (stopBtn) stopBtn.disabled = false;
+
+    const yield_ = async (ms) => {
+      for (let i = 0; i < ms; i += 50) {
+        if (scenarioCancel) throw new Error('cancelled');
+        await sleep(50);
+      }
+    };
+
+    try {
+      // 초기 상태 — v2 narrative: 6/6 normal, 알림 0건 (v2-setup.sh standard=6)
+      // Hybrid 디지털 트윈: 시작 시 모든 박스 'normal' (이미 vision 이 한 번 인식했다 가정).
+      appendLog('초기 상태 — section 1: 6개 (normal, 알림 0건)');
+      scene.resetAllIndicators();
+      scene.setSectionQty(SEC_1, 6);
+      scene.setSectionQty(2, 4);
+      for (let i = 0; i < 6; i++) scene.setBoxState(SEC_1, i, 'normal');
+      for (let i = 0; i < 4; i++) scene.setBoxState(2, i, 'normal');
+      scene.setPersonVisible(false);
+      scene.setPersonHoldingBox(false);
+      scene.setHandRaise(0);
+      await scene.animateHeadTo(0, 0, 0, 1000);    // home
+      await yield_(500);
+
+      // ─── [1/7] 사람 등장 (ENTER access 발사) ─────────────────────────
+      // production vision 흐름: YOLO+pose 가 진입 즉시 PLOTTER_ENTER 발사.
+      appendLog('[1/7] 사람 PLOTTER_ENTER');
+      setStatus('▶ 사람 접근 중');
+      scene.setPersonVisible(true);
+      scene.setPersonPosition(-1.1, 0.45);
+      const enter1 = scene.animatePersonTo(-0.30, 0.35, 1800);
+      triggerAccessEvent({ eventType: 'PLOTTER_ENTER', count: 1 });
+      await enter1;
+      await yield_(200);
+
+      // ─── [2/7] APPROACH_CONFIRMED — 손 들기 (선반 안쪽 reach) ─────
+      appendLog('[2/7] APPROACH_CONFIRMED — section 1 손 들기');
+      setStatus('🤚 접근 확정');
+      scene.setAccessIndicator(SEC_1, true);
+      for (let i = 0; i <= 10; i++) {
+        scene.setHandRaise(i / 10);
+        await yield_(60);
+      }
+      await yield_(800);
+
+      // ─── [3/7] 박스 3개 꺼냄 (visual only) ─────────────────────────
+      appendLog('[3/7] 박스 3개 꺼냄');
+      setStatus('📦 박스 꺼냄');
+      scene.setHandRaise(0);
+      scene.setPersonHoldingBox(true);
+      scene.setAccessIndicator(SEC_1, false);
+      await yield_(500);
+
+      // ─── [4/7] 사람 이탈 (EXIT access) + 자동 plotter scan ─────────
+      // production: vision EXIT 발사 → compute lag → vision joint detection 이
+      // scan-queue 발사 → DCA → SSS → BE reconcile.
+      appendLog('[4/7] 사람 이탈 (PLOTTER_EXIT) → compute lag → scan-queue');
+      setStatus('🚶 사람 이탈 → 📷 plotter scan');
+      const exit1 = scene.animatePersonTo(-1.1, 0.45, 1800);
+      triggerAccessEvent({ eventType: 'PLOTTER_EXIT', count: 0 });
+      await exit1;
+      scene.setPersonVisible(false);
+      scene.setPersonHoldingBox(false);
+
+      // compute lag (vision joint detection) + ADR-014 delay 모사
+      appendLog('  ADR-014: section ROI 사람==0 후 N초 대기 (compute lag)');
+      await yield_(1500);
+      // vision 의 scan-queue 발사 — DCA → plotter scan → SSS mock=3 → reconcile 6→3
+      triggerScanQueue(SEC_1);
+      // plotter scan visual
+      const head1 = scene.animateHeadTo(sec1.x_mm, sec1.y_mm, 0, 1800);
+      await yield_(900);
+      scene.flashSnap(700);
+      await head1;
+      await yield_(300);
+      scene.setSectionQty(SEC_1, 3);
+      appendLog('⚠️ 알림 +1: stock_warning (3/6)');
+      scene.setAlertIndicator(SEC_1, true);
+      await scene.animateHeadTo(0, 0, 0, 1000);
+      await yield_(1000);
+
+      // ─── [5/7] 사람 다시 등장 — 박스 2개 들고 (ENTER access) ─────
+      appendLog('[5/7] 사람 다시 PLOTTER_ENTER — 박스 2개 들고 보충');
+      setStatus('🚶 사람 보충 ENTER');
+      scene.setPersonVisible(true);
+      scene.setPersonHoldingBox(true);
+      scene.setPersonPosition(-1.1, 0.45);
+      const enter2 = scene.animatePersonTo(-0.30, 0.35, 1500);
+      triggerAccessEvent({ eventType: 'PLOTTER_ENTER', count: 1 });
+      await enter2;
+      await yield_(200);
+
+      // ─── [6/7] 박스 2개 release (visual only) ────────────────────
+      // 사람이 박스를 채우는 행위만. expiry 등록은 [7/7] EXIT 후 SSS scan 응답
+      // (ScanItem.expiry_date) 으로 backend 가 자동 reconcile → batch 등록.
+      appendLog('[6/7] 박스 2개 release (보충)');
+      setStatus('📥 보충 중');
+      scene.setAccessIndicator(SEC_1, true);
+      for (let i = 0; i <= 10; i++) {
+        scene.setHandRaise(i / 10);
+        await yield_(60);
+      }
+      await yield_(400);
+      scene.setHandRaise(0);
+      scene.setPersonHoldingBox(false);
+      scene.setAccessIndicator(SEC_1, false);
+      // Hybrid 디지털 트윈: 박스 위치는 즉시 5개로 (physical),
+      //   새 박스 2개는 vision 미인식 상태라 *회색 (unknown)*. 색은 Stage 7 scan 후 갱신.
+      scene.setSectionQty(SEC_1, 5);
+      scene.setBoxState(SEC_1, 3, 'unknown');
+      scene.setBoxState(SEC_1, 4, 'unknown');
+      appendLog('  새 박스 2개 채움 — vision 미인식 (회색, expiry 는 다음 scan 에서 SSS 가 인식)');
+      await yield_(800);
+
+      // ─── [7/7] 사람 이탈 (EXIT access) + 자동 plotter 재 scan ─────
+      appendLog('[7/7] 사람 이탈 (PLOTTER_EXIT) → compute lag → scan-queue (재 scan)');
+      setStatus('🚶 이탈 → 📷 plotter 재 scan');
+      const exit2 = scene.animatePersonTo(-1.1, 0.45, 1500);
+      triggerAccessEvent({ eventType: 'PLOTTER_EXIT', count: 0 });
+      await exit2;
+      scene.setPersonVisible(false);
+
+      appendLog('  ADR-014: section ROI 사람==0 후 N초 대기 (compute lag)');
+      await yield_(1500);
+      // vision 의 scan-queue 두 번째 발사 — SSS mock=5 → reconcile 5→5 변화 없음
+      triggerScanQueue(SEC_1);
+      const head2 = scene.animateHeadTo(sec1.x_mm, sec1.y_mm, 0, 1800);
+      await yield_(900);
+      scene.flashSnap(700);
+      await head2;
+      await yield_(300);
+      // Hybrid 디지털 트윈: snap 직후 vision 이 박스 인식 — 색 갱신
+      //   index 3 = expiry=내일 batch → critical (빨강)
+      //   index 4 = 정상 batch → normal (기본색)
+      scene.setBoxState(SEC_1, 3, 'critical');
+      scene.setBoxState(SEC_1, 4, 'normal');
+      appendLog('  → BE reconcile 5→5 (보충된 5개 정상 확인, 변화 없음)');
+      appendLog('  → 박스 색 갱신: index 3 = critical (빨강, 1일 만료), index 4 = normal');
+      await scene.animateHeadTo(0, 0, 0, 1000);
+
+      appendLog('✓ 완료 — 알림 2건 pending (stock_warning + expiry_critical)');
+      setStatus('✓ 완료');
+    } catch (err) {
+      if (err.message === 'cancelled') {
+        appendLog('— 정지됨'); setStatus('정지됨');
+      } else {
+        appendLog(`error: ${err.message}`); setStatus('에러');
+      }
+      scene.setPersonVisible(false);
+      scene.setPersonHoldingBox(false);
+      scene.setHandRaise(0);
+    } finally {
+      scenarioRunning = false;
+      if (playBtn) playBtn.disabled = false;
+      if (stopBtn) stopBtn.disabled = true;
+    }
+  }
+
+  function resetScenario() {
+    if (!scene) return;
+    scenarioCancel = true;
+    scene.resetAllIndicators();
+    scene.setSectionQty(1, 6);
+    scene.setSectionQty(2, 4);
+    // 초기 상태는 모든 박스 'normal' (이미 vision 한 번 인식했다 가정).
+    for (let i = 0; i < 6; i++) scene.setBoxState(1, i, 'normal');
+    for (let i = 0; i < 4; i++) scene.setBoxState(2, i, 'normal');
+    scene.setPersonVisible(false);
+    scene.setPersonHoldingBox(false);
+    scene.setHandRaise(0);
+    scene.animateHeadTo(0, 0, 0, 800);
+    appendLog('— 초기 상태로 리셋');
+    setStatus('');
+  }
+
+  return {
+    html: html(),
+    mount() {
+      const canvas = document.getElementById(CANVAS_ID);
+      if (!canvas) {
+        console.error('[SimPage] canvas 없음');
+        return;
+      }
+      requestAnimationFrame(() => {
+        scene = new PlotterScene(canvas);
+        resetScenario();
+      });
+
+      wireRange('sim-x', 'sim-x-val', () => setHeadFromRanges());
+      wireRange('sim-y', 'sim-y-val', () => setHeadFromRanges());
+      wireRange('sim-z', 'sim-z-val', () => setHeadFromRanges());
+      for (const sec of PLOTTER_SPEC.sections) {
+        wireRange(`sim-qty-${sec.id}`, `sim-qty-${sec.id}-val`, (v) => {
+          if (!scenarioRunning) scene?.setSectionQty(sec.id, v);
+        });
+      }
+
+      const wireBtn = (id, fn) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('click', fn);
+        handlers.push(() => el.removeEventListener('click', fn));
+      };
+      wireBtn('sim-play', () => runScenario());
+      wireBtn('sim-stop', () => { scenarioCancel = true; });
+      wireBtn('sim-reset-scenario', () => resetScenario());
+    },
+    destroy() {
+      scenarioCancel = true;
+      handlers.forEach(off => off());
+      handlers.length = 0;
+      scene?.destroy();
+      scene = null;
+    },
+  };
+}
