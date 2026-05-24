@@ -39,10 +39,17 @@ app = FastAPI(title="AURA Device Control API", lifespan=lifespan)
 
 # CORS — SimPage(#/sim) 가 DCA 의 /event/access · /scan-queue 를 직접 호출 (vision 대체).
 # production 에선 vision pipeline 이 같은 host 에서 호출하지만, sim/local 검증에선 FE
-# (다른 origin) 에서 호출하므로 전체 허용. 운영 외부 노출 endpoint 가 아님.
+# (다른 origin) 에서 호출하므로 origin 허용 필요.
+#
+# 환경별 권장 설정 (DCA_ALLOWED_ORIGINS 환경변수, comma-separated):
+#   - local 시연: 미설정 또는 '*' (SimPage 통합 검증)
+#   - 운영 EC2: 'https://k14s302.p.ssafy.io' (외부 노출 origin 제한, 보안)
+import os
+_dca_origins = os.getenv("DCA_ALLOWED_ORIGINS", "*").split(",")
+_dca_origins = [o.strip() for o in _dca_origins if o.strip()]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_dca_origins,
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
