@@ -61,3 +61,4 @@ git show <hash>:frontend/docs/V1/page_feature_outline_v1.md
 | 일자 | 내용 |
 |---|---|
 | 2026-05-12 | V0/V1 폴더 및 옛 wireframe 자산(`screens_wireframe/`, `AURA_wireframe_flow.pdf`, `aura_wireframe_overview_updated.docx`) git rm. 본 문서로 요약 대체 |
+| 2026-05-22 | `progress/implementation_status.md` 폐기. Phase 1 placeholder ("미확인" 표) 가 stale 상태였고, 구현 상태는 `page_data_requirements_checklist.md` 가 F-ID 단위로 더 정확히 추적 중. git history 에 영구 보존 (`git show <hash>:frontend/docs/progress/implementation_status.md`) |
