@@ -17,11 +17,13 @@ log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/event", tags=["scan"])
 
-# PLOTTER_EXIT → 클라우드 ZONE_EXIT 로 relay. PLOTTER_ENTER 는 relay 생략.
-# ADR-033(2026-05-21 보강): AI 단일 source 가정 — ZONE_EXIT 수신 정의 제거.
-# 외부 장비 도입 시 재정의 필요.
+# ENTER/EXIT 둘 다 클라우드 ZONE_* 로 relay (ADR-033 2026-05-24 확장).
+# 의도: BE 가 zone access lifecycle 전체 수신 → audit log, abnormal_access detect,
+#       대시보드 "현재 사람 있음" 표시 등 비즈니스 로직 토대.
+# DCA 의 person_count 캐시 + plotter 차단 로직은 ENTER/EXIT 둘 다로 동일 동작.
 _RELAY_MAP: dict[str, str] = {
-    "PLOTTER_EXIT": "ZONE_EXIT",
+    "PLOTTER_ENTER": "ZONE_ENTER",
+    "PLOTTER_EXIT":  "ZONE_EXIT",
 }
 
 

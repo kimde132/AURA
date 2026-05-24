@@ -38,6 +38,10 @@ async def post_zone_access_event(
     session: AsyncSession = Depends(get_mysql_session),
 ) -> ZoneAccessEventResponse | JSONResponse:
     try:
+        log.info(
+            "[zone_access] %s plotter=%s camera=%s",
+            payload.event_type, payload.plotter_id or "(none)", payload.camera_id,
+        )
         service = EventsService(EventsRepository(db, session))
         result = await service.handle_access_event(payload.model_dump())
 
