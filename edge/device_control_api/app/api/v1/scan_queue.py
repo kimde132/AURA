@@ -371,6 +371,7 @@ async def _run_scan(
         )
 
     section_id = sections[0]
+    aborted = False
     try:
         await _scan_section(
             section_id,
@@ -381,6 +382,26 @@ async def _run_scan(
             zone_id=zone_id,
             trigger_source=trigger_source,
         )
+    except asyncio.CancelledError:
+        # 안전 보강: PLOTTER_ENTER 시 abort_active_scans 가 task.cancel() 호출.
+        # plotter 는 이미 jetson.stop() 으로 물리 정지 — finally 의 home() 도 skip 해야
+        # cancel 후 다시 움직이는 위험 차단.
+        aborted = True
+        log.warning(
+            "[run_scan] aborted by PLOTTER_ENTER emergency stop scan_id=%d section_id=%d",
+            scan_id, section_id,
+        )
+        # abort 알림 fire-and-forget — CancelledError 영향 받지 않도록 새 task 로 분리
+        asyncio.create_task(motion_svc.send_scan_state(
+            scan_id=scan_id,
+            section_id=section_id,
+            status="error",
+            plotter_id=plotter_id,
+            zone_id=zone_id or motion_svc.settings.ZONE_ID,
+            trigger_source=trigger_source,
+            error_message="aborted by PLOTTER_ENTER emergency stop",
+        ))
+        raise  # cancellation propagate — task 종료
     except Exception:
         log.exception("[run_scan] section_id=%d 스캔 실패", section_id)
         await motion_svc.send_scan_state(
@@ -393,15 +414,21 @@ async def _run_scan(
             error_message="unhandled exception in _scan_section",
         )
     finally:
-        # 스캔 종료 후 home 복귀 — 정상·예외 모든 경로에서 보장.
-        # home 실패는 시연 영향 X로 흡수 (다음 ENTER 시 z_home + goto_sec이 재정의).
-        # MQTT 연결 끊김(rc=4)·Jetson 응답 없음(timeout)은 운영 환경 일시 문제로 traceback 생략.
-        try:
-            await jetson.home()
-            log.info("[run_scan] home 복귀 완료 scan_id=%d", scan_id)
-        except Exception as e:
-            log.warning("[run_scan] home 복귀 실패 scan_id=%d — 무시 (%s: %s)",
-                        scan_id, type(e).__name__, e)
+        if aborted:
+            # plotter 가 이미 jetson.stop() 으로 정지 상태. home() 호출하면 다시 움직임 → 사람 충돌 위험.
+            log.info(
+                "[run_scan] aborted — home() skip (plotter already stopped) scan_id=%d", scan_id,
+            )
+        else:
+            # 스캔 종료 후 home 복귀 — 정상·예외 모든 경로에서 보장 (abort 제외).
+            # home 실패는 시연 영향 X로 흡수 (다음 ENTER 시 z_home + goto_sec이 재정의).
+            # MQTT 연결 끊김(rc=4)·Jetson 응답 없음(timeout)은 운영 환경 일시 문제로 traceback 생략.
+            try:
+                await jetson.home()
+                log.info("[run_scan] home 복귀 완료 scan_id=%d", scan_id)
+            except Exception as e:
+                log.warning("[run_scan] home 복귀 실패 scan_id=%d — 무시 (%s: %s)",
+                            scan_id, type(e).__name__, e)
     return {"scan_id": scan_id, "sections": sections, "plotter_id": plotter_id}
 
 
@@ -432,7 +459,7 @@ async def post_scan_queue(payload: ScanQueueRequest, request: Request) -> dict:
             trigger_source=payload.trigger_source,
         )
 
-    asyncio.create_task(
+    scan_task = asyncio.create_task(
         queue_svc.enqueue_or_execute(
             payload.plotter_id,
             lambda: _run_scan(
@@ -447,6 +474,8 @@ async def post_scan_queue(payload: ScanQueueRequest, request: Request) -> dict:
             section_id=payload.sections[0] if payload.sections else None,
         )
     )
+    # PLOTTER_ENTER 시 abort 대상으로 등록. task done 시 자동 unregister.
+    queue_svc.register_active_task(payload.plotter_id, scan_task)
 
     queued = person_count > 0
     return {

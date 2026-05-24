@@ -59,7 +59,7 @@ class MotionService:
     # ── 이벤트 수신 ──────────────────────────────────────────────────────
 
     async def handle_event(self, event: dict[str, Any]) -> None:
-        """PLOTTER_ENTER → person_count 캐시 갱신.
+        """PLOTTER_ENTER → person_count 캐시 갱신 + in-flight scan emergency stop.
         ZONE_EXIT / PLOTTER_EXIT → 캐시 갱신 + count==0 이면 대기 큐 재개."""
         event_type = event["event_type"]
         plotter_id: str = event.get("plotter_id") or self.settings.MQTT_PLOTTER_ID
@@ -67,6 +67,12 @@ class MotionService:
 
         await self.queue_service.set_person_count(plotter_id, current_count)
         log.info(f"[handle_event] type={event_type} plotter_id={plotter_id} count={current_count}")
+
+        # 안전 보강: PLOTTER_ENTER 시 진행 중인 scan 즉시 정지 + abort.
+        # jetson.stop() 동기 await → task cancel 순서로 plotter 물리 정지 보장.
+        # active scan 없으면 no-op.
+        if event_type == "PLOTTER_ENTER":
+            await self.queue_service.abort_active_scans(plotter_id, self.jetson)
 
         if event_type in _EXIT_EVENTS and current_count == 0:
             await self.queue_service.drain_queue(plotter_id)
