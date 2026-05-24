@@ -1,0 +1,252 @@
+# 운영 EC2 v2 narrative 시연 runbook (real mode)
+
+> 운영 EC2 에서 v2 시연 narrative 를 real mode (`BE_DEMO_STUB=false`, real Jetson)
+> 로 실행하는 절차. SSS 만 mock (`SSS_DEMO_STUB=true` — 외부 enterprise 가용 안 함).
+> 작성 2026-05-24. 후속 변경 시 동일 흐름 유지면 본 runbook 우선 갱신.
+
+관련 문서:
+- [`docs/demo/demo_scenario_v2.md`](../demo/demo_scenario_v2.md) — narrative 정의 (Action 1/2, 알림 흐름)
+- [`docs/runbooks/local_setup.md`](local_setup.md) — 로컬 풀스택 구동
+- [`exec/demo/v2-setup.sh`](../../exec/demo/v2-setup.sh) / [`v2-mock-warmup.sh`](../../exec/demo/v2-mock-warmup.sh) / [`v2-teardown.sh`](../../exec/demo/v2-teardown.sh) — 시연 helper
+
+---
+
+## 0. 전제
+
+- master 최신 배포 완료 (Jenkins build 성공). 운영 컨테이너 `backend` / `device_control` / `mongodb` / `mysql` / `redis` / `mosquitto` / `nginx` 모두 running.
+- 실 Jetson + AI 카메라 연결 정상 (snap MQTT round-trip 정상).
+- EC2 `.env` 위치: `/home/ubuntu/app/.env`.
+- Jenkins workspace 위치 (host 직접 접근 불가): `/var/jenkins_home/workspace/S14P31S302/`.
+
+## 1. SSH 접속 + 환경 점검
+
+```bash
+ssh ubuntu@<EC2-IP>
+```
+
+`.env` 현재 상태 확인:
+
+```bash
+grep -E '^(BE_DEMO_STUB|SSS_DEMO_STUB|PLOTTER_MOCK_MODE|DCA_ALLOWED_ORIGINS)' /home/ubuntu/app/.env
+```
+
+비어있으면 (2026-05-24 시점 default) 모든 변수 미설정 — 코드 default 동작:
+- `BE_DEMO_STUB` 미설정 → 코드 default `true` (stub mode, real mode 아님)
+- `SSS_DEMO_STUB` 미설정 → 코드 default `true` (mock, 시연 OK)
+- `PLOTTER_MOCK_MODE` 미설정 → default `false` (real Jetson, OK)
+- `DCA_ALLOWED_ORIGINS` 미설정 → default `*` (모든 origin, 보안 risk)
+
+→ real mode 전환 + 보안 위해 **세 항목 명시 필요**.
+
+## 2. `.env` 백업 + real mode 변수 추가
+
+백업 (필수):
+
+```bash
+sudo cp /home/ubuntu/app/.env /home/ubuntu/app/.env.backup-$(date +%Y%m%d-%H%M%S)
+ls -la /home/ubuntu/app/.env*
+```
+
+세 변수 append:
+
+```bash
+sudo tee -a /home/ubuntu/app/.env > /dev/null <<'EOF'
+
+# === real mode 전환 (2026-05-24) ===
+BE_DEMO_STUB=false
+SSS_DEMO_STUB=true
+DCA_ALLOWED_ORIGINS=https://k14s302.p.ssafy.io
+EOF
+
+sudo tail -10 /home/ubuntu/app/.env
+```
+
+`tail` 결과에 세 변수 + 헤더 주석 잘 들어갔는지 확인.
+
+## 3. backend + device_control 컨테이너 재생성
+
+`.env` 변경은 컨테이너 재생성으로만 적용됨 (단순 restart 불충분 — `env_file`은 container 생성 시점에 inject).
+
+운영 EC2 의 compose 파일이 두 곳에 있음 (`docker compose ls` 로 확인):
+- `/var/jenkins_home/workspace/S14P31S302/docker-compose.yml` — Jenkins workspace, **운영 정본**
+- `/home/ubuntu/docker-compose.yml` — 옛 버전 (host 잔존, 사용 안 함)
+
+host 에서는 jenkins workspace path 접근 불가 → Jenkins container 안에서 명령 실행:
+
+```bash
+sudo docker exec jenkins docker compose -f /var/jenkins_home/workspace/S14P31S302/docker-compose.yml up -d --force-recreate backend device_control
+```
+
+> 왜 jenkins 안에서 실행? Jenkins container 가 `/var/run/docker.sock` + `/home/ubuntu/app` 둘 다 host mount 한 상태. 즉 jenkins 안의 `docker` CLI 는 host docker daemon 에 명령 보내고, `env_file: /home/ubuntu/app/.env` 도 host 의 최신 파일을 그대로 읽음. 결과적으로 host 의 backend / device_control container 가 새 env 로 재생성됨.
+
+`depends_on` 체인으로 `mongodb` / `mysql` 도 함께 recreate 됨 (data 는 volume mount 라 유지). `redis` / `mosquitto` 는 running 유지.
+
+`orphan containers ([grafana prometheus])` warning 은 host 옛 compose 잔존 — 무시.
+
+## 4. env 적용 확인
+
+```bash
+sudo docker exec backend env | grep -E 'BE_DEMO_STUB|SSS_DEMO_STUB'
+```
+
+기대:
+```
+BE_DEMO_STUB=false
+SSS_DEMO_STUB=true
+```
+
+```bash
+sudo docker exec device_control env | grep -E 'SSS_DEMO_STUB|PLOTTER_MOCK_MODE|DCA_ALLOWED_ORIGINS'
+```
+
+기대:
+```
+DCA_ALLOWED_ORIGINS=https://k14s302.p.ssafy.io
+SSS_DEMO_STUB=true
+```
+
+`PLOTTER_MOCK_MODE` 안 보이는 게 정상 — 미설정 = default `false` (real Jetson).
+
+## 5. 시연 helper 스크립트 호스트로 복사
+
+`exec/demo/v2-*.sh` 는 Jenkins workspace 안에 있음. host 에서 직접 실행하려면 `/tmp/` 로 복사:
+
+```bash
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-setup.sh /tmp/v2-setup.sh
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-mock-warmup.sh /tmp/v2-mock-warmup.sh
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-teardown.sh /tmp/v2-teardown.sh
+```
+
+## 6. baseline setup (시연 직전)
+
+### 6-1. `v2-setup.sh` — 타이레놀 6/6 normal 시작 상태
+
+```bash
+sudo bash /tmp/v2-setup.sh
+```
+
+기대 결과:
+- `capacity_settings.standard_qty = 6` (UPDATE 결과)
+- `batches.total_qty = 6`, single `batch-v2-baseline` (expiry 2026-12-31, qty 6)
+
+### 6-2. `v2-mock-warmup.sh` — DCA SSS mock cycle reset
+
+```bash
+sudo bash /tmp/v2-mock-warmup.sh
+```
+
+기대 결과:
+- `call_count = 0`
+- `next_count = 3`, `next_days = [180, 180, 180]` (cycle index 0)
+
+이전 시연/테스트 잔여 `call_count` 가 있으면 reset 으로 0 으로 돌림.
+
+## 7. Action 1 — 박스 3개 꺼냄
+
+**Physical action**: plotter section 1 (타이레놀) 에서 박스 **3개 꺼냄**.
+
+자동 흐름:
+1. AI 카메라 사람 진입/이탈 감지 → DCA `POST /event/access` (PLOTTER_ENTER, PLOTTER_EXIT)
+2. DCA `POST /scan-queue` (vision 측 compute lag 후 자동 trigger)
+3. DCA → mock SSS (cycle index 0, count=3, expiry=[+180d]×3) → BE `POST /internal/scan/result`
+4. BE `process_scan_result` → reconcile `6→3` → `check_stock_alerts` + `check_expiry_alerts` fanout
+5. `stock_warning` 신규 알림 → mongo `alerts` insert → Change Stream → socket.io → FE
+
+대기 후 (5~10초) 검증:
+
+```bash
+sudo docker exec -i mongodb mongosh aura --quiet \
+  -u admin -p $(sudo grep '^MONGO_INITDB_ROOT_PASSWORD=' /home/ubuntu/app/.env | cut -d= -f2) \
+  --authenticationDatabase admin --eval \
+  "const b = db.batches.findOne({site_id:'site-001', sku_id:'tmp-20763000001136'});
+   print('total_qty=' + b.total_qty);
+   print('stock pending = ' + db.alerts.countDocuments({status:'pending', alert_type:'stock_warning', 'target.sku_id':'tmp-20763000001136'}));"
+```
+
+기대: `total_qty=3`, `stock pending = 1`. FE 종 배지 +1.
+
+## 8. Action 2 — 박스 2개 보충 (fanout fix 검증 핵심)
+
+**Physical action**: 같은 section 에 박스 **2개 채워넣음**. modal 입력 없음 (v2 narrative — SSS 가 expiry 자동 읽음).
+
+자동 흐름:
+1. AI 카메라 ENTER/EXIT 감지 → DCA `POST /event/access`
+2. compute lag 후 DCA `POST /scan-queue`
+3. DCA → mock SSS (cycle index 1, count=5, expiry=`[+180, +180, +180, +1d, +180]`) → BE
+4. BE reconcile:
+   - 기존 batch `qty 3→4` (정상 expiry 박스 1개 합쳐짐)
+   - **새 batch `qty=1, expiry=+1d` 등록** ← critical
+   - `total_qty: 3 → 5`
+5. fanout 두 알림 동시:
+   - `check_stock_alerts` → `5/6=watch` (warning 보다 약함 → 기존 stock_warning 그대로 pending)
+   - **`check_expiry_alerts` → `expiry_critical` 1건 신규** (1일 남음)
+
+대기 후 (5~10초) 검증:
+
+```bash
+sudo docker exec -i mongodb mongosh aura --quiet \
+  -u admin -p $(sudo grep '^MONGO_INITDB_ROOT_PASSWORD=' /home/ubuntu/app/.env | cut -d= -f2) \
+  --authenticationDatabase admin --eval \
+  "const b = db.batches.findOne({site_id:'site-001', sku_id:'tmp-20763000001136'});
+   print('total_qty=' + b.total_qty);
+   b.batches.forEach(x => print('  ' + x.batch_id + ' qty=' + x.qty + ' expiry=' + x.expiry_date));
+   print('');
+   print('=== expiry_critical pending ===');
+   db.alerts.find({status:'pending', alert_type:'expiry_critical', 'target.sku_id':'tmp-20763000001136'},
+     {alert_type:1, 'target.batch_id':1, 'target.expiry_date':1, 'target.days_remaining':1, message:1})
+     .forEach(a => print(JSON.stringify(a, null, 2)));"
+```
+
+기대:
+- `total_qty=5`
+- 기존 batch (qty=4, expiry +180d)
+- 새 batch (qty=1, expiry +1d)
+- `expiry_critical` 1건 신규, `days_remaining=1`, `message="유통기한 1일 남음"`
+
+FE 종 배지 +1 (총 2건 pending).
+
+### fanout fix 효과 검증
+
+`expiry_critical` 의 `created_at` 이 scan 직후 (수초 내) 인지 확인:
+
+```bash
+sudo docker exec -i mongodb mongosh aura --quiet \
+  -u admin -p $(sudo grep '^MONGO_INITDB_ROOT_PASSWORD=' /home/ubuntu/app/.env | cut -d= -f2) \
+  --authenticationDatabase admin --eval \
+  "const a = db.alerts.findOne({status:'pending', alert_type:'expiry_critical', 'target.sku_id':'tmp-20763000001136'});
+   print('alert created_at = ' + a.created_at);
+   print('지금          = ' + new Date());"
+```
+
+→ 두 값 차이가 수초면 fanout fix (`backend/app/api/v1/internal.py:85-87`) 정상 동작.
+
+이전 (fix 전) 에는 `check_expiry_alerts` 호출 누락이라 daily cron 돌기 전까지 안 떴음 — 운영 환경 사용자 체감의 가장 큰 변화.
+
+## 9. 시연 후 복원
+
+```bash
+sudo bash /tmp/v2-teardown.sh
+```
+
+- `capacity_settings.standard_qty = 4` 로 복원 (기본)
+- (선택) alerts pending 모두 close, redis status 키 flush 는 별도 명령
+
+## 10. 트러블슈팅
+
+| 증상 | 원인 | 대응 |
+|---|---|---|
+| Action 1 후 알림 안 옴 | Jetson snap timeout / busy (race condition) | DCA 로그 확인 `sudo docker logs device_control --tail 50`. snap 정상 동작 후 재시도 |
+| `total_qty` reconcile 안 됨 | `_map_sku` 가 barcode 인식 못 함 (real mode 에서 BE_DEMO_STUB=false 인데 SKU 등록 미흡) | MySQL `skus` 테이블에 barcode `20763000001136` 등록 확인 |
+| Action 2 후 `expiry_critical` 안 뜸 | (1) mock cycle 이 index 1 에 도달 안 함 (2) fanout fix 미배포 | `curl http://localhost:8001/debug/sss-mock/state` 로 `call_count` 확인. backend image 가 `df9533e` 이후 빌드인지 확인 |
+| `Container backend Recreated` 로그 이후 backend 가 unhealthy | `.env` 의 잘못된 값 (오타) | `sudo docker logs backend --tail 30` 으로 startup 에러 확인 |
+| Jetson `snap in progress (busy)` 도배 | AI 가 짧은 시간에 scan-queue 두 번 trigger | 시연자 액션 사이 5초+ 간격 둠. 또는 DCA `scan_queue.py` 의 동시 처리 serialize 보강 (별도 task) |
+| `docker compose -f /home/ubuntu/app/docker-compose.yml ...` → `no such file or directory` | host 의 compose 파일 위치 다름 | `sudo docker compose ls` 로 실제 위치 확인. 운영 정본은 jenkins workspace |
+
+## 11. 핵심 변경 reference
+
+| 변경 | 위치 | 효과 |
+|---|---|---|
+| `check_expiry_alerts` fanout 추가 | [`backend/app/api/v1/internal.py:85-87`](../../backend/app/api/v1/internal.py#L85-L87) | scan result 후 expiry 알림 즉시 발생 (cron 대기 X) |
+| SSS mock cycle 박스별 expiry 다양화 | [`edge/device_control_api/app/clients/analysis_server.py`](../../edge/device_control_api/app/clients/analysis_server.py) `_DEMO_SCENARIO_CYCLE` | 보충 cycle 에서 +1d 박스 1개 → expiry_critical narrative 자동 작동 |
+| DCA CORS env-driven | [`edge/device_control_api/app/main.py`](../../edge/device_control_api/app/main.py) `DCA_ALLOWED_ORIGINS` | 운영 origin 제한 가능 |
+| backend 안전 default | [`backend/app/services/s3_service.py`](../../backend/app/services/s3_service.py) | S3 credential 미설정 시 skip mode (운영 credential 정상이면 real upload) |
