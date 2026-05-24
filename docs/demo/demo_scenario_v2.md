@@ -46,10 +46,13 @@ mock 시퀀스 코드: [`edge/device_control_api/app/clients/analysis_server.py`
 
 ## 3. 사전 세팅 (시연 직전)
 
-```bash
-# v1 §4-1~§4-4 (박스 reset + 알림 close + redis flush + trigger-stock)
-# 자세한 명령: docs/demo/demo_scenario_v1.md §4
+**환경별 절차 (각각 별도 runbook):**
+- 로컬 풀스택: [`docs/runbooks/local_setup.md`](../runbooks/local_setup.md) — venv 구동부터 시작
+- 운영 EC2 real mode: [`docs/runbooks/ec2_real_mode_demo.md`](../runbooks/ec2_real_mode_demo.md) — `.env` 변경 + jenkins workspace 통해 컨테이너 재생성 + helper 실행 + Action 1/2 검증 명령까지 step-by-step
 
+기본 helper 스크립트는 환경 공통:
+
+```bash
 # v2 신규: 타이레놀 standard_qty=6 + total_qty=6 으로 임시 변경
 bash exec/demo/v2-setup.sh
 
@@ -59,6 +62,10 @@ bash exec/demo/v2-mock-warmup.sh
 # 시연 후 복원 (standard_qty 4 로)
 bash exec/demo/v2-teardown.sh
 ```
+
+운영 EC2 에서는 `bash` 직접 호출 전에 jenkins workspace 에서 `/tmp/` 로 copy 필요 — 자세한 절차는 위 EC2 runbook 참조.
+
+v1 시점 사전 세팅 (박스 reset + 알림 close + redis flush + trigger-stock) 명령: [`docs/demo/demo_scenario_v1.md`](demo_scenario_v1.md) §4.
 
 시연 시작 직전 상태: 타이레놀 6/6 normal, 알림 0건.
 

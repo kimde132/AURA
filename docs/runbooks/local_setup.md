@@ -391,6 +391,8 @@ v2 narrative는 **sim ▶ 재생**이 완전 자동. 수동 modal 클릭 불필�
 
 상세: [`docs/demo/demo_scenario_v2.md`](../demo/demo_scenario_v2.md). 수동 modal은 SSS 다운/미등록 SKU/인식 실패 보정용 fallback 으로만 살아있음 ([page_layout_outline §02-4](../../frontend/docs/specs/page_layout_outline.md)).
 
+운영 EC2 (real mode, real Jetson) 시연은 본 runbook 대신 [`ec2_real_mode_demo.md`](ec2_real_mode_demo.md) — `.env` 변경 + jenkins workspace 통한 컨테이너 재생성 + Action 1/2 검증 명령까지 step-by-step.
+
 ## 11. mock 토글
 
 | Env | 위치 | 효과 | default |
