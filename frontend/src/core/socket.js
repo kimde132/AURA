@@ -30,9 +30,25 @@
 import { io } from 'socket.io-client';
 
 const USE_MOCK = import.meta.env.VITE_USE_MOCK !== 'false';
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL
-  || import.meta.env.VITE_API_BASE_URL?.replace(/\/api\/v1\/?$/, '')
-  || 'https://k14s302.p.ssafy.io';
+
+// SOCKET_URL 우선순위:
+//   1. VITE_SOCKET_URL 명시값
+//   2. VITE_API_BASE_URL 이 절대 URL (http://...) → origin 추출
+//   3. VITE_API_BASE_URL 이 상대 경로 (/api/v1) → same-origin (vite proxy 사용 — 로컬 dev)
+//   4. fallback: production EC2
+function _resolveSocketUrl() {
+  const explicit = import.meta.env.VITE_SOCKET_URL;
+  if (explicit) return explicit;
+  const apiBase = import.meta.env.VITE_API_BASE_URL || '';
+  if (apiBase.startsWith('http')) {
+    return apiBase.replace(/\/api\/v1\/?$/, '');
+  }
+  if (apiBase.startsWith('/')) {
+    return '';   // io('') → browser same-origin (vite proxy /socket.io 가 BE 로 forward)
+  }
+  return 'https://k14s302.p.ssafy.io';
+}
+const SOCKET_URL = _resolveSocketUrl();
 
 // ─── 모듈 내부 상태 ──────────────────────────────────────
 let socket = null;

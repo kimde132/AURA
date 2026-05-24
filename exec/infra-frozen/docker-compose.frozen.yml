@@ -1,0 +1,200 @@
+# EC2 단일 호스트 배포용 컴포즈.
+#
+# 설계 원칙
+#   - 빌드 컨텍스트(소스 코드)는 리포 기준 상대경로로.
+#   - nginx/mosquitto 설정 파일은 리포 기준 상대경로(./infra/)로 관리.
+#   - 비밀값(.env)과 프론트 정적 자원은 EC2 호스트 /home/ubuntu/app/ 에서 관리.
+#   - SSL 인증서는 /etc/letsencrypt 에서 절대경로로 마운트.
+#
+# project name 고정
+#   Compose 는 기본적으로 컴포즈 파일이 있는 디렉터리 이름을 project name 으로 쓴다.
+#   기존 setup 은 /home/ubuntu/app 에서 실행돼 named volume 이 app_mongodb_data 식으로 만들어졌다.
+#   리포 루트로 옮기면 디렉터리 이름이 바뀌어 새 volume 이 만들어지므로 기존 DB 가 끊긴다.
+#   `name: app` 으로 고정해서 기존 volume 을 그대로 이어간다.
+name: app
+
+services:
+
+  nginx:
+    image: aura-frontend
+    container_name: nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /home/ubuntu/app/nginx:/etc/nginx/conf.d
+      # Let's Encrypt 인증서 (read-only)
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      # DCA 테스트 페이지 (https://k14s302.p.ssafy.io/test/dca_test.html)
+      - ./onpremise/embedded/device_control_api/test:/usr/share/nginx/test:ro
+    depends_on:
+      - backend
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  backend:
+    # 빌드 컨텍스트: Jenkins workspace 기준 ./backend (리포 내 backend 디렉터리).
+    build: ./backend
+    container_name: backend
+    env_file:
+      - /home/ubuntu/app/.env
+    depends_on:
+      - mongodb
+      - mysql
+      - redis
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  mongodb:
+    image: mongo:6
+    container_name: mongodb
+    # Replica Set 활성화 (Change Stream 사용)
+    command: mongod --replSet rs0 --bind_ip_all --keyFile /etc/mongodb/keyfile
+    env_file:
+      - /home/ubuntu/app/.env
+    volumes:
+      - mongodb_data:/data/db
+      - /home/ubuntu/app/mongodb-keyfile:/etc/mongodb/keyfile:ro
+      # 최초 컨테이너 생성 시 rs.initiate() 자동 실행
+      - ./infra/mongodb/init-replica.js:/docker-entrypoint-initdb.d/init-replica.js:ro
+    networks:
+      - app-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+      
+  mysql:
+    image: mysql:8
+    container_name: mysql
+    ports:
+    - "127.0.0.1:3306:3306"
+    env_file:
+      - /home/ubuntu/app/.env
+    volumes:
+      - mysql_data:/var/lib/mysql
+      # DDL 및 초기 데이터 스크립트 - 최초 생성 시 자동 실행
+      - ./infra/mysql/init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - app-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    volumes:
+      - redis_data:/data
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  mosquitto:
+    image: eclipse-mosquitto:latest
+    container_name: mosquitto
+    ports:
+      - "1883:1883"
+      - "9001:9001"
+    volumes:
+      - /home/ubuntu/app/mosquitto:/mosquitto/config
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  device_control:
+    # ADR-016: Device Control API (개발 환경 EC2 임시 배포).
+    # 운영(온프레미스)에서는 별도 노드에서 실행되며 본 compose 와 분리된다.
+    build: ./onpremise/embedded/device_control_api
+    container_name: device_control
+    ports:
+      - "8001:8001"
+    env_file:
+      - /home/ubuntu/app/.env
+    depends_on:
+      mosquitto:
+        condition: service_started
+      backend:
+        condition: service_started
+      redis:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  jenkins:
+    image: jenkins/jenkins:lts
+    container_name: jenkins
+    ports:
+      - "8080:8080"
+    volumes:
+      - jenkins_data:/var/jenkins_home
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /home/ubuntu/app:/home/ubuntu/app
+    networks:
+      - app-network
+    restart: unless-stopped
+
+  # ── 모니터링 스택 (미사용 — 필요 시 주석 해제) ──────────────
+  # prometheus:
+  #   image: prom/prometheus:latest
+  #   container_name: prometheus
+  #   volumes:
+  #     - /home/ubuntu/app/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+  #     - prometheus_data:/prometheus
+  #   command:
+  #     - "--config.file=/etc/prometheus/prometheus.yml"
+  #     - "--storage.tsdb.path=/prometheus"
+  #     - "--storage.tsdb.retention.time=15d"
+  #   networks:
+  #     - app-network
+  #   restart: unless-stopped
+
+  # grafana:
+  #   image: grafana/grafana:latest
+  #   container_name: grafana
+  #   env_file:
+  #     - /home/ubuntu/app/.env
+  #   volumes:
+  #     - grafana_data:/var/lib/grafana
+  #     - /home/ubuntu/app/grafana/provisioning:/etc/grafana/provisioning:ro
+  #   depends_on:
+  #     - prometheus
+  #   networks:
+  #     - app-network
+  #   restart: unless-stopped
+
+
+  pushgateway:
+    image: prom/pushgateway:latest
+    container_name: pushgateway
+    # On-Premise에서 메트릭 Push를 받는 포트
+    # EC2 보안 그룹에서 9091 포트를 On-Premise IP로만 허용할 것
+    ports:
+      - "9091:9091"
+    networks:
+      - app-network
+    restart: unless-stopped
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  mongodb_data:
+  mysql_data:
+  redis_data:
+  jenkins_data:
+  prometheus_data:
+  grafana_data:

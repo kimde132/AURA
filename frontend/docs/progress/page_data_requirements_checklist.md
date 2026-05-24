@@ -81,6 +81,8 @@ Section.capacity_rate = sum(current_qty) / sum(standard_qty)
 MVP는 **3개월 단위 전수조사로 baseline 수량이 이미 확보된 상태**에서 시작한다고 가정합니다. 이 가정 위에서 시스템은 baseline에서의 **변화량(입고/출고)** 파악을 우선 목표로 합니다.
 
 > **2026-05-16 갱신**: F-014 입고 등록은 02-1 SKU List 상단 `신규 입고` 버튼에서 [02-4 New Inbound Modal](../src/components/inventory/NewInboundModal.js) 로 진입하는 MVP 형태로 구현 완료. backend `POST /inventory/inbound` ([backend/app/api/v1/inventory.py:222](../../backend/app/api/v1/inventory.py#L222)) 정합. 단, 기존 SKU·Section 매핑이 있는 경우만 허용 (최초 입고는 backend batch 초기화 필요 — `pending §2.41` 참조).
+>
+> **2026-05-24 v2 narrative 갱신**: 위 modal entry/API는 fallback 경로로 유지하되, v2 정상 흐름의 입고 등록은 SSS scan 응답 (`ScanItem.expiry_date` 포함) 으로 backend `process_scan_result` 가 자동 처리 (수동 modal 호출 없음). modal은 SSS 다운/미등록 SKU/인식 실패 보정용. 자세한 흐름: [demo_scenario_v2.md](../../../docs/demo/demo_scenario_v2.md), [ADR-044 갱신 노트](../../../docs/adr/adr_044_batch_by_expiry_date.md).
 
 | 항목 | MVP 가정 / 처리 방식 |
 |---|---|

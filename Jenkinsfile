@@ -60,7 +60,7 @@ pipeline {
 
         stage('Deploy Device Control') {
             when {
-                changeset "onpremise/embedded/device_control_api/**"
+                changeset "edge/device_control_api/**"
             }
             steps {
                 sh 'docker compose -f ${WORKSPACE}/docker-compose.yml up -d --build device_control'

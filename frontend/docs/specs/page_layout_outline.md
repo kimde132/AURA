@@ -472,11 +472,19 @@ MVP에서는 요청 생성 / 큐잉만 처리하며 실제 발주 API 호출은 
 
 ### 02-4 New Inbound Modal
 
+> **v2 narrative status (2026-05-24)** — 본 modal은 **fallback 운영 도구**로만 살아있음.
+> v2 정상 흐름에서는 사람이 보충하면 SSS가 박스의 barcode + expiry를 scan하고
+> `POST /internal/scan/result` 응답에 `ScanItem.expiry_date`가 포함되어 backend가
+> batches를 자동 reconcile + 등록한다 (수동 modal 호출 없음).
+> 이 modal은 다음 경우의 fallback path: (1) SSS 다운/지연, (2) 미등록 SKU의 초기
+> 검증 데이터 시드, (3) SSS가 못 읽은 박스 사람 손 보정. 시연 narrative ([SimPage v2](../../../docs/demo/demo_scenario_v2.md))
+> 에서는 modal trigger를 호출하지 않는다. 자동 path 정합: ADR-024, ADR-039, ADR-044.
+
 > 2026-05-15 Track 2 decision candidate: `New Inbound`은 별도 페이지를 만들지 않고 02-1 SKU List 상단 액션에서 여는 focused modal로 둔다. 기존에는 버튼 위치만 MVP에 두고 입력 UI를 Post-MVP로 미뤘지만, 비상 상황에서 수동 입고가 필요할 수 있으므로 MVP 후보로 재검토한다.
 
 #### 목적
 
-현장 운영자가 자동 스캔/연동이 지연되거나 초기 검증 데이터가 필요한 상황에서 특정 SKU를 특정 Section에 수동 입고 등록한다. 이 모달은 일반적인 구매/입고 관리 전체 플로우가 아니라, 현재 재고 수량과 Batch expiry를 빠르게 보정하기 위한 제한된 운영 도구다.
+SSS scan으로 자동 등록되지 못한 상황(서비스 다운, 미등록 SKU, 인식 실패 보정 등)에 한해 현장 운영자가 특정 SKU를 특정 Section에 수동 입고 등록한다. v2 정상 흐름의 inbound 등록은 SSS scan 응답이 담당하며, 이 modal은 그 흐름이 안 될 때를 위한 제한된 fallback 운영 도구다.
 
 #### 진입점
 

@@ -8,7 +8,7 @@
 
 ## 배경
 
-초기 구조에서 DCA(`onpremise/embedded/device_control_api`)는 다음과 같이 DB에 직접 접근하고 있었다:
+초기 구조에서 DCA(`edge/device_control_api`)는 다음과 같이 DB에 직접 접근하고 있었다:
 - **MySQL**: section 좌표 조회 (`aiomysql` pool, `section_repo_mysql.py`)
 - **Redis**: `person_count` 캐시 (plotter_id별 인원수)
 
@@ -43,13 +43,13 @@ DCA는 운영 시 사외(병원·약국)에 배치되므로 DB와의 직접 연�
 
 ## 영향 범위
 
-- `onpremise/embedded/device_control_api/app/repositories/section_repo_http.py` (신규)
-- `onpremise/embedded/device_control_api/app/repositories/section_repo_mysql.py` (폐기)
-- `onpremise/embedded/device_control_api/app/services/queue_service.py` — asyncio 변수 기반 person_count
-- `onpremise/embedded/device_control_api/app/core/config.py` — MYSQL/REDIS 설정 제거, BACKEND_URL 추가
-- `onpremise/embedded/device_control_api/app/core/deps.py` — aiomysql pool 빌드 제거
+- `edge/device_control_api/app/repositories/section_repo_http.py` (신규)
+- `edge/device_control_api/app/repositories/section_repo_mysql.py` (폐기)
+- `edge/device_control_api/app/services/queue_service.py` — asyncio 변수 기반 person_count
+- `edge/device_control_api/app/core/config.py` — MYSQL/REDIS 설정 제거, BACKEND_URL 추가
+- `edge/device_control_api/app/core/deps.py` — aiomysql pool 빌드 제거
 - `backend/app/api/v1/internal.py` — `GET /internal/sections/{section_id}` 핸들러 신규 (+ by-no, by-mapping, CRUD 7종)
-- `onpremise/embedded/device_control_api/requirements.txt` — aiomysql/redis 의존성 제거
+- `edge/device_control_api/requirements.txt` — aiomysql/redis 의존성 제거
 - `docker-compose.yml` / Jenkins — DCA 환경변수 정리
 
 ## 검증

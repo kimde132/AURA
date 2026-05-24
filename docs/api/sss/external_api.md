@@ -13,11 +13,11 @@
 | `local` (디폴트) | `http://52.78.20.134:9000` | 우리가 운영하는 GPU EC2 — 실질 운영 |
 | `enterprise` | `http://paymentinapp.iptime.org:9000` | 기업 측 서버 — 불안정 |
 
-코드 위치: `onpremise/embedded/device_control_api/app/real/analysis_server_real.py:33-47`
+코드 위치: `edge/device_control_api/app/real/analysis_server_real.py:33-47`
 
 ### 호출자
 - DCA `motion_service.execute_analyze_overview` / `execute_analyze_retry` → `AnalysisServerReal.analyze_overview/retry`
-- 코드 위치: `onpremise/embedded/device_control_api/app/services/motion_service.py:75-172`
+- 코드 위치: `edge/device_control_api/app/services/motion_service.py:75-172`
 
 ### 통신 규약
 - HTTP `POST`, `Content-Type: multipart/form-data`
@@ -52,11 +52,11 @@ ADR-031에 따라 `/set-position`은 SSS 소속이 아니며 DCA 측 엔드포�
 | `camera_id` | string | ⬜ | DCA 환경변수 `CAMERA_ID` | None이면 미전송 |
 | `calibration_id` | string | ⬜ | calibration 식별자 | None이면 미전송 |
 
-코드 위치: `onpremise/embedded/device_control_api/app/real/analysis_server_real.py:53-98`
+코드 위치: `edge/device_control_api/app/real/analysis_server_real.py:53-98`
 
 ### 2-2. Response (application/json)
 
-스키마는 `AnalysisResponse` pydantic 모델 기준. (`onpremise/embedded/device_control_api/app/models/analysis.py:48-93`)
+스키마는 `AnalysisResponse` pydantic 모델 기준. (`edge/device_control_api/app/models/analysis.py:48-93`)
 
 #### 공통 필드 (모든 mode)
 
@@ -91,7 +91,7 @@ ADR-031에 따라 `/set-position`은 SSS 소속이 아니며 DCA 측 엔드포�
 - `retry_target_ids` 비어있음 → `/analyze/overview` 재호출
 - `retry_target_ids` 있음 → 각 `target_item_id`별 `/analyze/retry` 호출 (MAX_RETRY=3)
 
-처리 코드: `onpremise/embedded/device_control_api/app/api/v1/scan_queue.py:32-40, 133-238`
+처리 코드: `edge/device_control_api/app/api/v1/scan_queue.py:32-40, 133-238`
 
 #### overview 모드 전용
 
@@ -169,7 +169,7 @@ v1과 v2 응답 형식을 둘 다 지원한다. DCA는 `confirmed_items`/`pendin
 | `camera_id` / `calibration_id` | string | ⬜ | | |
 | `overview_x_mm` / `overview_y_mm` / `overview_z_mm` | string(number) | ⬜ | 직전 overview 촬영 시점의 위치 | retry 분기점 추적용 |
 
-코드 위치: `onpremise/embedded/device_control_api/app/real/analysis_server_real.py:100-156`
+코드 위치: `edge/device_control_api/app/real/analysis_server_real.py:100-156`
 
 ### 3-2. Response
 

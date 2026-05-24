@@ -12,7 +12,7 @@ ADR-026에서 AI 서버 → Device Control API 단일 창구 원칙을 확정했
 미확정 상태였음. 또한 camera_id + roi_id 매핑 방식에서 plotter_id 기반으로
 전환이 결정되어 ADR-026 일부를 변경함.
 
-상세 명세는 `docs/onpremise/embedded/docs/ai_api_spec_v5.md` 참조.
+상세 명세는 `docs/edge/docs/ai_api_spec_v5.md` 참조.
 
 ## 결정
 
@@ -104,7 +104,7 @@ ADR-026에서 AI 서버 → Device Control API 단일 창구 원칙을 확정했
 
 ## 영향 범위
 - ADR-026 일부 변경 (event_type, 매핑 방식)
-- onpremise/embedded/device_control_api/app/api/v1/motion.py
+- edge/device_control_api/app/api/v1/motion.py
 - infra/mysql/init/01_ddl.sql (camera_roi_mappings roi_id 제거 예정)
 - backend/app/api/v1/events.py
-- onpremise/ai/ (AI팀 구현)
+- vision/ (AI팀 구현)

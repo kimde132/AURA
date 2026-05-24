@@ -31,7 +31,7 @@
 
 ## 결정
 
-`onpremise/embedded/device_control_api/app/clients/jetson_client.py:move_z()` 한 함수에서 모든 `move_z` 호출을 **방향·거리 무관 `+z 1mm`로 강제 발행**.
+`edge/device_control_api/app/clients/jetson_client.py:move_z()` 한 함수에서 모든 `move_z` 호출을 **방향·거리 무관 `+z 1mm`로 강제 발행**.
 
 ```python
 async def move_z(self, direction: str, distance_mm: float) -> bool:
@@ -51,7 +51,7 @@ async def move_z(self, direction: str, distance_mm: float) -> bool:
 
 ### 2단계 — scan_queue MOVE_FRONT/BACK 분기 dist=0 우회
 
-`onpremise/embedded/device_control_api/app/api/v1/scan_queue.py:_scan_section`의
+`edge/device_control_api/app/api/v1/scan_queue.py:_scan_section`의
 `MOVE_FRONT/MOVE_BACK` 분기에서 `dist <= 0` 시 기존엔 abort + `_handle_section_finish` 강제
 종료였는데, 서보 분리 후 Jetson 응답 dist=0이 정상 케이스가 되어 시연이 끊김.
 abort 대신 **SECTION_FINISH 정상 break 경로로 우아하게 진입**.
@@ -99,7 +99,7 @@ async def _map_sku(self, site_id, item, section_id=None):
 
 ### 4단계 — DCA AnalysisServer SSS HTTP 우회 (SSS 다운 대응)
 
-`onpremise/embedded/device_control_api/app/clients/analysis_server.py`에
+`edge/device_control_api/app/clients/analysis_server.py`에
 `_SSS_DEMO_STUB = True` 플래그 + `_demo_mock_response()` 헬퍼 추가.
 `analyze_overview` / `analyze_retry` 진입 직후 분기:
 
@@ -172,7 +172,7 @@ Z 모터 부품 교체·서보 재장착 완료 후 **반드시 2건 모두 원�
 
 ### 1-A. jetson_client.move_z 원복 (1단계)
 
-`onpremise/embedded/device_control_api/app/clients/jetson_client.py:move_z()`를
+`edge/device_control_api/app/clients/jetson_client.py:move_z()`를
 원래 형태로 되돌린다.
 
 ```python
@@ -186,7 +186,7 @@ async def move_z(self, direction: str, distance_mm: float) -> bool:
 
 ### 1-B. scan_queue dist=0 검증 원복 (2단계)
 
-`onpremise/embedded/device_control_api/app/api/v1/scan_queue.py:_scan_section`의
+`edge/device_control_api/app/api/v1/scan_queue.py:_scan_section`의
 MOVE_FRONT/BACK 분기를 원래 abort 정책으로 되돌린다.
 
 ```python
@@ -212,7 +212,7 @@ if next_action in ("MOVE_FRONT", "MOVE_BACK"):
 
 ### 1-C2. DCA AnalysisServer SSS stub 원복 (4단계)
 
-`onpremise/embedded/device_control_api/app/clients/analysis_server.py`에서:
+`edge/device_control_api/app/clients/analysis_server.py`에서:
 - `_SSS_DEMO_STUB = False`로 변경 (또는 분기 자체 제거)
 - `_DEMO_CALL_COUNT`, `_demo_mock_response` 함수 제거
 - `analyze_overview` / `analyze_retry` 진입 직후 `if _SSS_DEMO_STUB:` 분기 제거
@@ -272,4 +272,4 @@ rm docs/plan/z_motor_temp_clamp.md
 ## 관련 문서
 
 - [`docs/api/mqtt/protocol.md` §3-8](../api/mqtt/protocol.md) — `move_z` 액션 정의
-- [`docs/demo/demo_scenario.md`](../demo/demo_scenario.md) — 시연 walkthrough (Z 임시 강제 상태에서도 동작)
+- [`docs/demo/demo_scenario_v2.md`](../demo/demo_scenario_v2.md) — 시연 walkthrough (Z 임시 강제 상태에서도 동작; v1: [`demo_scenario_v1.md`](../demo/demo_scenario_v1.md))

@@ -80,10 +80,10 @@
 
 ## 영향 범위
 
-- `onpremise/embedded/device_control_api/app/core/mock_state.py` (신규)
-- `onpremise/embedded/device_control_api/app/mock/scenarios.py` (신규)
-- `onpremise/embedded/device_control_api/app/api/v1/mock_control.py` (신규)
-- `onpremise/embedded/device_control_api/app/real/analysis_server_real.py` — `is_mock_enabled()` 체크 분기 추가
+- `edge/device_control_api/app/core/mock_state.py` (신규)
+- `edge/device_control_api/app/mock/scenarios.py` (신규)
+- `edge/device_control_api/app/api/v1/mock_control.py` (신규)
+- `edge/device_control_api/app/real/analysis_server_real.py` — `is_mock_enabled()` 체크 분기 추가
 - `docs/project/01_project_context.md` — `ANALYSIS_MOCK_MODE` 레거시 표시
 - `.env.example` — `ANALYSIS_MOCK_MODE` 코멘트 갱신
 

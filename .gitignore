@@ -201,13 +201,17 @@ pyrightconfig.json
 pyvenv.cfg
 pip-selfcheck.json
 
+# venv 패턴이 tools/scripts/ 같은 유틸 디렉토리까지 잡지 않도록 명시적 예외.
+!tools/scripts/
+!tools/scripts/**
+
+# 로컬 인프라 검증용 (infra/docker-compose.local.yml). 비밀값 + mongo keyfile.
+# example 예외는 §.env.* 블록 안에 함께 둠 (gitignore last-match-wins 정합).
+infra/mongodb/keyfile.local
+
 ### VisualStudioCode ###
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-!.vscode/*.code-snippets
+# .vscode 전체 무시 (개인 환경 — 팀 공유 추천 설정은 README/runbook 으로).
+.vscode/
 
 # Local History for Visual Studio Code
 .history/
@@ -280,9 +284,10 @@ Icon
 accessKeys.csv
 aws-credentials.txt
 
-# .env 전체 (예외: .env.example은 추적)
+# .env 전체 (예외: .env.example, infra/.env.local.example은 추적)
 .env.*
 !.env.example
+!infra/.env.local.example
 
 # 런타임 로그 디렉터리
 logs/
@@ -299,8 +304,8 @@ backend/venv/
 # Local agent working notes
 frontend/docs/bk_agent_working*.md
 
-### ROS2 / colcon workspace (onpremise/embedded/plotter_ws) ###
+### ROS2 / colcon workspace (edge/plotter_ws) ###
 # colcon build 산출물 — 빌드 시 재생성되므로 트래킹 금지
-onpremise/embedded/plotter_ws/build/
-onpremise/embedded/plotter_ws/install/
-onpremise/embedded/plotter_ws/log/
+edge/plotter_ws/build/
+edge/plotter_ws/install/
+edge/plotter_ws/log/

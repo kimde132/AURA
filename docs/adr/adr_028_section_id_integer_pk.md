@@ -54,9 +54,9 @@ integer여야 한다는 요구사항이 확인됨.
   - capacity_settings.section_id: VARCHAR → INT NULL
   - camera_roi_mappings.section_id: VARCHAR → INT NULL
   - plotter_sections.section_id: VARCHAR → INT
-- onpremise/embedded/device_control_api/app/models/section.py
+- edge/device_control_api/app/models/section.py
   - SectionResponse.section_id: str → int
-- onpremise/embedded/device_control_api/app/models/analysis.py
+- edge/device_control_api/app/models/analysis.py
   - AnalysisResponse.section_id: str → int
-- onpremise/embedded/device_control_api/app/services/motion_service.py
+- edge/device_control_api/app/services/motion_service.py
   - db_section_id: int, section_no_str: str 분리 관리
