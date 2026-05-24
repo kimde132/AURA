@@ -18,8 +18,13 @@ from app.core.config import settings
 # ---------- MongoDB ----------
 
 async def connect_mongo(app: FastAPI) -> None:
-    """MongoDB 클라이언트를 app.state에 바인딩."""
-    app.state.mongo_client = AsyncIOMotorClient(settings.MONGODB_URL)
+    """MongoDB 클라이언트를 app.state에 바인딩.
+
+    tz_aware=True: BSON Date 를 timezone-aware datetime (UTC) 로 반환.
+    누락 시 FastAPI 직렬화에서 timezone 정보 빠져 FE 가 naive 를 local 로 잘못 parse
+    (created_at 등이 KST-UTC 차이만큼 어긋남).
+    """
+    app.state.mongo_client = AsyncIOMotorClient(settings.MONGODB_URL, tz_aware=True)
 
 
 async def disconnect_mongo(app: FastAPI) -> None:
