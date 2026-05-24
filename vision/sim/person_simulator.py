@@ -3,10 +3,14 @@
 실 vision (vision/pipeline + api/device_control) 없이 DCA HTTP API 를 그대로 호출해
 가상 시연 흐름을 재현. 4단계 state machine:
 
-    1. PLOTTER_ENTER   — POST /event/access
-    2. APPROACH_CONFIRMED dwell — (대기, 시각화 용)
-    3. 박스 꺼냄       — POST /scan-queue
-    4. PLOTTER_EXIT    — POST /event/access
+    1. PLOTTER_ENTER — POST /event/access  (YOLO+pose 가 사람 진입 즉시 발사)
+    2. dwell         — 사람이 zone 안에서 박스 픽업 (대기, 시각화 용)
+    3. PLOTTER_EXIT  — POST /event/access  (YOLO+pose 가 사람 이탈 즉시 발사)
+    4. scan-queue    — POST /scan-queue    (관절 분석 compute 지연 모사 — ENTER/EXIT 둘 다
+                                            끝난 뒤 늦게 도착하는 게 production 실제 순서)
+
+production 순서를 정확히 모사하기 때문에 DCA 의 queue+drain edge-case 경로는 발동하지
+않고 /event/access 가 스캔 완료를 기다리지 않음 (각 HTTP 호출 모두 즉시 202 반환).
 
 설계: docs/plan/virtual_demo_simulators.md §3
 
@@ -48,10 +52,10 @@ class SimConfig:
     plotter_id: str = "plotter-001"
     camera_id: str = "camera-001"
     section_id: int = 1
-    dwell_sec: float = 2.0          # APPROACH_CONFIRMED 사이 대기
-    post_pick_sec: float = 1.5      # 박스 꺼냄 후 → EXIT 사이 대기
-    # scan-queue 는 z_home → goto_sec → snap → SSS 호출까지 직렬 — 10s 는 짧음.
-    # 실측: 정상 15~25s, mock SSS 도 plotter 동작 포함하면 거의 20s.
+    dwell_sec: float = 2.0          # ENTER → EXIT 사이 (사람이 zone 안에서 액션)
+    post_exit_sec: float = 1.5      # EXIT → scan-queue 사이 (관절 분석 compute lag 모사)
+    # 각 HTTP 호출은 production 순서대로면 모두 202 즉시 반환.
+    # 30s 는 네트워크/DCA 응답 지연 safety net.
     http_timeout_sec: float = 30.0
 
 
@@ -104,29 +108,30 @@ def post_scan_queue(cfg: SimConfig, sections: list) -> dict:
 
 
 def run_scenario(cfg: SimConfig) -> None:
-    """4단계 state machine 자동 실행."""
+    """4단계 state machine 자동 실행 (production 순서: ENTER → EXIT → scan-queue)."""
     log.info("=" * 60)
-    log.info("사람 시뮬레이터 시작 — section=%d, dwell=%.1fs",
-             cfg.section_id, cfg.dwell_sec)
+    log.info("사람 시뮬레이터 시작 — section=%d, dwell=%.1fs, post_exit=%.1fs",
+             cfg.section_id, cfg.dwell_sec, cfg.post_exit_sec)
     log.info("=" * 60)
 
-    # Stage 1 — PLOTTER_ENTER
+    # Stage 1 — PLOTTER_ENTER (YOLO+pose 진입 감지)
     log.info("[Stage 1/4] PLOTTER_ENTER")
     post_access_event(cfg, event_type="PLOTTER_ENTER", current_person_count=1)
 
-    # Stage 2 — APPROACH_CONFIRMED dwell
-    log.info("[Stage 2/4] APPROACH_CONFIRMED — section %d 로 접근 (dwell %.1fs)",
+    # Stage 2 — 사람이 zone 안에서 박스 픽업 중 (대기, 시각화 용)
+    log.info("[Stage 2/4] zone 내 박스 픽업 dwell — section %d (%.1fs)",
              cfg.section_id, cfg.dwell_sec)
     time.sleep(cfg.dwell_sec)
 
-    # Stage 3 — 박스 꺼냄 (scan-queue)
-    log.info("[Stage 3/4] 박스 꺼냄 — scan-queue 발사")
-    post_scan_queue(cfg, sections=[cfg.section_id])
-
-    # Stage 4 — 박스 든 채 잠시 후 EXIT
-    time.sleep(cfg.post_pick_sec)
-    log.info("[Stage 4/4] PLOTTER_EXIT")
+    # Stage 3 — PLOTTER_EXIT (YOLO+pose 이탈 감지)
+    log.info("[Stage 3/4] PLOTTER_EXIT")
     post_access_event(cfg, event_type="PLOTTER_EXIT", current_person_count=0)
+
+    # Stage 4 — 관절 분석 compute lag 모사 후 scan-queue 발사
+    log.info("[Stage 4/4] 관절 분석 compute lag (%.1fs) → scan-queue 발사",
+             cfg.post_exit_sec)
+    time.sleep(cfg.post_exit_sec)
+    post_scan_queue(cfg, sections=[cfg.section_id])
 
     log.info("=" * 60)
     log.info("사람 시뮬레이터 완료 — BE/DCA 흐름 확인하세요.")
@@ -191,8 +196,10 @@ def main() -> int:
     parser.add_argument("--plotter-id", default="plotter-001")
     parser.add_argument("--camera-id", default="camera-001")
     parser.add_argument("--section", type=int, default=1)
-    parser.add_argument("--dwell", type=float, default=2.0)
-    parser.add_argument("--post-pick", type=float, default=1.5)
+    parser.add_argument("--dwell", type=float, default=2.0,
+                        help="ENTER → EXIT 사이 (사람이 zone 안에 머무는 시간)")
+    parser.add_argument("--post-exit", type=float, default=1.5,
+                        help="EXIT → scan-queue 사이 (관절 분석 compute lag 모사)")
     parser.add_argument("--host", default="0.0.0.0", help="serve 모드 bind host")
     parser.add_argument("--port", type=int, default=9100, help="serve 모드 port")
     args = parser.parse_args()
@@ -203,7 +210,7 @@ def main() -> int:
         camera_id=args.camera_id,
         section_id=args.section,
         dwell_sec=args.dwell,
-        post_pick_sec=args.post_pick,
+        post_exit_sec=args.post_exit,
     )
 
     if args.mode == "cli":
