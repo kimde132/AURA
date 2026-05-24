@@ -279,18 +279,23 @@ export class PlotterScene {
     }
   }
 
-  /** 박스 4개 × section — frame 뒤쪽 (수납 위치). SKU별 색. */
+  /** 박스 6개 × section — frame 뒤쪽 (수납 위치). SKU별 색.
+   *  v2 narrative: standard_qty=6 까지 visualize. setSectionQty(id, n) 으로
+   *  n 개만 visible 토글 (4 까지는 v1 narrative, 6 까지는 v2).
+   */
   _buildBoxes() {
     this.boxes = [];
     const boxGeom = new THREE.BoxGeometry(BOX_SIZE, BOX_SIZE, BOX_SIZE);
+    const N = 6;                    // 박스 슬롯 수 (max capacity)
+    const SPACING = 0.062;          // 박스 간격 — 6 × 0.062 = 0.372m, shelf inner 0.385m 안.
     for (const sec of this.spec.sections) {
       const sectionBoxes = [];
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < N; i++) {
         const mat = new THREE.MeshStandardMaterial({
           color: sec.color, roughness: 0.65, metalness: 0.05,
         });
         const box = new THREE.Mesh(boxGeom, mat);
-        const x = (i - 1.5) * 0.065;
+        const x = (i - (N - 1) / 2) * SPACING;
         const y = (sec.y_mm * MM_TO_M) - this.H / 2 + BOX_SIZE / 2;
         box.position.set(x, y, BOX_Z);
         box.castShadow = true;
@@ -545,11 +550,37 @@ export class PlotterScene {
   }
 
   setSectionBoxExpired(section_id, box_index, expired = true) {
+    // backwards compat — setBoxState 으로 일반화. expired=true → 'critical'.
+    this.setBoxState(section_id, box_index, expired ? 'critical' : 'normal');
+  }
+
+  /**
+   * 박스 인식 상태 (Hybrid 디지털 트윈 — 색상 = vision scan 인식 결과).
+   *
+   * state:
+   *   - 'unknown'  회색  — vision 미인식 (보충 직후, scan 전)
+   *   - 'normal'   기본  — scan 됨 + 정상 (section baseColor)
+   *   - 'warning'  노랑  — scan 됨 + watch/warning (5/6 같이 약한 부족)
+   *   - 'critical' 빨강  — scan 됨 + expiry critical / out_of_stock 등 강한 alert
+   *
+   * 박스 *위치* 는 setSectionQty 가 결정 (physical layer).
+   * 박스 *색* 은 본 메서드가 결정 (logical layer, vision/BE 인식 결과).
+   */
+  setBoxState(section_id, box_index, state = 'normal') {
     const entry = this.boxes.find(b => b.section.id === section_id);
     if (!entry || !entry.boxes[box_index]) return;
     const b = entry.boxes[box_index];
-    b.mesh.material.color.setHex(expired ? 0xff3030 : b.baseColor);
-    b.mesh.material.emissive = new THREE.Color(expired ? 0x441010 : 0x000000);
+
+    const STATES = {
+      unknown:  { color: 0x888888, emissive: 0x000000 },
+      normal:   { color: b.baseColor, emissive: 0x000000 },
+      warning:  { color: 0xffaa00, emissive: 0x221100 },
+      critical: { color: 0xff3030, emissive: 0x441010 },
+    };
+    const cfg = STATES[state] || STATES.normal;
+    b.mesh.material.color.setHex(cfg.color);
+    b.mesh.material.emissive = new THREE.Color(cfg.emissive);
+    b.state = state;
   }
 
   /** 사람 접근 표시 ON/OFF (section 좌측 빨간 sphere). */
