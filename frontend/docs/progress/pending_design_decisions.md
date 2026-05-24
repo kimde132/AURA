@@ -211,22 +211,6 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - [ ] Section Detail의 "Quantity visualization only" 표현 방식 확정
 - [ ] **Post-MVP: CCTV/고정 카메라 사진 기반 Zone / Section 영역 할당 UI** — 창고 사진 또는 CCTV snapshot 위에 polygon/rectangle 영역을 그려 Zone과 Section을 매핑하는 설정 도구. Super Admin 또는 운영 관리자 설정 화면 후보. 저장 데이터 후보: `imageId`, `warehouseId`, `zoneId`, `sectionId`, `shapeType`, `points[]`, `x/y/width/height`, `version`, `createdBy`, `updatedAt`. MVP의 2D Section layout은 고정 config/API 좌표로 시작하고, 사진 기반 영역 보정/재할당은 Post-MVP에서 도입 검토.
 
-### 2.13 재고 이벤트와 Alert 승격 기준
-
-**[2026-05-19 RESOLVED — §9 (a) 결정 A, BK]**: **frontend 잔여 0.** (a) 일반→Alert *승격 룰값* = backend 룰엔진 + 운영/사업 정책(타팀) 영역. 프론트는 기존 Alert 파이프(Phase6 socket+Alert List)로 backend 발사분을 무조건 흡수 — **코드 0, 프론트가 정할 사안 아님** → `post_mvp_backlog #18`. (b) 이벤트 confidence 표시 = **미표시 확정**(C-4 Grafana위임·MVP제외 / §2.46 UNKNOWN 최소마커와 정합). (c) 타임라인 범위 = **현 구현 확정**(Section/Zone 5건·SKU 10건·Stock Trend 3개월 F-012, 전체이력 전용페이지=`post_mvp #10`). 현행 분류(일반=이력 / Alert=backend 발사 Phase6 흡수) MVP 확정. §9.1 §2.13 ✅종결.
-
-> 현재 방향: picking / placing / count change는 Section Detail 이벤트 이력으로, abnormal access / abnormal motion / stock shortage / validity risk / device issue는 Alerts로 표시.
-
-- [ ] picking/placing 같은 일반 이벤트가 Alert로 승격되는 예외 조건
-- [ ] 재고 이벤트의 정확도와 신뢰도 표시 여부
-- [ ] Inventory Detail 또는 Section Detail에서 이벤트 타임라인을 어디까지 보여줄지
-
-### 2.16 v2 문서 동기화 잔여
-
-- [ ] `page_data_requirements.md` 필드명 백엔드 합의 후 최종 고정
-- [ ] wireframe overview 산출물 (`AURA_wireframe_flow.pdf`, `aura_wireframe_overview_updated.docx`) v2 기준 재생성 필요 여부 결정
-- [ ] §4 반영 위치 표의 통합 전 파일명(`wireframe_data_specification.md`, `data_specification.md`) 행 단위 갱신은 일괄로 미루고, 신규 항목 추가 시점부터 새 파일명으로 기록
-
 ### 2.18 F-014 입고 등록 — Post-MVP 입력 UI 잔여
 
 > MVP 범위(SKU List 상단 `신규 입고` 버튼만, 별도 02-4 페이지 X)는 §3.18 확정. 본 항목은 Post-MVP 입력 UI 설계 잔여만 유지.
@@ -331,19 +315,6 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - LoginPage wireframe ↔ backend 불일치: wireframe은 Email 라벨이지만 backend `/auth/login`은 username 필드 (실제 로그인 키)
 - username 영구 식별자 정책 (backend `UpdateUserRequest`에 username 필드 없음)
 - `backend_account_agreements §3.4` display_name 컬럼 추가
-
-### 2.40 07 Operational Stats KPI Trend — 잔여 시각 polish (2026-05-15 등록, 2026-05-19 압축)
-
-**[2026-05-19 MVP 종결 — §9 (a) 결정 A, BK]**: 결정부(period↔enum 부정합)는 §3.40 으로 **이미 해소·종결**. 남은 3건은 *순수 시각 polish · MVP 비차단 · 발표 후 frontend 후속*(backend 떠넘김 아님) → **마감 결정 잔여 아님**. `post_mvp_backlog #16` 으로 인덱스, work_plan §9.1 §2.40 행 ✅종결 처리. 본 §2.40 = 발표 후 polish 추적 보존 용도로만 잔존(아래).
-
-**enum 부정합 = 해소 확인 (2026-05-19 · §3.40)**: 본 항목이 우려한 frontend `period(today/7d/30d/month)` ↔ backend enum(`daily/weekly/monthly`) 불일치는 `operationalStatsApi.js` 가 period → `start_date/end_date` 변환 + 유효 `period:'daily'` 전송으로 **이미 해소**(파일 "단일 책임" 명시, 코드 검증). backend 422/enum 충돌 없음. 차트 렌더·기간변경 refetch **동작함**.
-
-**잔여 = 시각 polish (MVP 비차단, frontend 후속)**:
-1. 기간별 X축 점 개수 정합 — 30d 선택 시 30점 그려지나 (backend KPI 스냅샷 days 거동 확인 필요)
-2. Today(1점) line chart 무의미 → 가드(차트 숨김/"기간 짧음" 안내) 검토
-3. 30점 라벨 가독성 (Chart.js auto-skip)
-
-**재진입 트리거**: 발표 후 OpStats 개선 turn. enum 사실은 §3.40 으로 닫음 · 잔여 polish 는 본 §2.40 에 추적 보존(다음 PENDING 정리 시 재확인). **backend 떠넘김 아님** — frontend 자체 후속 polish.
 
 ### 2.41 02-4 New Inbound Modal — 400 분기 메시지 시그니처 취약 (2026-05-16 등록, 2026-05-19 압축)
 
@@ -952,12 +923,25 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] crop image, requiresReview — 분석 서버 응답에 명시 없음. frontend에서 우선 사용 안 함 (§2.10 보류 항목)
 - [x] slot_depth — 백엔드 내부 처리(Jetson → Cloud FastAPI 직접 전송 가능성). frontend 노출 없음
 
+### 3.13 재고 이벤트 ↔ Alert 승격 기준 (2026-05-19 §2.13 종결)
+
+- [x] (a) 일반→Alert 승격 룰값 = backend 룰엔진 + 운영/사업 정책 영역 (FE 코드 0, post_mvp_backlog #18 인덱스). 프론트는 기존 Alert 파이프(Phase6 socket + Alert List)로 backend 발사분 흡수
+- [x] (b) 이벤트 confidence 표시 미표시 확정 — C-4 Grafana 위임 / §2.46 UNKNOWN 최소마커와 정합
+- [x] (c) 타임라인 범위 현 구현 확정 — Section/Zone 5건 · SKU 10건 · Stock Trend 3개월 (F-012). 전체이력 전용페이지 = post_mvp #10
+- [x] 분류: 일반(picking/placing/count change) = Section Detail 이력 / Alert(abnormal access·motion · stock shortage · validity risk · device issue) = Alerts 표시
+
 ### 3.14 Alert 상세 정책 (확정분)
 
 - [x] 상태 전환 규칙: `pending` → `in_process` → `completed`. 잘못 생성 / 처리 불필요 시 `cancelled`
 - [x] `cancelled` 사용 기준: 오탐 / 중복 / 이미 다른 요청으로 처리 중 / 운영자 조치 불필요 판정
 - [x] (2026-05-18, §2.14 해소) 현 MVP 정책 확정 — ① 현장=운영 처리 권한 동일(backend `PATCH /alerts/{id}` role 무구분) ② Alert 상세 snapshot 미표시(backend `AlertItem` 에 이미지 필드 없음; §2.42 snapshot=scan event 전용이라 alert 무관 — 종속 해소) ③ status 전이만(처리 메모/담당자/시간 필드 backend 부재). 코드 0
 - [x] ②③ 확장(alert↔snapshot 링크 / 처리 감사 필드)은 backend `AlertItem`·`AlertStatusUpdateRequest` 확장 선행 → `post_mvp_backlog #13`
+
+### 3.16 v2 문서 동기화 잔여 (2026-05-23 §2.16 종결)
+
+- [x] (a) `page_data_requirements.md` 필드명 — BE agreements 정착 + 실 BE 연동 검증 완료로 합의 종결
+- [x] (b) 옛 wireframe overview 산출물 — V0/V1 자산 git rm (2026-05-12) + v2 신규 docx (`AURA_wireframes_S302.docx`) 정착
+- [x] (c) 통합 전 파일명 갱신 — V0/V1 git rm 후 갱신 대상 없음. V2 단일 진실 = `page_data_requirements.md`
 
 ### 3.15 Refill / Request MVP 범위 (확정분)
 
@@ -1145,7 +1129,7 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 ### 3.40 07 Operational Stats KPI Trend — period↔enum 부정합 해소 확인 (2026-05-19)
 
 - [x] frontend `period(today/7d/30d/month)` ↔ backend `daily/weekly/monthly` enum 우려 = **비이슈**. `operationalStatsApi.js` 가 period → `start_date/end_date` 변환 + 유효 `period:'daily'` 전송("단일 책임" 명시, 코드 검증). backend 422/enum 충돌 없음
-- [x] 차트 렌더·기간변경 refetch 동작 확인. 잔여(X축 점수·Today 가드·라벨밀도·KPI 스냅샷 거동) = 시각 polish → **pending §2.40 에 추적 보존**(발표 후 트리거, frontend 후속). backend 요청 0
+- [x] 차트 렌더·기간변경 refetch 동작 확인. 잔여(X축 점수·Today 가드·라벨밀도·KPI 스냅샷 거동) = 시각 polish → **post_mvp_backlog #16 영구 이연 (2026-05-24, §2.40 종결)**. backend 요청 0
 
 ### 3.19A 차트 라이브러리 — Chart.js 단일 확정 (2026-05-19, §2.19 종결)
 
