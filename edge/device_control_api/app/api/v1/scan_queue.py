@@ -25,6 +25,7 @@ from fastapi import APIRouter, Request, status
 from pydantic import BaseModel
 
 from app.core.deps import get_motion_service, get_queue_service
+from app.services.scan_planner import plan_path
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["scan"])
@@ -351,6 +352,52 @@ async def _scan_section(
     await _emit("finished")
 
 
+async def _resolve_scan_order(
+    sections: list[int],
+    jetson,
+    motion_svc,
+) -> list[int]:
+    """sections > 1 일 때 TSP optimal 순서 산출 (Held-Karp DP).
+
+    실패 시 (좌표 조회 실패, plotter 위치 query 실패 등) fallback to 원본 order —
+    safety 우선, 정렬은 best-effort.
+    """
+    if len(sections) <= 1:
+        return list(sections)
+    try:
+        # plotter 현재 XY 위치
+        pos = await jetson.get_position()
+        current_xy = (float(pos.get("p_x", 0.0)), float(pos.get("p_y", 0.0)))
+
+        # 각 section 좌표 조회 (motion_svc 가 가진 section_service 사용)
+        section_service = getattr(motion_svc, "_section_service", None)
+        if section_service is None:
+            log.warning("[run_scan] section_service 없음 — TSP 정렬 skip")
+            return list(sections)
+        section_coords: dict[int, tuple[float, float]] = {}
+        for sid in sections:
+            sec = await section_service.get_section(sid)
+            if sec.x_mm is None or sec.y_mm is None:
+                log.warning(
+                    "[run_scan] section_id=%d 좌표 없음 — TSP 정렬 skip (원본 순서)", sid,
+                )
+                return list(sections)
+            section_coords[sid] = (float(sec.x_mm), float(sec.y_mm))
+
+        ordered = plan_path(current_xy, list(sections), section_coords)
+        log.info(
+            "[run_scan] TSP planner: current=(%.1f,%.1f) sections=%s → ordered=%s",
+            current_xy[0], current_xy[1], sections, ordered,
+        )
+        return ordered
+    except Exception as e:
+        log.warning(
+            "[run_scan] TSP 정렬 실패 — 원본 순서 fallback (%s: %s)",
+            type(e).__name__, e,
+        )
+        return list(sections)
+
+
 async def _run_scan(
     sections: list[int],
     plotter_id: str,
@@ -364,25 +411,24 @@ async def _run_scan(
         log.warning("[run_scan] sections 비어있음 — 이동 없음")
         return {"scan_id": scan_id, "sections": sections, "plotter_id": plotter_id}
 
-    if len(sections) > 1:
-        log.warning(
-            "[run_scan] sections=%s — 첫 섹션만 이동. 나머지는 SSS/AI 서버 주도.",
-            sections,
-        )
+    # multi-section 이면 TSP planner 로 optimal 순서 산출 (n≤20 Held-Karp DP).
+    # vision pipeline 의 final_candidate_sections 는 multi-element 가능.
+    ordered_sections = await _resolve_scan_order(sections, jetson, motion_svc)
 
-    section_id = sections[0]
+    section_id = ordered_sections[0]  # error_message 등에서 첫 section 참조
     try:
-        await _scan_section(
-            section_id,
-            scan_id,
-            jetson,
-            motion_svc,
-            plotter_id=plotter_id,
-            zone_id=zone_id,
-            trigger_source=trigger_source,
-        )
+        for section_id in ordered_sections:
+            await _scan_section(
+                section_id,
+                scan_id,
+                jetson,
+                motion_svc,
+                plotter_id=plotter_id,
+                zone_id=zone_id,
+                trigger_source=trigger_source,
+            )
     except Exception:
-        log.exception("[run_scan] section_id=%d 스캔 실패", section_id)
+        log.exception("[run_scan] section_id=%d 스캔 실패 (ordered=%s)", section_id, ordered_sections)
         await motion_svc.send_scan_state(
             scan_id=scan_id,
             section_id=section_id,
