@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import threading
 import uuid
 from typing import Any
@@ -49,6 +50,29 @@ _ACTION_TIMEOUTS: dict[str, float] = {
     "get_position": 3.0,
 }
 _DEFAULT_TIMEOUT: float = 10.0
+
+# Local 검증용 플로터 mock — MQTT round-trip 자체를 우회. SSS_DEMO_STUB 와 동일 패턴.
+# true  → _send_and_wait 가 canned success 즉시 반환. 위쪽 sync/async 흐름은 그대로 검증.
+# false → 실제 MQTT publish + plotter/res 콜백 대기 (production 기본).
+# 한계: paho 콜백 threading + T_ID 매칭 메커니즘은 우회됨 — 그쪽 검증 필요 시 false 로.
+_PLOTTER_MOCK_MODE = os.getenv("PLOTTER_MOCK_MODE", "false").lower() in {"true", "1", "yes"}
+
+# 액션별 canned 응답 — JetsonClient 메서드가 res.get(...) 으로 읽는 필드만 채움.
+_MOCK_RESPONSES: dict[str, dict[str, Any]] = {
+    "homing":       {"bool": True},
+    "set_home":     {"bool": True},
+    "stop":         {"bool": True},
+    "goto_xy":      {"bool": True},
+    "goto_sec":     {"bool": True},
+    "move_z":       {"bool": True},
+    "z_home":       {"bool": True},
+    "get_position": {"bool": True, "p_x": 0.0, "p_y": 0.0},
+    "snap":         {"bool": True, "image_name": "mock-image", "ext": "jpeg"},
+}
+
+# SOI(ffd8) + EOI(ffd9) 만 — 최소 valid JPEG byte sequence. BE 가 binary 로 forward 만
+# 하므로 decoder 통과 여부와 무관, 흐름 검증 목적.
+_MOCK_JPEG_BYTES: bytes = b"\xff\xd8\xff\xd9"
 
 
 class MqttTimeoutError(TimeoutError):
@@ -95,6 +119,15 @@ class JetsonClient(JetsonClientInterface):
     ) -> dict[str, Any]:
         if self._loop is None:
             self._loop = asyncio.get_running_loop()
+
+        if _PLOTTER_MOCK_MODE:
+            # MQTT publish/subscribe + paho callback + T_ID 매칭 우회.
+            t_id = self._new_tid()
+            resp = dict(_MOCK_RESPONSES.get(action, {"bool": True}))
+            resp["T_ID"] = t_id
+            log.info("[PLOTTER MOCK] %s T_ID=%s param=%s → bool=%s",
+                     action, t_id, param, resp.get("bool"))
+            return resp
 
         timeout = _ACTION_TIMEOUTS.get(action, self._default_timeout)
         t_id = self._new_tid()
@@ -178,6 +211,12 @@ class JetsonClient(JetsonClientInterface):
             raise RuntimeError("snap MQTT 응답에 image_name 없음")
 
         log.info("snap OK image=%s.%s — 이미지 확인", image_name, res.get("ext"))
+
+        if _PLOTTER_MOCK_MODE:
+            # HTTP /internal/snap 콜백 우회 — canned bytes 즉시 반환.
+            log.info("[PLOTTER MOCK] snap image=%s — canned %d bytes 반환",
+                     image_name, len(_MOCK_JPEG_BYTES))
+            return _MOCK_JPEG_BYTES
 
         # 2) ADR-022: Jetson은 HTTP를 MQTT보다 먼저 전송한다.
         #    MQTT 응답 처리 전에 HTTP가 이미 도착해 _image_buffer에 적재됐을 수 있음.

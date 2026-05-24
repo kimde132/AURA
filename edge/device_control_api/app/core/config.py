@@ -7,9 +7,15 @@
 """
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# PLOTTER_MOCK_MODE 일 때 settle sec 자동 0 — mock 은 안정화 대기 의미 없음.
+# 운영(real plotter) 에선 흔들림 방지 위해 default 값 유지.
+_PLOTTER_MOCK = os.getenv("PLOTTER_MOCK_MODE", "false").lower() in {"true", "1", "yes"}
 
 
 class Settings(BaseSettings):
@@ -42,12 +48,14 @@ class Settings(BaseSettings):
     # Z 이동 후 모터 안정화 대기 (sec) — 임베팀 흔들림 보고로 도입.
     # Jetson move_z 응답은 PWM 송출 완료 시점이라 물리적 안정화 보증 없음.
     # 임시값 3.0초. 실측 후 .env로 튜닝 가능 (Z_SETTLE_SEC=...).
-    Z_SETTLE_SEC: float = 3.0
+    # PLOTTER_MOCK_MODE=true → 안정화 의미 없으니 자동 0 (.env override 가능).
+    Z_SETTLE_SEC: float = 0.0 if _PLOTTER_MOCK else 3.0
 
     # 스캔 루프 안정화·정책 상수 (dca_magic_numbers_to_env plan 적용)
-    XY_SETTLE_SEC: float = 5.0           # goto_sec 후 XY 이동 안정화 (큰 섹션 이동 시 튜닝)
-    Z_HOME_SETTLE_SEC: float = 2.0       # z_home 후 안정화 (snap 직후)
-    XY_MOVE_SETTLE_SEC: float = 5.0      # XY move() 후 재촬영 전 안정화
+    # PLOTTER_MOCK_MODE=true → 모두 자동 0 (mock 환경 BE 응답 지연 제거).
+    XY_SETTLE_SEC: float = 0.0 if _PLOTTER_MOCK else 5.0       # goto_sec 후 XY 이동 안정화
+    Z_HOME_SETTLE_SEC: float = 0.0 if _PLOTTER_MOCK else 2.0   # z_home 후 안정화 (snap 직후)
+    XY_MOVE_SETTLE_SEC: float = 0.0 if _PLOTTER_MOCK else 5.0  # XY move() 후 재촬영 전 안정화
     OVERVIEW_Z_MM: float = 30.0          # overview 촬영 Z 높이 (mm)
     SCAN_MAX_ITERATIONS: int = 20        # next_action 분기 루프 최대
     BACKEND_UPLOAD_TIMEOUT_SEC: float = 5.0  # BE 이미지 업로드 타임아웃
@@ -63,6 +71,18 @@ class Settings(BaseSettings):
         case_sensitive=True,
         extra="ignore",
     )
+
+    @model_validator(mode="after")
+    def _force_zero_settle_on_mock(self) -> "Settings":
+        """PLOTTER_MOCK_MODE=true 면 .env 의 SETTLE 값도 강제 0 (override).
+        mock 환경엔 안정화 대기 의미 없으므로 BE alert 도착 지연 제거.
+        """
+        if _PLOTTER_MOCK:
+            self.XY_SETTLE_SEC = 0.0
+            self.Z_SETTLE_SEC = 0.0
+            self.Z_HOME_SETTLE_SEC = 0.0
+            self.XY_MOVE_SETTLE_SEC = 0.0
+        return self
 
 
 @lru_cache(maxsize=1)

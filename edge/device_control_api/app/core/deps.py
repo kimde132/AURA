@@ -1,6 +1,8 @@
 """DI: 운영 클라이언트(MQTT/Jetson/Analysis) 주입 (ADR-029, ADR-047).
 
-mock 분기 폐기 — Real 구현만 사용. SSS는 ADR-039에 따라 enterprise/local 모드 전환.
+DI 레벨 mock 분기 폐기 — Real 구현만 주입. Mock 거동이 필요하면 클라이언트 *내부*에서
+env flag 로 분기 (SSS_DEMO_STUB, PLOTTER_MOCK_MODE). SSS는 ADR-039에 따라 enterprise
+모드 단일 사용.
 """
 from __future__ import annotations
 
