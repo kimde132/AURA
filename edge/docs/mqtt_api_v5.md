@@ -1,4 +1,11 @@
-# Device Control API ↔ Jetson MQTT API 명세서
+# Device Control API ↔ Jetson MQTT API 명세서 (v5, deprecated)
+
+> 🚫 **Deprecated (2026-05-24)** — 본 v5 문서는 **outdated 정보 포함** (예: Z 안전 한계 `[0, 80mm]`는 펌웨어 실측 `[0, 55mm]`와 모순). 정본 사용:
+> - **정본**: [`docs/api/mqtt/protocol.md`](../../docs/api/mqtt/protocol.md) (515줄, Z=55mm 정합)
+> - 보조 동일본: [`edge/docs/mqtt_api_최신.md`](mqtt_api_최신.md) (522줄, Z=55mm 정합)
+> - 이전 historical: [`edge/docs/mqtt_api_v4.md`](mqtt_api_v4.md) (749줄, Z=55mm 최초 반영)
+>
+> 본 v5는 history record로 보존. 새 작업에서는 인용 금지.
 
 > 대상: 백엔드(Device Control API 구현) ↔ 하드웨어(Jetson/plotter_ws 구현)
 > 목적: Device Control API와 Jetson 사이 MQTT 통신 규약 및 JPEG 이미지 전송 방식 정의
