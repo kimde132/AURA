@@ -33,6 +33,7 @@
 
 import { PlotterScene } from './PlotterScene.js';
 import { PLOTTER_SPEC } from './spec.js';
+import { http } from '../../core/http.js';
 
 const ROOT_ID = 'sim-root';
 const CANVAS_ID = 'sim-canvas';
@@ -58,37 +59,39 @@ function html() {
         <div class="col-md-3">
           <div class="card mb-2 border-primary">
             <div class="card-header py-2 bg-primary text-white">
-              <strong>▶ v2 시연 시나리오 (자동)</strong>
+              <strong>▶ v2 시나리오</strong>
             </div>
             <div class="card-body py-2">
               <div class="d-grid gap-1 mb-2">
                 <button id="sim-play" class="btn btn-primary">▶ 재생</button>
-                <button id="sim-stop" class="btn btn-outline-secondary btn-sm" disabled>■ 정지</button>
                 <button id="sim-reset-scenario" class="btn btn-outline-secondary btn-sm">↺ 초기 상태</button>
               </div>
               <div class="small text-muted">
-                흐름 (production 호출 순서): ENTER → 꺼냄 → EXIT → scan → 알림 → ENTER → 보충 → EXIT → 재 scan (SSS 가 expiry 자동 등록)
+                ENTER → 꺼냄 → scan → stock_warning → ENTER → 보충 → scan → expiry_critical
               </div>
-              <pre id="${LOG_ID}" class="small mb-0 mt-2" style="max-height: 18vh; overflow-y: auto; background: #f6f8fa; padding: 6px; font-size: 11px;"></pre>
             </div>
           </div>
 
           <div class="card mb-2 border-success">
             <div class="card-header py-2 bg-success text-white">
-              <strong>▶ v3 시연 시나리오 (multi-section TSP)</strong>
+              <strong>▶ v3 시나리오 (multi-section TSP)</strong>
             </div>
             <div class="card-body py-2">
               <div class="d-grid gap-1 mb-2">
-                <button id="sim-play-v3" class="btn btn-success">▶ 재생 (v3)</button>
-                <button id="sim-reset-v3" class="btn btn-outline-secondary btn-sm">↺ v3 초기 상태 (s-1 6/6, s-2 5/6)</button>
+                <button id="sim-play-v3" class="btn btn-success">▶ 재생</button>
+                <button id="sim-reset-v3" class="btn btn-outline-secondary btn-sm">↺ 초기 상태</button>
               </div>
               <div class="small text-muted">
-                Action 1: ENTER → s-1 3개 꺼냄 + s-2 1개 입고 → EXIT → multi-section scan [1,2] (TSP) → s-1 stock_warning<br>
-                Action 2: ENTER → s-1 2개 보충 (1개 critical) → EXIT → scan [1] → expiry_critical
+                Act 1: s-1 출고 + s-2 입고 → scan [1,2] (TSP) → stock_warning<br>
+                Act 2: s-1 보충 (1 critical) → scan [1] → expiry_critical
               </div>
-              <div class="small text-warning mt-1">
-                <strong>전제</strong>: <code>v3-setup-local.ps1</code> 실행 후 (DB baseline + redis dedup clear)
-              </div>
+            </div>
+          </div>
+
+          <div class="card mb-2">
+            <div class="card-header py-2 small text-muted">실행 로그</div>
+            <div class="card-body py-2">
+              <pre id="${LOG_ID}" class="small mb-0" style="max-height: 18vh; overflow-y: auto; background: #f6f8fa; padding: 6px; font-size: 11px;"></pre>
             </div>
           </div>
 
@@ -228,9 +231,7 @@ export default function SimPage() {
     const SEC_1 = 1;
     const sec1 = PLOTTER_SPEC.sections.find(s => s.id === SEC_1);
     const playBtn = document.getElementById('sim-play');
-    const stopBtn = document.getElementById('sim-stop');
     if (playBtn) playBtn.disabled = true;
-    if (stopBtn) stopBtn.disabled = false;
 
     const yield_ = async (ms) => {
       for (let i = 0; i < ms; i += 50) {
@@ -384,7 +385,6 @@ export default function SimPage() {
     } finally {
       scenarioRunning = false;
       if (playBtn) playBtn.disabled = false;
-      if (stopBtn) stopBtn.disabled = true;
     }
   }
 
@@ -405,29 +405,50 @@ export default function SimPage() {
     setStatus('');
   }
 
-  /** v3 초기 상태 — s-1 6/6, s-2 5/6 baseline (v3-setup-local.ps1 와 정합).
-   *  s-2 의 5/6 는 watch 범위지만 scan 전이라 알림 미발화. Action 1 에 1박스 입고 → 6/6.
+  /** v3 초기 상태 — backend baseline reset API 호출 + 화면 reset.
    *
-   *  주의: 박스 6개 (0..5) 의 *상태* 는 모두 'normal' 로 초기화. visibility 만 setSectionQty
-   *  로 토글. 이렇게 해야 시나리오 진행 중 setSectionQty 로 박스가 다시 나타날 때 잔여 state
-   *  (이전 실행의 'critical'/'unknown' 등) 가 안 비침.
+   *  backend /api/v1/demo/v3-baseline 이 다음을 한 번에 수행:
+   *    - MySQL capacity_settings + sections 좌표 보정
+   *    - Mongo batches (s-1 6/6, s-2 5/6) UPSERT
+   *    - Mongo pending alerts close (해당 SKU 만)
+   *    - Redis dedup 키 삭제 (해당 SKU 만)
+   *    - DCA mock cycle reset (HTTP)
+   *
+   *  화면 리셋: 박스 6개(0..5) 상태 'normal' 명시 초기화. visibility 는 setSectionQty 토글.
+   *  이전 실행의 'critical'/'unknown' 잔재 안 비치게 0..5 전체 명시.
    */
-  function resetScenarioV3() {
+  async function resetScenarioV3() {
     if (!scene) return;
     scenarioCancel = true;
+    const btn = document.getElementById('sim-reset-v3');
+    const playBtn = document.getElementById('sim-play-v3');
+    if (btn) { btn.disabled = true; btn.textContent = '… 초기화 중'; }
+    if (playBtn) playBtn.disabled = true;
+
+    appendLog('— v3 baseline reset 요청 → backend (DB + redis + DCA mock)');
+    try {
+      const res = await http.post('/demo/v3-baseline');
+      const d = res?.data ?? {};
+      appendLog(`  OK backend reset (alerts_closed=${d.alertsClosed ?? '?'}, redis_keys_deleted=${d.redisKeysDeleted ?? '?'}, dca=${d.dcaMockReset ?? '?'})`);
+    } catch (e) {
+      appendLog(`  FAIL backend reset: ${e?.message ?? e} — 화면만 reset`);
+    }
+
+    // 화면 reset (backend 성공·실패 무관)
     scene.resetAllIndicators();
-    // 박스 상태 = 모두 'normal' (0..5 둘 다)
     for (let i = 0; i < 6; i++) scene.setBoxState(1, i, 'normal');
     for (let i = 0; i < 6; i++) scene.setBoxState(2, i, 'normal');
-    // 박스 가시성 = qty 만큼만
     scene.setSectionQty(1, 6);
     scene.setSectionQty(2, 5);
     scene.setPersonVisible(false);
     scene.setPersonHoldingBox(false);
     scene.setHandRaise(0);
     scene.animateHeadTo(0, 0, 0, 800);
-    appendLog('— v3 초기 상태로 리셋 (s-1 6/6, s-2 5/6 baseline)');
+    appendLog('  ✓ 화면 reset 완료 — s-1 6/6, s-2 5/6');
     setStatus('');
+
+    if (btn) { btn.disabled = false; btn.textContent = '↺ 초기 상태'; }
+    if (playBtn) playBtn.disabled = false;
   }
 
   /** v3 시나리오 자동 재생 — multi-section TSP narrative (2 access cycle, 10 phase).
@@ -464,10 +485,8 @@ export default function SimPage() {
     const sec2 = PLOTTER_SPEC.sections.find(s => s.id === SEC_2);
     const playBtnV3 = document.getElementById('sim-play-v3');
     const playBtnV2 = document.getElementById('sim-play');
-    const stopBtn = document.getElementById('sim-stop');
     if (playBtnV3) playBtnV3.disabled = true;
     if (playBtnV2) playBtnV2.disabled = true;
-    if (stopBtn) stopBtn.disabled = false;
 
     const yield_ = async (ms) => {
       for (let i = 0; i < ms; i += 50) {
@@ -680,7 +699,6 @@ export default function SimPage() {
       scenarioRunning = false;
       if (playBtnV3) playBtnV3.disabled = false;
       if (playBtnV2) playBtnV2.disabled = false;
-      if (stopBtn) stopBtn.disabled = true;
     }
   }
 
@@ -713,7 +731,6 @@ export default function SimPage() {
         handlers.push(() => el.removeEventListener('click', fn));
       };
       wireBtn('sim-play', () => runScenario());
-      wireBtn('sim-stop', () => { scenarioCancel = true; });
       wireBtn('sim-reset-scenario', () => resetScenario());
       wireBtn('sim-play-v3', () => runScenarioV3());
       wireBtn('sim-reset-v3', () => resetScenarioV3());
