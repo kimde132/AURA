@@ -245,6 +245,107 @@ sudo bash /tmp/v2-teardown.sh
 - `capacity_settings.standard_qty = 4` 로 복원 (기본)
 - (선택) alerts pending 모두 close, redis status 키 flush 는 별도 명령
 
+## 9-bis. nginx config 변경 시 (`infra/nginx/default.conf`)
+
+Jenkinsfile `Reload Infra` stage 가 config file 을 `/home/ubuntu/app/nginx/` 로 cp 한 후 `docker compose up -d --no-recreate` 실행. 단 `--no-recreate` 라 **nginx container 가 자동 reload 안 함** — config 갱신을 적용하려면 수동 reload 필요:
+
+```bash
+sudo docker exec nginx nginx -s reload
+```
+
+graceful reload (기존 연결 유지). 확인:
+
+```bash
+sudo docker exec nginx cat /etc/nginx/conf.d/default.conf | grep -A3 "새 location"
+curl -I https://k14s302.p.ssafy.io/<새-경로>
+```
+
+> 추가: `landing.html` 같은 빌드 산출물은 frontend image 에 들어가야 nginx 가 서빙 가능. frontend 변경이 있었다면 Jenkinsfile `Deploy Frontend` stage 가 image rebuild + nginx 재배포까지 처리. 단순 nginx config 변경 (`infra/**`) 만이면 container 그대로 + `nginx -s reload` 만 필요.
+
+## 9-ter. 통합 검증 시나리오 (phase 1 완성 후)
+
+4 MR 머지 (`fix/nginx-landing-route` + `feat/dca-scan-planner-tsp` + `feat/dca-plotter-emergency-stop` + `feat/demo-replay-scripts`) 후 한 번에 phase 1 검증.
+
+### Step A — nginx /landing (1분)
+
+```bash
+sudo docker exec nginx nginx -s reload
+curl -I https://k14s302.p.ssafy.io/landing    # 200 OK + Content-Length ~21KB
+```
+
+브라우저 https://k14s302.p.ssafy.io/landing (트레일링 슬래시 X — `=` 정확 매칭). landing 페이지 표시 확인.
+
+### Step B — helper 스크립트 복사 (한 번만)
+
+머지 후 새 스크립트 `narrative-v2-replay.sh`, `check-alerts.sh` 가 jenkins workspace 에 들어감.
+
+```bash
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/narrative-v2-replay.sh /tmp/
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/check-alerts.sh /tmp/
+```
+
+### Step C — baseline → narrative end-to-end (~3분)
+
+```bash
+sudo bash /tmp/v2-setup.sh        # baseline 6/6
+sudo bash /tmp/v2-mock-warmup.sh  # mock cycle reset
+sudo bash /tmp/narrative-v2-replay.sh   # Action 1 + 2 자동 (~30s)
+sudo bash /tmp/check-alerts.sh    # 결과 검증
+```
+
+기대: `total_qty=5`, batches 2개 (qty=4 +180d, qty=1 +1d), `stock_warning pending = 1`, `expiry_critical pending = 1`. **이 검증으로 fanout fix (alert 즉시 발생) + SSS mock cycle 다양화 (+1d 박스) 둘 다 운영 정상 작동 확인**.
+
+### Step D — TSP planner (multi-section, 옵션)
+
+vision pipeline 이 자연 발생시키지 않으면 강제 trigger:
+
+```bash
+# 실 Jetson + 다른 section 좌표 등록되어 있는 경우만
+curl -s -X POST http://localhost:8001/scan-queue \
+  -H "Content-Type: application/json" \
+  -d '{"sections":[1,2,3],"plotter_id":"plotter-001","trigger_source":"access"}'
+
+# 로그 확인
+sudo docker logs device_control --tail 30 | grep "TSP planner"
+```
+
+기대: `[run_scan] TSP planner: current=(x,y) sections=[1,2,3] → ordered=[...] cost=...` 메시지.
+
+(section 좌표 미등록이면 fallback 으로 원본 순서 사용 — 정렬 안 함. ADR-048 의 safety first 정책)
+
+### Step E — Emergency stop (race case, 옵션)
+
+scan 진행 중 ENTER 강제 발사:
+
+```bash
+sudo bash /tmp/narrative-v2-replay.sh &
+sleep 2
+curl -s -X POST http://localhost:8001/event/access \
+  -H "Content-Type: application/json" \
+  -d "{\"event_type\":\"PLOTTER_ENTER\",\"camera_id\":\"camera-001\",\"plotter_id\":\"plotter-001\",\"current_person_count\":1,\"timestamp\":\"$(date -u +%Y-%m-%dT%H:%M:%SZ)\"}"
+
+# 로그 확인
+sudo docker logs device_control --tail 30 | grep -E "abort_active_scans|aborted by"
+```
+
+기대 로그:
+```
+[abort_active_scans] plotter=plotter-001 — N active scan(s) 감지, emergency stop
+[abort_active_scans] jetson.stop() OK
+[run_scan] aborted by PLOTTER_ENTER emergency stop
+[run_scan] aborted — home() skip
+```
+
+### Step F — 시연 후 복원
+
+```bash
+sudo bash /tmp/v2-teardown.sh
+```
+
+---
+
+전체 통합 검증 ~15분. Step A, C 가 필수. D, E 는 phase 1 fix 운영 검증 (race/multi-section 발생 시 정상 작동) 보강용.
+
 ## 10. 트러블슈팅
 
 | 증상 | 원인 | 대응 |
