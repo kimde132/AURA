@@ -25,7 +25,7 @@ $MongoCtn  = if ($env:MONGO_CTN)  { $env:MONGO_CTN }  else { 'aura-local-mongo' 
 $RedisCtn  = if ($env:REDIS_CTN)  { $env:REDIS_CTN }  else { 'aura-local-redis' }
 $MongoPass = if ($env:MONGO_PASS) { $env:MONGO_PASS } else { 'local_dev_pw' }
 $SiteId    = 'site-001'
-$SkuId     = 'tmp-20763000001136'   # 타이레놀 500mg
+$SkuId     = '20763000001136'   # 타이레놀 500mg
 $SectionId = 1
 
 Write-Host ''

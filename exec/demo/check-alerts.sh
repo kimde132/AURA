@@ -18,7 +18,7 @@ set -e
 ENV_FILE="${ENV_FILE:-/home/ubuntu/app/.env}"
 MONGO_CTN="${MONGO_CTN:-mongodb}"
 SITE_ID="${SITE_ID:-site-001}"
-SKU_ID="${SKU_ID:-tmp-20763000001136}"
+SKU_ID="${SKU_ID:-20763000001136}"
 
 if [ ! -f "$ENV_FILE" ]; then
     echo "✗ $ENV_FILE 없음. ENV_FILE 환경변수로 다른 경로 지정 가능."

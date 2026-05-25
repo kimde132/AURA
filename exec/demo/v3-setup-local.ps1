@@ -8,7 +8,7 @@
 #     s-2 결과: count=6 (변화 없음) + 1박스 critical(+1d) → expiry_critical
 #
 # v2 와 차별점:
-#   - section 2 baseline 신규 추가 (판콜에이 tmp-20753000091136)
+#   - section 2 baseline 신규 추가 (판콜에이 20753000091136)
 #   - mock cycle per-section (DCA 측 코드 변경 — 본 setup 시 DCA 재시작 필요 없음)
 #   - 한 ENTER 사이클로 두 알림 동시 발생 → TSP planner 가시화
 #
@@ -35,11 +35,11 @@ $SiteId    = 'site-001'
 $AdminUser = 'user-001'   # 02_data.sql 의 admin user
 
 # section 1 — 타이레놀
-$Sku1      = 'tmp-20763000001136'
+$Sku1      = '20763000001136'
 $Barcode1  = '20763000001136'
 $Section1  = 1
 # section 2 — 판콜에이
-$Sku2      = 'tmp-20753000091136'
+$Sku2      = '20753000091136'
 $Barcode2  = '20753000091136'
 $Section2  = 2
 

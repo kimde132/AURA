@@ -12,7 +12,7 @@ ENV_FILE="${ENV_FILE:-/home/ubuntu/app/.env}"
 MYSQL_CTN="${MYSQL_CTN:-mysql}"
 MONGO_CTN="${MONGO_CTN:-mongodb}"
 SITE_ID="${SITE_ID:-site-001}"
-SKU_ID="${SKU_ID:-tmp-20763000001136}"
+SKU_ID="${SKU_ID:-20763000001136}"
 SECTION_ID="${SECTION_ID:-1}"
 
 if [ ! -f "$ENV_FILE" ]; then
