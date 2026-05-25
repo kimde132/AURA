@@ -40,23 +40,63 @@ UPDATE skus SET sku_id = '8809876543017' WHERE sku_id = 'sku-017';
 UPDATE skus SET sku_id = '8809876543018' WHERE sku_id = 'sku-018';
 
 -- FK 동기화 (capacity_settings, refill_requests, monthly_consumption)
-UPDATE capacity_settings SET sku_id = CONCAT('880123456700', SUBSTRING(sku_id, 5))
- WHERE sku_id REGEXP '^sku-00[1-8]$';
-UPDATE capacity_settings SET sku_id = CONCAT('880987654301', SUBSTRING(sku_id, 7))
- WHERE sku_id IN ('sku-010','sku-011','sku-012','sku-013','sku-014','sku-015','sku-016','sku-017','sku-018');
+-- sku_id 4..18 명시 매핑 — SUBSTRING 계산 버그 회피 (이전 시도에서 15자리 결과 발생)
+UPDATE capacity_settings SET sku_id = '8801234567001' WHERE sku_id = 'sku-001';
+UPDATE capacity_settings SET sku_id = '8801234567002' WHERE sku_id = 'sku-002';
+UPDATE capacity_settings SET sku_id = '8801234567003' WHERE sku_id = 'sku-003';
+UPDATE capacity_settings SET sku_id = '8801234567004' WHERE sku_id = 'sku-004';
+UPDATE capacity_settings SET sku_id = '8801234567005' WHERE sku_id = 'sku-005';
+UPDATE capacity_settings SET sku_id = '8801234567006' WHERE sku_id = 'sku-006';
+UPDATE capacity_settings SET sku_id = '8801234567007' WHERE sku_id = 'sku-007';
+UPDATE capacity_settings SET sku_id = '8801234567008' WHERE sku_id = 'sku-008';
 UPDATE capacity_settings SET sku_id = '8809876543009' WHERE sku_id = 'sku-009';
+UPDATE capacity_settings SET sku_id = '8809876543010' WHERE sku_id = 'sku-010';
+UPDATE capacity_settings SET sku_id = '8809876543011' WHERE sku_id = 'sku-011';
+UPDATE capacity_settings SET sku_id = '8809876543012' WHERE sku_id = 'sku-012';
+UPDATE capacity_settings SET sku_id = '8809876543013' WHERE sku_id = 'sku-013';
+UPDATE capacity_settings SET sku_id = '8809876543014' WHERE sku_id = 'sku-014';
+UPDATE capacity_settings SET sku_id = '8809876543015' WHERE sku_id = 'sku-015';
+UPDATE capacity_settings SET sku_id = '8809876543016' WHERE sku_id = 'sku-016';
+UPDATE capacity_settings SET sku_id = '8809876543017' WHERE sku_id = 'sku-017';
+UPDATE capacity_settings SET sku_id = '8809876543018' WHERE sku_id = 'sku-018';
 
-UPDATE refill_requests SET sku_id = CONCAT('880123456700', SUBSTRING(sku_id, 5))
- WHERE sku_id REGEXP '^sku-00[1-8]$';
-UPDATE refill_requests SET sku_id = CONCAT('880987654301', SUBSTRING(sku_id, 7))
- WHERE sku_id IN ('sku-010','sku-011','sku-012','sku-013','sku-014','sku-015','sku-016','sku-017','sku-018');
+UPDATE refill_requests SET sku_id = '8801234567001' WHERE sku_id = 'sku-001';
+UPDATE refill_requests SET sku_id = '8801234567002' WHERE sku_id = 'sku-002';
+UPDATE refill_requests SET sku_id = '8801234567003' WHERE sku_id = 'sku-003';
+UPDATE refill_requests SET sku_id = '8801234567004' WHERE sku_id = 'sku-004';
+UPDATE refill_requests SET sku_id = '8801234567005' WHERE sku_id = 'sku-005';
+UPDATE refill_requests SET sku_id = '8801234567006' WHERE sku_id = 'sku-006';
+UPDATE refill_requests SET sku_id = '8801234567007' WHERE sku_id = 'sku-007';
+UPDATE refill_requests SET sku_id = '8801234567008' WHERE sku_id = 'sku-008';
 UPDATE refill_requests SET sku_id = '8809876543009' WHERE sku_id = 'sku-009';
+UPDATE refill_requests SET sku_id = '8809876543010' WHERE sku_id = 'sku-010';
+UPDATE refill_requests SET sku_id = '8809876543011' WHERE sku_id = 'sku-011';
+UPDATE refill_requests SET sku_id = '8809876543012' WHERE sku_id = 'sku-012';
+UPDATE refill_requests SET sku_id = '8809876543013' WHERE sku_id = 'sku-013';
+UPDATE refill_requests SET sku_id = '8809876543014' WHERE sku_id = 'sku-014';
+UPDATE refill_requests SET sku_id = '8809876543015' WHERE sku_id = 'sku-015';
+UPDATE refill_requests SET sku_id = '8809876543016' WHERE sku_id = 'sku-016';
+UPDATE refill_requests SET sku_id = '8809876543017' WHERE sku_id = 'sku-017';
+UPDATE refill_requests SET sku_id = '8809876543018' WHERE sku_id = 'sku-018';
 
-UPDATE monthly_consumption SET sku_id = CONCAT('880123456700', SUBSTRING(sku_id, 5))
- WHERE sku_id REGEXP '^sku-00[1-8]$';
-UPDATE monthly_consumption SET sku_id = CONCAT('880987654301', SUBSTRING(sku_id, 7))
- WHERE sku_id IN ('sku-010','sku-011','sku-012','sku-013','sku-014','sku-015','sku-016','sku-017','sku-018');
+UPDATE monthly_consumption SET sku_id = '8801234567001' WHERE sku_id = 'sku-001';
+UPDATE monthly_consumption SET sku_id = '8801234567002' WHERE sku_id = 'sku-002';
+UPDATE monthly_consumption SET sku_id = '8801234567003' WHERE sku_id = 'sku-003';
+UPDATE monthly_consumption SET sku_id = '8801234567004' WHERE sku_id = 'sku-004';
+UPDATE monthly_consumption SET sku_id = '8801234567005' WHERE sku_id = 'sku-005';
+UPDATE monthly_consumption SET sku_id = '8801234567006' WHERE sku_id = 'sku-006';
+UPDATE monthly_consumption SET sku_id = '8801234567007' WHERE sku_id = 'sku-007';
+UPDATE monthly_consumption SET sku_id = '8801234567008' WHERE sku_id = 'sku-008';
 UPDATE monthly_consumption SET sku_id = '8809876543009' WHERE sku_id = 'sku-009';
+UPDATE monthly_consumption SET sku_id = '8809876543010' WHERE sku_id = 'sku-010';
+UPDATE monthly_consumption SET sku_id = '8809876543011' WHERE sku_id = 'sku-011';
+UPDATE monthly_consumption SET sku_id = '8809876543012' WHERE sku_id = 'sku-012';
+UPDATE monthly_consumption SET sku_id = '8809876543013' WHERE sku_id = 'sku-013';
+UPDATE monthly_consumption SET sku_id = '8809876543014' WHERE sku_id = 'sku-014';
+UPDATE monthly_consumption SET sku_id = '8809876543015' WHERE sku_id = 'sku-015';
+UPDATE monthly_consumption SET sku_id = '8809876543016' WHERE sku_id = 'sku-016';
+UPDATE monthly_consumption SET sku_id = '8809876543017' WHERE sku_id = 'sku-017';
+UPDATE monthly_consumption SET sku_id = '8809876543018' WHERE sku_id = 'sku-018';
 
 SET FOREIGN_KEY_CHECKS = 1;
 
