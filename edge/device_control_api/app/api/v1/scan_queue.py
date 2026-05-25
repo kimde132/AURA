@@ -415,18 +415,19 @@ async def _run_scan(
     # vision pipeline 의 final_candidate_sections 는 multi-element 가능.
     ordered_sections = await _resolve_scan_order(sections, jetson, motion_svc)
 
-    section_id = sections[0]
+    section_id = ordered_sections[0]  # error_message 등에서 첫 section 참조
     aborted = False
     try:
-        await _scan_section(
-            section_id,
-            scan_id,
-            jetson,
-            motion_svc,
-            plotter_id=plotter_id,
-            zone_id=zone_id,
-            trigger_source=trigger_source,
-        )
+        for section_id in ordered_sections:
+            await _scan_section(
+                section_id,
+                scan_id,
+                jetson,
+                motion_svc,
+                plotter_id=plotter_id,
+                zone_id=zone_id,
+                trigger_source=trigger_source,
+            )
     except asyncio.CancelledError:
         # 안전 보강: PLOTTER_ENTER 시 abort_active_scans 가 task.cancel() 호출.
         # plotter 는 이미 jetson.stop() 으로 물리 정지 — finally 의 home() 도 skip 해야
