@@ -371,23 +371,36 @@ sudo bash /tmp/v2-teardown-ec2.sh
   UPDATE sections SET x_mm = 300.0, y_mm = 200.0 WHERE section_id = 2 AND x_mm IS NULL;
   ```
 
-**현재 상태**: 로컬 (Windows) 검증 완료. EC2 helper 스크립트 (.sh 버전) 는 미작성 — `exec/demo/v3-setup-local.ps1` / `v3-replay-local.ps1` 를 bash 로 포팅하면 EC2 시연 가능. 시연 일정에 맞춰 별도 진행.
+**현재 상태**: EC2 bash 스크립트 작성 완료 (2026-05-26).
 
-**로컬 검증 흐름 (참고)**
+**로컬 검증 흐름**
 
 ```powershell
-# DCA + backend 로컬 구동 후
+# (Windows) DCA + backend 로컬 구동 후
 .\exec\demo\v3-setup-local.ps1
 .\exec\demo\v3-replay-local.ps1
-# 결과 확인 — Mongo batches: s-1 total_qty=3, s-2 새 batch expiry=오늘+1d
-# 알림 — expiry_critical (판콜에이) + stock_warning (타이레놀) 동시 발화
+# 결과 — Mongo batches: s-1 6→3, s-2 5→6 (Action 1) → s-1 3→5 + critical batch (Action 2)
+# 알림 — Action 1 후 stock_warning, Action 2 후 expiry_critical
 ```
 
-**EC2 backport TODO** (phase 2 진입 결정 시):
+**EC2 시연 흐름**
 
-1. `v3-setup-ec2.sh` 작성 — `v3-setup-local.ps1` 의 bash 포팅. /home/ubuntu/app/.env 에서 password 읽는 v2-setup 패턴 따라.
-2. `v3-replay-ec2.sh` — `v2-replay-ec2.sh` 패턴 + sections=[1,2] 변경.
-3. Step C 와 동급의 v3 narrative 검증 step (Step C-v3 신규) 본 runbook 에 추가.
+```bash
+# Jenkins workspace 에서 helper script copy (1회):
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v3-setup-ec2.sh /tmp/
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v3-replay-ec2.sh /tmp/
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/demo-check-alerts-ec2.sh /tmp/
+
+# baseline + replay
+sudo bash /tmp/v3-setup-ec2.sh    # SKU + capacity + batches + sections coords + alerts close + redis flush + DCA mock reset
+sudo bash /tmp/v3-replay-ec2.sh   # 자동 narrative (Action 1 multi-section + Action 2 single, ~3분 소요)
+sudo bash /tmp/demo-check-alerts-ec2.sh   # 검증
+```
+
+기대 결과:
+- Mongo batches s-1: total_qty=5, batches 안 1개에 expiry=오늘+1일
+- Mongo batches s-2: total_qty=6
+- pending alerts: stock_warning(s-1) + expiry_critical(s-1 critical batch)
 
 ## 10. 트러블슈팅
 
