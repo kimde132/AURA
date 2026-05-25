@@ -141,6 +141,20 @@ sudo bash /tmp/v2-mock-warmup.sh
 
 이전 시연/테스트 잔여 `call_count` 가 있으면 reset 으로 0 으로 돌림.
 
+### 6-3. (옵션) vision 없이 narrative 자동 replay
+
+실 vision 카메라/Jetson 트리거 대신 curl 로 ENTER/EXIT/scan-queue 시퀀스 자동 발사. 시연 reproduce, 신규 환경 검증, race case test 등 활용:
+
+```bash
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/narrative-v2-replay.sh /tmp/
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/check-alerts.sh /tmp/
+
+bash /tmp/narrative-v2-replay.sh    # Action 1 + Action 2 자동 발사 (~30s)
+bash /tmp/check-alerts.sh           # mongo batches + alerts 검증
+```
+
+옵션 환경변수: `DCA_URL` (default `http://localhost:8001`), `PLOTTER_ID`, `SECTION_ID`, `DWELL_SEC` (default 3s), `SCAN_WAIT_SEC` (default 10s).
+
 ## 7. Action 1 — 박스 3개 꺼냄
 
 **Physical action**: plotter section 1 (타이레놀) 에서 박스 **3개 꺼냄**.
