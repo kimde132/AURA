@@ -535,26 +535,33 @@ export default function SimPage() {
       triggerScanQueue([SEC_1, SEC_2]);
 
       appendLog('  plotter: home → s-1 (상단) snap → s-2 (하단) snap → home');
+      // ── s-1 scan ──────────────────────────────────────────────────
       const goSec1 = scene.animateHeadTo(sec1.x_mm, sec1.y_mm, 0, 1500);
       await yield_(800);
       scene.flashSnap(700);
       await goSec1;
-      await yield_(400);
-      // s-1 결과 — qty 6→3, stock_warning
+      appendLog('  → s-1 snap 완료, BE reconcile 중...');
+      await yield_(700);            // BE 네트워크 + reconcile 텀 — 인과 명확화
+      // 결과 — qty 6→3 visual
       scene.setSectionQty(SEC_1, 3);
+      appendLog('  → BE reconcile: s-1 타이레놀 6→3');
+      await yield_(600);            // qty 변화 인지 후 alert 평가 시뮬
+      // alert 점등 — state machine 이 새 severity 평가 후 발화
       scene.setAlertIndicator(SEC_1, true);
-      appendLog('  → s-1 SSS=3, BE reconcile 6→3, ⚠️ stock_warning (타이레놀)');
-      await yield_(400);
+      appendLog('  → ⚠️ stock_warning (타이레놀)');
+      await yield_(500);
 
+      // ── s-2 scan ──────────────────────────────────────────────────
       const goSec2 = scene.animateHeadTo(sec2.x_mm, sec2.y_mm, 0, 1500);
       await yield_(800);
       scene.flashSnap(700);
       await goSec2;
-      await yield_(400);
+      appendLog('  → s-2 snap 완료, BE reconcile 중...');
+      await yield_(700);
       // 새 박스 색 갱신 — 정상 expiry 로 확정
       scene.setBoxState(SEC_2, 5, 'normal');
-      appendLog('  → s-2 SSS=6, BE reconcile 5→6 (1박스 입고 확정), 판콜에이 normal — 알림 없음');
-      await yield_(400);
+      appendLog('  → BE reconcile: s-2 판콜에이 5→6 (1박스 입고 확정, normal — 알림 없음)');
+      await yield_(500);
 
       await scene.animateHeadTo(0, 0, 0, 1200);
       appendLog('  ★ Action 1 완료: s-1 stock_warning pending, s-2 정상 유지');
@@ -614,21 +621,23 @@ export default function SimPage() {
       await yield_(800);
       scene.flashSnap(700);
       await goSec1Again;
-      await yield_(400);
+      appendLog('  → s-1 snap 완료, BE reconcile 중...');
+      await yield_(700);            // BE reconcile 텀
 
       // 새 박스 색 갱신 — 1개 critical, 1개 normal
       scene.setBoxState(SEC_1, 3, 'critical');
       scene.setBoxState(SEC_1, 4, 'normal');
-      appendLog('  → s-1 SSS=5 (1박스 expiry=오늘+1d), reconcile 3→5 + 새 batch 등록');
-      appendLog('  → ⚠️ expiry_critical (타이레놀 critical 박스) 발화');
-      await yield_(500);
+      appendLog('  → BE reconcile: s-1 3→5, 새 batch 등록 (1박스 expiry=오늘+1d)');
+      await yield_(600);            // batch 등록 → alert 평가 텀
 
-      // ─── [10/10] 결과 정리 + 향후 자동 close 안내 ──────────────────
-      // 시각적으로는 stock_warning 해소 표시 (사용자 narrative 의도). 단 backend 는
-      // 현재 수동 close 필요 — 향후 자동 close 기능 별도 작업 [[project-alert-auto-resolve]].
-      scene.setAlertIndicator(SEC_1, false);   // 일단 시각적 clear
-      await yield_(200);
-      scene.setAlertIndicator(SEC_1, true);    // 새 critical 알림으로 재점등
+      // 시각적으로 stock_warning 해소 → expiry_critical 신규 (사용자 narrative 의도).
+      // 단 현재 backend 는 stock_warning 수동 close 필요 — 향후 자동 close [[project-alert-auto-resolve]].
+      scene.setAlertIndicator(SEC_1, false);
+      appendLog('  → (의도) stock_warning 해소 — 현재는 수동 close 필요');
+      await yield_(400);
+      scene.setAlertIndicator(SEC_1, true);
+      appendLog('  → ⚠️ expiry_critical (타이레놀 critical 박스)');
+      await yield_(400);
       await scene.animateHeadTo(0, 0, 0, 1200);
 
       appendLog('[10/10] ✓ v3 완료');
