@@ -64,6 +64,24 @@ function html() {
             </div>
           </div>
 
+          <div class="card mb-2 border-success">
+            <div class="card-header py-2 bg-success text-white">
+              <strong>▶ v3 시연 시나리오 (multi-section)</strong>
+            </div>
+            <div class="card-body py-2">
+              <div class="d-grid gap-1 mb-2">
+                <button id="sim-play-v3" class="btn btn-success">▶ 재생 (v3)</button>
+                <button id="sim-reset-v3" class="btn btn-outline-secondary btn-sm">↺ v3 초기 상태 (s-1·s-2 둘 다 6)</button>
+              </div>
+              <div class="small text-muted">
+                흐름: ENTER → s-1 꺼냄 + s-2 점검 → EXIT → multi-section scan [1,2] → TSP planner → s-1 stock_warning + s-2 expiry_critical 동시 발화
+              </div>
+              <div class="small text-warning mt-1">
+                <strong>전제</strong>: <code>v3-setup-local.ps1</code> 실행 후 (DB baseline + redis dedup clear)
+              </div>
+            </div>
+          </div>
+
           <details class="card">
             <summary class="card-header py-2 small text-muted" style="cursor: pointer;">
               디버그 — 수동 조작
@@ -165,20 +183,24 @@ export default function SimPage() {
     }
   }
 
-  /** DCA /scan-queue 직접 호출 — production vision 의 joint compute 결과 발사 모사. */
-  async function triggerScanQueue(sectionId) {
+  /** DCA /scan-queue 직접 호출 — production vision 의 joint compute 결과 발사 모사.
+   *
+   * sectionIds: number | number[] — 단일 또는 multi-section. multi 일 때 DCA TSP planner 활성.
+   */
+  async function triggerScanQueue(sectionIds) {
+    const arr = Array.isArray(sectionIds) ? sectionIds : [sectionIds];
     try {
       const r = await fetch(`${DCA_URL}/scan-queue`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          sections:       [sectionId],
+          sections:       arr,
           plotter_id:     PLOTTER_ID,
           trigger_source: 'access',
         }),
       });
       if (r.ok) {
-        appendLog(`✓ DCA /scan-queue section=${sectionId}`);
+        appendLog(`✓ DCA /scan-queue sections=[${arr.join(',')}]`);
       } else {
         appendLog(`⚠️ DCA /scan-queue 응답 ${r.status}`);
       }
@@ -369,8 +391,172 @@ export default function SimPage() {
     scene.setPersonHoldingBox(false);
     scene.setHandRaise(0);
     scene.animateHeadTo(0, 0, 0, 800);
-    appendLog('— 초기 상태로 리셋');
+    appendLog('— v2 초기 상태로 리셋');
     setStatus('');
+  }
+
+  /** v3 초기 상태 — s-1 + s-2 둘 다 6/6 baseline (v3-setup-local.ps1 후 매칭). */
+  function resetScenarioV3() {
+    if (!scene) return;
+    scenarioCancel = true;
+    scene.resetAllIndicators();
+    scene.setSectionQty(1, 6);
+    scene.setSectionQty(2, 6);
+    for (let i = 0; i < 6; i++) scene.setBoxState(1, i, 'normal');
+    for (let i = 0; i < 6; i++) scene.setBoxState(2, i, 'normal');
+    scene.setPersonVisible(false);
+    scene.setPersonHoldingBox(false);
+    scene.setHandRaise(0);
+    scene.animateHeadTo(0, 0, 0, 800);
+    appendLog('— v3 초기 상태로 리셋 (s-1·s-2 모두 6/6)');
+    setStatus('');
+  }
+
+  /** v3 시나리오 자동 재생 — multi-section TSP narrative.
+   *
+   * v2 와 차별점:
+   *   - 행동 1회 (ENTER → 두 칸 작업 → EXIT, v2 는 2회 cycle)
+   *   - 한 multi-section scan (sections=[1,2]) 으로 두 칸 동시 처리
+   *   - DCA TSP planner (Held-Karp DP) 가 좌표 기반 optimal 순서 결정
+   *   - s-1 stock_warning (3개 꺼냄) + s-2 expiry_critical (1박스 +1d 검출) 동시 발화
+   */
+  async function runScenarioV3() {
+    if (!scene || scenarioRunning) return;
+    scenarioRunning = true;
+    scenarioCancel = false;
+
+    const SEC_1 = 1;
+    const SEC_2 = 2;
+    const sec1 = PLOTTER_SPEC.sections.find(s => s.id === SEC_1);
+    const sec2 = PLOTTER_SPEC.sections.find(s => s.id === SEC_2);
+    const playBtnV3 = document.getElementById('sim-play-v3');
+    const playBtnV2 = document.getElementById('sim-play');
+    const stopBtn = document.getElementById('sim-stop');
+    if (playBtnV3) playBtnV3.disabled = true;
+    if (playBtnV2) playBtnV2.disabled = true;
+    if (stopBtn) stopBtn.disabled = false;
+
+    const yield_ = async (ms) => {
+      for (let i = 0; i < ms; i += 50) {
+        if (scenarioCancel) throw new Error('cancelled');
+        await sleep(50);
+      }
+    };
+
+    try {
+      // 초기 상태 — v3 narrative: s-1, s-2 모두 6/6 normal
+      appendLog('━━━ v3 narrative 시작 ━━━');
+      appendLog('초기 상태 — s-1 타이레놀 6/6, s-2 판콜에이 6/6 (모두 normal)');
+      scene.resetAllIndicators();
+      scene.setSectionQty(SEC_1, 6);
+      scene.setSectionQty(SEC_2, 6);
+      for (let i = 0; i < 6; i++) scene.setBoxState(SEC_1, i, 'normal');
+      for (let i = 0; i < 6; i++) scene.setBoxState(SEC_2, i, 'normal');
+      scene.setPersonVisible(false);
+      scene.setPersonHoldingBox(false);
+      scene.setHandRaise(0);
+      await scene.animateHeadTo(0, 0, 0, 1000);
+      await yield_(500);
+
+      // ─── [1/6] 사람 ENTER ───────────────────────────────────────────
+      appendLog('[1/6] 사람 PLOTTER_ENTER');
+      setStatus('▶ 사람 접근');
+      scene.setPersonVisible(true);
+      scene.setPersonPosition(-1.1, 0.45);
+      const enter = scene.animatePersonTo(-0.30, 0.35, 1800);
+      triggerAccessEvent({ eventType: 'PLOTTER_ENTER', count: 1 });
+      await enter;
+      await yield_(200);
+
+      // ─── [2/6] s-1 (상단) 박스 3개 꺼냄 — 손 높이 위 ──────────────
+      appendLog('[2/6] s-1 상단 — 박스 3개 꺼냄');
+      setStatus('📦 s-1 박스 꺼냄');
+      scene.setAccessIndicator(SEC_1, true);
+      for (let i = 0; i <= 10; i++) {
+        scene.setHandRaise(0.4 + i / 25); // s-1 위쪽이라 손 높게
+        await yield_(60);
+      }
+      scene.setPersonHoldingBox(true);
+      scene.setAccessIndicator(SEC_1, false);
+      await yield_(600);
+
+      // ─── [3/6] s-2 (하단) 점검 시늉 — 손 내려서 아래 (qty 변경 없음) ──
+      appendLog('[3/6] s-2 하단 — 점검 시늉 (qty 변경 없음)');
+      setStatus('🔍 s-2 점검');
+      scene.setAccessIndicator(SEC_2, true);
+      for (let i = 0; i <= 10; i++) {
+        scene.setHandRaise(0.4 - i / 25); // s-2 아래쪽이라 손 낮춤
+        await yield_(60);
+      }
+      await yield_(500);
+      scene.setHandRaise(0);
+      scene.setAccessIndicator(SEC_2, false);
+      await yield_(300);
+
+      // ─── [4/6] 사람 EXIT ────────────────────────────────────────────
+      appendLog('[4/6] 사람 PLOTTER_EXIT → compute lag → multi-section scan-queue');
+      setStatus('🚶 사람 이탈');
+      const exitAnim = scene.animatePersonTo(-1.1, 0.45, 1800);
+      triggerAccessEvent({ eventType: 'PLOTTER_EXIT', count: 0 });
+      await exitAnim;
+      scene.setPersonVisible(false);
+      scene.setPersonHoldingBox(false);
+
+      // compute lag
+      appendLog('  ADR-014: section ROI 사람==0 후 N초 대기 (compute lag)');
+      await yield_(1500);
+
+      // ─── [5/6] multi-section scan-queue [1,2] → TSP planner → 순차 scan ──
+      appendLog('[5/6] DCA /scan-queue sections=[1,2] → TSP planner 활성 (n=2)');
+      setStatus('📷 multi-section scan (TSP 정렬)');
+      triggerScanQueue([SEC_1, SEC_2]);
+
+      // plotter visual: home → s-1 → snap → s-2 → snap → home
+      // (실제 TSP 가 정한 순서는 DCA 가 결정. sim 은 s-1 → s-2 순으로 표시 — 좌표상 동일)
+      appendLog('  plotter: home → s-1 (상단) snap → s-2 (하단) snap → home');
+      const goSec1 = scene.animateHeadTo(sec1.x_mm, sec1.y_mm, 0, 1500);
+      await yield_(800);
+      scene.flashSnap(700);
+      await goSec1;
+      await yield_(400);
+      // s-1 결과 — qty 6→3, stock_warning
+      scene.setSectionQty(SEC_1, 3);
+      scene.setAlertIndicator(SEC_1, true);
+      appendLog('  → s-1 SSS=3, BE reconcile 6→3, ⚠️ stock_warning');
+      await yield_(400);
+
+      const goSec2 = scene.animateHeadTo(sec2.x_mm, sec2.y_mm, 0, 1500);
+      await yield_(800);
+      scene.flashSnap(700);
+      await goSec2;
+      await yield_(400);
+      // s-2 결과 — qty 그대로 6, 1박스 critical 색
+      scene.setBoxState(SEC_2, 5, 'critical'); // 마지막 박스를 critical 색
+      scene.setAlertIndicator(SEC_2, true);
+      appendLog('  → s-2 SSS=6 (qty 변화 X), 1박스 expiry=오늘+1d ⚠️ expiry_critical');
+      await yield_(400);
+
+      await scene.animateHeadTo(0, 0, 0, 1200);
+
+      // ─── [6/6] 결과 정리 ───────────────────────────────────────────
+      appendLog('[6/6] ✓ 완료 — 알림 2건 pending (s-1 stock_warning + s-2 expiry_critical)');
+      appendLog('  ★ v3 차별점: 한 ENTER 사이클 + 한 multi-section scan 으로 두 칸 동시 처리');
+      setStatus('✓ v3 완료');
+    } catch (err) {
+      if (err.message === 'cancelled') {
+        appendLog('— 정지됨'); setStatus('정지됨');
+      } else {
+        appendLog(`error: ${err.message}`); setStatus('에러');
+      }
+      scene.setPersonVisible(false);
+      scene.setPersonHoldingBox(false);
+      scene.setHandRaise(0);
+    } finally {
+      scenarioRunning = false;
+      if (playBtnV3) playBtnV3.disabled = false;
+      if (playBtnV2) playBtnV2.disabled = false;
+      if (stopBtn) stopBtn.disabled = true;
+    }
   }
 
   return {
@@ -404,6 +590,8 @@ export default function SimPage() {
       wireBtn('sim-play', () => runScenario());
       wireBtn('sim-stop', () => { scenarioCancel = true; });
       wireBtn('sim-reset-scenario', () => resetScenario());
+      wireBtn('sim-play-v3', () => runScenarioV3());
+      wireBtn('sim-reset-v3', () => resetScenarioV3());
     },
     destroy() {
       scenarioCancel = true;
