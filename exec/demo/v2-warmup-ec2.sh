@@ -2,7 +2,7 @@
 # 시연 v2 — SSS mock cycle warm-up (DCA /debug/sss-mock/* 사용).
 #
 # v2 시연 흐름:
-#   시작 qty=6 (v2-setup.sh 로 total_qty=6 세팅)
+#   시작 qty=6 (v2-setup-ec2.sh 로 total_qty=6 세팅)
 #   [Action 1] 사람이 박스 3개 꺼냄 → mock detected=3 반환 → reconcile 6→3 (stock_warning)
 #   [Action 2] 사람이 박스 2개 보충 + access event → mock detected=5 반환
 #              → 박스 5개 중 1개가 today+1d expiry → 새 batch (qty=1) 자동 등록
@@ -14,7 +14,7 @@
 # 두 번째 scan = index 1 (count 5, expiry [+180,+180,+180,+1d,+180] — critical 1개 포함).
 #
 # 사용 (EC2):
-#   bash exec/demo/v2-mock-warmup.sh
+#   bash exec/demo/v2-warmup-ec2.sh
 #
 # 옵션:
 #   DCA_URL  — default http://localhost:8001

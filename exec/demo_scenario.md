@@ -241,14 +241,14 @@ curl -X POST https://k14s302.p.ssafy.io/api/v1/admin/alerts/trigger-stock \
 
 사전 세팅 — 로컬:
 ```powershell
-.\exec\demo\reset-local.ps1        # DCA mock cycle reset + mongo batches 재시드 (6/6) + alerts close + redis flush
+.\exec\demo\demo-reset-local.ps1        # DCA mock cycle reset + mongo batches 재시드 (6/6) + alerts close + redis flush
 ```
 
 사전 세팅 — 운영 EC2:
 ```bash
-bash exec/demo/v2-setup.sh         # standard_qty=6 + batches total_qty=6 으로 변경
-bash exec/demo/v2-mock-warmup.sh   # SSS_DEMO_STUB=true 환경: mock cycle reset
-bash exec/demo/v2-teardown.sh      # 시연 후 standard_qty=4 복원
+bash exec/demo/v2-setup-ec2.sh         # standard_qty=6 + batches total_qty=6 으로 변경
+bash exec/demo/v2-warmup-ec2.sh   # SSS_DEMO_STUB=true 환경: mock cycle reset
+bash exec/demo/v2-teardown-ec2.sh      # 시연 후 standard_qty=4 복원
 ```
 
 ⚠️ Action 2 의 expiry 알림이 안 뜨면 [backend/app/api/v1/internal.py:85-87](../backend/app/api/v1/internal.py#L85-L87) 의 `check_expiry_alerts` fanout (`process_scan_result` 후 fire-and-forget) 정상 동작 확인.

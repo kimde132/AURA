@@ -14,15 +14,15 @@
 # 전제:
 #   - DCA 가 떠 있음 (default localhost:8001, 로컬은 localhost:8801)
 #   - SSS_DEMO_STUB=true (mock cycle 사용)
-#   - 직전에 v2-setup.sh + v2-mock-warmup.sh 실행 (baseline 6/6 + cycle index 0)
+#   - 직전에 v2-setup-ec2.sh + v2-warmup-ec2.sh 실행 (baseline 6/6 + cycle index 0)
 #
 # 사용:
-#   bash narrative-v2-replay.sh                       # 운영 EC2 기본 (localhost:8001)
-#   DCA_URL=http://localhost:8801 bash narrative-v2-replay.sh   # 로컬 검증
+#   bash v2-replay-ec2.sh                       # 운영 EC2 기본 (localhost:8001)
+#   DCA_URL=http://localhost:8801 bash v2-replay-ec2.sh   # 로컬 검증
 #   SECTION_ID=2 PLOTTER_ID=plotter-002 bash ...      # 다른 plotter/section
 #
 # 종료 후:
-#   bash check-alerts.sh   # mongo batches + alerts 빠른 검증
+#   bash demo-check-alerts-ec2.sh   # mongo batches + alerts 빠른 검증
 
 set -e
 
@@ -94,4 +94,4 @@ sleep "$SCAN_WAIT_SEC"
 
 echo ""
 echo "✓ replay 완료. 결과 검증:"
-echo "    bash $(dirname "$0")/check-alerts.sh"
+echo "    bash $(dirname "$0")/demo-check-alerts-ec2.sh"

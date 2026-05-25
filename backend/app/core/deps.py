@@ -95,11 +95,17 @@ def get_language(accept_language: str = Header(default="ko")) -> str:
 def require_roles(*roles: str):
     """역할 기반 접근 제어 의존성 팩토리.
 
+    super_admin 은 모든 endpoint 자동 통과 (RBAC superuser 패턴, 2026-05-25).
+    개별 라우트의 roles 목록에 명시 안 돼도 통과 — 프론트 라우터 가드와 정합.
+
     사용 예:
         @router.get("/admin", dependencies=[Depends(require_roles("super_admin"))])
     """
     async def _checker(user: dict = Depends(get_current_user)) -> dict:
-        if user.get("role") not in roles:
+        role = user.get("role")
+        if role == "super_admin":
+            return user
+        if role not in roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="권한이 없습니다.",

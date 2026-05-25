@@ -78,8 +78,8 @@ section_id 인자 추가 + 매핑 시 SSS의 barcode/OCR 무시하고 강제 매
 
 ```python
 DEMO_SECTION_TO_SKU: dict[int, str] = {
-    1: "tmp-20763000001136",  # 타이레놀 500mg
-    2: "tmp-20753000091136",  # 판콜에이
+    1: "20763000001136",  # 타이레놀 500mg
+    2: "20753000091136",  # 판콜에이
     3: "tmp-20763000091136",  # 게보린
     4: "tmp-20763000033617",  # 훼스탈 플러스
 }
@@ -138,10 +138,10 @@ async def analyze_overview(...):
 
 ```sql
 DELETE FROM capacity_settings
-WHERE sku_id IN ('tmp-20763000001136','tmp-20753000091136','tmp-20763000091136','tmp-20763000033617');
+WHERE sku_id IN ('20763000001136','20753000091136','tmp-20763000091136','tmp-20763000033617');
 INSERT INTO capacity_settings (site_id, sku_id, section_id, standard_qty, updated_by) VALUES
-  ('site-001', 'tmp-20763000001136', 1, 4, 'user-001'),
-  ('site-001', 'tmp-20753000091136', 2, 4, 'user-001'),
+  ('site-001', '20763000001136', 1, 4, 'user-001'),
+  ('site-001', '20753000091136', 2, 4, 'user-001'),
   ('site-001', 'tmp-20763000091136', 3, 4, 'user-001'),
   ('site-001', 'tmp-20763000033617', 4, 4, 'user-001');
 ```

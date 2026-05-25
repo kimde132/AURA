@@ -12,9 +12,13 @@
   set_home     → params: {}
 
 GET/POST /debug/sss-mock/* — SSS_DEMO_STUB cycle 제어 (시연 warm-up 용).
-  GET  /debug/sss-mock/state        → 현재 cycle 상태
-  POST /debug/sss-mock/advance?n=1  → cycle n 칸 진행
-  POST /debug/sss-mock/reset        → cycle 0 으로 리셋
+  GET  /debug/sss-mock/state                          → section=1 cycle 상태 (v2 호환)
+  GET  /debug/sss-mock/state?section_id=N             → section N cycle 상태
+  GET  /debug/sss-mock/state-all                      → 모든 section cycle 상태 (v3)
+  POST /debug/sss-mock/advance?n=1                    → section=1 n 칸 진행 (v2 호환)
+  POST /debug/sss-mock/advance?n=1&section_id=N       → section N n 칸 진행
+  POST /debug/sss-mock/reset                          → 모든 section 0 으로 리셋 (v2 안전)
+  POST /debug/sss-mock/reset?section_id=N             → section N 만 리셋
 """
 from __future__ import annotations
 
@@ -72,18 +76,26 @@ async def post_debug_action(payload: DebugActionRequest, request: Request) -> di
 # count 반환하도록. 운영자가 박스 물리적으로 꺼냈다 넣는 hack 대체.
 
 @router.get("/sss-mock/state")
-async def get_sss_mock_state() -> dict:
-    return _sss_mock.mock_cycle_state()
+async def get_sss_mock_state(section_id: int | None = Query(None)) -> dict:
+    return _sss_mock.mock_cycle_state(section_id)
+
+
+@router.get("/sss-mock/state-all")
+async def get_sss_mock_state_all() -> dict:
+    return _sss_mock.mock_cycle_state_all()
 
 
 @router.post("/sss-mock/advance")
-async def post_sss_mock_advance(n: int = Query(1, ge=1, le=100)) -> dict:
+async def post_sss_mock_advance(
+    n: int = Query(1, ge=1, le=100),
+    section_id: int | None = Query(None),
+) -> dict:
     try:
-        return _sss_mock.mock_cycle_advance(n)
+        return _sss_mock.mock_cycle_advance(n, section_id)
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
 
 
 @router.post("/sss-mock/reset")
-async def post_sss_mock_reset() -> dict:
-    return _sss_mock.mock_cycle_reset()
+async def post_sss_mock_reset(section_id: int | None = Query(None)) -> dict:
+    return _sss_mock.mock_cycle_reset(section_id)

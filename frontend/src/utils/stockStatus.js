@@ -6,31 +6,43 @@
  *
  * 자세한 패턴: docs/architecture/api_connection_plan.md §3.4 (D1)
  *
- * 임계값 (MVP 기본값):
+ * 임계값 (2026-05-26 완화 — 사용자 피드백, 관심 리스트 노이즈 감소):
  *   out_of_stock  qty = 0
  *   critical      0 < rate < 0.20
- *   warning       0.20 <= rate < 0.70
- *   watch         0.70 <= rate < 0.95
- *   normal        0.95 <= rate <= 1.05
- *   overstock     rate > 1.05
+ *   warning       0.20 <= rate < 0.50
+ *   watch         0.50 <= rate < 0.70
+ *   normal        0.70 <= rate <= 1.30
+ *   overstock     rate > 1.30
+ *
+ * backend (alert_jobs.py / dashboard_service.py / inventory_service.py) 동일 유지.
  */
 
 import { STOCK_STATUS } from '../constants/stockStatusEnums.js';
+
+// 시연 demo SKU — backend 의 _DEMO_TIGHT_SKUS 와 동기.
+const DEMO_TIGHT_SKUS = new Set(['20763000001136', '20753000091136']);
 
 /**
  * 6단계 stockStatus 분류
  * @param {number} currentQty
  * @param {number} baselineQty - SKU별 기준 수량 (= standardQty)
+ * @param {string} [skuId] - SKU id (시연 SKU 면 더 타이트한 threshold 적용)
  */
-export function deriveStockStatus(currentQty, baselineQty) {
+export function deriveStockStatus(currentQty, baselineQty, skuId = null) {
   if (currentQty === 0) return STOCK_STATUS.OUT_OF_STOCK;
   if (!baselineQty || baselineQty <= 0) return STOCK_STATUS.NORMAL;
 
   const rate = currentQty / baselineQty;
+  // 시연 SKU 만 critical threshold 60% (일반은 20%)
+  if (DEMO_TIGHT_SKUS.has(skuId)) {
+    if (rate < 0.60) return STOCK_STATUS.CRITICAL;
+    if (rate <= 1.30) return STOCK_STATUS.NORMAL;
+    return STOCK_STATUS.OVERSTOCK;
+  }
   if (rate < 0.20) return STOCK_STATUS.CRITICAL;
-  if (rate < 0.70) return STOCK_STATUS.WARNING;
-  if (rate < 0.95) return STOCK_STATUS.WATCH;
-  if (rate <= 1.05) return STOCK_STATUS.NORMAL;
+  if (rate < 0.50) return STOCK_STATUS.WARNING;
+  if (rate < 0.70) return STOCK_STATUS.WATCH;
+  if (rate <= 1.30) return STOCK_STATUS.NORMAL;
   return STOCK_STATUS.OVERSTOCK;
 }
 
