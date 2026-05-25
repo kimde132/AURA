@@ -341,16 +341,19 @@ def _classify_expiry(days: int) -> str:
 
 
 def _classify_stock(current_qty: int, capacity_rate: float) -> str:
-    """6단계 stock_status 분류."""
+    """6단계 stock_status 분류.
+
+    2026-05-26 threshold 완화 (정상 70~130%). alert_jobs.py:_classify_stock 와 동일 유지.
+    """
     if current_qty == 0:
         return "out_of_stock"
     if capacity_rate < 0.20:
         return "critical"
-    if capacity_rate < 0.70:
+    if capacity_rate < 0.50:
         return "warning"
-    if capacity_rate < 0.95:
+    if capacity_rate < 0.70:
         return "watch"
-    if capacity_rate <= 1.05:
+    if capacity_rate <= 1.30:
         return "normal"
     return "overstock"
 

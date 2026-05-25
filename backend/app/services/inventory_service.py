@@ -752,6 +752,8 @@ def _classify_stock(qty: int, standard_qty: int) -> str:
     """capacity_rate 기반 6단계 분류 (ADR-012 정합).
 
     standard_qty 가 0 이면 절대 수량으로만 판단.
+
+    2026-05-26 threshold 완화 (정상 70~130%). alert_jobs.py:_classify_stock 와 동일 유지.
     """
     if standard_qty <= 0:
         return "out_of_stock" if qty == 0 else "normal"
@@ -760,11 +762,11 @@ def _classify_stock(qty: int, standard_qty: int) -> str:
     rate = qty / standard_qty
     if rate < 0.20:
         return "critical"
-    if rate < 0.70:
+    if rate < 0.50:
         return "warning"
-    if rate < 0.95:
+    if rate < 0.70:
         return "watch"
-    if rate <= 1.05:
+    if rate <= 1.30:
         return "normal"
     return "overstock"
 

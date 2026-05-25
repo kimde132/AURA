@@ -6,13 +6,15 @@
  *
  * 자세한 패턴: docs/architecture/api_connection_plan.md §3.4 (D1)
  *
- * 임계값 (MVP 기본값):
+ * 임계값 (2026-05-26 완화 — 사용자 피드백, 관심 리스트 노이즈 감소):
  *   out_of_stock  qty = 0
  *   critical      0 < rate < 0.20
- *   warning       0.20 <= rate < 0.70
- *   watch         0.70 <= rate < 0.95
- *   normal        0.95 <= rate <= 1.05
- *   overstock     rate > 1.05
+ *   warning       0.20 <= rate < 0.50
+ *   watch         0.50 <= rate < 0.70
+ *   normal        0.70 <= rate <= 1.30
+ *   overstock     rate > 1.30
+ *
+ * backend (alert_jobs.py / dashboard_service.py / inventory_service.py) 동일 유지.
  */
 
 import { STOCK_STATUS } from '../constants/stockStatusEnums.js';
@@ -28,9 +30,9 @@ export function deriveStockStatus(currentQty, baselineQty) {
 
   const rate = currentQty / baselineQty;
   if (rate < 0.20) return STOCK_STATUS.CRITICAL;
-  if (rate < 0.70) return STOCK_STATUS.WARNING;
-  if (rate < 0.95) return STOCK_STATUS.WATCH;
-  if (rate <= 1.05) return STOCK_STATUS.NORMAL;
+  if (rate < 0.50) return STOCK_STATUS.WARNING;
+  if (rate < 0.70) return STOCK_STATUS.WATCH;
+  if (rate <= 1.30) return STOCK_STATUS.NORMAL;
   return STOCK_STATUS.OVERSTOCK;
 }
 

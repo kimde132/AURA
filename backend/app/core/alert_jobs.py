@@ -76,6 +76,12 @@ def _classify_stock(qty: int, standard_qty: int | None) -> str:
     """capacity_rate 기반 6단계 분류.
 
     standard_qty가 0/None인 경우 절대 수량으로만 판단한다.
+
+    2026-05-26 threshold 완화 (사용자 피드백 — 빡빡함):
+      이전: critical<20% / warning<70% / watch<95% / normal<=105% / overstock>105%
+      현재: critical<20% / warning<50% / watch<70% / normal<=130% / overstock>130%
+      → 정상 범위 70~130% (이전 95~105% 좁았음). dashboard 관심 리스트 노이즈 감소.
+      alert_settings 테이블 값은 참조용 (실제 분류는 본 함수의 하드코딩 — backend 재기동 시 반영).
     """
     if not standard_qty or standard_qty == 0:
         return "out_of_stock" if qty == 0 else "normal"
@@ -84,11 +90,11 @@ def _classify_stock(qty: int, standard_qty: int | None) -> str:
     rate = qty / standard_qty
     if rate < 0.20:
         return "critical"
-    if rate < 0.70:
+    if rate < 0.50:
         return "warning"
-    if rate < 0.95:
+    if rate < 0.70:
         return "watch"
-    if rate <= 1.05:
+    if rate <= 1.30:
         return "normal"
     return "overstock"
 
