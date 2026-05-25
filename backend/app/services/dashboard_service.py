@@ -191,7 +191,7 @@ class DashboardService(DashboardServiceInterface):
             sku = sku_map.get(sku_id, {})
             std_qty = _standard_qty_for_sku(capacity_rows, sku_id)
             rate = (current / std_qty) if std_qty else 0.0
-            status = _classify_stock(current, rate)
+            status = _classify_stock(current, rate, sku_id)
 
             sum_min += min(current, std_qty)
             sum_std += std_qty
@@ -340,17 +340,31 @@ def _classify_expiry(days: int) -> str:
     return "normal"
 
 
-def _classify_stock(current_qty: int, capacity_rate: float) -> str:
-    """6단계 stock_status 분류."""
+# 시연 demo SKU — 더 타이트 (alert_jobs.py 의 _DEMO_TIGHT_SKUS 와 동기).
+_DEMO_TIGHT_SKUS_DASH = frozenset({"20763000001136", "20753000091136"})
+
+
+def _classify_stock(current_qty: int, capacity_rate: float, sku_id: str | None = None) -> str:
+    """6단계 stock_status 분류.
+
+    일반 SKU: critical<20% / warning<50% / watch<70% / normal<=130% / overstock>130%
+    시연 SKU (_DEMO_TIGHT_SKUS_DASH): critical<60% / normal<=130%
+    """
     if current_qty == 0:
         return "out_of_stock"
+    if sku_id in _DEMO_TIGHT_SKUS_DASH:
+        if capacity_rate < 0.60:
+            return "critical"
+        if capacity_rate <= 1.30:
+            return "normal"
+        return "overstock"
     if capacity_rate < 0.20:
         return "critical"
-    if capacity_rate < 0.70:
+    if capacity_rate < 0.50:
         return "warning"
-    if capacity_rate < 0.95:
+    if capacity_rate < 0.70:
         return "watch"
-    if capacity_rate <= 1.05:
+    if capacity_rate <= 1.30:
         return "normal"
     return "overstock"
 

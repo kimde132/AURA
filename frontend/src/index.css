@@ -4684,9 +4684,17 @@ code, pre {
 }
 .section-panel-capacity-bar-fill {
   height: 100%;
-  background: var(--aura-dhl-red, #d40511);
+  background: var(--bs-success, #198754);   /* default: normal 녹색. 상태별 modifier 클래스로 override */
   border-radius: 999px;
+  transition: background-color 0.2s ease;
 }
+/* stockStatus 별 bar 색 — STATUS_BADGE 와 일관 */
+.section-panel-capacity-bar-fill.is-out_of_stock,
+.section-panel-capacity-bar-fill.is-critical    { background: var(--bs-danger,  #dc3545); }
+.section-panel-capacity-bar-fill.is-warning     { background: var(--bs-warning, #ffc107); }
+.section-panel-capacity-bar-fill.is-watch       { background: var(--bs-info,    #0dcaf0); }
+.section-panel-capacity-bar-fill.is-normal      { background: var(--bs-success, #198754); }
+.section-panel-capacity-bar-fill.is-overstock   { background: var(--bs-secondary, #6c757d); }
 
 .section-panel-skus-header { margin-bottom: 0.35rem; }
 .section-panel-sku-row {

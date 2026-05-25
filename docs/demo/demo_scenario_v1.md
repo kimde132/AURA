@@ -41,8 +41,8 @@
 
 | sku_id | 약품명 (KO / EN) | 바코드 | 적정재고 | 시연 용도 |
 |---|---|---|---|---|
-| `tmp-20763000001136` | 타이레놀 500mg / Tylenol 500mg | `20763000001136` | 4 | 메인 시연 박스 — 출고·보충 |
-| `tmp-20753000091136` | 판콜에이 / Pankol-A | `20753000091136` | 4 | 보조 시연 박스 |
+| `20763000001136` | 타이레놀 500mg / Tylenol 500mg | `20763000001136` | 4 | 메인 시연 박스 — 출고·보충 |
+| `20753000091136` | 판콜에이 / Pankol-A | `20753000091136` | 4 | 보조 시연 박스 |
 | `tmp-20763000091136` | 게보린 / Geborin | `20763000091136` | 4 | 멀티 SKU 섹션 시연 |
 | `tmp-20763000033617` | 훼스탈 플러스 / Festal Plus | `20763000033617` | 4 | FEFO 시연 (다중 expiry batch) |
 
@@ -63,7 +63,7 @@ MPASS=$(sudo grep '^MONGO_INITDB_ROOT_PASSWORD=' /home/ubuntu/app/.env | cut -d=
 
 sudo docker exec -i mongodb mongosh aura --quiet \
   -u admin -p "$MPASS" --authenticationDatabase admin --eval '
-const demoIds = ["tmp-20763000001136","tmp-20753000091136","tmp-20763000091136","tmp-20763000033617"];
+const demoIds = ["20763000001136","20753000091136","tmp-20763000091136","tmp-20763000033617"];
 const today = new Date();
 demoIds.forEach((id) => {
   db.batches.updateOne(
@@ -226,7 +226,7 @@ DCA가 강제 SECTION_FINISH + status="aborted" 발화 → 시연 시간 지연 
 # 박스 4개 현재 qty
 sudo docker exec -i mongodb mongosh aura --quiet \
   -u admin -p "$MPASS" --authenticationDatabase admin --eval '
-const demoIds = ["tmp-20763000001136","tmp-20753000091136","tmp-20763000091136","tmp-20763000033617"];
+const demoIds = ["20763000001136","20753000091136","tmp-20763000091136","tmp-20763000033617"];
 demoIds.forEach(id => {
   const d = db.batches.findOne({ sku_id: id });
   print(id + " → total_qty: " + (d ? d.total_qty : "doc 없음"));

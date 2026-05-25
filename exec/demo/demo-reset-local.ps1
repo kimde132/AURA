@@ -7,7 +7,7 @@
 #   4. redis stock_status:* / expiry_status:* 키 삭제 (alert 재발생 보장)
 #
 # 사용:
-#   .\exec\demo\reset-local.ps1
+#   .\exec\demo\demo-reset-local.ps1
 #
 # 사전 조건:
 #   - infra/docker-compose.local.yml 의 컨테이너 (aura-local-mongo/mysql/redis) up
@@ -16,7 +16,7 @@
 #
 # default 값 (infra/.env.local.example 기준).
 # 다르게 설정했으면 환경변수로 override:
-#   $env:MONGO_PASS = 'your_pw'; .\exec\demo\reset-local.ps1
+#   $env:MONGO_PASS = 'your_pw'; .\exec\demo\demo-reset-local.ps1
 
 $ErrorActionPreference = 'Continue'   # 개별 명령 실패해도 다음 진행
 
@@ -25,7 +25,7 @@ $MongoCtn  = if ($env:MONGO_CTN)  { $env:MONGO_CTN }  else { 'aura-local-mongo' 
 $RedisCtn  = if ($env:REDIS_CTN)  { $env:REDIS_CTN }  else { 'aura-local-redis' }
 $MongoPass = if ($env:MONGO_PASS) { $env:MONGO_PASS } else { 'local_dev_pw' }
 $SiteId    = 'site-001'
-$SkuId     = 'tmp-20763000001136'   # 타이레놀 500mg
+$SkuId     = '20763000001136'   # 타이레놀 500mg
 $SectionId = 1
 
 Write-Host ''

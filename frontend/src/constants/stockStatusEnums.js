@@ -1,14 +1,15 @@
 /**
  * 6단계 재고 상태 (metric_definitions §5)
  * ─────────────────────────────────────────────────────────────
- * 임계값:
+ * 임계값 (2026-05-26 완화):
  *   out_of_stock  currentQty = 0
  *   critical      0 < capacityRate < 0.20
- *   warning       0.20 <= capacityRate < 0.70
- *   watch         0.70 <= capacityRate < 0.95
- *   normal        0.95 <= capacityRate <= 1.05
- *   overstock     capacityRate > 1.05
+ *   warning       0.20 <= capacityRate < 0.50
+ *   watch         0.50 <= capacityRate < 0.70
+ *   normal        0.70 <= capacityRate <= 1.30
+ *   overstock     capacityRate > 1.30
  *
+ * backend (alert_jobs.py, dashboard_service.py, inventory_service.py) 와 동일 유지.
  * 임계값 계산 헬퍼: utils/stockStatus.js
  */
 
