@@ -395,20 +395,22 @@ export default function SimPage() {
     setStatus('');
   }
 
-  /** v3 초기 상태 — s-1 + s-2 둘 다 6/6 baseline (v3-setup-local.ps1 후 매칭). */
+  /** v3 초기 상태 — s-1 6/6, s-2 5/6 baseline (v3-setup-local.ps1 와 정합).
+   *  s-2 의 5/6 는 watch 범위지만 scan 전이라 알림 미발화. Action 1 에 1박스 입고 → 6/6.
+   */
   function resetScenarioV3() {
     if (!scene) return;
     scenarioCancel = true;
     scene.resetAllIndicators();
     scene.setSectionQty(1, 6);
-    scene.setSectionQty(2, 6);
+    scene.setSectionQty(2, 5);
     for (let i = 0; i < 6; i++) scene.setBoxState(1, i, 'normal');
-    for (let i = 0; i < 6; i++) scene.setBoxState(2, i, 'normal');
+    for (let i = 0; i < 5; i++) scene.setBoxState(2, i, 'normal');
     scene.setPersonVisible(false);
     scene.setPersonHoldingBox(false);
     scene.setHandRaise(0);
     scene.animateHeadTo(0, 0, 0, 800);
-    appendLog('— v3 초기 상태로 리셋 (s-1·s-2 모두 6/6)');
+    appendLog('— v3 초기 상태로 리셋 (s-1 6/6, s-2 5/6 baseline)');
     setStatus('');
   }
 
@@ -448,14 +450,14 @@ export default function SimPage() {
     };
 
     try {
-      // 초기 상태 — s-1, s-2 모두 6/6 normal
+      // 초기 상태 — s-1 6/6 normal, s-2 5/6 (scan 전이라 알림 X)
       appendLog('━━━ v3 narrative 시작 ━━━');
-      appendLog('초기 상태 — s-1 타이레놀 6/6 normal, s-2 판콜에이 6/6 normal');
+      appendLog('초기 상태 — s-1 타이레놀 6/6 normal, s-2 판콜에이 5/6 (scan 전)');
       scene.resetAllIndicators();
       scene.setSectionQty(SEC_1, 6);
-      scene.setSectionQty(SEC_2, 6);
+      scene.setSectionQty(SEC_2, 5);
       for (let i = 0; i < 6; i++) scene.setBoxState(SEC_1, i, 'normal');
-      for (let i = 0; i < 6; i++) scene.setBoxState(SEC_2, i, 'normal');
+      for (let i = 0; i < 5; i++) scene.setBoxState(SEC_2, i, 'normal');
       scene.setPersonVisible(false);
       scene.setPersonHoldingBox(false);
       scene.setHandRaise(0);
@@ -488,19 +490,23 @@ export default function SimPage() {
       scene.setAccessIndicator(SEC_1, false);
       await yield_(500);
 
-      // ─── [3/10] s-2 (하단) 점검 시늉 — 손 낮게 (qty 변화 X) ─────────
-      appendLog('[3/10] s-2 하단 — 박스 점검 (qty 변화 없음, "한 곳만 알림" narrative)');
-      setStatus('🔍 s-2 점검');
-      scene.setPersonHoldingBox(false);
+      // ─── [3/10] s-2 (하단) 박스 1개 입고 — 손 낮게 ──────────────────
+      appendLog('[3/10] s-2 하단 — 박스 1개 입고 (5 → 6)');
+      setStatus('📥 s-2 입고');
+      // 작업자가 s-1 에서 꺼낸 박스 들고 있음 + s-2 에 새 박스도 들고 있다 가정
       scene.setAccessIndicator(SEC_2, true);
       for (let i = 0; i <= 10; i++) {
         scene.setHandRaise(0.4 - i / 25);
         await yield_(60);
       }
+      await yield_(300);
+      // 새 박스 1개 즉시 visual 추가 — vision 미인식 회색 (Action 1 scan 에서 확정).
+      scene.setSectionQty(SEC_2, 6);
+      scene.setBoxState(SEC_2, 5, 'unknown');
+      appendLog('  새 박스 1개 진열 (vision 미인식, 회색 — scan 에서 확정)');
       await yield_(400);
       scene.setHandRaise(0);
       scene.setAccessIndicator(SEC_2, false);
-      scene.setPersonHoldingBox(true);
       await yield_(300);
 
       // ─── [4/10] 사람 1차 EXIT + compute lag ────────────────────────
@@ -537,7 +543,9 @@ export default function SimPage() {
       scene.flashSnap(700);
       await goSec2;
       await yield_(400);
-      appendLog('  → s-2 SSS=6 (qty 변화 X), 판콜에이 정상 — 알림 없음');
+      // 새 박스 색 갱신 — 정상 expiry 로 확정
+      scene.setBoxState(SEC_2, 5, 'normal');
+      appendLog('  → s-2 SSS=6, BE reconcile 5→6 (1박스 입고 확정), 판콜에이 normal — 알림 없음');
       await yield_(400);
 
       await scene.animateHeadTo(0, 0, 0, 1200);

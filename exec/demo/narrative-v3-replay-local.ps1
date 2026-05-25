@@ -4,10 +4,10 @@
 # 알림 발화는 v2 와 유사하게 두 단계로 분리 (stock_warning Action 1, expiry_critical Action 2).
 #
 # 시퀀스:
-#   [Action 1] PLOTTER_ENTER → dwell (s-1 박스 3개 꺼냄 + s-2 박스 점검) → PLOTTER_EXIT
+#   [Action 1] PLOTTER_ENTER → dwell (s-1 박스 3개 꺼냄 + s-2 박스 1개 입고) → PLOTTER_EXIT
 #              → POST /scan-queue sections=[1,2] (multi-section, TSP planner 활성)
 #              → s-1 SSS=3 → BE reconcile 6→3 → stock_warning (타이레놀)
-#              → s-2 SSS=6 → BE reconcile 변화 없음 (판콜에이 정상 유지, 알림 없음)
+#              → s-2 SSS=6 → BE reconcile 5→6 (1박스 입고 확정, 판콜에이 normal, 알림 없음)
 #
 #   [Action 2] PLOTTER_ENTER → dwell (s-1 박스 2개 보충, 1개 critical) → PLOTTER_EXIT
 #              → POST /scan-queue sections=[1] (single — s-1 만 보충 확인)
@@ -86,9 +86,9 @@ try {
 }
 
 # ─── Action 1 — s-1 꺼냄 + s-2 점검 + multi-section scan ─────────────────
-Write-Host '=== Action 1 — 사람 1차 ENTER, s-1 박스 3개 꺼냄 + s-2 박스 점검 ===' -ForegroundColor Yellow
+Write-Host '=== Action 1 — 사람 1차 ENTER, s-1 박스 3개 꺼냄 + s-2 박스 1개 입고 ===' -ForegroundColor Yellow
 Fire-Event 'PLOTTER_ENTER' 1
-Write-Host "  (dwell ${DwellSec}s — s-1 상단 박스 픽업 + s-2 하단 점검 시뮬)"
+Write-Host "  (dwell ${DwellSec}s — s-1 상단 박스 픽업 + s-2 하단 박스 1개 입고 시뮬)"
 Start-Sleep -Seconds $DwellSec
 Fire-Event 'PLOTTER_EXIT' 0
 Start-Sleep -Seconds 1
@@ -99,7 +99,7 @@ Write-Host "  관전 포인트:" -ForegroundColor DarkGray
 Write-Host "    - DCA: 'plan_path: n=2 sections=[1, 2]' (TSP 활성, --log-level info 시 가시)" -ForegroundColor DarkGray
 Write-Host "    - DCA: '[SSS DEMO STUB] section_id=1 ... count=3 barcode=20763000001136'" -ForegroundColor DarkGray
 Write-Host "    - DCA: '[SSS DEMO STUB] section_id=2 ... count=6 barcode=20753000091136'" -ForegroundColor DarkGray
-Write-Host "    - BE : s-1 stock_warning (타이레놀 6→3), s-2 알림 없음 (판콜에이 6/6 유지)" -ForegroundColor DarkGray
+Write-Host "    - BE : s-1 stock_warning (타이레놀 6→3), s-2 reconcile 5→6 (판콜에이 입고 인식, 알림 없음)" -ForegroundColor DarkGray
 Start-Sleep -Seconds $ScanWaitSec
 
 # ─── Action 1 ↔ Action 2 사이 텀 ────────────────────────────────────────

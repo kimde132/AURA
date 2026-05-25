@@ -44,7 +44,10 @@ $Barcode2  = '20753000091136'
 $Section2  = 2
 
 $StandardQty = 6
-$TotalQty    = 6
+$TotalQty1   = 6   # s-1 타이레놀: baseline 6/6 normal (Action 1 에 3개 꺼내짐)
+$TotalQty2   = 5   # s-2 판콜에이: baseline 5/6 (Action 1 에 1개 입고 → 6/6).
+                   # standard_qty=6 일 때 5/6=83% 는 watch 범위지만, baseline 은 scan 전
+                   # 이라 알림 미발화. Action 1 scan 후 6/6 normal 로 reconcile.
 
 Write-Host ''
 Write-Host '> 시연 v3 local setup (s-1 타이레놀 + s-2 판콜에이 6/6 baseline)' -ForegroundColor Cyan
@@ -87,14 +90,14 @@ docker exec -i $MysqlCtn mysql --default-character-set=utf8mb4 -uroot -p"$MysqlP
 if ($LASTEXITCODE -eq 0) { Write-Host '  v capacity_settings updated' -ForegroundColor Green }
 else { Write-Host '  ! MySQL 실패 (컨테이너/패스워드 확인)' -ForegroundColor Red }
 
-# ── 2. Mongo batches UPSERT — s-1 + s-2 baseline (6/6 each) ────────────
-Write-Host '[2/5] Mongo batches baseline (s-1 + s-2 each total_qty=6) ...' -ForegroundColor Yellow
+# ── 2. Mongo batches UPSERT — s-1 baseline 6/6, s-2 baseline 5/6 ───────
+Write-Host "[2/5] Mongo batches baseline (s-1 total_qty=$TotalQty1, s-2 total_qty=$TotalQty2) ..." -ForegroundColor Yellow
 $batchesScript = @"
 const today = new Date();
 
 [
-  {sku: '$Sku1', section: $Section1, source: 'demo-v3-s1-baseline'},
-  {sku: '$Sku2', section: $Section2, source: 'demo-v3-s2-baseline'},
+  {sku: '$Sku1', section: $Section1, qty: $TotalQty1, source: 'demo-v3-s1-baseline'},
+  {sku: '$Sku2', section: $Section2, qty: $TotalQty2, source: 'demo-v3-s2-baseline'},
 ].forEach(function(b) {
   db.batches.updateOne(
     {site_id: '$SiteId', sku_id: b.sku},
@@ -103,13 +106,13 @@ const today = new Date();
       zone_id:    'zone-A',
       section_id: b.section,
       sku_id:     b.sku,
-      total_qty:  $TotalQty,
+      total_qty:  b.qty,
       fefo_status: 'compliant',
       last_updated_at: today,
       batches: [{
         batch_id: 'batch-v3-' + b.sku,
         expiry_date: '2026-12-31',
-        qty: $TotalQty,
+        qty: b.qty,
         registered_at: today,
         source: b.source,
       }],
