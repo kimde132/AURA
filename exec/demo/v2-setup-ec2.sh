@@ -15,8 +15,8 @@
 #   다른 SKU 의 운영 알림은 건들지 않음 (안전 범위 — 시연 SKU 만).
 #
 # 사용:
-#   bash exec/demo/v2-setup.sh         # 시연 직전 (v1 §4-1~§4-4 후)
-#   bash exec/demo/v2-teardown.sh      # 시연 후 복원 (standard_qty=4)
+#   bash exec/demo/v2-setup-ec2.sh         # 시연 직전 (v1 §4-1~§4-4 후)
+#   bash exec/demo/v2-teardown-ec2.sh      # 시연 후 복원 (standard_qty=4)
 #
 # 멱등: 같은 값으로 두 번 돌려도 결과 동일.
 
@@ -118,4 +118,4 @@ echo ""
 echo "✓ 완료. 시연 시작 가능 (6/6 normal, pending alerts 0건, redis dedup clear)."
 echo ""
 echo "  다음 단계:"
-echo "  bash exec/demo/v2-mock-warmup.sh   # mock cycle reset (SSS_DEMO_STUB=true 환경)"
+echo "  bash exec/demo/v2-warmup-ec2.sh   # mock cycle reset (SSS_DEMO_STUB=true 환경)"

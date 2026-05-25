@@ -158,5 +158,5 @@ try {
 
 Write-Host ''
 Write-Host 'OK v3 setup done.' -ForegroundColor Cyan
-Write-Host '   next: .\exec\demo\narrative-v3-replay-local.ps1' -ForegroundColor Cyan
+Write-Host '   next: .\exec\demo\v3-replay-local.ps1' -ForegroundColor Cyan
 Write-Host ''

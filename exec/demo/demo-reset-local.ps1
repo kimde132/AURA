@@ -7,7 +7,7 @@
 #   4. redis stock_status:* / expiry_status:* 키 삭제 (alert 재발생 보장)
 #
 # 사용:
-#   .\exec\demo\reset-local.ps1
+#   .\exec\demo\demo-reset-local.ps1
 #
 # 사전 조건:
 #   - infra/docker-compose.local.yml 의 컨테이너 (aura-local-mongo/mysql/redis) up
@@ -16,7 +16,7 @@
 #
 # default 값 (infra/.env.local.example 기준).
 # 다르게 설정했으면 환경변수로 override:
-#   $env:MONGO_PASS = 'your_pw'; .\exec\demo\reset-local.ps1
+#   $env:MONGO_PASS = 'your_pw'; .\exec\demo\demo-reset-local.ps1
 
 $ErrorActionPreference = 'Continue'   # 개별 명령 실패해도 다음 진행
 

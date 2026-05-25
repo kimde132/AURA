@@ -21,7 +21,7 @@
 #   - 직전에 .\exec\demo\v3-setup-local.ps1 실행 (s-1 + s-2 6/6 baseline, cycle index 0)
 #
 # 사용:
-#   .\exec\demo\narrative-v3-replay-local.ps1
+#   .\exec\demo\v3-replay-local.ps1
 #
 # 종료 후: backend 로그 + mongo alerts 확인.
 

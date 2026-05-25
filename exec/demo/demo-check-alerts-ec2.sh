@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # v2 narrative 결과 검증 — mongo batches + alerts 빠른 확인.
 #
-# narrative-v2-replay.sh 직후 (또는 시연 직후) 실행해서 baseline → 6→3 → 5 추이 +
+# v2-replay-ec2.sh 직후 (또는 시연 직후) 실행해서 baseline → 6→3 → 5 추이 +
 # stock_warning / expiry_critical 알림 발생 여부 확인.
 #
 # 전제:
@@ -9,9 +9,9 @@
 #   - /home/ubuntu/app/.env 에 MONGO_INITDB_ROOT_PASSWORD 정의
 #
 # 사용:
-#   bash check-alerts.sh                  # 기본 (site-001, 타이레놀)
-#   SKU_ID=tmp-... bash check-alerts.sh   # 다른 SKU
-#   ENV_FILE=... bash check-alerts.sh     # 다른 env 경로
+#   bash demo-check-alerts-ec2.sh                  # 기본 (site-001, 타이레놀)
+#   SKU_ID=tmp-... bash demo-check-alerts-ec2.sh   # 다른 SKU
+#   ENV_FILE=... bash demo-check-alerts-ec2.sh     # 다른 env 경로
 
 set -e
 

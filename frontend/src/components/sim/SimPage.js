@@ -241,7 +241,7 @@ export default function SimPage() {
     };
 
     try {
-      // 초기 상태 — v2 narrative: 6/6 normal, 알림 0건 (v2-setup.sh standard=6)
+      // 초기 상태 — v2 narrative: 6/6 normal, 알림 0건 (v2-setup-ec2.sh standard=6)
       // Hybrid 디지털 트윈: 시작 시 모든 박스 'normal' (이미 vision 이 한 번 인식했다 가정).
       appendLog('초기 상태 — section 1: 6개 (normal, 알림 0건)');
       scene.resetAllIndicators();
