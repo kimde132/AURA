@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # 시연 v2 — 타이레놀 standard_qty 4 로 복원 + alerts/batches 기본 상태.
 #
-# v2-setup.sh 짝. 시연 후 v1 기본 환경으로 돌아가기.
+# v2-setup-ec2.sh 짝. 시연 후 v1 기본 환경으로 돌아가기.
 #
 # 사용:
-#   bash exec/demo/v2-teardown.sh
+#   bash exec/demo/v2-teardown-ec2.sh
 
 set -e
 
@@ -12,7 +12,7 @@ ENV_FILE="${ENV_FILE:-/home/ubuntu/app/.env}"
 MYSQL_CTN="${MYSQL_CTN:-mysql}"
 MONGO_CTN="${MONGO_CTN:-mongodb}"
 SITE_ID="${SITE_ID:-site-001}"
-SKU_ID="${SKU_ID:-tmp-20763000001136}"
+SKU_ID="${SKU_ID:-20763000001136}"
 SECTION_ID="${SECTION_ID:-1}"
 
 if [ ! -f "$ENV_FILE" ]; then

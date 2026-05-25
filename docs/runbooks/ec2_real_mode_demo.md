@@ -7,7 +7,7 @@
 관련 문서:
 - [`docs/demo/demo_scenario_v2.md`](../demo/demo_scenario_v2.md) — narrative 정의 (Action 1/2, 알림 흐름)
 - [`docs/runbooks/local_setup.md`](local_setup.md) — 로컬 풀스택 구동
-- [`exec/demo/v2-setup.sh`](../../exec/demo/v2-setup.sh) / [`v2-mock-warmup.sh`](../../exec/demo/v2-mock-warmup.sh) / [`v2-teardown.sh`](../../exec/demo/v2-teardown.sh) — 시연 helper
+- [`exec/demo/v2-setup-ec2.sh`](../../exec/demo/v2-setup-ec2.sh) / [`v2-warmup-ec2.sh`](../../exec/demo/v2-warmup-ec2.sh) / [`v2-teardown-ec2.sh`](../../exec/demo/v2-teardown-ec2.sh) — 시연 helper
 
 ---
 
@@ -112,27 +112,27 @@ SSS_DEMO_STUB=true
 `exec/demo/v2-*.sh` 는 Jenkins workspace 안에 있음. host 에서 직접 실행하려면 `/tmp/` 로 복사:
 
 ```bash
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-setup.sh /tmp/v2-setup.sh
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-mock-warmup.sh /tmp/v2-mock-warmup.sh
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-teardown.sh /tmp/v2-teardown.sh
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-setup-ec2.sh /tmp/v2-setup-ec2.sh
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-warmup-ec2.sh /tmp/v2-warmup-ec2.sh
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-teardown-ec2.sh /tmp/v2-teardown-ec2.sh
 ```
 
 ## 6. baseline setup (시연 직전)
 
-### 6-1. `v2-setup.sh` — 타이레놀 6/6 normal 시작 상태
+### 6-1. `v2-setup-ec2.sh` — 타이레놀 6/6 normal 시작 상태
 
 ```bash
-sudo bash /tmp/v2-setup.sh
+sudo bash /tmp/v2-setup-ec2.sh
 ```
 
 기대 결과:
 - `capacity_settings.standard_qty = 6` (UPDATE 결과)
 - `batches.total_qty = 6`, single `batch-v2-baseline` (expiry 2026-12-31, qty 6)
 
-### 6-2. `v2-mock-warmup.sh` — DCA SSS mock cycle reset
+### 6-2. `v2-warmup-ec2.sh` — DCA SSS mock cycle reset
 
 ```bash
-sudo bash /tmp/v2-mock-warmup.sh
+sudo bash /tmp/v2-warmup-ec2.sh
 ```
 
 기대 결과:
@@ -146,11 +146,11 @@ sudo bash /tmp/v2-mock-warmup.sh
 실 vision 카메라/Jetson 트리거 대신 curl 로 ENTER/EXIT/scan-queue 시퀀스 자동 발사. 시연 reproduce, 신규 환경 검증, race case test 등 활용:
 
 ```bash
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/narrative-v2-replay.sh /tmp/
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/check-alerts.sh /tmp/
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-replay-ec2.sh /tmp/
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/demo-check-alerts-ec2.sh /tmp/
 
-bash /tmp/narrative-v2-replay.sh    # Action 1 + Action 2 자동 발사 (~30s)
-bash /tmp/check-alerts.sh           # mongo batches + alerts 검증
+bash /tmp/v2-replay-ec2.sh    # Action 1 + Action 2 자동 발사 (~30s)
+bash /tmp/demo-check-alerts-ec2.sh           # mongo batches + alerts 검증
 ```
 
 옵션 환경변수: `DCA_URL` (default `http://localhost:8001`), `PLOTTER_ID`, `SECTION_ID`, `DWELL_SEC` (default 3s), `SCAN_WAIT_SEC` (default 10s).
@@ -172,9 +172,9 @@ bash /tmp/check-alerts.sh           # mongo batches + alerts 검증
 sudo docker exec -i mongodb mongosh aura --quiet \
   -u admin -p $(sudo grep '^MONGO_INITDB_ROOT_PASSWORD=' /home/ubuntu/app/.env | cut -d= -f2) \
   --authenticationDatabase admin --eval \
-  "const b = db.batches.findOne({site_id:'site-001', sku_id:'tmp-20763000001136'});
+  "const b = db.batches.findOne({site_id:'site-001', sku_id:'20763000001136'});
    print('total_qty=' + b.total_qty);
-   print('stock pending = ' + db.alerts.countDocuments({status:'pending', alert_type:'stock_warning', 'target.sku_id':'tmp-20763000001136'}));"
+   print('stock pending = ' + db.alerts.countDocuments({status:'pending', alert_type:'stock_warning', 'target.sku_id':'20763000001136'}));"
 ```
 
 기대: `total_qty=3`, `stock pending = 1`. FE 종 배지 +1.
@@ -201,12 +201,12 @@ sudo docker exec -i mongodb mongosh aura --quiet \
 sudo docker exec -i mongodb mongosh aura --quiet \
   -u admin -p $(sudo grep '^MONGO_INITDB_ROOT_PASSWORD=' /home/ubuntu/app/.env | cut -d= -f2) \
   --authenticationDatabase admin --eval \
-  "const b = db.batches.findOne({site_id:'site-001', sku_id:'tmp-20763000001136'});
+  "const b = db.batches.findOne({site_id:'site-001', sku_id:'20763000001136'});
    print('total_qty=' + b.total_qty);
    b.batches.forEach(x => print('  ' + x.batch_id + ' qty=' + x.qty + ' expiry=' + x.expiry_date));
    print('');
    print('=== expiry_critical pending ===');
-   db.alerts.find({status:'pending', alert_type:'expiry_critical', 'target.sku_id':'tmp-20763000001136'},
+   db.alerts.find({status:'pending', alert_type:'expiry_critical', 'target.sku_id':'20763000001136'},
      {alert_type:1, 'target.batch_id':1, 'target.expiry_date':1, 'target.days_remaining':1, message:1})
      .forEach(a => print(JSON.stringify(a, null, 2)));"
 ```
@@ -227,7 +227,7 @@ FE 종 배지 +1 (총 2건 pending).
 sudo docker exec -i mongodb mongosh aura --quiet \
   -u admin -p $(sudo grep '^MONGO_INITDB_ROOT_PASSWORD=' /home/ubuntu/app/.env | cut -d= -f2) \
   --authenticationDatabase admin --eval \
-  "const a = db.alerts.findOne({status:'pending', alert_type:'expiry_critical', 'target.sku_id':'tmp-20763000001136'});
+  "const a = db.alerts.findOne({status:'pending', alert_type:'expiry_critical', 'target.sku_id':'20763000001136'});
    print('alert created_at = ' + a.created_at);
    print('지금          = ' + new Date());"
 ```
@@ -239,7 +239,7 @@ sudo docker exec -i mongodb mongosh aura --quiet \
 ## 9. 시연 후 복원
 
 ```bash
-sudo bash /tmp/v2-teardown.sh
+sudo bash /tmp/v2-teardown-ec2.sh
 ```
 
 - `capacity_settings.standard_qty = 4` 로 복원 (기본)
@@ -277,20 +277,20 @@ curl -I https://k14s302.p.ssafy.io/landing    # 200 OK + Content-Length ~21KB
 
 ### Step B — helper 스크립트 복사 (한 번만)
 
-머지 후 새 스크립트 `narrative-v2-replay.sh`, `check-alerts.sh` 가 jenkins workspace 에 들어감.
+머지 후 새 스크립트 `v2-replay-ec2.sh`, `demo-check-alerts-ec2.sh` 가 jenkins workspace 에 들어감.
 
 ```bash
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/narrative-v2-replay.sh /tmp/
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/check-alerts.sh /tmp/
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-replay-ec2.sh /tmp/
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/demo-check-alerts-ec2.sh /tmp/
 ```
 
 ### Step C — baseline → narrative end-to-end (~3분)
 
 ```bash
-sudo bash /tmp/v2-setup.sh        # baseline 6/6
-sudo bash /tmp/v2-mock-warmup.sh  # mock cycle reset
-sudo bash /tmp/narrative-v2-replay.sh   # Action 1 + 2 자동 (~30s)
-sudo bash /tmp/check-alerts.sh    # 결과 검증
+sudo bash /tmp/v2-setup-ec2.sh        # baseline 6/6
+sudo bash /tmp/v2-warmup-ec2.sh  # mock cycle reset
+sudo bash /tmp/v2-replay-ec2.sh   # Action 1 + 2 자동 (~30s)
+sudo bash /tmp/demo-check-alerts-ec2.sh    # 결과 검증
 ```
 
 기대: `total_qty=5`, batches 2개 (qty=4 +180d, qty=1 +1d), `stock_warning pending = 1`, `expiry_critical pending = 1`. **이 검증으로 fanout fix (alert 즉시 발생) + SSS mock cycle 다양화 (+1d 박스) 둘 다 운영 정상 작동 확인**.
@@ -305,8 +305,12 @@ curl -s -X POST http://localhost:8001/scan-queue \
   -H "Content-Type: application/json" \
   -d '{"sections":[1,2,3],"plotter_id":"plotter-001","trigger_source":"access"}'
 
-# 로그 확인
-sudo docker logs device_control --tail 30 | grep "TSP planner"
+# 로그 확인 — 단 default 운영 로그 레벨 (WARNING) 에선 plan_path 가 INFO 라 안 보임.
+# 시연 시 청중에게 보여줄 경우 device_control 컨테이너 command 임시 override:
+#   command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001", "--log-level", "info"]
+# docker compose up -d --force-recreate device_control 로 적용.
+# 운영 verbose 감수 가능하면 영구 반영도 무방 (mock 호출 다소 늘어남).
+sudo docker logs device_control --tail 30 | grep -E "TSP planner|plan_path"
 ```
 
 기대: `[run_scan] TSP planner: current=(x,y) sections=[1,2,3] → ordered=[...] cost=...` 메시지.
@@ -318,7 +322,7 @@ sudo docker logs device_control --tail 30 | grep "TSP planner"
 scan 진행 중 ENTER 강제 발사:
 
 ```bash
-sudo bash /tmp/narrative-v2-replay.sh &
+sudo bash /tmp/v2-replay-ec2.sh &
 sleep 2
 curl -s -X POST http://localhost:8001/event/access \
   -H "Content-Type: application/json" \
@@ -339,12 +343,64 @@ sudo docker logs device_control --tail 30 | grep -E "abort_active_scans|aborted 
 ### Step F — 시연 후 복원
 
 ```bash
-sudo bash /tmp/v2-teardown.sh
+sudo bash /tmp/v2-teardown-ec2.sh
 ```
 
 ---
 
 전체 통합 검증 ~15분. Step A, C 가 필수. D, E 는 phase 1 fix 운영 검증 (race/multi-section 발생 시 정상 작동) 보강용.
+
+## 9-quater. v3 narrative — multi-section TSP 가시화 (옵션 / phase 2 진입)
+
+**개념** — v2 (단일 section 행동 2회) 와 차별점:
+
+- 작업자가 plotter zone 1회 ENTER → s-1 + s-2 둘 다 방문 → EXIT
+- 한 multi-section scan (`sections=[1,2]`) 으로 s-1 stock_warning + s-2 expiry_critical 동시 발화
+- TSP planner 실제 발동 (n=2, Held-Karp DP, 좌표 기반 정렬)
+- v2 freeze 유지 — v3 는 v2 와 별개로 선택 가능
+
+**전제 (EC2 적용 시 backporting 필요)**
+
+본 commit (2026-05-25 `feat/dca-v3-multi-section-demo`) 머지 후 EC2 backend·DCA 컨테이너 재배포 되면:
+
+- DCA mock SSS per-section cycle 지원 적용됨 — section=1 cycle 은 v2 와 동일하게 동작, section=2 cycle 신규 (판콜에이 critical expiry)
+- `20753000091136` (판콜에이) SKU + section=2 capacity_settings 가 운영 DB 에 있어야 함 (DB dump 에 이미 존재 — local 만 fresh init 시 누락 가능)
+- sections 테이블의 section_id=1,2 에 x_mm/y_mm 값 필요 (NULL 이면 TSP skip). 미설정이면:
+  ```sql
+  UPDATE sections SET x_mm = 100.0, y_mm = 200.0 WHERE section_id = 1 AND x_mm IS NULL;
+  UPDATE sections SET x_mm = 300.0, y_mm = 200.0 WHERE section_id = 2 AND x_mm IS NULL;
+  ```
+
+**현재 상태**: EC2 bash 스크립트 작성 완료 (2026-05-26).
+
+**로컬 검증 흐름**
+
+```powershell
+# (Windows) DCA + backend 로컬 구동 후
+.\exec\demo\v3-setup-local.ps1
+.\exec\demo\v3-replay-local.ps1
+# 결과 — Mongo batches: s-1 6→3, s-2 5→6 (Action 1) → s-1 3→5 + critical batch (Action 2)
+# 알림 — Action 1 후 stock_warning, Action 2 후 expiry_critical
+```
+
+**EC2 시연 흐름**
+
+```bash
+# Jenkins workspace 에서 helper script copy (1회):
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v3-setup-ec2.sh /tmp/
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v3-replay-ec2.sh /tmp/
+sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/demo-check-alerts-ec2.sh /tmp/
+
+# baseline + replay
+sudo bash /tmp/v3-setup-ec2.sh    # SKU + capacity + batches + sections coords + alerts close + redis flush + DCA mock reset
+sudo bash /tmp/v3-replay-ec2.sh   # 자동 narrative (Action 1 multi-section + Action 2 single, ~3분 소요)
+sudo bash /tmp/demo-check-alerts-ec2.sh   # 검증
+```
+
+기대 결과:
+- Mongo batches s-1: total_qty=5, batches 안 1개에 expiry=오늘+1일
+- Mongo batches s-2: total_qty=6
+- pending alerts: stock_warning(s-1) + expiry_critical(s-1 critical batch)
 
 ## 10. 트러블슈팅
 

@@ -34,7 +34,7 @@
 
 | 환경 | SSS 상태 | mock 설정 | 차이 |
 |---|---|---|---|
-| **현재 시연** | down | `SSS_DEMO_STUB=true`, `BE_DEMO_STUB=true` | 두 번의 plotter scan (Action 1, Action 2 보충 후) 이 mock cycle 따라감 — `v2-mock-warmup.sh` 로 cycle reset. |
+| **현재 시연** | down | `SSS_DEMO_STUB=true`, `BE_DEMO_STUB=true` | 두 번의 plotter scan (Action 1, Action 2 보충 후) 이 mock cycle 따라감 — `v2-warmup-ec2.sh` 로 cycle reset. |
 | **SSS 복구 후** | up | `SSS_DEMO_STUB=false`, `BE_DEMO_STUB=false` | mock 의존 없음. 실제 SSS 박스 감지로 자연스러운 6→3 / 5→5 reconcile. |
 
 mock 시퀀스 코드: [`edge/device_control_api/app/clients/analysis_server.py`](../../edge/device_control_api/app/clients/analysis_server.py) `_DEMO_SCENARIO_CYCLE = [(3, [180,180,180]), (5, [180,180,180,1,180]) × 3]` (count + per-box expiry delta).
@@ -54,13 +54,13 @@ mock 시퀀스 코드: [`edge/device_control_api/app/clients/analysis_server.py`
 
 ```bash
 # v2 신규: 타이레놀 standard_qty=6 + total_qty=6 으로 임시 변경
-bash exec/demo/v2-setup.sh
+bash exec/demo/v2-setup-ec2.sh
 
 # (mock 환경) cycle reset — 첫 scan 부터 cycle index 0 = 3 (Action 1), 다음 = 5 (보충 후)
-bash exec/demo/v2-mock-warmup.sh
+bash exec/demo/v2-warmup-ec2.sh
 
 # 시연 후 복원 (standard_qty 4 로)
-bash exec/demo/v2-teardown.sh
+bash exec/demo/v2-teardown-ec2.sh
 ```
 
 운영 EC2 에서는 `bash` 직접 호출 전에 jenkins workspace 에서 `/tmp/` 로 copy 필요 — 자세한 절차는 위 EC2 runbook 참조.
@@ -110,7 +110,7 @@ URL: `#/dashboard`
 UI 행동 (액션 카운트 안 함):
 1. 우측 상단 알림 종 클릭 → 알림 페이지 (`#/alerts`)
 2. `재고 주의 — 타이레놀` 카드 클릭 → 상세 view
-3. 상세 view 안의 SKU 링크 클릭 → SKU 상세 페이지 (`#/inventory/sku-detail?sku_id=tmp-20763000001136`)
+3. 상세 view 안의 SKU 링크 클릭 → SKU 상세 페이지 (`#/inventory/sku-detail?sku_id=20763000001136`)
 
 **시연자 멘트**: "알림에서 SKU 상세로 1-click 동선. 책임자가 바로 액션 화면으로 갑니다."
 
@@ -161,10 +161,10 @@ UI 행동 (액션 카운트 안 함):
 
 ## 5. mock cycle warm-up (SSS_DEMO_STUB=true 환경)
 
-mock 시퀀스 `_DEMO_SCENARIO_CYCLE = [(3, [180,180,180]), (5, [180,180,180,1,180]) × 3]`. 첫 호출 index 0 = count 3 (Action 1), 두 번째 index 1 = count 5 + 박스 1개가 today+1d expiry (Action 2 보충 후, expiry_critical 자동 발생). `v2-mock-warmup.sh` 가 cycle reset 만 함 (advance 안 함, ADVANCE=0 default).
+mock 시퀀스 `_DEMO_SCENARIO_CYCLE = [(3, [180,180,180]), (5, [180,180,180,1,180]) × 3]`. 첫 호출 index 0 = count 3 (Action 1), 두 번째 index 1 = count 5 + 박스 1개가 today+1d expiry (Action 2 보충 후, expiry_critical 자동 발생). `v2-warmup-ec2.sh` 가 cycle reset 만 함 (advance 안 함, ADVANCE=0 default).
 
 ```bash
-bash exec/demo/v2-mock-warmup.sh
+bash exec/demo/v2-warmup-ec2.sh
 ```
 
 수동 트러블슈팅:
@@ -191,13 +191,13 @@ SSS 복구 후 (`SSS_DEMO_STUB=false`) 에는 warm-up 불필요.
 
 | 증상 | 원인 | 대응 |
 |---|---|---|
-| Action 1 후 reconcile 가 6→3 이 아님 | mock cycle reset 미적용 (이전 시연의 call_count 잔존) | `bash exec/demo/v2-mock-warmup.sh` 재실행 |
+| Action 1 후 reconcile 가 6→3 이 아님 | mock cycle reset 미적용 (이전 시연의 call_count 잔존) | `bash exec/demo/v2-warmup-ec2.sh` 재실행 |
 | Action 2 보충 후 scan reconcile 가 5→5 이 아님 (예: 5→3) | mock cycle 의 index 1 이 5 가 아님 (cycle 수정 누락 또는 이전 호출로 cycle 어긋남) | DCA 재기동 또는 reset + 시연 처음부터 |
-| Action 1 후 알림 안 뜸 | standard_qty 가 4 인 채로 시연 시작 (overstock 표시) | `bash exec/demo/v2-setup.sh` 로 standard_qty=6 |
+| Action 1 후 알림 안 뜸 | standard_qty 가 4 인 채로 시연 시작 (overstock 표시) | `bash exec/demo/v2-setup-ec2.sh` 로 standard_qty=6 |
 | Action 2 후 expiry 알림 안 뜸 | BE `process_scan_result` 후 `check_expiry_alerts` 미트리거 | [backend/app/api/v1/internal.py:85-87](../../backend/app/api/v1/internal.py#L85-L87) 확인 (scan/result fanout). Manual modal path는 [inventory.py:321-326](../../backend/app/api/v1/inventory.py#L321-L326). |
 | FE 가 "내일 날짜" 입력 막음 | timezone 경계 — 자정 직전 입력 시 today 로 인식 | "모레" 시도. days_remaining 이 1~7 사이면 expiry_critical |
 | Action 2 후 expiry 알림 duplicate | Redis `expiry_status:*` 키 잔존 | `docker exec redis redis-cli --scan --pattern 'expiry_status:*' \| xargs -r docker exec redis redis-cli DEL` |
-| 시연 후 정리 잊음 | v2-teardown 미실행 | `bash exec/demo/v2-teardown.sh` 로 standard_qty=4 복원 |
+| 시연 후 정리 잊음 | v2-teardown 미실행 | `bash exec/demo/v2-teardown-ec2.sh` 로 standard_qty=4 복원 |
 
 ## 8. 관련 문서
 

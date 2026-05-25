@@ -374,24 +374,44 @@ pytest -m smoke
 pytest --headed
 ```
 
-## 10. 시연 v2 흐름 검증 (mock-on)
+## 10. 시연 흐름 검증 (mock-on)
 
-운영 환경 또는 로컬 풀스택 모두 동일하게 다음 흐름:
+### 10-1. v3 narrative (multi-section TSP, 2026-05-26 기준 메인 시나리오)
 
-0. (로컬) `.\exec\demo\reset-local.ps1` — mongo batches 6/6 baseline, alerts close, redis status 키 삭제, DCA mock cycle reset
-1. `/#/login` → admin/admin
-2. `/#/dashboard` → 알림 0건, 타이레놀 6/6 normal
-3. `/#/sim` → 디지털 트윈 → **▶ 재생** (v2 자동 narrative) → Action 1 (꺼냄 3개) + Action 2 (보충 2개) 자동 진행
-4. `/#/alerts` → 알림 2건 등장:
-   - `stock_warning` (재고 주의, 3/6)
-   - `expiry_critical` (유통기한 1일 남음, 신규 보충 박스)
-5. (선택) `/#/inventory/sku-detail?sku_id=tmp-20763000001136` → batches 5/6 + expiry=내일 batch 확인
+0. (로컬) `/#/sim` 페이지의 **↺ 초기 상태** (v3 카드) 클릭 — backend `/api/v1/demo/v3-baseline` 호출
+   → MySQL capacity_settings + sections 좌표 보정 + Mongo batches baseline + alerts close + redis dedup clear + DCA mock cycle reset 일괄
+   (CLI 대안: `.\exec\demo\v3-setup-local.ps1`)
+1. `/#/login` → admin / Admin1234!
+2. `/#/dashboard` → 알림 0건. zone-A 타이레놀 6/6 + 판콜에이 5/6
+3. `/#/sim` → **▶ 재생** (v3 시나리오, 초록 카드) → Action 1 (multi-section [1,2]) + Action 2 (single [1]) 자동
+4. `/#/alerts` → 시연 종료 시 알림 2건:
+   - `stock_warning` (타이레놀 3/6, Action 1)
+   - `expiry_critical` (타이레놀 보충 박스 1일 남음, Action 2)
+5. (선택) `/#/inventory/sku-detail?sku_id=20763000001136` → batches 5/6 + expiry=내일 batch 확인
 
-v2 narrative는 **sim ▶ 재생**이 완전 자동. 수동 modal 클릭 불필요 (SSS가 보충 박스 expiry까지 자동 등록 → backend `process_scan_result` → `check_expiry_alerts` fanout).
+상세: [`docs/demo/demo_scenario_v3.md`](../demo/demo_scenario_v3.md).
 
-상세: [`docs/demo/demo_scenario_v2.md`](../demo/demo_scenario_v2.md). 수동 modal은 SSS 다운/미등록 SKU/인식 실패 보정용 fallback 으로만 살아있음 ([page_layout_outline §02-4](../../frontend/docs/specs/page_layout_outline.md)).
+### 10-2. v2 narrative (단일 section, 기존 narrative — freeze 유지)
 
-운영 EC2 (real mode, real Jetson) 시연은 본 runbook 대신 [`ec2_real_mode_demo.md`](ec2_real_mode_demo.md) — `.env` 변경 + jenkins workspace 통한 컨테이너 재생성 + Action 1/2 검증 명령까지 step-by-step.
+`/#/sim` → **▶ 재생** (v2 카드, 파랑) — Action 1 + Action 2 모두 section 1 만, 타이레놀 단일 SKU.
+
+상세: [`docs/demo/demo_scenario_v2.md`](../demo/demo_scenario_v2.md).
+
+### 10-3. 운영 EC2 시연
+
+본 runbook 대신 [`ec2_real_mode_demo.md`](ec2_real_mode_demo.md) — `.env` 변경 + jenkins workspace 통한 컨테이너 재생성 + Action 1/2 검증 명령까지 step-by-step.
+
+### Demo helper 스크립트 명명 (2026-05-26 통일)
+
+패턴: `<scope>-<action>-<env>.<ext>`
+
+| 파일 | 환경 | 용도 |
+|---|---|---|
+| `v2-setup-ec2.sh` / `v2-warmup-ec2.sh` / `v2-teardown-ec2.sh` | EC2 (bash) | v2 시연 baseline / mock cycle / teardown |
+| `v2-replay-ec2.sh` | EC2 (bash) | v2 narrative 자동 replay (vision 없이 curl 트리거) |
+| `v3-setup-local.ps1` / `v3-replay-local.ps1` | Local (PowerShell) | v3 시연 baseline / replay |
+| `demo-reset-local.ps1` | Local (PowerShell) | Mongo + Redis + DCA mock 일괄 reset |
+| `demo-check-alerts-ec2.sh` | EC2 (bash) | mongo batches + alerts 빠른 검증 |
 
 ## 11. mock 토글
 
