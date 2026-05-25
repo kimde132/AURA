@@ -45,6 +45,7 @@ export default {
   'nav.users':            '사용자 관리',
   'nav.companies':        '회사 관리',
   'nav.aiConsole':        'AI 모니터링 콘솔',
+  'nav.sim':              '플로터 시뮬레이터',
   'nav.account':          '계정 프로필',
 
   // ─── 01 Dashboard ───────────────────────────────────────

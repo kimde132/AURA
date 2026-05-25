@@ -71,6 +71,7 @@ export default {
   'nav.users': 'User Management',
   'nav.companies': 'Company Management',
   'nav.aiConsole': 'AI Monitoring Console',
+  'nav.sim': 'Plotter Simulator',
   'nav.account': 'Account Profile',
 
   // ─── Auth (00) ───────────────────────────────────────────

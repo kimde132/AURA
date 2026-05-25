@@ -44,6 +44,7 @@ export const MENU_BY_ROLE = Object.freeze({
       { i18nKey: 'nav.alertSettings', path: '/alerts/settings' },
     ]},
     { type: 'item',  i18nKey: 'nav.users',            path: '/users',           icon: 'group' },
+    { type: 'item',  i18nKey: 'nav.sim',              path: '/sim',             icon: 'precision_manufacturing' },
   ],
 
   // super_admin: 모든 페이지 노출 (2026-05-25). RBAC superuser 패턴 — 라우터/API
@@ -63,6 +64,7 @@ export const MENU_BY_ROLE = Object.freeze({
     { type: 'item',  i18nKey: 'nav.aiConsole',        path: '/ai-console',      icon: 'monitoring' },
     { type: 'item',  i18nKey: 'nav.users',            path: '/users',           icon: 'group' },
     { type: 'item',  i18nKey: 'nav.companies',        path: '/companies',       icon: 'business' },
+    { type: 'item',  i18nKey: 'nav.sim',              path: '/sim',             icon: 'precision_manufacturing' },
   ],
 
   [ROLE.AI_MONITOR]: [
