@@ -304,7 +304,7 @@ function renderSectionPanel(zoneId, detail, isLoading) {
           <span class="text-muted small">(${capacityPct}%)</span>
         </div>
         <div class="section-panel-capacity-bar">
-          <div class="section-panel-capacity-bar-fill" style="width: ${Math.min(capacityPct, 100)}%"></div>
+          <div class="section-panel-capacity-bar-fill is-${escapeHtml(detail.stockStatus || 'normal')}" style="width: ${Math.min(capacityPct, 100)}%"></div>
         </div>
       </div>
 
