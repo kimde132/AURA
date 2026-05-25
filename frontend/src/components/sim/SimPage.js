@@ -397,15 +397,21 @@ export default function SimPage() {
 
   /** v3 초기 상태 — s-1 6/6, s-2 5/6 baseline (v3-setup-local.ps1 와 정합).
    *  s-2 의 5/6 는 watch 범위지만 scan 전이라 알림 미발화. Action 1 에 1박스 입고 → 6/6.
+   *
+   *  주의: 박스 6개 (0..5) 의 *상태* 는 모두 'normal' 로 초기화. visibility 만 setSectionQty
+   *  로 토글. 이렇게 해야 시나리오 진행 중 setSectionQty 로 박스가 다시 나타날 때 잔여 state
+   *  (이전 실행의 'critical'/'unknown' 등) 가 안 비침.
    */
   function resetScenarioV3() {
     if (!scene) return;
     scenarioCancel = true;
     scene.resetAllIndicators();
+    // 박스 상태 = 모두 'normal' (0..5 둘 다)
+    for (let i = 0; i < 6; i++) scene.setBoxState(1, i, 'normal');
+    for (let i = 0; i < 6; i++) scene.setBoxState(2, i, 'normal');
+    // 박스 가시성 = qty 만큼만
     scene.setSectionQty(1, 6);
     scene.setSectionQty(2, 5);
-    for (let i = 0; i < 6; i++) scene.setBoxState(1, i, 'normal');
-    for (let i = 0; i < 5; i++) scene.setBoxState(2, i, 'normal');
     scene.setPersonVisible(false);
     scene.setPersonHoldingBox(false);
     scene.setHandRaise(0);
@@ -451,13 +457,15 @@ export default function SimPage() {
 
     try {
       // 초기 상태 — s-1 6/6 normal, s-2 5/6 (scan 전이라 알림 X)
+      // 박스 상태는 0..5 모두 'normal' 로 명시 초기화 (이전 실행 잔여 state — 'critical'/'unknown' — 안 비치게).
+      // 가시성은 setSectionQty 가 결정.
       appendLog('━━━ v3 narrative 시작 ━━━');
       appendLog('초기 상태 — s-1 타이레놀 6/6 normal, s-2 판콜에이 5/6 (scan 전)');
       scene.resetAllIndicators();
+      for (let i = 0; i < 6; i++) scene.setBoxState(SEC_1, i, 'normal');
+      for (let i = 0; i < 6; i++) scene.setBoxState(SEC_2, i, 'normal');
       scene.setSectionQty(SEC_1, 6);
       scene.setSectionQty(SEC_2, 5);
-      for (let i = 0; i < 6; i++) scene.setBoxState(SEC_1, i, 'normal');
-      for (let i = 0; i < 5; i++) scene.setBoxState(SEC_2, i, 'normal');
       scene.setPersonVisible(false);
       scene.setPersonHoldingBox(false);
       scene.setHandRaise(0);
