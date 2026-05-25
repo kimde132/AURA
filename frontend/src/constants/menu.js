@@ -46,7 +46,21 @@ export const MENU_BY_ROLE = Object.freeze({
     { type: 'item',  i18nKey: 'nav.users',            path: '/users',           icon: 'group' },
   ],
 
+  // super_admin: 모든 페이지 노출 (2026-05-25). RBAC superuser 패턴 — 라우터/API
+  // 가드 모두 super_admin bypass. dev/admin 계정이 전체 화면 접근.
   [ROLE.SUPER_ADMIN]: [
+    { type: 'item',  i18nKey: 'nav.dashboard',        path: '/dashboard',       icon: 'dashboard' },
+    { type: 'group', i18nKey: 'nav.inventory',        icon: 'inventory_2', children: [
+      { i18nKey: 'nav.skuList',      path: '/inventory/skus',    subPaths: ['/inventory/sku-detail'] },
+      { i18nKey: 'nav.zoneDetail',   path: '/zone',              subPaths: ['/zone/detail', '/zone/section'] },
+    ]},
+    { type: 'item',  i18nKey: 'nav.validity',         path: '/validity',        icon: 'event_busy' },
+    { type: 'item',  i18nKey: 'nav.operationalStats', path: '/operational-stats', icon: 'insights' },
+    { type: 'group', i18nKey: 'nav.alerts',           icon: 'notifications', children: [
+      { i18nKey: 'nav.alertList',     path: '/alerts' },
+      { i18nKey: 'nav.alertSettings', path: '/alerts/settings' },
+    ]},
+    { type: 'item',  i18nKey: 'nav.aiConsole',        path: '/ai-console',      icon: 'monitoring' },
     { type: 'item',  i18nKey: 'nav.users',            path: '/users',           icon: 'group' },
     { type: 'item',  i18nKey: 'nav.companies',        path: '/companies',       icon: 'business' },
   ],

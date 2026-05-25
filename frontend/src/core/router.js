@@ -32,6 +32,11 @@ function canAccess(route, user) {
   if (route.requiresAuth === false) return { ok: true };
   if (!user) return { ok: false, redirect: '/login' };
 
+  // super_admin 은 모든 라우트 자동 통과 — RBAC superuser 패턴.
+  // 운영/시연 환경에서 dev/admin 계정이 별도 권한 설정 없이 전체 화면 접근.
+  // 2026-05-25 사용자 결정 (개별 라우트 requiresRoles 보다 우선).
+  if (user.role === 'super_admin') return { ok: true };
+
   const allowed = route.requiresRoles ?? [];
   if (!allowed.includes('*') && !allowed.includes(user.role)) {
     return { ok: false, redirect: '/403' };
