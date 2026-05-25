@@ -129,20 +129,24 @@ async def v3_baseline_reset(
         )
     result["mongo_batches"] = "ok"
 
-    # ── 3. Mongo alerts pending → completed (해당 SKU 만) ───────────────
+    # ── 3. Mongo alerts pending → completed (전체 sweep) ────────────────
+    # ps1 과 동일하게 전체 pending alerts close — sim 시연 시작 시 dashboard 가 클린.
+    # 좁게 (v3 SKU 만) 하면 다른 SKU 의 pending 이 batch update 시 inventory_update socket
+    # → frontend refetch 트리거로 갑자기 노출됨 (이전엔 페이지 로드 시 fetch 안 돼서 숨어있었음).
+    # sim 은 dev-only 컨텍스트라 운영 알림 손실 우려 없음.
     closed = await db.alerts.update_many(
-        {"status": "pending", "target.sku_id": {"$in": [_SKU_1, _SKU_2]}},
+        {"status": "pending"},
         {"$set": {"status": "completed", "completed_at": today}},
     )
     result["alerts_closed"] = closed.modified_count
 
-    # ── 4. Redis dedup 키 삭제 (해당 SKU 만) ────────────────────────────
+    # ── 4. Redis dedup 키 삭제 (전체 sweep) ──────────────────────────────
+    # 같은 이유로 broad sweep — stock_status / expiry_status 전체.
     deleted = 0
-    for sku in (_SKU_1, _SKU_2):
-        for pattern in (f"stock_status:{_SITE_ID}:{sku}:*", f"expiry_status:{_SITE_ID}:{sku}:*"):
-            async for key in redis.scan_iter(match=pattern):
-                await redis.delete(key)
-                deleted += 1
+    for pattern in ("stock_status:*", "expiry_status:*"):
+        async for key in redis.scan_iter(match=pattern):
+            await redis.delete(key)
+            deleted += 1
     result["redis_keys_deleted"] = deleted
 
     # ── 5. DCA mock cycle reset (best effort — DCA down 시 무시) ────────
