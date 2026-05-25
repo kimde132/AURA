@@ -305,8 +305,12 @@ curl -s -X POST http://localhost:8001/scan-queue \
   -H "Content-Type: application/json" \
   -d '{"sections":[1,2,3],"plotter_id":"plotter-001","trigger_source":"access"}'
 
-# 로그 확인
-sudo docker logs device_control --tail 30 | grep "TSP planner"
+# 로그 확인 — 단 default 운영 로그 레벨 (WARNING) 에선 plan_path 가 INFO 라 안 보임.
+# 시연 시 청중에게 보여줄 경우 device_control 컨테이너 command 임시 override:
+#   command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001", "--log-level", "info"]
+# docker compose up -d --force-recreate device_control 로 적용.
+# 운영 verbose 감수 가능하면 영구 반영도 무방 (mock 호출 다소 늘어남).
+sudo docker logs device_control --tail 30 | grep -E "TSP planner|plan_path"
 ```
 
 기대: `[run_scan] TSP planner: current=(x,y) sections=[1,2,3] → ordered=[...] cost=...` 메시지.
@@ -345,6 +349,45 @@ sudo bash /tmp/v2-teardown.sh
 ---
 
 전체 통합 검증 ~15분. Step A, C 가 필수. D, E 는 phase 1 fix 운영 검증 (race/multi-section 발생 시 정상 작동) 보강용.
+
+## 9-quater. v3 narrative — multi-section TSP 가시화 (옵션 / phase 2 진입)
+
+**개념** — v2 (단일 section 행동 2회) 와 차별점:
+
+- 작업자가 plotter zone 1회 ENTER → s-1 + s-2 둘 다 방문 → EXIT
+- 한 multi-section scan (`sections=[1,2]`) 으로 s-1 stock_warning + s-2 expiry_critical 동시 발화
+- TSP planner 실제 발동 (n=2, Held-Karp DP, 좌표 기반 정렬)
+- v2 freeze 유지 — v3 는 v2 와 별개로 선택 가능
+
+**전제 (EC2 적용 시 backporting 필요)**
+
+본 commit (2026-05-25 `feat/dca-v3-multi-section-demo`) 머지 후 EC2 backend·DCA 컨테이너 재배포 되면:
+
+- DCA mock SSS per-section cycle 지원 적용됨 — section=1 cycle 은 v2 와 동일하게 동작, section=2 cycle 신규 (판콜에이 critical expiry)
+- `tmp-20753000091136` (판콜에이) SKU + section=2 capacity_settings 가 운영 DB 에 있어야 함 (DB dump 에 이미 존재 — local 만 fresh init 시 누락 가능)
+- sections 테이블의 section_id=1,2 에 x_mm/y_mm 값 필요 (NULL 이면 TSP skip). 미설정이면:
+  ```sql
+  UPDATE sections SET x_mm = 100.0, y_mm = 200.0 WHERE section_id = 1 AND x_mm IS NULL;
+  UPDATE sections SET x_mm = 300.0, y_mm = 200.0 WHERE section_id = 2 AND x_mm IS NULL;
+  ```
+
+**현재 상태**: 로컬 (Windows) 검증 완료. EC2 helper 스크립트 (.sh 버전) 는 미작성 — `exec/demo/v3-setup-local.ps1` / `narrative-v3-replay-local.ps1` 를 bash 로 포팅하면 EC2 시연 가능. 시연 일정에 맞춰 별도 진행.
+
+**로컬 검증 흐름 (참고)**
+
+```powershell
+# DCA + backend 로컬 구동 후
+.\exec\demo\v3-setup-local.ps1
+.\exec\demo\narrative-v3-replay-local.ps1
+# 결과 확인 — Mongo batches: s-1 total_qty=3, s-2 새 batch expiry=오늘+1d
+# 알림 — expiry_critical (판콜에이) + stock_warning (타이레놀) 동시 발화
+```
+
+**EC2 backport TODO** (phase 2 진입 결정 시):
+
+1. `v3-setup-ec2.sh` 작성 — `v3-setup-local.ps1` 의 bash 포팅. /home/ubuntu/app/.env 에서 password 읽는 v2-setup 패턴 따라.
+2. `narrative-v3-replay-ec2.sh` — `narrative-v2-replay.sh` 패턴 + sections=[1,2] 변경.
+3. Step C 와 동급의 v3 narrative 검증 step (Step C-v3 신규) 본 runbook 에 추가.
 
 ## 10. 트러블슈팅
 
