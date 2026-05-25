@@ -412,13 +412,17 @@ export default function SimPage() {
     setStatus('');
   }
 
-  /** v3 시나리오 자동 재생 — multi-section TSP narrative.
+  /** v3 시나리오 자동 재생 — multi-section TSP narrative (2 access cycle).
    *
    * v2 와 차별점:
-   *   - 행동 1회 (ENTER → 두 칸 작업 → EXIT, v2 는 2회 cycle)
-   *   - 한 multi-section scan (sections=[1,2]) 으로 두 칸 동시 처리
-   *   - DCA TSP planner (Held-Karp DP) 가 좌표 기반 optimal 순서 결정
-   *   - s-1 stock_warning (3개 꺼냄) + s-2 expiry_critical (1박스 +1d 검출) 동시 발화
+   *   - Action 1 에 s-1, s-2 둘 다 방문 (multi-section scan [1,2], TSP planner 활성)
+   *     · s-1 박스 3개 꺼냄 → stock_warning
+   *     · s-2 박스 점검 (qty 변화 X) — TSP 활성 evidence 만 제공
+   *   - Action 2 는 s-1 만 (보충 + critical expiry) → expiry_critical
+   *   - 알림은 v2 와 동일하게 한 곳(s-1)에서만, 두 종류 시간차 발화
+   *
+   * 향후 (별도 작업, [[project-alert-auto-resolve]]):
+   *   재고 보충 시 stock_warning 자동 close. 현재는 수동 close 필요.
    */
   async function runScenarioV3() {
     if (!scene || scenarioRunning) return;
@@ -444,9 +448,9 @@ export default function SimPage() {
     };
 
     try {
-      // 초기 상태 — v3 narrative: s-1, s-2 모두 6/6 normal
+      // 초기 상태 — s-1, s-2 모두 6/6 normal
       appendLog('━━━ v3 narrative 시작 ━━━');
-      appendLog('초기 상태 — s-1 타이레놀 6/6, s-2 판콜에이 6/6 (모두 normal)');
+      appendLog('초기 상태 — s-1 타이레놀 6/6 normal, s-2 판콜에이 6/6 normal');
       scene.resetAllIndicators();
       scene.setSectionQty(SEC_1, 6);
       scene.setSectionQty(SEC_2, 6);
@@ -458,18 +462,22 @@ export default function SimPage() {
       await scene.animateHeadTo(0, 0, 0, 1000);
       await yield_(500);
 
-      // ─── [1/6] 사람 ENTER ───────────────────────────────────────────
-      appendLog('[1/6] 사람 PLOTTER_ENTER');
-      setStatus('▶ 사람 접근');
+      // ═══════════════════════════════════════════════════════════════
+      // Action 1 — 사람 1차 ENTER → s-1 꺼냄 + s-2 점검 → EXIT → multi-section scan
+      // ═══════════════════════════════════════════════════════════════
+
+      // ─── [1/10] 사람 1차 ENTER ───────────────────────────────────────
+      appendLog('[1/10] Action 1 — 사람 1차 PLOTTER_ENTER');
+      setStatus('▶ Action 1 — 사람 접근');
       scene.setPersonVisible(true);
       scene.setPersonPosition(-1.1, 0.45);
-      const enter = scene.animatePersonTo(-0.30, 0.35, 1800);
+      const enter1 = scene.animatePersonTo(-0.30, 0.35, 1800);
       triggerAccessEvent({ eventType: 'PLOTTER_ENTER', count: 1 });
-      await enter;
+      await enter1;
       await yield_(200);
 
-      // ─── [2/6] s-1 (상단) 박스 3개 꺼냄 — 손 높이 위 ──────────────
-      appendLog('[2/6] s-1 상단 — 박스 3개 꺼냄');
+      // ─── [2/10] s-1 (상단) 박스 3개 꺼냄 — 손 높게 ─────────────────
+      appendLog('[2/10] s-1 상단 — 박스 3개 꺼냄');
       setStatus('📦 s-1 박스 꺼냄');
       scene.setAccessIndicator(SEC_1, true);
       for (let i = 0; i <= 10; i++) {
@@ -478,41 +486,40 @@ export default function SimPage() {
       }
       scene.setPersonHoldingBox(true);
       scene.setAccessIndicator(SEC_1, false);
-      await yield_(600);
+      await yield_(500);
 
-      // ─── [3/6] s-2 (하단) 점검 시늉 — 손 내려서 아래 (qty 변경 없음) ──
-      appendLog('[3/6] s-2 하단 — 점검 시늉 (qty 변경 없음)');
+      // ─── [3/10] s-2 (하단) 점검 시늉 — 손 낮게 (qty 변화 X) ─────────
+      appendLog('[3/10] s-2 하단 — 박스 점검 (qty 변화 없음, "한 곳만 알림" narrative)');
       setStatus('🔍 s-2 점검');
+      scene.setPersonHoldingBox(false);
       scene.setAccessIndicator(SEC_2, true);
       for (let i = 0; i <= 10; i++) {
-        scene.setHandRaise(0.4 - i / 25); // s-2 아래쪽이라 손 낮춤
+        scene.setHandRaise(0.4 - i / 25);
         await yield_(60);
       }
-      await yield_(500);
+      await yield_(400);
       scene.setHandRaise(0);
       scene.setAccessIndicator(SEC_2, false);
+      scene.setPersonHoldingBox(true);
       await yield_(300);
 
-      // ─── [4/6] 사람 EXIT ────────────────────────────────────────────
-      appendLog('[4/6] 사람 PLOTTER_EXIT → compute lag → multi-section scan-queue');
-      setStatus('🚶 사람 이탈');
-      const exitAnim = scene.animatePersonTo(-1.1, 0.45, 1800);
+      // ─── [4/10] 사람 1차 EXIT + compute lag ────────────────────────
+      appendLog('[4/10] 사람 PLOTTER_EXIT → compute lag → multi-section scan-queue');
+      setStatus('🚶 1차 EXIT');
+      const exit1 = scene.animatePersonTo(-1.1, 0.45, 1800);
       triggerAccessEvent({ eventType: 'PLOTTER_EXIT', count: 0 });
-      await exitAnim;
+      await exit1;
       scene.setPersonVisible(false);
       scene.setPersonHoldingBox(false);
 
-      // compute lag
-      appendLog('  ADR-014: section ROI 사람==0 후 N초 대기 (compute lag)');
+      appendLog('  ADR-014: compute lag (vision joint detection)');
       await yield_(1500);
 
-      // ─── [5/6] multi-section scan-queue [1,2] → TSP planner → 순차 scan ──
-      appendLog('[5/6] DCA /scan-queue sections=[1,2] → TSP planner 활성 (n=2)');
+      // ─── [5/10] multi-section scan [1,2] → TSP planner → s-1, s-2 ──
+      appendLog('[5/10] DCA /scan-queue sections=[1,2] → TSP planner 활성 (n=2)');
       setStatus('📷 multi-section scan (TSP 정렬)');
       triggerScanQueue([SEC_1, SEC_2]);
 
-      // plotter visual: home → s-1 → snap → s-2 → snap → home
-      // (실제 TSP 가 정한 순서는 DCA 가 결정. sim 은 s-1 → s-2 순으로 표시 — 좌표상 동일)
       appendLog('  plotter: home → s-1 (상단) snap → s-2 (하단) snap → home');
       const goSec1 = scene.animateHeadTo(sec1.x_mm, sec1.y_mm, 0, 1500);
       await yield_(800);
@@ -522,7 +529,7 @@ export default function SimPage() {
       // s-1 결과 — qty 6→3, stock_warning
       scene.setSectionQty(SEC_1, 3);
       scene.setAlertIndicator(SEC_1, true);
-      appendLog('  → s-1 SSS=3, BE reconcile 6→3, ⚠️ stock_warning');
+      appendLog('  → s-1 SSS=3, BE reconcile 6→3, ⚠️ stock_warning (타이레놀)');
       await yield_(400);
 
       const goSec2 = scene.animateHeadTo(sec2.x_mm, sec2.y_mm, 0, 1500);
@@ -530,17 +537,89 @@ export default function SimPage() {
       scene.flashSnap(700);
       await goSec2;
       await yield_(400);
-      // s-2 결과 — qty 그대로 6, 1박스 critical 색
-      scene.setBoxState(SEC_2, 5, 'critical'); // 마지막 박스를 critical 색
-      scene.setAlertIndicator(SEC_2, true);
-      appendLog('  → s-2 SSS=6 (qty 변화 X), 1박스 expiry=오늘+1d ⚠️ expiry_critical');
+      appendLog('  → s-2 SSS=6 (qty 변화 X), 판콜에이 정상 — 알림 없음');
       await yield_(400);
 
       await scene.animateHeadTo(0, 0, 0, 1200);
+      appendLog('  ★ Action 1 완료: s-1 stock_warning pending, s-2 정상 유지');
+      await yield_(800);
 
-      // ─── [6/6] 결과 정리 ───────────────────────────────────────────
-      appendLog('[6/6] ✓ 완료 — 알림 2건 pending (s-1 stock_warning + s-2 expiry_critical)');
-      appendLog('  ★ v3 차별점: 한 ENTER 사이클 + 한 multi-section scan 으로 두 칸 동시 처리');
+      // ═══════════════════════════════════════════════════════════════
+      // Action 2 — 사람 2차 ENTER → s-1 보충 (1개 critical) → EXIT → single scan
+      // ═══════════════════════════════════════════════════════════════
+
+      // ─── [6/10] 사람 2차 ENTER (박스 들고) ─────────────────────────
+      appendLog('[6/10] Action 2 — 사람 2차 PLOTTER_ENTER (박스 2개 들고 보충)');
+      setStatus('▶ Action 2 — 보충 ENTER');
+      scene.setPersonVisible(true);
+      scene.setPersonHoldingBox(true);
+      scene.setPersonPosition(-1.1, 0.45);
+      const enter2 = scene.animatePersonTo(-0.30, 0.35, 1500);
+      triggerAccessEvent({ eventType: 'PLOTTER_ENTER', count: 1 });
+      await enter2;
+      await yield_(200);
+
+      // ─── [7/10] s-1 박스 2개 보충 ──────────────────────────────────
+      appendLog('[7/10] s-1 상단 — 박스 2개 보충 (그중 1개는 critical expiry)');
+      setStatus('📥 s-1 보충');
+      scene.setAccessIndicator(SEC_1, true);
+      for (let i = 0; i <= 10; i++) {
+        scene.setHandRaise(0.4 + i / 25);
+        await yield_(60);
+      }
+      await yield_(400);
+      scene.setHandRaise(0);
+      scene.setPersonHoldingBox(false);
+      scene.setAccessIndicator(SEC_1, false);
+      // 새 박스 2개 즉시 visual 추가 (vision 미인식 상태 — 회색 unknown)
+      scene.setSectionQty(SEC_1, 5);
+      scene.setBoxState(SEC_1, 3, 'unknown');
+      scene.setBoxState(SEC_1, 4, 'unknown');
+      appendLog('  새 박스 2개 진열 (vision 미인식, 회색 — 다음 scan 에서 SSS 가 expiry 확인)');
+      await yield_(500);
+
+      // ─── [8/10] 사람 2차 EXIT + compute lag ────────────────────────
+      appendLog('[8/10] 사람 PLOTTER_EXIT → compute lag → single-section scan-queue');
+      setStatus('🚶 2차 EXIT');
+      const exit2 = scene.animatePersonTo(-1.1, 0.45, 1500);
+      triggerAccessEvent({ eventType: 'PLOTTER_EXIT', count: 0 });
+      await exit2;
+      scene.setPersonVisible(false);
+
+      appendLog('  ADR-014: compute lag');
+      await yield_(1500);
+
+      // ─── [9/10] single-section scan [1] → s-1 보충 인식 ────────────
+      appendLog('[9/10] DCA /scan-queue sections=[1] (single — s-1 만 보충 확인)');
+      setStatus('📷 s-1 재 scan');
+      triggerScanQueue([SEC_1]);
+
+      const goSec1Again = scene.animateHeadTo(sec1.x_mm, sec1.y_mm, 0, 1500);
+      await yield_(800);
+      scene.flashSnap(700);
+      await goSec1Again;
+      await yield_(400);
+
+      // 새 박스 색 갱신 — 1개 critical, 1개 normal
+      scene.setBoxState(SEC_1, 3, 'critical');
+      scene.setBoxState(SEC_1, 4, 'normal');
+      appendLog('  → s-1 SSS=5 (1박스 expiry=오늘+1d), reconcile 3→5 + 새 batch 등록');
+      appendLog('  → ⚠️ expiry_critical (타이레놀 critical 박스) 발화');
+      await yield_(500);
+
+      // ─── [10/10] 결과 정리 + 향후 자동 close 안내 ──────────────────
+      // 시각적으로는 stock_warning 해소 표시 (사용자 narrative 의도). 단 backend 는
+      // 현재 수동 close 필요 — 향후 자동 close 기능 별도 작업 [[project-alert-auto-resolve]].
+      scene.setAlertIndicator(SEC_1, false);   // 일단 시각적 clear
+      await yield_(200);
+      scene.setAlertIndicator(SEC_1, true);    // 새 critical 알림으로 재점등
+      await scene.animateHeadTo(0, 0, 0, 1200);
+
+      appendLog('[10/10] ✓ v3 완료');
+      appendLog('  ★ Action 1: multi-section TSP + s-1 stock_warning');
+      appendLog('  ★ Action 2: s-1 보충 + expiry_critical 발화');
+      appendLog('  주의: 현재 backend 는 보충 후 stock_warning 도 pending 유지 (수동 close 필요)');
+      appendLog('        향후 자동 close 기능 별도 작업 (project_alert_auto_resolve)');
       setStatus('✓ v3 완료');
     } catch (err) {
       if (err.message === 'cancelled') {

@@ -40,12 +40,12 @@ _SSS_DEMO_STUB = os.getenv("SSS_DEMO_STUB", "true").lower() in {"true", "1", "ye
 # v2 (single-section) 호환 유지: section_id=1 cycle 은 v2 그대로.
 # (count, [days_from_today per box], barcode) 순서로 cycle 진행. cycle 은 section 별 독립.
 #
-# section 1 — 타이레놀 (tmp-20763000001136). v2 narrative 그대로:
+# section 1 — 타이레놀 (tmp-20763000001136). v2 narrative 그대로 (v3 도 동일):
 #   index 0 = 3개 정상 (Action 1: 6→3, stock_warning)
-#   index 1+ = 5개 (1 critical) (Action 2: expiry_critical 자동)
+#   index 1+ = 5개 (1 critical) (Action 2: 보충 후 expiry_critical 자동)
 # section 2 — 판콜에이 (tmp-20753000091136). v3 추가:
-#   변화 없음(qty 6 유지) but 5박스 정상 + 1박스 critical(+1d) → expiry_critical 만 발생.
-#   한 multi-section scan 에서 s-1 stock_warning + s-2 expiry_critical 동시 트리거.
+#   모두 정상 expiry — Action 1 의 multi-section scan 에서 s-2 는 변화 / 알림 없음.
+#   "한 곳(s-1)에서만 알림" narrative 와 정합 — TSP planner 발동 evidence 만 제공.
 # 기타 section_id 들어오면 fallback to section 1 cycle (legacy 호환).
 _DEMO_CYCLES: dict[int, list[tuple[int, list[int], str]]] = {
     1: [
@@ -55,10 +55,10 @@ _DEMO_CYCLES: dict[int, list[tuple[int, list[int], str]]] = {
         (5, [180, 180, 180, 1, 180],    "20763000001136"),
     ],
     2: [
-        (6, [180, 180, 180, 180, 180, 1], "20753000091136"),
-        (6, [180, 180, 180, 180, 180, 1], "20753000091136"),
-        (6, [180, 180, 180, 180, 180, 1], "20753000091136"),
-        (6, [180, 180, 180, 180, 180, 1], "20753000091136"),
+        (6, [180, 180, 180, 180, 180, 180], "20753000091136"),
+        (6, [180, 180, 180, 180, 180, 180], "20753000091136"),
+        (6, [180, 180, 180, 180, 180, 180], "20753000091136"),
+        (6, [180, 180, 180, 180, 180, 180], "20753000091136"),
     ],
 }
 # Per-section call count — 각 section 의 cycle index 추적.
