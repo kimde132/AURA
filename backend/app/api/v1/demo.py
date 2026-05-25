@@ -34,12 +34,12 @@ router = APIRouter(prefix="/demo", tags=["demo"])
 _SITE_ID = "site-001"
 _ADMIN_USER = "user-001"
 
-_SKU_1 = "tmp-20763000001136"   # 타이레놀
+_SKU_1 = "20763000001136"   # 타이레놀 (barcode = sku_id, 운영 데이터 형식 정합)
 _BARCODE_1 = "20763000001136"
 _SECTION_1 = 1
 _TOTAL_1 = 6
 
-_SKU_2 = "tmp-20753000091136"   # 판콜에이
+_SKU_2 = "20753000091136"   # 판콜에이
 _BARCODE_2 = "20753000091136"
 _SECTION_2 = 2
 _TOTAL_2 = 5

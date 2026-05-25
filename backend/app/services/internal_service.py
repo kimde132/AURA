@@ -47,10 +47,10 @@ NOISE_DELTA_THRESHOLD = 1
 # inventory_repo.py 의 _DEMO_LAST_SCAN_* 와 동일 토글 (paired mock).
 _BE_DEMO_STUB = os.getenv("BE_DEMO_STUB", "true").lower() in {"true", "1", "yes"}
 DEMO_SECTION_TO_SKU: dict[int, str] = {
-    1: "tmp-20763000001136",  # 타이레놀 500mg
-    2: "tmp-20753000091136",  # 판콜에이
-    3: "tmp-20763000091136",  # 게보린
-    4: "tmp-20763000033617",  # 훼스탈 플러스
+    1: "20763000001136",  # 타이레놀 500mg (sku_id = barcode, 실 운영 형식)
+    2: "20753000091136",  # 판콜에이
+    3: "20763000091136",  # 게보린 (S-3 삭제됨 — local 에선 매핑 안 됨)
+    4: "20763000033617",  # 훼스탈 플러스 (S-4)
 }
 
 
