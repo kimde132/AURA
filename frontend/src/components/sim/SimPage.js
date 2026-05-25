@@ -388,7 +388,8 @@ export default function SimPage() {
     }
   }
 
-  function resetScenario() {
+  /** v2 초기 상태 — silent=true 면 로그 안 남김 (mount 시 자동 호출 용도). */
+  function resetScenario(opts = {}) {
     if (!scene) return;
     scenarioCancel = true;
     scene.resetAllIndicators();
@@ -401,7 +402,7 @@ export default function SimPage() {
     scene.setPersonHoldingBox(false);
     scene.setHandRaise(0);
     scene.animateHeadTo(0, 0, 0, 800);
-    appendLog('— v2 초기 상태로 리셋');
+    if (!opts.silent) appendLog('— v2 초기 상태로 리셋');
     setStatus('');
   }
 
@@ -718,7 +719,9 @@ export default function SimPage() {
       }
       requestAnimationFrame(() => {
         scene = new PlotterScene(canvas);
-        resetScenario();
+        // 초기 마운트 시 silent reset — 로그 ('v2 초기 상태로 리셋') 안 남기게.
+        // 사용자가 명시적으로 ↺ 초기 상태 버튼 누를 때만 로그.
+        resetScenario({ silent: true });
       });
 
       wireRange('sim-x', 'sim-x-val', () => setHeadFromRanges());
