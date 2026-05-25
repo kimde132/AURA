@@ -66,7 +66,7 @@ UPDATE skus SET sku_name='루핀 인공눈물',    category='안과',     unit='
 UPDATE skus SET sku_name='가그린 액',        category='구강',     unit='병'   WHERE sku_id='sku-018';
 
 -- ── skus (tmp- 시연 SKU — 누락 시 INSERT) ───────────────────
-UPDATE skus SET sku_name='판콜에이' WHERE sku_id='tmp-20753000091136';
+UPDATE skus SET sku_name='판콜에이' WHERE sku_id='20753000091136';
 
 -- ── users ───────────────────────────────────────────────────
 UPDATE users SET display_name='관리자'         WHERE user_id='user-001';
@@ -80,4 +80,4 @@ SELECT site_id, site_name FROM sites;
 SELECT '== users ==' AS section;
 SELECT user_id, display_name FROM users;
 SELECT '== sku sample ==' AS section;
-SELECT sku_id, sku_name FROM skus WHERE sku_id IN ('sku-001','sku-005','tmp-20753000091136');
+SELECT sku_id, sku_name FROM skus WHERE sku_id IN ('sku-001','sku-005','20753000091136');
