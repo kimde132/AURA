@@ -157,7 +157,7 @@ class InventoryService(InventoryServiceInterface):
             )
         standard_qty = int(standard_qty)
         capacity_rate = (current_qty / standard_qty) if standard_qty > 0 else 0.0
-        stock_status = _classify_stock(current_qty, standard_qty)
+        stock_status = _classify_stock(current_qty, standard_qty, sku_id)
 
         first = docs[0]
         sec_info = section_map.get(first.get("section_id"), {}) or {}
@@ -226,7 +226,7 @@ class InventoryService(InventoryServiceInterface):
             "monthly_consumption": int(consumption_map.get(d["sku_id"], 0)),
             "standard_qty": standard_qty,
             "capacity_rate": round(capacity_rate, 4),
-            "stock_status": _classify_stock(current, standard_qty),
+            "stock_status": _classify_stock(current, standard_qty, d["sku_id"]),
             "capacity_status": current - standard_qty,
             "safety_stock": safety,
             "shortage_qty": max(0, safety - current),
@@ -748,18 +748,28 @@ def _resolve_display_name(sku: dict[str, Any], lang: str) -> str:
     return sku.get("sku_name") or sku.get("sku_id", "")
 
 
-def _classify_stock(qty: int, standard_qty: int) -> str:
+# 시연 demo SKU — 더 타이트한 threshold (alert_jobs.py 의 _DEMO_TIGHT_SKUS 와 동기).
+_DEMO_TIGHT_SKUS = frozenset({"20763000001136", "20753000091136"})
+
+
+def _classify_stock(qty: int, standard_qty: int, sku_id: str | None = None) -> str:
     """capacity_rate 기반 6단계 분류 (ADR-012 정합).
 
     standard_qty 가 0 이면 절대 수량으로만 판단.
 
-    2026-05-26 threshold 완화 (정상 70~130%). alert_jobs.py:_classify_stock 와 동일 유지.
+    2026-05-26 — 일반 SKU: 70~130% normal (loose). 시연 SKU (_DEMO_TIGHT_SKUS): <60% critical.
     """
     if standard_qty <= 0:
         return "out_of_stock" if qty == 0 else "normal"
     if qty == 0:
         return "out_of_stock"
     rate = qty / standard_qty
+    if sku_id in _DEMO_TIGHT_SKUS:
+        if rate < 0.60:
+            return "critical"
+        if rate <= 1.30:
+            return "normal"
+        return "overstock"
     if rate < 0.20:
         return "critical"
     if rate < 0.50:

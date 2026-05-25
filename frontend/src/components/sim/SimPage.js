@@ -9,18 +9,18 @@
  *
  * ── v2 시나리오 (단일 section, 박스 행동 중심) ──────────────────────────
  *   [1/7] ENTER → [2/7] APPROACH → [3/7] s-1 박스 3개 꺼냄 → [4/7] EXIT
- *         → scan [1] → SSS(=3) → reconcile 6→3 → stock_warning
+ *         → scan [1] → SSS(=3) → reconcile 6→3 → stock_critical
  *   [5/7] ENTER → [6/7] s-1 박스 2개 보충 → [7/7] EXIT
  *         → scan [1] → SSS(=5, 1박스 +1d) → reconcile 3→5 + 새 batch → expiry_critical
  *
  * ── v3 시나리오 (multi-section TSP, "각각 넣고 뺴고" 차별점) ────────────
  *   Action 1 [1~5/10] — 1차 ENTER → s-1 박스 3개 꺼냄 + s-2 박스 1개 입고 → EXIT
  *         → multi-section scan [1,2] (TSP planner 활성, n=2)
- *         → s-1: SSS(=3) → reconcile 6→3 → stock_warning (타이레놀)
+ *         → s-1: SSS(=3) → reconcile 6→3 → stock_critical (타이레놀)
  *         → s-2: SSS(=6) → reconcile 5→6 (입고 인식, 판콜에이 normal, 알림 없음)
  *   Action 2 [6~10/10] — 2차 ENTER → s-1 박스 2개 보충 (1개 critical) → EXIT
  *         → scan [1] → SSS(=5, 1박스 +1d) → reconcile 3→5 + 새 batch → expiry_critical
- *         (시각적 stock_warning 해소 — 현재 backend 는 수동 close 필요,
+ *         (시각적 stock_critical 해소 — 현재 backend 는 수동 close 필요,
  *          향후 자동 close 별도 작업 [[project-alert-auto-resolve]])
  *
  * v3 차별점 (v2 대비):
@@ -67,7 +67,7 @@ function html() {
                 <button id="sim-reset-scenario" class="btn btn-outline-secondary btn-sm">↺ 초기 상태</button>
               </div>
               <div class="small text-muted">
-                ENTER → 꺼냄 → scan → stock_warning → ENTER → 보충 → scan → expiry_critical
+                ENTER → 꺼냄 → scan → stock_critical → ENTER → 보충 → scan → expiry_critical
               </div>
             </div>
           </div>
@@ -82,7 +82,7 @@ function html() {
                 <button id="sim-reset-v3" class="btn btn-outline-secondary btn-sm">↺ 초기 상태</button>
               </div>
               <div class="small text-muted">
-                Act 1: s-1 출고 + s-2 입고 → scan [1,2] (TSP) → stock_warning<br>
+                Act 1: s-1 출고 + s-2 입고 → scan [1,2] (TSP) → stock_critical<br>
                 Act 2: s-1 보충 (1 critical) → scan [1] → expiry_critical
               </div>
             </div>
@@ -307,7 +307,7 @@ export default function SimPage() {
       await head1;
       await yield_(300);
       scene.setSectionQty(SEC_1, 3);
-      appendLog('⚠️ 알림 +1: stock_warning (3/6)');
+      appendLog('⚠️ 알림 +1: stock_critical (3/6)');
       scene.setAlertIndicator(SEC_1, true);
       await scene.animateHeadTo(0, 0, 0, 1000);
       await yield_(1000);
@@ -371,7 +371,7 @@ export default function SimPage() {
       appendLog('  → 박스 색 갱신: index 3 = critical (빨강, 1일 만료), index 4 = normal');
       await scene.animateHeadTo(0, 0, 0, 1000);
 
-      appendLog('✓ 완료 — 알림 2건 pending (stock_warning + expiry_critical)');
+      appendLog('✓ 완료 — 알림 2건 pending (stock_critical + expiry_critical)');
       setStatus('✓ 완료');
     } catch (err) {
       if (err.message === 'cancelled') {
@@ -456,7 +456,7 @@ export default function SimPage() {
    *
    * 흐름:
    *   Action 1 [1..5/10] — 1차 ENTER → s-1 출고 + s-2 입고 → EXIT → multi-section scan
-   *     · s-1: 박스 3개 꺼냄 (qty 6→3 reconcile 후 stock_warning)
+   *     · s-1: 박스 3개 꺼냄 (qty 6→3 reconcile 후 stock_critical)
    *     · s-2: 박스 1개 입고 (qty 5→6 reconcile, 새 박스 회색→normal, 알림 없음)
    *     · scan [1,2] → TSP planner 활성 (Held-Karp DP, n=2)
    *   Action 2 [6..10/10] — 2차 ENTER → s-1 보충 → EXIT → single scan
@@ -472,7 +472,7 @@ export default function SimPage() {
    *   인과 순서 명확화 위해 단계별 텀 삽입 — 동시 발화 시 청중이 인과 인지 어려움.
    *
    * 향후 (별도 작업, [[project-alert-auto-resolve]]):
-   *   재고 보충 시 stock_warning 자동 close. 현재는 수동 close 필요 — sim 은 시각적으로만
+   *   재고 보충 시 stock_critical 자동 close. 현재는 수동 close 필요 — sim 은 시각적으로만
    *   해소 표시 (의도 narrative 와 일치하지만 backend 알림 큐와 불일치).
    */
   async function runScenarioV3() {
@@ -595,7 +595,7 @@ export default function SimPage() {
       await yield_(ALERT(600));     // qty 변화 → alert 평가 텀 — 알람 빠르게
       // alert 점등 — state machine 이 새 severity 평가 후 발화
       scene.setAlertIndicator(SEC_1, true);
-      appendLog('  → ⚠️ stock_warning (타이레놀)');
+      appendLog('  → ⚠️ stock_critical (타이레놀)');
       await yield_(SLOW(500));
 
       // ── s-2 scan ──────────────────────────────────────────────────
@@ -611,7 +611,7 @@ export default function SimPage() {
       await yield_(SLOW(500));
 
       await scene.animateHeadTo(0, 0, 0, SLOW(1200));
-      appendLog('  ★ Action 1 완료: s-1 stock_warning pending, s-2 정상 유지');
+      appendLog('  ★ Action 1 완료: s-1 stock_critical pending, s-2 정상 유지');
       await yield_(SLOW(800));
 
       // ═══════════════════════════════════════════════════════════════
@@ -677,10 +677,10 @@ export default function SimPage() {
       appendLog('  → BE reconcile: s-1 3→5, 새 batch 등록 (1박스 expiry=오늘+1d)');
       await yield_(ALERT(600));     // batch 등록 → alert 평가 텀 — 알람 빠르게
 
-      // 시각적으로 stock_warning 해소 → expiry_critical 신규 (사용자 narrative 의도).
-      // 단 현재 backend 는 stock_warning 수동 close 필요 — 향후 자동 close [[project-alert-auto-resolve]].
+      // 시각적으로 stock_critical 해소 → expiry_critical 신규 (사용자 narrative 의도).
+      // 단 현재 backend 는 stock_critical 수동 close 필요 — 향후 자동 close [[project-alert-auto-resolve]].
       scene.setAlertIndicator(SEC_1, false);
-      appendLog('  → (의도) stock_warning 해소 — 현재는 수동 close 필요');
+      appendLog('  → (의도) stock_critical 해소 — 현재는 수동 close 필요');
       await yield_(ALERT(400));
       scene.setAlertIndicator(SEC_1, true);
       appendLog('  → ⚠️ expiry_critical (타이레놀 critical 박스)');
@@ -688,9 +688,9 @@ export default function SimPage() {
       await scene.animateHeadTo(0, 0, 0, SLOW(1200));
 
       appendLog('[10/10] ✓ v3 완료');
-      appendLog('  ★ Action 1: multi-section TSP + s-1 stock_warning');
+      appendLog('  ★ Action 1: multi-section TSP + s-1 stock_critical');
       appendLog('  ★ Action 2: s-1 보충 + expiry_critical 발화');
-      appendLog('  주의: 현재 backend 는 보충 후 stock_warning 도 pending 유지 (수동 close 필요)');
+      appendLog('  주의: 현재 backend 는 보충 후 stock_critical 도 pending 유지 (수동 close 필요)');
       appendLog('        향후 자동 close 기능 별도 작업 (project_alert_auto_resolve)');
       setStatus('✓ v3 완료');
     } catch (err) {

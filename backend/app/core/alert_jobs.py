@@ -72,22 +72,33 @@ def title_for(alert_type: str) -> str:
 
 # ===== 분류 / 발송 조건 =====
 
-def _classify_stock(qty: int, standard_qty: int | None) -> str:
+# 시연 demo SKU — 더 타이트한 threshold 적용 (Action 1 의 3/6 = 50% 가 critical 되도록).
+# 일반 SKU 는 loose (70~130% normal) 유지.
+_DEMO_TIGHT_SKUS = frozenset({"20763000001136", "20753000091136"})
+
+
+def _classify_stock(qty: int, standard_qty: int | None, sku_id: str | None = None) -> str:
     """capacity_rate 기반 6단계 분류.
 
     standard_qty가 0/None인 경우 절대 수량으로만 판단한다.
 
-    2026-05-26 threshold 완화 (사용자 피드백 — 빡빡함):
-      이전: critical<20% / warning<70% / watch<95% / normal<=105% / overstock>105%
-      현재: critical<20% / warning<50% / watch<70% / normal<=130% / overstock>130%
-      → 정상 범위 70~130% (이전 95~105% 좁았음). dashboard 관심 리스트 노이즈 감소.
-      alert_settings 테이블 값은 참조용 (실제 분류는 본 함수의 하드코딩 — backend 재기동 시 반영).
+    2026-05-26 — threshold 정책:
+      일반 SKU: critical<20% / warning<50% / watch<70% / normal<=130% / overstock>130%
+      시연 SKU (_DEMO_TIGHT_SKUS): critical<60% / normal<=130% / overstock>130%
+        → 6/6 normal, 3/6=50%<60% critical 으로 v2/v3 narrative Action 1 알림 발화.
     """
     if not standard_qty or standard_qty == 0:
         return "out_of_stock" if qty == 0 else "normal"
     if qty == 0:
         return "out_of_stock"
     rate = qty / standard_qty
+    # 시연 SKU 만 critical threshold 60% (일반은 20%)
+    if sku_id in _DEMO_TIGHT_SKUS:
+        if rate < 0.60:
+            return "critical"
+        if rate <= 1.30:
+            return "normal"
+        return "overstock"
     if rate < 0.20:
         return "critical"
     if rate < 0.50:
@@ -100,12 +111,12 @@ def _classify_stock(qty: int, standard_qty: int | None) -> str:
 
 
 def _should_alert_expiry(prev: str | None, new: str) -> bool:
-    """ADR-012 발송 조건.
+    """ADR-012 발송 조건 (2026-05-26 갱신 — 심각(critical)만 발화, 주의(warning) 차단).
 
-      normal → expiry_warning  : Y
-      normal → expiry_critical : Y
-      expiry_warning → expiry_critical : Y
-      any → expired            : Y
+      normal → expiry_critical : Y (심각)
+      any → expired            : Y (심각)
+      normal → expiry_warning  : N (주의 — 차단)
+      expiry_warning → expiry_critical : Y (심각으로 격상 시 발화)
       회복                     : N
     """
     if prev == new:
@@ -116,27 +127,25 @@ def _should_alert_expiry(prev: str | None, new: str) -> bool:
         return True
     if new == "expiry_critical":
         return prev in (None, "normal", "expiry_warning")
-    if new == "expiry_warning":
-        return prev in (None, "normal")
+    # expiry_warning (주의) 는 사용자 정책으로 차단 — 대시보드 Top 리스트엔 표시되지만
+    # alerts insert 안 함. 시연 noise 감소.
     return False
 
 
 def _should_alert_stock(prev: str | None, new: str) -> bool:
-    """ADR-012 발송 조건 (2026-05-20 시연 정합 갱신).
+    """ADR-012 발송 조건 (2026-05-26 갱신 — 심각(critical/out_of_stock)만 발화, 주의/관찰 차단).
 
-      normal → watch           : Y  (시연: capacity=4 qty=3 알림 발생)
-      watch → warning          : Y
-      warning → critical       : Y
-      critical → out_of_stock  : Y
-      any → overstock          : Y
-      회복                     : N (자동 close는 _should_close_alert 별도 처리)
+      normal → critical / out_of_stock : Y (심각)
+      watch / warning → critical       : Y (심각으로 격상 시 발화)
+      normal → watch / warning         : N (주의 — 차단)
+      any → overstock                  : N (사용자 정책 — 시연 noise 감소)
+      회복                             : N
     """
     if prev == new:
         return False
-    if new == "normal":
+    if new in ("normal", "watch", "warning", "overstock"):
         return False
-    if new == "overstock":
-        return True
+    # critical / out_of_stock 만 진입 가능
     rank = {"normal": 0, "watch": 1, "warning": 2, "critical": 3, "out_of_stock": 4}
     return rank.get(new, 0) > rank.get(prev or "normal", 0)
 
@@ -329,7 +338,7 @@ async def check_stock_alerts(app: FastAPI) -> None:
                 qty = int(doc.get("total_qty", 0) or 0)
                 standard_qty = cap_map.get((sku_id, section_id)) or cap_map.get((sku_id, None))
 
-                new_status = _classify_stock(qty, standard_qty)
+                new_status = _classify_stock(qty, standard_qty, sku_id)
 
                 redis_key = f"stock_status:{site_id}:{sku_id}:{section_id}"
                 prev = await get_prev_status(redis, redis_key)

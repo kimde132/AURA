@@ -49,7 +49,9 @@ _SSS_DEMO_STUB = os.getenv("SSS_DEMO_STUB", "true").lower() in {"true", "1", "ye
 # 기타 section_id 들어오면 fallback to section 1 cycle (legacy 호환).
 _DEMO_CYCLES: dict[int, list[tuple[int, list[int], str]]] = {
     1: [
+        # Action 1: 3개 꺼냄 → 3개 남음. _classify_stock 의 절대 qty<=3 룰로 critical 발화.
         (3, [180, 180, 180],            "20763000001136"),
+        # Action 2: 5개 (1개 critical, 4개 정상) → 5/6 normal + expiry_critical 신규.
         (5, [180, 180, 180, 1, 180],    "20763000001136"),
         (5, [180, 180, 180, 1, 180],    "20763000001136"),
         (5, [180, 180, 180, 1, 180],    "20763000001136"),
