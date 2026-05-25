@@ -34,6 +34,11 @@ class QueueService:
         # Jetson snap 명령이 진행 중인데 두 번째 scan-queue 가 즉시 시작해
         # "busy" 응답 받는 race condition 차단.
         self._scan_locks: dict[str, asyncio.Lock] = {}
+        # plotter_id별 in-flight scan task tracking — PLOTTER_ENTER 안전 보강용.
+        # 사람이 접근하면 motion_service 가 abort_active_scans 호출해서
+        # 1) jetson.stop() 동기 발사 → plotter 물리 정지
+        # 2) tracking 된 task 들 cancel → DCA 측 후속 명령 차단
+        self._active_tasks: dict[str, set[asyncio.Task]] = {}
 
     # ── person_count ──────────────────────────────────────────────────────
 
@@ -137,6 +142,56 @@ class QueueService:
         if plotter_id not in self._scan_locks:
             self._scan_locks[plotter_id] = asyncio.Lock()
         return self._scan_locks[plotter_id]
+
+    # ── 안전 보강: in-flight scan tracking + abort ─────────────────────────
+
+    def register_active_task(self, plotter_id: str, task: asyncio.Task) -> None:
+        """in-flight _run_scan task 등록 — PLOTTER_ENTER 시 abort 대상.
+
+        task done 시 자동 unregister (add_done_callback).
+        """
+        bucket = self._active_tasks.setdefault(plotter_id, set())
+        bucket.add(task)
+        task.add_done_callback(lambda t, pid=plotter_id: self._active_tasks.get(pid, set()).discard(t))
+
+    async def abort_active_scans(self, plotter_id: str, jetson) -> int:
+        """PLOTTER_ENTER 시 안전 보강 — plotter 즉시 정지 + in-flight task cancel.
+
+        순서 critical:
+          1. jetson.stop() 동기 await (응답까지) — plotter 물리 정지 보장
+          2. task.cancel() — DCA 측 후속 명령 차단 (_run_scan 의 다음 stage 진입 X)
+
+        2 를 1 보다 먼저 하면 cancel된 task 가 MQTT publish 도중이었을 경우
+        plotter 가 명령 받고 실행 → 사람 충돌 위험.
+
+        반환: cancel 시도한 task 개수.
+        """
+        tasks = self._active_tasks.get(plotter_id, set())
+        pending = [t for t in tasks if not t.done()]
+        if not pending:
+            return 0
+
+        log.warning(
+            "[abort_active_scans] plotter=%s — %d active scan(s) 감지, emergency stop",
+            plotter_id, len(pending),
+        )
+
+        # 1. plotter 물리 정지 먼저 (timeout 3s — stop 명령은 가벼움)
+        try:
+            await asyncio.wait_for(jetson.stop(), timeout=3.0)
+            log.info("[abort_active_scans] jetson.stop() OK plotter=%s", plotter_id)
+        except Exception as e:
+            log.warning(
+                "[abort_active_scans] jetson.stop() 실패 — task cancel 은 그대로 진행 (%s: %s)",
+                type(e).__name__, e,
+            )
+
+        # 2. task cancel — _run_scan 의 await point 에서 CancelledError 발생,
+        #    finally 의 home() 은 cancellation 분기에서 skip 됨
+        for task in pending:
+            if not task.done():
+                task.cancel()
+        return len(pending)
 
     def _section_snapshot(self, plotter_id: str) -> list[int | str]:
         """현재 큐에 쌓여 있는 section_id 스냅샷. 운영 로그용 — 정확도 best-effort.
