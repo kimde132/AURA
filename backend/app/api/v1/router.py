@@ -7,6 +7,7 @@ from app.api.v1 import (
     analytics,
     auth,
     dashboard,
+    demo,
     events,
     expiry,
     internal,
@@ -29,3 +30,4 @@ api_router.include_router(admin.router, prefix="/admin", tags=["admin"])
 api_router.include_router(internal.router, prefix="/internal", tags=["internal"])
 api_router.include_router(events.router, tags=["events"])
 api_router.include_router(scans.router, tags=["scans"])
+api_router.include_router(demo.router)   # /demo/* — sim baseline reset (dev only)
