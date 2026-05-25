@@ -50,16 +50,14 @@ $TotalQty2   = 5   # s-2 판콜에이: baseline 5/6 (Action 1 에 1개 입고 �
                    # 이라 알림 미발화. Action 1 scan 후 6/6 normal 로 reconcile.
 
 Write-Host ''
-Write-Host '> 시연 v3 local setup (s-1 타이레놀 + s-2 판콜에이 6/6 baseline)' -ForegroundColor Cyan
+Write-Host '> v3 demo local setup (s-1 Tylenol + s-2 Pankol-A baseline)' -ForegroundColor Cyan
 Write-Host "   DCA       = $DcaUrl"
 Write-Host "   mysql ctn = $MysqlCtn"
 Write-Host "   mongo ctn = $MongoCtn"
 Write-Host "   redis ctn = $RedisCtn"
 Write-Host ''
 
-# ── 1. MySQL: skus + capacity_settings UPSERT (s-1, s-2 동시) + sections 좌표 ──
-# sections 좌표는 TSP planner 활성화 필수 — NULL 이면 _resolve_scan_order 가 skip.
-# plotter XY 한계 430×620mm 기준으로 s-1 (100,200), s-2 (300,200) 배치 — 직선 거리 200mm.
+# ── 1. MySQL: skus + capacity_settings UPSERT + sections coords ─────────
 Write-Host '[1/5] MySQL skus + capacity_settings + sections coords ...' -ForegroundColor Yellow
 $mysqlScript = @"
 INSERT IGNORE INTO skus
@@ -87,8 +85,8 @@ SELECT site_id, sku_id, section_id, standard_qty
 SELECT section_id, section_code, x_mm, y_mm FROM sections WHERE section_id IN ($Section1, $Section2);
 "@
 docker exec -i $MysqlCtn mysql --default-character-set=utf8mb4 -uroot -p"$MysqlPass" aura -e $mysqlScript
-if ($LASTEXITCODE -eq 0) { Write-Host '  v capacity_settings updated' -ForegroundColor Green }
-else { Write-Host '  ! MySQL 실패 (컨테이너/패스워드 확인)' -ForegroundColor Red }
+if ($LASTEXITCODE -eq 0) { Write-Host '  OK capacity_settings updated' -ForegroundColor Green }
+else { Write-Host '  FAIL MySQL (check container / password)' -ForegroundColor Red }
 
 # ── 2. Mongo batches UPSERT — s-1 baseline 6/6, s-2 baseline 5/6 ───────
 Write-Host "[2/5] Mongo batches baseline (s-1 total_qty=$TotalQty1, s-2 total_qty=$TotalQty2) ..." -ForegroundColor Yellow
@@ -127,38 +125,38 @@ db.batches.find(
 ).forEach(function(d) { print('  ' + JSON.stringify(d)); });
 "@
 docker exec -i $MongoCtn mongosh aura --quiet -u admin -p $MongoPass --authenticationDatabase admin --eval $batchesScript
-if ($LASTEXITCODE -eq 0) { Write-Host '  v batches baseline set' -ForegroundColor Green }
-else { Write-Host '  ! Mongo 실패' -ForegroundColor Red }
+if ($LASTEXITCODE -eq 0) { Write-Host '  OK batches baseline set' -ForegroundColor Green }
+else { Write-Host '  FAIL Mongo' -ForegroundColor Red }
 
-# ── 3. alerts pending → completed close (이전 시연 잔여 정리) ───────────
+# ── 3. alerts pending → completed close ─────────────────────────────────
 Write-Host '[3/5] alerts pending close ...' -ForegroundColor Yellow
 $alertsScript = "const r = db.alerts.updateMany({status:'pending'},{`$set:{status:'completed',completed_at:new Date()}}); print('  closed=' + r.modifiedCount);"
 docker exec $MongoCtn mongosh aura --quiet -u admin -p $MongoPass --authenticationDatabase admin --eval $alertsScript
-if ($LASTEXITCODE -eq 0) { Write-Host '  v alerts closed' -ForegroundColor Green }
+if ($LASTEXITCODE -eq 0) { Write-Host '  OK alerts closed' -ForegroundColor Green }
 
-# ── 4. redis stock_status:* / expiry_status:* 삭제 (재발생 보장) ────────
-Write-Host '[4/5] redis stock_status:* / expiry_status:* 삭제 ...' -ForegroundColor Yellow
+# ── 4. redis stock_status:* / expiry_status:* delete ────────────────────
+Write-Host '[4/5] redis stock_status:* / expiry_status:* delete ...' -ForegroundColor Yellow
 $redisCmd = "redis-cli --scan --pattern 'stock_status:*' | xargs -r redis-cli DEL; redis-cli --scan --pattern 'expiry_status:*' | xargs -r redis-cli DEL"
 docker exec $RedisCtn sh -c $redisCmd 2>&1 | Out-Null
-if ($LASTEXITCODE -eq 0) { Write-Host '  v redis status 키 삭제' -ForegroundColor Green }
-else { Write-Host '  ! redis 실패' -ForegroundColor Red }
+if ($LASTEXITCODE -eq 0) { Write-Host '  OK redis status keys deleted' -ForegroundColor Green }
+else { Write-Host '  FAIL redis' -ForegroundColor Red }
 
-# ── 5. DCA mock cycle reset (s-1, s-2 모두 index 0 부터) ────────────────
+# ── 5. DCA mock cycle reset (all sections) ──────────────────────────────
 Write-Host '[5/5] DCA mock cycle reset (all sections) ...' -ForegroundColor Yellow
 try {
     $resp = Invoke-RestMethod -Method POST -Uri "$DcaUrl/debug/sss-mock/reset" -ErrorAction Stop
-    Write-Host "  v reset done — next: section=1 count=$($resp.next_count) barcode=$($resp.next_barcode)" -ForegroundColor Green
+    Write-Host "  OK reset done — next: section=1 count=$($resp.next_count) barcode=$($resp.next_barcode)" -ForegroundColor Green
     $respAll = Invoke-RestMethod -Method GET -Uri "$DcaUrl/debug/sss-mock/state-all" -ErrorAction Stop
     foreach ($sid in $respAll.sections.PSObject.Properties.Name) {
         $s = $respAll.sections.$sid
         Write-Host ("     section={0} next_count={1} next_barcode={2}" -f $sid, $s.next_count, $s.next_barcode)
     }
 } catch {
-    Write-Host "  ! DCA 응답 실패: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host '     DCA uvicorn 떠있는지 확인 (port 8801) / per-section mock 적용된 build 인지 확인'
+    Write-Host "  FAIL DCA: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host '     check DCA uvicorn (port 8801) is running with per-section mock build'
 }
 
 Write-Host ''
-Write-Host 'v v3 setup 완료.' -ForegroundColor Cyan
-Write-Host '   다음: .\exec\demo\narrative-v3-replay-local.ps1' -ForegroundColor Cyan
+Write-Host 'OK v3 setup done.' -ForegroundColor Cyan
+Write-Host '   next: .\exec\demo\narrative-v3-replay-local.ps1' -ForegroundColor Cyan
 Write-Host ''
