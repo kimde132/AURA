@@ -33,7 +33,13 @@ SECTION_ID="${SECTION_ID:-1}"
 
 # action 사이 timing — narrative v2 의 사람 행동 시간 모사
 DWELL_SEC="${DWELL_SEC:-3}"       # ENTER → EXIT 사이 (사람 zone 안 머무름)
-SCAN_WAIT_SEC="${SCAN_WAIT_SEC:-10}"  # scan-queue 발사 후 BE reconcile + alert 완료 대기
+# scan-queue 발사 후 다음 Action 의 ENTER 까지 대기. 실 scan 시간 (goto_sec + XY_SETTLE
+# + snap + analyze + home + retry 등) 이 15~25s 이므로 1분 이상 넉넉하게 권장. 짧으면
+# 다음 Action 의 ENTER 가 in-flight scan 중에 도착해서 emergency stop abort trigger →
+# Action 2 도 어디서 시작 안 되는 알려진 issue (backlog).
+# 실 vision pipeline 환경에선 사람 ENTER 사이 자연 텀이 길어 race 발생 안 함 — 본 값은
+# replay script 시각화만 의도.
+SCAN_WAIT_SEC="${SCAN_WAIT_SEC:-60}"
 
 _now_utc() {
     date -u +%Y-%m-%dT%H:%M:%SZ
