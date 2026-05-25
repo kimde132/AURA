@@ -1,25 +1,34 @@
 /**
  * SimPage — 플로터 디지털 트윈 화면 (/#/sim).
  *
- * v2 시연 시나리오 자동 재생 (사람 행동 중심, 운영자 역할 분리 없음).
- * 호출 순서는 production vision pipeline 과 정확히 1:1 (master 브랜치 SSS-only mock
- * 시연 정합):
- *   [1/7] ENTER access  — DCA POST /event/access PLOTTER_ENTER
- *   [2/7] APPROACH      — visual only (vision pose 가 backend 통지 안 함)
- *   [3/7] 박스 3개 꺼냄  — visual only
- *   [4/7] EXIT access   — DCA POST /event/access PLOTTER_EXIT
- *         → compute lag (vision joint detection)
- *         → DCA POST /scan-queue → SSS mock(=3) → BE reconcile 6→3 → stock_warning
- *   [5/7] ENTER access  — 보충용 사람 진입
- *   [6/7] 박스 2개 release (visual only — SSS scan 이 expiry 까지 자동 인식)
- *   [7/7] EXIT access   — 보충 사람 이탈
- *         → compute lag → scan-queue → SSS mock(=5, 박스별 expiry 포함)
- *         → BE reconcile + batches 자동 등록 (수동 inbound API 호출 없음)
+ * 두 시연 시나리오 자동 재생 — 호출 순서는 production vision pipeline 과 1:1.
+ * v2 freeze 유지, v3 신규 (multi-section TSP 가시화).
  *
- * 자동 입출고 path: SSS scan 응답의 ScanItem.expiry_date 가 batches 를 자동 갱신.
- * `POST /inventory/inbound` (수동 modal) 는 미등록/예외 fallback 용으로 별도 유지.
+ * 공통: DCA POST /event/access (ENTER/EXIT) + /scan-queue 직접 호출 (vision 우회).
+ *      SSS scan 응답의 ScanItem.expiry_date 가 batches 자동 갱신 — 수동 inbound 불필요.
  *
- * 우측 패널 — 수동 슬라이더는 디버그 용도로 유지, 메인은 "▶ Play v2" 자동.
+ * ── v2 시나리오 (단일 section, 박스 행동 중심) ──────────────────────────
+ *   [1/7] ENTER → [2/7] APPROACH → [3/7] s-1 박스 3개 꺼냄 → [4/7] EXIT
+ *         → scan [1] → SSS(=3) → reconcile 6→3 → stock_warning
+ *   [5/7] ENTER → [6/7] s-1 박스 2개 보충 → [7/7] EXIT
+ *         → scan [1] → SSS(=5, 1박스 +1d) → reconcile 3→5 + 새 batch → expiry_critical
+ *
+ * ── v3 시나리오 (multi-section TSP, "각각 넣고 뺴고" 차별점) ────────────
+ *   Action 1 [1~5/10] — 1차 ENTER → s-1 박스 3개 꺼냄 + s-2 박스 1개 입고 → EXIT
+ *         → multi-section scan [1,2] (TSP planner 활성, n=2)
+ *         → s-1: SSS(=3) → reconcile 6→3 → stock_warning (타이레놀)
+ *         → s-2: SSS(=6) → reconcile 5→6 (입고 인식, 판콜에이 normal, 알림 없음)
+ *   Action 2 [6~10/10] — 2차 ENTER → s-1 박스 2개 보충 (1개 critical) → EXIT
+ *         → scan [1] → SSS(=5, 1박스 +1d) → reconcile 3→5 + 새 batch → expiry_critical
+ *         (시각적 stock_warning 해소 — 현재 backend 는 수동 close 필요,
+ *          향후 자동 close 별도 작업 [[project-alert-auto-resolve]])
+ *
+ * v3 차별점 (v2 대비):
+ *   - Action 1 의 multi-section scan = TSP planner 가시화
+ *   - "넣고 뺴고" 두 방향 행동 한 cycle 에 노출 (s-1 out / s-2 in)
+ *   - 알림은 s-1 만 (청중 혼란 최소화)
+ *
+ * 우측 패널 — 디버그 슬라이더 유지, 메인은 v2 / v3 자동 재생 버튼.
  */
 
 import { PlotterScene } from './PlotterScene.js';
@@ -66,15 +75,16 @@ function html() {
 
           <div class="card mb-2 border-success">
             <div class="card-header py-2 bg-success text-white">
-              <strong>▶ v3 시연 시나리오 (multi-section)</strong>
+              <strong>▶ v3 시연 시나리오 (multi-section TSP)</strong>
             </div>
             <div class="card-body py-2">
               <div class="d-grid gap-1 mb-2">
                 <button id="sim-play-v3" class="btn btn-success">▶ 재생 (v3)</button>
-                <button id="sim-reset-v3" class="btn btn-outline-secondary btn-sm">↺ v3 초기 상태 (s-1·s-2 둘 다 6)</button>
+                <button id="sim-reset-v3" class="btn btn-outline-secondary btn-sm">↺ v3 초기 상태 (s-1 6/6, s-2 5/6)</button>
               </div>
               <div class="small text-muted">
-                흐름: ENTER → s-1 꺼냄 + s-2 점검 → EXIT → multi-section scan [1,2] → TSP planner → s-1 stock_warning + s-2 expiry_critical 동시 발화
+                Action 1: ENTER → s-1 3개 꺼냄 + s-2 1개 입고 → EXIT → multi-section scan [1,2] (TSP) → s-1 stock_warning<br>
+                Action 2: ENTER → s-1 2개 보충 (1개 critical) → EXIT → scan [1] → expiry_critical
               </div>
               <div class="small text-warning mt-1">
                 <strong>전제</strong>: <code>v3-setup-local.ps1</code> 실행 후 (DB baseline + redis dedup clear)
@@ -420,17 +430,28 @@ export default function SimPage() {
     setStatus('');
   }
 
-  /** v3 시나리오 자동 재생 — multi-section TSP narrative (2 access cycle).
+  /** v3 시나리오 자동 재생 — multi-section TSP narrative (2 access cycle, 10 phase).
    *
-   * v2 와 차별점:
-   *   - Action 1 에 s-1, s-2 둘 다 방문 (multi-section scan [1,2], TSP planner 활성)
-   *     · s-1 박스 3개 꺼냄 → stock_warning
-   *     · s-2 박스 점검 (qty 변화 X) — TSP 활성 evidence 만 제공
-   *   - Action 2 는 s-1 만 (보충 + critical expiry) → expiry_critical
-   *   - 알림은 v2 와 동일하게 한 곳(s-1)에서만, 두 종류 시간차 발화
+   * 흐름:
+   *   Action 1 [1..5/10] — 1차 ENTER → s-1 출고 + s-2 입고 → EXIT → multi-section scan
+   *     · s-1: 박스 3개 꺼냄 (qty 6→3 reconcile 후 stock_warning)
+   *     · s-2: 박스 1개 입고 (qty 5→6 reconcile, 새 박스 회색→normal, 알림 없음)
+   *     · scan [1,2] → TSP planner 활성 (Held-Karp DP, n=2)
+   *   Action 2 [6..10/10] — 2차 ENTER → s-1 보충 → EXIT → single scan
+   *     · s-1: 박스 2개 보충, 1개는 critical expiry
+   *     · scan [1] → expiry_critical 발화 (회색 박스 → critical/normal 색 확정)
+   *
+   * v2 대비 차별점:
+   *   - Action 1 의 multi-section scan = TSP planner 가시화
+   *   - "넣고 뺴고" 두 방향 행동 한 cycle 에 (s-1 out / s-2 in)
+   *   - 알림은 s-1 만 (사용자 narrative: "한 곳에서만 알림" — 청중 혼란 최소화)
+   *
+   * 알림 타이밍: snap → BE reconcile 텀(700ms) → qty/색 변화 → 평가 텀(600ms) → alert 점등.
+   *   인과 순서 명확화 위해 단계별 텀 삽입 — 동시 발화 시 청중이 인과 인지 어려움.
    *
    * 향후 (별도 작업, [[project-alert-auto-resolve]]):
-   *   재고 보충 시 stock_warning 자동 close. 현재는 수동 close 필요.
+   *   재고 보충 시 stock_warning 자동 close. 현재는 수동 close 필요 — sim 은 시각적으로만
+   *   해소 표시 (의도 narrative 와 일치하지만 backend 알림 큐와 불일치).
    */
   async function runScenarioV3() {
     if (!scene || scenarioRunning) return;
@@ -473,7 +494,7 @@ export default function SimPage() {
       await yield_(500);
 
       // ═══════════════════════════════════════════════════════════════
-      // Action 1 — 사람 1차 ENTER → s-1 꺼냄 + s-2 점검 → EXIT → multi-section scan
+      // Action 1 — 사람 1차 ENTER → s-1 출고 + s-2 입고 → EXIT → multi-section scan
       // ═══════════════════════════════════════════════════════════════
 
       // ─── [1/10] 사람 1차 ENTER ───────────────────────────────────────
