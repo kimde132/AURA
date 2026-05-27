@@ -43,7 +43,7 @@ _ACTION_TIMEOUTS: dict[str, float] = {
     "goto_xy":     60.0,
     "homing":      30.0,
     "snap":        10.0,
-    "z_home":       5.0,
+    "z_home":      12.0,    # plotter 측 z_home_timeout_s_=8.0s + MQTT/serial 마진. 5.0s 였을 때 DCA 가 먼저 timeout → _z_home_safe 가 흡수해서 Z 누적오차 reset 누락 (시연 중 발견).
     "move_z":       5.0,
     "stop":         3.0,
     "set_home":     3.0,

@@ -51,14 +51,14 @@ _ALERT_SEVERITY: dict[str, str] = {
 }
 
 _ALERT_TITLE: dict[str, str] = {
-    "expiry_warning":  "유통기한 주의",
-    "expiry_critical": "유통기한 위험",
-    "expired":         "유통기한 만료",
-    "stock_warning":   "재고 주의",
-    "stock_critical":  "재고 위험",
-    "out_of_stock":    "재고 소진",
-    "stock_overstock": "재고 초과",
-    "fefo_violation":  "FEFO 위반",
+    "expiry_warning":  "Expiry Warning",
+    "expiry_critical": "Expiry Critical",
+    "expired":         "Expired",
+    "stock_warning":   "Stock Warning",
+    "stock_critical":  "Stock Critical",
+    "out_of_stock":    "Out of Stock",
+    "stock_overstock": "Overstock",
+    "fefo_violation":  "FEFO Violation",
 }
 
 
@@ -256,9 +256,9 @@ async def check_expiry_alerts(app: FastAPI) -> None:
 
                     if _should_alert_expiry(prev, new_status):
                         message = (
-                            "유통기한 만료"
+                            "Expired"
                             if new_status == "expired"
-                            else f"유통기한 {days_remaining}일 남음"
+                            else f"{days_remaining} day(s) remaining"
                         )
                         sec_info = section_map.get(section_id, {}) or {}
                         alert_doc = {
@@ -270,9 +270,10 @@ async def check_expiry_alerts(app: FastAPI) -> None:
                             "status": "pending",
                             "target": {
                                 "sku_id": sku_id,
-                                "display_name": sku.get("sku_name"),
+                                # 납품용 i18n — 새 alert 는 영문 통일 (target 도 _en 우선)
+                                "display_name": sku.get("sku_name_en") or sku.get("sku_name"),
                                 "section_id": section_id,
-                                "section_name": sec_info.get("section_name"),
+                                "section_name": sec_info.get("section_name_en") or sec_info.get("section_name"),
                                 "zone_id": zone_id,
                                 "zone_name": sec_info.get("zone_name"),
                                 "batch_id": batch_id,
@@ -366,11 +367,11 @@ async def check_stock_alerts(app: FastAPI) -> None:
                 if _should_alert_stock(prev, new_status):
                     capacity_rate = (qty / standard_qty) if standard_qty else 0.0
                     if new_status == "out_of_stock":
-                        message = "재고 소진"
+                        message = "Out of stock"
                     elif new_status == "overstock":
-                        message = f"재고 과다 (현재 {qty}/{standard_qty})"
+                        message = f"Overstock (current {qty}/{standard_qty})"
                     else:
-                        message = f"재고 부족 (현재 {qty}/{standard_qty})"
+                        message = f"Low stock (current {qty}/{standard_qty})"
                     alert_type = alert_type_map[new_status]
                     sku = sku_map.get(sku_id, {})
                     sec_info = section_map.get(section_id, {}) or {}
@@ -383,9 +384,10 @@ async def check_stock_alerts(app: FastAPI) -> None:
                         "status": "pending",
                         "target": {
                             "sku_id": sku_id,
-                            "display_name": sku.get("sku_name"),
+                            # 납품용 i18n — 새 alert 는 영문 통일 (target 도 _en 우선)
+                            "display_name": sku.get("sku_name_en") or sku.get("sku_name"),
                             "section_id": section_id,
-                            "section_name": sec_info.get("section_name"),
+                            "section_name": sec_info.get("section_name_en") or sec_info.get("section_name"),
                             "zone_id": zone_id,
                             "zone_name": sec_info.get("zone_name"),
                             "current_qty": qty,

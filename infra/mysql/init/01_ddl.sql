@@ -80,9 +80,10 @@ DROP TABLE IF EXISTS sections;
 
 -- sections: plotter 무관 zone 단위 마스터 (정규화 — section_no/plotter_id는 plotter_sections로 이전)
 CREATE TABLE sections (
-  section_id   INT          NOT NULL AUTO_INCREMENT,
-  section_name VARCHAR(100) NOT NULL COMMENT '표시용 이름 (자유롭게 설정)',
-  section_code VARCHAR(20)  NOT NULL COMMENT 'AI 서버 영상 임베딩용 짧은 코드 (ADR-030)',
+  section_id      INT          NOT NULL AUTO_INCREMENT,
+  section_name    VARCHAR(100) NOT NULL COMMENT '표시용 이름 (자유롭게 설정)',
+  section_name_en VARCHAR(100) NULL     COMMENT '영문 표시용 (Accept-Language=en 분기), NULL 이면 section_name fallback',
+  section_code    VARCHAR(20)  NOT NULL COMMENT 'AI 서버 영상 임베딩용 짧은 코드 (ADR-030)',
   zone_id      VARCHAR(36)  NOT NULL,
   x_mm         DECIMAL(7,1) NULL COMMENT '장비 X 좌표(mm, 소수점 1자리)',
   y_mm         DECIMAL(7,1) NULL COMMENT '장비 Y 좌표(mm, 소수점 1자리)',

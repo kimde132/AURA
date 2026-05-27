@@ -400,10 +400,13 @@ class InventoryRepository(InventoryRepositoryInterface):
     # ===== MySQL: sections =====
 
     async def find_sections(self, site_id: str) -> list[dict[str, Any]]:
-        """sections + zones JOIN. section_code 포함 (ADR-030 정합, FE Q-4)."""
+        """sections + zones JOIN. section_code 포함 (ADR-030 정합, FE Q-4).
+
+        section_name_en 도 함께 SELECT — service layer 의 _resolve_section_name(lang) 가 사용.
+        """
         result = await self.session.execute(
             text("""
-                SELECT s.section_id, s.section_name, s.section_code,
+                SELECT s.section_id, s.section_name, s.section_name_en, s.section_code,
                        s.zone_id,    z.zone_name
                 FROM sections s
                 JOIN zones z ON z.zone_id = s.zone_id
@@ -419,7 +422,7 @@ class InventoryRepository(InventoryRepositoryInterface):
     ) -> list[dict[str, Any]]:
         result = await self.session.execute(
             text("""
-                SELECT s.section_id, s.section_name, s.section_code,
+                SELECT s.section_id, s.section_name, s.section_name_en, s.section_code,
                        s.zone_id,    z.zone_name
                 FROM sections s
                 JOIN zones z ON z.zone_id = s.zone_id

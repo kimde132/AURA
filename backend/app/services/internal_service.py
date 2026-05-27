@@ -357,7 +357,8 @@ class InternalService(InternalServiceInterface):
     ) -> None:
         """FEFO 위반 알림 insert (S14P31S302-496 정합).
 
-        severity=warning, title="FEFO 위반", status=pending, target denormalize.
+        severity=warning, title="FEFO Violation" (납품용 i18n), status=pending,
+        target denormalize. section_name / display_name 은 호출 측에서 영문화된 값으로 전달.
         """
         alert_id = f"alert_{uuid.uuid4().hex[:12]}"
         await self.alerts_repo.insert_alert({
@@ -365,7 +366,7 @@ class InternalService(InternalServiceInterface):
             "site_id": site_id,
             "alert_type": "fefo_violation",
             "severity": "warning",
-            "title": "FEFO 위반",
+            "title": "FEFO Violation",
             "status": "pending",
             "target": {
                 "sku_id": v["sku_id"],
@@ -378,7 +379,7 @@ class InternalService(InternalServiceInterface):
                 "actual_batch_id": v["actual_batch_id"],
             },
             "message": (
-                f"FEFO 위반 감지: section {v.get('section_id') or section_id} "
+                f"FEFO violation detected — section {v.get('section_id') or section_id} "
                 f"/ sku {v['sku_id']}"
             ),
             "created_at": now,
