@@ -147,16 +147,26 @@ async function handleClick(e) {
 }
 
 // C-10: 입력값이 추천값과 다를 때 복원 버튼 활성화
+// P-4: 사유 textarea auto-resize (rows=1 시작, 내용에 따라 늘어남)
 function handleInput(e) {
   const input = e.target.closest('[data-action="refill-qty"]');
-  if (!input) return;
-  const suggested = input.dataset.suggestedQty;
-  const row = input.closest('tr');
-  const restoreBtn = row?.querySelector('[data-action="refill-restore"]');
-  if (!restoreBtn) return;
-  const isModified = String(input.value) !== String(suggested);
-  restoreBtn.classList.toggle('is-active', isModified);
-  restoreBtn.disabled = !isModified;
+  if (input) {
+    const suggested = input.dataset.suggestedQty;
+    const row = input.closest('tr');
+    const restoreBtn = row?.querySelector('[data-action="refill-restore"]');
+    if (restoreBtn) {
+      const isModified = String(input.value) !== String(suggested);
+      restoreBtn.classList.toggle('is-active', isModified);
+      restoreBtn.disabled = !isModified;
+    }
+    return;
+  }
+
+  const reason = e.target.closest('[data-action="refill-reason"]');
+  if (reason) {
+    reason.style.height = 'auto';
+    reason.style.height = `${Math.min(reason.scrollHeight, 160)}px`;
+  }
 }
 
 async function doSubmit() {
@@ -170,6 +180,14 @@ async function doSubmit() {
   }));
   const reasonEl = _modalEl.querySelector('[data-action="refill-reason"]');
   const reason = reasonEl?.value?.trim() || undefined;
+
+  // P-3: 모든 수량이 0이면 거절 (실수 보호)
+  const totalQty = items.reduce((sum, it) => sum + it.requested_qty, 0);
+  if (totalQty <= 0) {
+    _state = { ..._state, error: t('refill.errAllZero') };
+    paintContent();
+    return;
+  }
 
   _state = { ..._state, submitting: true, error: null };
   paintContent();
@@ -268,8 +286,8 @@ function renderForm(state) {
       <label for="refill-reason" class="form-label small fw-semibold">${escapeHtml(t('refill.reason'))}</label>
       <textarea id="refill-reason"
                 data-action="refill-reason"
-                class="form-control form-control-sm"
-                rows="2"
+                class="form-control form-control-sm refill-reason-textarea"
+                rows="1"
                 placeholder="${escapeHtml(t('refill.reasonPlaceholder'))}"
                 ${state.submitting ? 'disabled' : ''}></textarea>
     </div>

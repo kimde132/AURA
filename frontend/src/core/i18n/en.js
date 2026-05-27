@@ -360,6 +360,7 @@ export default {
   'refill.restore.tooltip': 'Restore suggested ({n})',
   'refill.restore.aria':    'Restore suggested quantity',
   'refill.submitFailed':    'Failed to submit the request.',
+  'refill.errAllZero':      'All quantities are zero. Enter at least 1 for one SKU.',
   'refill.success.title':   'Your request has been submitted.',
   'refill.success.body':    'It has been added to the operations review queue.',
   'refill.success.requestId': 'Request ID',

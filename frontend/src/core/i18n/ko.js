@@ -501,6 +501,7 @@ export default {
   'refill.restore.tooltip': '추천({n})으로 복원',
   'refill.restore.aria':    '추천 수량으로 복원',
   'refill.submitFailed':    '제출에 실패했습니다.',
+  'refill.errAllZero':      '요청 수량이 모두 0입니다. 최소 1개 이상 입력하세요.',
   'refill.success.title':   '요청이 성공적으로 전달되었습니다.',
   'refill.success.body':    '운영 관리자 검토 큐에 등록되었습니다.',
   'refill.success.requestId': '요청 ID',

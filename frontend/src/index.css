@@ -30,7 +30,7 @@
   gap: 0.6rem;
   padding: 0.75rem 0.85rem;
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface-card);
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
   border-left: 4px solid var(--aura-text-muted, #6c757d);
   cursor: pointer;
@@ -141,6 +141,109 @@
   --validity-normal:   #22c55e;     /* Green */
 }
 
+/* ─────────────────────────────────────────────────────────────
+   Theming system — semantic tokens (theming_strategy.md §3)
+   ─────────────────────────────────────────────────────────────
+   라이트/다크 토큰. Dark 활성:
+       <html data-theme="dark" data-bs-theme="dark">
+   기존 --aura-* 변수는 신규 토큰의 alias로 유지 (점진 deprecation).
+   Bootstrap 5.3 변수도 함께 매핑 → 569회 사용분 자동 정합.
+   ───────────────────────────────────────────────────────────── */
+:root {
+  /* Surface */
+  --surface-page:     #fbfbfb;
+  --surface-card:     #ffffff;
+  --surface-elevated: #f4f4f4;
+  --surface-sunken:   #f8f9fa;
+  --surface-hover:    #f1f3f5;
+
+  /* Text */
+  --text-primary:   #191c1e;
+  --text-secondary: #40484c;
+  --text-muted:     rgba(25, 28, 30, 0.6);
+  --text-on-accent: #ffffff;
+
+  /* Border */
+  --border-subtle: rgba(25, 28, 30, 0.15);
+  --border-strong: rgba(25, 28, 30, 0.25);
+
+  /* Accent (Brand) */
+  --accent-primary:      #d40511;
+  --accent-primary-soft: rgba(212, 5, 17, 0.10);
+  --accent-warning:      #ffcc00;
+  --accent-warning-soft: rgba(255, 204, 0, 0.95);
+
+  /* TopBar 전용 — 라이트=노랑, 다크=다크 그레이 (theming §3.4 C안) */
+  --topbar-bg:          rgba(255, 204, 0, 0.95);
+  --topbar-text:        #191c1e;
+  --topbar-accent-line: #d40511;
+
+  /* ─── 기존 --aura-* alias (점진 deprecation, theming §3.5) ─── */
+  --aura-dhl-red:         var(--accent-primary);
+  --aura-dhl-red-soft:    var(--accent-primary-soft);
+  --aura-dhl-yellow:      var(--accent-warning);
+  --aura-dhl-yellow-soft: var(--accent-warning-soft);
+  --aura-surface-low:     var(--surface-page);
+  --aura-surface-high:    var(--surface-elevated);
+  --aura-surface-highest: var(--surface-hover);
+  --aura-text:            var(--text-primary);
+  --aura-text-variant:    var(--text-secondary);
+  --aura-text-muted:      var(--text-muted);
+  --aura-outline:         var(--border-subtle);
+
+  /* ─── Bootstrap 5.3 변수 매핑 (theming §4.2) ─── */
+  --bs-body-bg:         var(--surface-page);
+  --bs-body-color:      var(--text-primary);
+  --bs-border-color:    var(--border-subtle);
+  --bs-secondary-bg:    var(--surface-elevated);
+  --bs-tertiary-bg:     var(--surface-sunken);
+  --bs-emphasis-color:  var(--text-primary);
+  --bs-secondary-color: var(--text-secondary);
+}
+
+/* ─── Dark 모드 — 토큰 값 재정의 ─────────────────────────── */
+[data-theme="dark"] {
+  /* Surface */
+  --surface-page:     #0f1115;
+  --surface-card:     #1a1d23;
+  --surface-elevated: #252830;
+  --surface-sunken:   #0a0c10;
+  --surface-hover:    #2d3038;
+
+  /* Text */
+  --text-primary:   #e6e8eb;
+  --text-secondary: #b8bdc4;
+  --text-muted:     rgba(230, 232, 235, 0.6);
+
+  /* Border */
+  --border-subtle: rgba(230, 232, 235, 0.12);
+  --border-strong: rgba(230, 232, 235, 0.20);
+
+  /* Accent — 다크에선 빨강 명도 살짝 ↑ (가독성). 노랑 hue 유지, 면적은 작게 */
+  --accent-primary:      #ef3340;
+  --accent-primary-soft: rgba(239, 51, 64, 0.18);
+  --accent-warning-soft: rgba(255, 204, 0, 0.18);
+
+  /* TopBar — 다크 그레이 + 빨간 하단선 (theming §3.4 C안) */
+  --topbar-bg:   #1a1d23;
+  --topbar-text: #e6e8eb;
+  /* --topbar-accent-line 은 라이트 동일 (양 모드 빨강 시그니처) */
+
+  /* ─── Status 다크 변형 (theming §3.3) — hue 유지, 채도↓·명도↑ ─── */
+  --status-out-of-stock: #ef3340;
+  --status-critical:     #f87171;
+  --status-warning:      #fbbf24;
+  --status-watch:        #fcd34d;
+  --status-normal:       #4ade80;
+  --status-overstock:    #a78bfa;
+
+  /* ─── Validity 다크 변형 ─── */
+  --validity-expired:  #9ca3af;
+  --validity-critical: #fb923c;
+  --validity-warning:  #fcd34d;
+  --validity-normal:   #4ade80;
+}
+
 body {
   background-color: var(--aura-surface-low);
   color: var(--aura-text);
@@ -173,7 +276,7 @@ code, pre {
 
 /* ─── Sidebar 내부 (와이어프레임 정합) ──────────────────── */
 .aura-sidebar {
-  background-color: #fff;   /* 와이어프레임은 흰 배경 */
+  background-color: var(--surface-card);   /* 와이어프레임은 흰 배경 */
 }
 
 .sidebar-content {
@@ -194,7 +297,7 @@ code, pre {
 .sidebar-brand-logo {
   width: 40px;
   height: 40px;
-  background-color: #fff;  /* 새 로고가 자체 배경 보유 — 노란 halo 제거 (fallback 시만 노랑) */
+  background-color: var(--surface-card);  /* 새 로고가 자체 배경 보유 — 노란 halo 제거 (fallback 시만 노랑) */
   color: var(--aura-dhl-red);
   display: flex;
   align-items: center;
@@ -268,11 +371,11 @@ code, pre {
 }
 .sidebar-item.active {
   background-color: var(--aura-dhl-red);
-  color: #fff;
+  color: var(--text-on-accent);
   font-weight: 700;
 }
 .sidebar-item.active .sidebar-icon {
-  color: #fff;
+  color: var(--text-on-accent);
 }
 
 /* sub 아이템 (그룹 children) — 들여쓰기 + 작은 폰트 */
@@ -404,11 +507,11 @@ code, pre {
   justify-content: center;
 }
 
-/* ─── DHL TopBar (노란 헤더) ───────────────────────────── */
+/* ─── DHL TopBar (노란 헤더 / 다크 그레이) — theming §3.4 ── */
 .aura-topbar {
-  background-color: var(--aura-dhl-yellow-soft);
-  border-bottom: 3px solid var(--aura-dhl-red);
-  color: var(--aura-text);
+  background-color: var(--topbar-bg);
+  border-bottom: 3px solid var(--topbar-accent-line);
+  color: var(--topbar-text);
   height: 56px;
   display: flex;
   align-items: center;
@@ -495,7 +598,7 @@ code, pre {
   top: calc(100% + 0.375rem);
   left: 0;
   min-width: 180px;
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--aura-outline);
   border-radius: 0.5rem;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
@@ -526,7 +629,7 @@ code, pre {
 }
 .topbar-bc-option.is-selected {
   background-color: var(--aura-dhl-red);
-  color: #fff;
+  color: var(--text-on-accent);
   font-weight: 700;
 }
 .topbar-bc-option.is-selected:hover {
@@ -592,7 +695,7 @@ code, pre {
   padding: 0 5px;
   border-radius: 9px;
   background: #dc3545;
-  color: #fff;
+  color: var(--text-on-accent);
   font-size: 0.65rem;
   font-weight: 700;
   line-height: 18px;
@@ -613,7 +716,7 @@ code, pre {
   z-index: 1075;
   width: 360px;
   max-width: calc(100vw - 2rem);
-  background: #fff;
+  background: var(--surface-card);
   border-radius: 12px;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
   overflow: hidden;
@@ -655,7 +758,7 @@ code, pre {
   cursor: pointer;
   transition: background 0.12s ease;
 }
-.aura-alert-center-item:hover { background: #f8f9fa; }
+.aura-alert-center-item:hover { background: var(--surface-sunken); }
 .aura-alert-center-item:last-child { border-bottom: none; }
 
 .aura-alert-center-item-icon {
@@ -719,21 +822,21 @@ code, pre {
 .aura-alert-center-view-all:hover { background: rgba(13, 110, 253, 0.08); }
 
 /* ─── 6단계 stockStatus 배지 (Bootstrap utility class 확장) ── */
-.bg-status-out-of-stock { background-color: var(--status-out-of-stock) !important; color: #fff; }
-.bg-status-critical     { background-color: var(--status-critical) !important; color: #fff; }
-.bg-status-warning      { background-color: var(--status-warning) !important; color: #fff; }
+.bg-status-out-of-stock { background-color: var(--status-out-of-stock) !important; color: var(--text-on-accent); }
+.bg-status-critical     { background-color: var(--status-critical) !important; color: var(--text-on-accent); }
+.bg-status-warning      { background-color: var(--status-warning) !important; color: var(--text-on-accent); }
 .bg-status-watch        { background-color: var(--status-watch) !important; color: #1f2937; }
-.bg-status-normal       { background-color: var(--status-normal) !important; color: #fff; }
-.bg-status-overstock    { background-color: var(--status-overstock) !important; color: #fff; }
+.bg-status-normal       { background-color: var(--status-normal) !important; color: var(--text-on-accent); }
+.bg-status-overstock    { background-color: var(--status-overstock) !important; color: var(--text-on-accent); }
 
 /* Bootstrap 기본 .bg-purple alias (overstock 표기 호환) */
-.bg-purple { background-color: var(--status-overstock) !important; color: #fff; }
+.bg-purple { background-color: var(--status-overstock) !important; color: var(--text-on-accent); }
 
 /* ─── Validity status 배지 ─────────────────────────────── */
-.bg-validity-expired  { background-color: var(--validity-expired) !important; color: #fff; }
-.bg-validity-critical { background-color: var(--validity-critical) !important; color: #fff; }
+.bg-validity-expired  { background-color: var(--validity-expired) !important; color: var(--text-on-accent); }
+.bg-validity-critical { background-color: var(--validity-critical) !important; color: var(--text-on-accent); }
 .bg-validity-warning  { background-color: var(--validity-warning) !important; color: #1f2937; }
-.bg-validity-normal   { background-color: var(--validity-normal) !important; color: #fff; }
+.bg-validity-normal   { background-color: var(--validity-normal) !important; color: var(--text-on-accent); }
 
 /* ─── 01 Dashboard Page ─────────────────────────────────── */
 .dashboard-page {
@@ -778,7 +881,7 @@ code, pre {
   padding: 0.3rem 0.5rem;
   border: 1px solid var(--aura-outline);
   border-radius: 0.375rem;
-  background: #fff;
+  background: var(--surface-card);
   color: var(--aura-text);
   cursor: pointer;
 }
@@ -811,7 +914,7 @@ code, pre {
 }
 
 .kpi-card {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--aura-outline);
   border-radius: 0.75rem;
   padding: 1.125rem 1.25rem;
@@ -914,7 +1017,7 @@ code, pre {
 }
 
 .dashboard-card {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--aura-outline);
   border-radius: 0.75rem;
   padding: 1.25rem;
@@ -968,7 +1071,7 @@ code, pre {
 
 .top-items-toggle button.is-active,
 .period-toggle button.is-active {
-  background: #fff;
+  background: var(--surface-card);
   color: var(--aura-text);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
 }
@@ -1216,7 +1319,7 @@ code, pre {
   align-items: center;
   justify-content: center;
   border: 1px solid var(--aura-outline);
-  background: #fff;
+  background: var(--surface-card);
   border-radius: 0.5rem;
   cursor: pointer;
   color: var(--aura-text);
@@ -1234,7 +1337,7 @@ code, pre {
 }
 
 .sku-list-body {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--aura-outline);
   border-radius: 0.5rem;
   overflow: hidden;
@@ -1313,7 +1416,7 @@ code, pre {
 .sku-list-pagination .pagination .page-item.active .page-link {
   background-color: var(--aura-dhl-red);
   border-color: var(--aura-dhl-red);
-  color: #fff;
+  color: var(--text-on-accent);
 }
 
 /* ─── 00-1 Login (wireframe 정합) ──────────────────────── */
@@ -1329,7 +1432,7 @@ code, pre {
 .login-card {
   width: 100%;
   max-width: 480px;
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--aura-outline);
   border-radius: 0.75rem;
   padding: 2.5rem 2.25rem 2rem;
@@ -1350,7 +1453,7 @@ code, pre {
 .login-logo {
   width: 64px;
   height: 64px;
-  background-color: #fff;
+  background-color: var(--surface-card);
   color: var(--aura-dhl-red);
   display: flex;
   align-items: center;
@@ -1436,7 +1539,7 @@ code, pre {
   border-radius: 0.5rem;
   font-size: 0.95rem;
   color: var(--aura-text);
-  background: #fff;
+  background: var(--surface-card);
   transition: border-color 0.12s, box-shadow 0.12s;
 }
 .login-input:focus {
@@ -1548,13 +1651,13 @@ code, pre {
 }
 
 /* ─── Alert severity / status badge 색상 (ADR-019) ────── */
-.bg-severity-info     { background-color: #6b7280 !important; color: #fff; }
-.bg-severity-warning  { background-color: var(--status-warning) !important; color: #fff; }
-.bg-severity-critical { background-color: var(--status-critical) !important; color: #fff; }
+.bg-severity-info     { background-color: #6b7280 !important; color: var(--text-on-accent); }
+.bg-severity-warning  { background-color: var(--status-warning) !important; color: var(--text-on-accent); }
+.bg-severity-critical { background-color: var(--status-critical) !important; color: var(--text-on-accent); }
 
-.bg-alert-status-pending    { background-color: var(--aura-dhl-red) !important; color: #fff; }
+.bg-alert-status-pending    { background-color: var(--aura-dhl-red) !important; color: var(--text-on-accent); }
 .bg-alert-status-in_process { background-color: var(--aura-dhl-yellow) !important; color: var(--aura-text); }
-.bg-alert-status-completed  { background-color: #22c55e !important; color: #fff; }
+.bg-alert-status-completed  { background-color: #22c55e !important; color: var(--text-on-accent); }
 .bg-alert-status-cancelled  { background-color: var(--aura-surface-highest) !important; color: var(--aura-text-variant); }
 
 /* ─── 02-2 SKU Detail ─────────────────────────────────── */
@@ -1590,7 +1693,7 @@ code, pre {
   justify-content: space-between;
   align-items: flex-start;
   gap: 1.5rem;
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--aura-outline);
   border-radius: 0.75rem;
   padding: 1.5rem;
@@ -1698,7 +1801,7 @@ code, pre {
 .sku-detail-adjust .material-symbols-outlined { font-size: 1.05rem !important; }
 .sku-detail-adjust:hover {
   color: var(--aura-text);
-  background: #f1f3f5;
+  background: var(--surface-hover);
 }
 
 /* Body grid */
@@ -1709,7 +1812,7 @@ code, pre {
 }
 
 .sku-detail-card {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--aura-outline);
   border-radius: 0.5rem;
   padding: 1rem 1.25rem;
@@ -1750,7 +1853,7 @@ code, pre {
   .sku-detail-kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .sku-detail-kpi-card {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   padding: 0.75rem 0.9rem;
@@ -1870,7 +1973,7 @@ code, pre {
 .sku-detail-alerts-link .material-symbols-outlined { font-size: 1.05rem; }
 
 /* Recent Stock Events table */
-.sku-detail-events-card { background: #fff; }
+.sku-detail-events-card { background: var(--surface-card); }
 .sku-detail-events-table-wrap { overflow-x: auto; }
 .sku-detail-events-table {
   width: 100%;
@@ -1878,7 +1981,7 @@ code, pre {
   font-size: 0.9rem;
 }
 .sku-detail-events-table thead th {
-  background: #f8f9fa;
+  background: var(--surface-sunken);
   text-align: left;
   font-size: 0.75rem;
   letter-spacing: 0.04em;
@@ -1918,7 +2021,7 @@ code, pre {
 }
 .sku-detail-trend-toggle button.is-active {
   background: var(--aura-dhl-red, #d40511);
-  color: #fff;
+  color: var(--text-on-accent);
 }
 .sku-detail-trend-chart-wrap {
   position: relative;
@@ -2045,7 +2148,7 @@ code, pre {
   color: var(--aura-text);
 }
 
-.refill-qty-col { width: 150px; }
+.refill-qty-col { width: 170px; }
 
 .refill-qty-wrap {
   display: inline-flex;
@@ -2057,6 +2160,20 @@ code, pre {
 .refill-qty-input {
   text-align: right;
   font-variant-numeric: tabular-nums;
+  min-width: 3.5em;       /* P-2: 3자리 숫자(999) 잘림 방지 */
+}
+
+/* P-1: 숫자 컬럼 (현재 / 기준) tabular-nums 통일 — .refill-shortage-cell 은 별도 클래스로 이미 적용됨 */
+.refill-modal-table tbody td.text-end {
+  font-variant-numeric: tabular-nums;
+}
+
+/* P-4: 사유 textarea — rows=1 시작, auto-resize JS 와 짝 */
+.refill-reason-textarea {
+  resize: none;
+  overflow-y: auto;
+  min-height: 2.25rem;
+  transition: height 0.1s ease-out;
 }
 
 .refill-qty-group .input-group-text {
@@ -2171,7 +2288,7 @@ code, pre {
   gap: 0.4rem;
   margin: 0 0 1rem;
   padding: 0.45rem 0.75rem;
-  background: #f8f9fa;
+  background: var(--surface-sunken);
   border-radius: 8px;
   font-size: 0.7rem;
   font-weight: 700;
@@ -2255,7 +2372,7 @@ code, pre {
   grid-template-columns: 1fr 1fr 1fr;
   gap: 0.75rem;
   padding: 1rem;
-  background: #f8f9fa;
+  background: var(--surface-sunken);
   border-radius: 10px;
   margin-top: 0.25rem;
 }
@@ -2401,7 +2518,7 @@ code, pre {
 .adjust-stock-sku code {
   padding: 0.1rem 0.4rem;
   border-radius: 6px;
-  background: #f1f3f5;
+  background: var(--surface-hover);
   color: var(--aura-red, #dc3545);
   font-size: 0.82rem;
 }
@@ -2425,7 +2542,7 @@ code, pre {
 
 .adjust-stock-readonly {
   padding: 0.6rem 0.85rem;
-  background: #f8f9fa;
+  background: var(--surface-sunken);
   border: 1px solid #eceef1;
   border-radius: 8px;
   font-size: 0.95rem;
@@ -2539,7 +2656,7 @@ code, pre {
 }
 
 .user-mgmt-kpi-card {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--aura-outline);
   border-radius: 0.5rem;
   padding: 0.75rem 1rem;
@@ -2568,7 +2685,7 @@ code, pre {
   gap: 0.5rem;
   align-items: center;
   flex-wrap: wrap;
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--aura-outline);
   border-radius: 0.5rem;
   padding: 0.5rem;
@@ -2609,7 +2726,7 @@ code, pre {
 }
 
 .user-mgmt-list {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--aura-outline);
   border-radius: 0.5rem;
   overflow: hidden;
@@ -2652,7 +2769,7 @@ code, pre {
   align-items: center;
   justify-content: space-between;
   padding: 0.5rem 0.8rem;
-  background: #fff;
+  background: var(--surface-card);
   border-top: 1px solid #f1f3f5;
 }
 
@@ -2692,7 +2809,7 @@ code, pre {
 
 /* Detail panel */
 .user-mgmt-detail {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--aura-outline);
   border-radius: 0.5rem;
   padding: 1rem 1.25rem 1.25rem;
@@ -2860,7 +2977,7 @@ code, pre {
 }
 
 .add-user-scope-col {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--aura-outline);
   border-radius: 0.4rem;
   padding: 0.5rem 0.75rem;
@@ -3058,7 +3175,7 @@ code, pre {
   padding: 0.39rem 0.85rem;
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 999px;
-  background: #fff;
+  background: var(--surface-card);
   cursor: pointer;
   font-size: 0.9rem;
   transition: transform 0.05s ease, box-shadow 0.15s ease;
@@ -3127,20 +3244,20 @@ code, pre {
 .alert-list-sort-order {
   width: 36px; height: 36px;
   border: 1px solid var(--bs-border-color, #dee2e6);
-  background: #fff;
+  background: var(--surface-card);
   border-radius: 0.375rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
 }
-.alert-list-sort-order:hover  { background: #f8f9fa; }
+.alert-list-sort-order:hover  { background: var(--surface-sunken); }
 .alert-list-sort-order:active { transform: translateY(1px); }
 .alert-list-sort-order .material-symbols-outlined { font-size: 1.1rem; }
 
 /* List body */
 .alert-list-main {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   overflow: hidden;
@@ -3159,7 +3276,7 @@ code, pre {
   font-size: 0.92rem;
 }
 .alert-list-table thead th {
-  background: #f8f9fa;
+  background: var(--surface-sunken);
   text-align: left;
   font-weight: 600;
   font-size: 0.85rem;
@@ -3176,7 +3293,7 @@ code, pre {
 .alert-list-table tbody tr:last-child td { border-bottom: none; }
 
 .alert-list-row { cursor: pointer; }
-.alert-list-row:hover { background: #fafbfc; }
+.alert-list-row:hover { background: var(--surface-hover); }
 .alert-list-row.is-cancelled {
   opacity: 0.55;
 }
@@ -3231,7 +3348,7 @@ code, pre {
   align-items: center;
   justify-content: space-between;
   padding: 0.51rem 0.8rem;
-  background: #fff;
+  background: var(--surface-card);
   border-top: 1px solid #f1f3f5;
 }
 
@@ -3325,7 +3442,7 @@ code, pre {
   object-fit: contain;
   border: 1px solid #e5e7eb;
   border-radius: 0.4rem;
-  background: #f8f9fa;
+  background: var(--surface-sunken);
 }
 
 .alert-modal-links a {
@@ -3400,7 +3517,7 @@ code, pre {
   display: flex;
   align-items: center;
   gap: 1.2rem;
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   padding: 1.1rem 1.25rem;
@@ -3410,7 +3527,7 @@ code, pre {
   width: 56px; height: 56px;
   border-radius: 0.5rem;
   background: var(--aura-dhl-red, #d40511);
-  color: #fff;
+  color: var(--text-on-accent);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3452,7 +3569,7 @@ code, pre {
 
 /* Section */
 .account-profile-section {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   padding: 1rem 1.25rem 1.25rem;
@@ -3495,7 +3612,7 @@ code, pre {
   padding: 0.85rem 1rem;
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.4rem;
-  background: #fafbfc;
+  background: var(--surface-hover);
 }
 .account-profile-scope-icon {
   color: var(--aura-dhl-red, #d40511);
@@ -3565,7 +3682,7 @@ code, pre {
   align-items: center;
   gap: 0.7rem;
   padding: 0.54rem 1rem;
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   cursor: pointer;
@@ -3635,20 +3752,20 @@ code, pre {
 .validity-list-sort-order {
   width: 36px; height: 36px;
   border: 1px solid var(--bs-border-color, #dee2e6);
-  background: #fff;
+  background: var(--surface-card);
   border-radius: 0.375rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
 }
-.validity-list-sort-order:hover  { background: #f8f9fa; }
+.validity-list-sort-order:hover  { background: var(--surface-sunken); }
 .validity-list-sort-order:active { transform: translateY(1px); }
 .validity-list-sort-order .material-symbols-outlined { font-size: 1.1rem; }
 
 /* Main list table */
 .validity-list-main {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   overflow: hidden;
@@ -3667,7 +3784,7 @@ code, pre {
   font-size: 0.92rem;
 }
 .validity-list-table thead th {
-  background: #f8f9fa;
+  background: var(--surface-sunken);
   text-align: left;
   font-weight: 600;
   font-size: 0.85rem;
@@ -3683,7 +3800,7 @@ code, pre {
 }
 .validity-list-table tbody tr:last-child td { border-bottom: none; }
 .validity-list-row { cursor: pointer; }
-.validity-list-row:hover { background: #fafbfc; }
+.validity-list-row:hover { background: var(--surface-hover); }
 
 /* F-004 — expired = 격리/출고 차단: 옅은 빨강 row + 전용 뱃지 (긴급 "치워라" 시각) */
 .validity-row-hold { background: #fdeaea; }
@@ -3695,7 +3812,7 @@ code, pre {
 /* FEFO 위반 = 어두운 회색 solid 칩(Hold 연회색과 확연히 구분, 흰 글씨로 가독) */
 .validity-fefo-badge {
   background: #495057;
-  color: #fff;
+  color: var(--text-on-accent);
 }
 
 .validity-col-expiry { width: 8.5rem; }
@@ -3722,7 +3839,7 @@ code, pre {
   align-items: center;
   justify-content: space-between;
   padding: 0.46rem 0.8rem;
-  background: #fff;
+  background: var(--surface-card);
   border-top: 1px solid #f1f3f5;
 }
 
@@ -3796,7 +3913,7 @@ code, pre {
 /* Period selector (DHL red active pill) */
 .op-stats-period {
   display: inline-flex;
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   padding: 0.2rem;
@@ -3812,10 +3929,10 @@ code, pre {
   color: var(--bs-secondary-color, #6c757d);
   transition: background 0.1s ease, color 0.1s ease;
 }
-.op-stats-period-btn:hover { background: #f8f9fa; }
+.op-stats-period-btn:hover { background: var(--surface-sunken); }
 .op-stats-period-btn.is-active {
   background: var(--aura-dhl-red, #d40511);
-  color: #fff;
+  color: var(--text-on-accent);
 }
 
 .op-stats-zone-filter { width: auto; min-width: 140px; }
@@ -3829,7 +3946,7 @@ code, pre {
 
 /* Card base */
 .op-stats-card {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   padding: 1rem 1.1rem 1.1rem;
@@ -3867,7 +3984,7 @@ code, pre {
   letter-spacing: 0.06em;
   font-weight: 700;
   color: var(--bs-secondary-color, #6c757d);
-  background: #f1f3f5;
+  background: var(--surface-hover);
   padding: 0.15rem 0.45rem;
   border-radius: 0.3rem;
 }
@@ -4020,7 +4137,7 @@ code, pre {
   display: flex;
   align-items: center;
   gap: 0.7rem;
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   padding: 0.7rem 0.9rem;
@@ -4141,7 +4258,7 @@ code, pre {
   color: #5a3a12;
   overflow: hidden;
 }
-.op-stats-zone-heat-tile.is-dark { color: #fff; }
+.op-stats-zone-heat-tile.is-dark { color: var(--text-on-accent); }
 .op-stats-zone-heat-name {
   font-size: 0.78rem;
   font-weight: 600;
@@ -4241,7 +4358,7 @@ code, pre {
   border-radius: 0.25rem;
   font-size: 0.75rem;
   font-weight: 600;
-  background: #f1f3f5;
+  background: var(--surface-hover);
 }
 .op-stats-events-type-fefo_violation { background: rgba(212, 5, 17, 0.1); color: var(--aura-dhl-red, #d40511); }
 .op-stats-events-type-low_stock      { background: rgba(245, 166, 35, 0.12); color: #b45309; }
@@ -4293,7 +4410,7 @@ code, pre {
   flex-direction: column;
   gap: 0.7rem;
   min-height: 150px;
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   padding: 1.3rem 1.4rem 1.15rem;
@@ -4308,7 +4425,7 @@ code, pre {
 .zone-card-tint-warning,
 .zone-card-tint-info,
 .zone-card-tint-normal,
-.zone-card-tint-overstock { background: #fff; }
+.zone-card-tint-overstock { background: var(--surface-card); }
 
 .zone-card-header {
   display: flex;
@@ -4368,7 +4485,7 @@ code, pre {
 .zone-card-footer .material-symbols-outlined { font-size: 1rem !important; }
 
 .zone-overview-attention {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   padding: 0.75rem 1.15rem 0.85rem;
@@ -4471,7 +4588,7 @@ code, pre {
 .section-register-subtitle { margin: 0.15rem 0 0; font-size: 0.85rem; color: var(--aura-text-muted); }
 .section-register-zone { margin: 0 0 0.85rem; font-size: 0.9rem; color: var(--aura-text); }
 .section-register-zone code {
-  padding: 0.1rem 0.4rem; border-radius: 6px; background: #f1f3f5;
+  padding: 0.1rem 0.4rem; border-radius: 6px; background: var(--surface-hover);
   color: var(--aura-red, #dc3545); font-size: 0.82rem;
 }
 .section-register-grid {
@@ -4531,7 +4648,7 @@ code, pre {
 }
 
 .zone-detail-card {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   padding: 1rem 1.15rem 1.1rem;
@@ -4654,7 +4771,7 @@ code, pre {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   padding: 0.9rem 1rem;
@@ -4677,7 +4794,7 @@ code, pre {
 .section-tile-overstock { border-color: #6c757d; background: rgba(108, 117, 125, 0.04); }
 .section-tile-empty {
   border-style: dashed;
-  background: #fafbfc;
+  background: var(--surface-hover);
   color: var(--bs-secondary-color, #6c757d);
 }
 
@@ -4698,7 +4815,7 @@ code, pre {
 
 /* Section side panel */
 .section-panel {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   padding: 1rem 1.15rem 1.1rem;
@@ -4739,7 +4856,7 @@ code, pre {
 }
 .section-panel-capacity-bar {
   height: 6px;
-  background: #f1f3f5;
+  background: var(--surface-hover);
   border-radius: 999px;
   overflow: hidden;
   margin-top: 0.3rem;
@@ -4826,7 +4943,7 @@ code, pre {
 }
 
 .section-detail-hero {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   padding: 1.45rem 1.6rem;
@@ -4886,7 +5003,7 @@ code, pre {
   border: 0;
   border-radius: 0.35rem;
   background: var(--aura-dhl-red, #d40511);
-  color: #fff;
+  color: var(--text-on-accent);
   font-weight: 800;
   white-space: nowrap;
 }
@@ -4923,12 +5040,12 @@ code, pre {
   padding: 0.7rem 1rem;
   border: 1px solid #d8dbe0;
   border-radius: 0.35rem;
-  background: #fff;
+  background: var(--surface-card);
   color: var(--aura-text);
   font-weight: 700;
   white-space: nowrap;
 }
-.section-detail-rescan-btn:hover { background: #f1f3f5; }
+.section-detail-rescan-btn:hover { background: var(--surface-hover); }
 .section-detail-rescan-btn:disabled { opacity: 0.6; cursor: progress; }
 .section-detail-rescan-btn .material-symbols-outlined { font-size: 1.2rem !important; }
 .section-detail-scan-chip {
@@ -4965,7 +5082,7 @@ code, pre {
 }
 
 .section-detail-card {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   overflow: hidden;
@@ -5007,7 +5124,7 @@ code, pre {
   letter-spacing: 0.04em;
   color: var(--bs-secondary-color, #6c757d);
   padding: 0.75rem 0.8rem;
-  background: #f8f9fa;
+  background: var(--surface-sunken);
   border-bottom: 1px solid #edf0f2;
 }
 .section-detail-sku-table tbody td {
@@ -5119,7 +5236,7 @@ code, pre {
   letter-spacing: 0.04em;
   color: var(--bs-secondary-color, #6c757d);
   padding: 0.75rem 0.8rem;
-  background: #f8f9fa;
+  background: var(--surface-sunken);
   border-bottom: 1px solid #edf0f2;
 }
 .section-detail-events-table tbody td {
@@ -5250,7 +5367,7 @@ code, pre {
   padding: 0.4rem 0.85rem;
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
-  background: #fff;
+  background: var(--surface-card);
   min-width: 130px;
 }
 .alert-settings-chip-label {
@@ -5266,7 +5383,7 @@ code, pre {
 }
 
 .alert-settings-section {
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   padding: 0.75rem 1.1rem 0.9rem;
@@ -5300,7 +5417,7 @@ code, pre {
   font-size: 0.92rem;
 }
 .alert-settings-table thead th {
-  background: #f8f9fa;
+  background: var(--surface-sunken);
   text-align: left;
   font-weight: 600;
   font-size: 0.78rem;
@@ -5336,7 +5453,7 @@ code, pre {
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   padding: 0.65rem 1rem 0.75rem;
-  background: #fff;
+  background: var(--surface-card);
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
@@ -5374,7 +5491,7 @@ code, pre {
   color: var(--aura-dhl-red, #d40511);
 }
 .alert-settings-severity.is-inactive {
-  background: #f1f3f5;
+  background: var(--surface-hover);
   color: #6c757d;
 }
 
@@ -5438,7 +5555,7 @@ code, pre {
   position: absolute;
   top: 3px; left: 3px;
   width: 18px; height: 18px;
-  background: #fff;
+  background: var(--surface-card);
   border-radius: 50%;
   transition: transform 0.15s ease;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
@@ -5459,7 +5576,7 @@ code, pre {
   gap: 0.75rem;
   margin-top: 0.5rem;
   padding: 0.6rem 1rem;
-  background: #fff;
+  background: var(--surface-card);
   border: 1px solid var(--bs-border-color, #dee2e6);
   border-radius: 0.5rem;
   position: sticky;
@@ -5539,7 +5656,7 @@ code, pre {
   color: var(--aura-dhl-red, #d40511);
 }
 .alert-settings-action-chip.is-off {
-  background: #f1f3f5;
+  background: var(--surface-hover);
   color: var(--bs-secondary-color, #6c757d);
 }
 
