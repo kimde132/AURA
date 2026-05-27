@@ -23,6 +23,7 @@ class AnalyticsServiceInterface(ABC):
         year: int,
         sku_id: str | None = None,
         month: int | None = None,
+        lang: str = "ko",
     ) -> ConsumptionResponse: ...
 
     @abstractmethod
@@ -33,6 +34,7 @@ class AnalyticsServiceInterface(ABC):
         end_date: datetime,
         zone_id: str | None = None,
         limit: int = 10,
+        lang: str = "ko",
     ) -> OutboundFrequencyResponse: ...
 
     @abstractmethod

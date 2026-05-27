@@ -52,13 +52,14 @@ class AnalyticsService(AnalyticsServiceInterface):
         year: int,
         sku_id: str | None = None,
         month: int | None = None,
+        lang: str = "ko",
     ) -> ConsumptionResponse:
         rows = await self.analytics_repo.find_monthly_consumption(
             site_id, sku_id=sku_id, year=year, month=month,
         )
         sku_ids = list({r["sku_id"] for r in rows})
         skus = await self.inventory_repo.find_skus_by_ids(sku_ids)
-        sku_map = {s["sku_id"]: s["sku_name"] for s in skus}
+        sku_map = {s["sku_id"]: s for s in skus}
 
         # sku별 consumed_units 합산 → rank 산정
         totals: dict[str, int] = {}
@@ -74,7 +75,7 @@ class AnalyticsService(AnalyticsServiceInterface):
         items = [
             ConsumptionItem(
                 sku_id=r["sku_id"],
-                display_name=sku_map.get(r["sku_id"], r["sku_id"]),
+                display_name=_display_name(sku_map.get(r["sku_id"], {}), lang) or r["sku_id"],
                 year=int(r["year"]),
                 month=int(r["month"]),
                 consumed_units=int(r["total_qty"] or 0),
@@ -92,17 +93,18 @@ class AnalyticsService(AnalyticsServiceInterface):
         end_date: datetime,
         zone_id: str | None = None,
         limit: int = 10,
+        lang: str = "ko",
     ) -> OutboundFrequencyResponse:
         rows = await self.analytics_repo.aggregate_outbound_frequency(
             site_id, start_date, end_date, zone_id=zone_id, limit=limit,
         )
         sku_ids = [r["_id"] for r in rows]
         skus = await self.inventory_repo.find_skus_by_ids(sku_ids)
-        sku_map = {s["sku_id"]: s["sku_name"] for s in skus}
+        sku_map = {s["sku_id"]: s for s in skus}
         items = [
             OutboundFrequencyItem(
                 sku_id=r["_id"],
-                display_name=sku_map.get(r["_id"], r["_id"]),
+                display_name=_display_name(sku_map.get(r["_id"], {}), lang) or r["_id"],
                 picks=int(r["picking_count"]),
                 total_qty=int(r["total_qty"]),
                 rank=idx + 1,
@@ -296,6 +298,13 @@ class AnalyticsService(AnalyticsServiceInterface):
             false_positive_rate=float(latest.get("false_positive_rate") or 0),
             trend=trend,
         )
+
+
+def _display_name(sku: dict[str, Any], lang: str) -> str:
+    """Accept-Language 분기 — en 이면 sku_name_en, 아니면 sku_name. dashboard_service 와 동일 패턴."""
+    if lang == "en":
+        return sku.get("sku_name_en") or sku.get("sku_name") or sku.get("sku_id", "")
+    return sku.get("sku_name") or sku.get("sku_id", "")
 
 
 def _format_inventory_desc(e: dict[str, Any]) -> str:
