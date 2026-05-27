@@ -606,7 +606,7 @@ function buildTrendOptions() {
 
 function getTrendColor() {
   const root = document.documentElement;
-  return getComputedStyle(root).getPropertyValue('--aura-dhl-red').trim() || '#d40511';
+  return getComputedStyle(root).getPropertyValue('--accent-primary').trim() || '#d40511';
 }
 
 function getTrendFillColor() {

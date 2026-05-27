@@ -485,9 +485,9 @@ function buildKpiTrendOptions() {
 }
 
 function getOpStatsAccuracyColor() {
-  // CSS 변수 alias 경유 → 라이트=#d40511, 다크=#d24852 자동 정합
+  // 라이트=#d40511, 다크=#d24852 자동 정합
   const root = document.documentElement;
-  return getComputedStyle(root).getPropertyValue('--aura-dhl-red').trim() || '#d40511';
+  return getComputedStyle(root).getPropertyValue('--accent-primary').trim() || '#d40511';
 }
 
 /* 도넛 두번째 색 — 라이트=light gray, 다크=어두운 회색 */
