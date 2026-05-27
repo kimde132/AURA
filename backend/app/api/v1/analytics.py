@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Query
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, get_mongo_db, get_mysql_session
+from app.core.deps import get_current_user, get_language, get_mongo_db, get_mysql_session
 from app.models.analytics import (
     AnalyticsEventsResponse,
     ConsumptionResponse,
@@ -41,11 +41,12 @@ async def get_consumption(
     zone_id: str | None = None,
     month: int | None = None,
     user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
     session: AsyncSession = Depends(get_mysql_session),
 ):
     data = await _service(db, session).get_consumption(
-        site_id=user["site_id"], year=year, sku_id=sku_id, month=month,
+        site_id=user["site_id"], year=year, sku_id=sku_id, month=month, lang=lang,
     )
     return SuccessResponse(data=data)
 
@@ -61,12 +62,13 @@ async def get_outbound_frequency(
     period: Literal["daily", "weekly", "monthly"] = "daily",
     limit: int = 10,
     user: dict = Depends(get_current_user),
+    lang: str = Depends(get_language),
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
     session: AsyncSession = Depends(get_mysql_session),
 ):
     data = await _service(db, session).get_outbound_frequency(
         site_id=user["site_id"], start_date=start_date, end_date=end_date,
-        zone_id=zone_id, limit=limit,
+        zone_id=zone_id, limit=limit, lang=lang,
     )
     return SuccessResponse(data=data)
 
