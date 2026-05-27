@@ -173,10 +173,20 @@
   --accent-warning:      #ffcc00;
   --accent-warning-soft: rgba(255, 204, 0, 0.95);
 
-  /* TopBar 전용 — 라이트=노랑, 다크=다크 그레이 (theming §3.4 C안) */
+  /* Tint — 알림/노트/chip 배경 (warning/danger/success/info/neutral).
+     라이트 = 파스텔, 다크 = 채도 낮은 반투명. theming §3 보완 (BK 2026-05-27) */
+  --tint-warning:      #fff4d6;
+  --tint-danger:       #fdeaea;
+  --tint-danger-hover: #fbdcdc;
+  --tint-success:      #e9f7ef;
+  --tint-info:         #eef4ff;
+  --tint-neutral:      #eef2f7;
+
+  /* TopBar 전용 — 라이트=노랑, 다크=다크 그레이 (theming §3.4 C안).
+     accent-line 은 var(--accent-primary) 참조 → 다크 보정 빨강 자동 정합 (BK 2026-05-27) */
   --topbar-bg:          rgba(255, 204, 0, 0.95);
   --topbar-text:        #191c1e;
-  --topbar-accent-line: #d40511;
+  --topbar-accent-line: var(--accent-primary);
 
   /* ─── 기존 --aura-* alias (점진 deprecation, theming §3.5) ─── */
   --aura-dhl-red:         var(--accent-primary);
@@ -219,29 +229,213 @@
   --border-subtle: rgba(230, 232, 235, 0.12);
   --border-strong: rgba(230, 232, 235, 0.20);
 
-  /* Accent — 다크에선 빨강 명도 살짝 ↑ (가독성). 노랑 hue 유지, 면적은 작게 */
-  --accent-primary:      #ef3340;
-  --accent-primary-soft: rgba(239, 51, 64, 0.18);
+  /* Accent — 다크에선 채도 -25% (BK 보정 2026-05-27): 검정 배경 위 강채도 빨강 완화.
+     hue 유지 → DHL brand red 인식 유지. 노랑 hue 유지, 면적은 작게 */
+  --accent-primary:      #d24852;
+  --accent-primary-soft: rgba(210, 72, 82, 0.18);
   --accent-warning-soft: rgba(255, 204, 0, 0.18);
+
+  /* Tint 다크 변형 — hue 보존, 반투명 처리 (검정 배경 위 자연 정합) */
+  --tint-warning:      rgba(255, 204, 0, 0.10);
+  --tint-danger:       rgba(210, 72, 82, 0.12);
+  --tint-danger-hover: rgba(210, 72, 82, 0.20);
+  --tint-success:      rgba(106, 188, 131, 0.12);
+  --tint-info:         rgba(94, 143, 214, 0.12);
+  --tint-neutral:      #252830;   /* surface-elevated 와 동일 */
 
   /* TopBar — 다크 그레이 + 빨간 하단선 (theming §3.4 C안) */
   --topbar-bg:   #1a1d23;
   --topbar-text: #e6e8eb;
   /* --topbar-accent-line 은 라이트 동일 (양 모드 빨강 시그니처) */
 
-  /* ─── Status 다크 변형 (theming §3.3) — hue 유지, 채도↓·명도↑ ─── */
-  --status-out-of-stock: #ef3340;
-  --status-critical:     #f87171;
-  --status-warning:      #fbbf24;
-  --status-watch:        #fcd34d;
-  --status-normal:       #4ade80;
-  --status-overstock:    #a78bfa;
+  /* ─── Status 다크 변형 (theming §3.3) — hue 유지, 채도 -25 통일 (BK 2026-05-27)
+       검정 배경 위 강채도 완화. 인접 단계는 hue 차이로 구분 유지 ─── */
+  --status-out-of-stock: #d24852;   /* accent-primary 와 통일 */
+  --status-critical:     #dc7d7d;   /* 살구 빨강 채도 ↓ */
+  --status-warning:      #d6a83f;   /* 주황 채도 ↓ */
+  --status-watch:        #dcc468;   /* 연노랑 채도 ↓ */
+  --status-normal:       #6abc83;   /* 라임 녹색 채도 ↓ */
+  --status-overstock:    #9c8acc;   /* 보라 채도 ↓ */
 
   /* ─── Validity 다크 변형 ─── */
-  --validity-expired:  #9ca3af;
-  --validity-critical: #fb923c;
-  --validity-warning:  #fcd34d;
-  --validity-normal:   #4ade80;
+  --validity-expired:  #9ca3af;     /* 무채색 — 유지 */
+  --validity-critical: #d68b53;     /* 주황 채도 ↓ */
+  --validity-warning:  #dcc468;     /* status-watch 와 동일 */
+  --validity-normal:   #6abc83;     /* status-normal 과 동일 */
+}
+
+/* ─── Dark 모드 — 컴포넌트 특화 override (BK 2026-05-27 A안) ────
+   라이트 의미색 rgba(α 0.04~0.08) 가 검정 위에서 거의 안 보이는 부분 보정.
+   토큰화하지 않고 컴포넌트 셀렉터 단위 override. theming §3 보완 */
+[data-theme="dark"] {
+  /* Zone Detail 색타일 (section-tile-*) — α 0.04 → 0.15~0.18 + border 강화 */
+  .section-tile-danger    { border-color: rgba(210, 72, 82, 0.45);  background: rgba(210, 72, 82, 0.18); }
+  .section-tile-warning   { border-color: rgba(214, 168, 63, 0.45); background: rgba(214, 168, 63, 0.18); }
+  .section-tile-info      { border-color: rgba(94, 143, 214, 0.45); background: rgba(94, 143, 214, 0.18); }
+  .section-tile-normal    { border-color: rgba(106, 188, 131, 0.45); background: rgba(106, 188, 131, 0.15); }
+  .section-tile-overstock { border-color: rgba(156, 138, 204, 0.50); background: rgba(156, 138, 204, 0.15); }
+
+  /* Alert chip active (라이트 α 0.06~0.08 → 다크 0.18) */
+  .alert-chip-warning.is-active { background: rgba(214, 168, 63, 0.18); }
+  .alert-chip-info.is-active    { background: rgba(94, 143, 214, 0.18); }
+  .alert-chip-danger.is-active  { background: rgba(210, 72, 82, 0.18); }
+
+  /* Alert modal header tint (라이트 α 0.05~0.07 → 다크 0.12) */
+  .alert-modal-header-stock_shortage  { background: rgba(210, 72, 82, 0.12); }
+  .alert-modal-header-validity_risk   { background: rgba(214, 168, 63, 0.12); }
+  .alert-modal-header-device_issue    { background: rgba(184, 189, 196, 0.10); }
+  .alert-modal-header-abnormal_access { background: rgba(210, 72, 82, 0.12); }
+
+  /* Section detail alert item — 본문 + 보더 + 텍스트 한꺼번에 다크 정합 */
+  .section-detail-alert-item.is-critical {
+    background: rgba(210, 72, 82, 0.18);
+    border-color: rgba(210, 72, 82, 0.30);
+    color: #f8b4b9;
+  }
+  .section-detail-alert-item.is-warning {
+    background: rgba(214, 168, 63, 0.18);
+    border-color: rgba(214, 168, 63, 0.30);
+    color: #ecc88a;
+  }
+
+  /* Validity hold badge — 라이트 light gray + dark red → 다크 surface + 밝은 빨강 */
+  .validity-hold-badge {
+    background: var(--surface-elevated);
+    color: #f8b4b9;
+  }
+
+  /* SKU Detail validity lot tag — 라이트 #e9ecef + #495057 → 다크 surface + 보조 텍스트 */
+  .sku-detail-validity-lot-tag {
+    background: var(--surface-elevated);
+    color: var(--text-secondary);
+  }
+
+  /* ─── Status/Severity text 색 다크 보정 ──────────────────
+     라이트의 진한 hex (#15803d 녹색, #b45309 주황 등) 가 다크 배경 위에서
+     검정에 가까워져 안 보이는 현상. 셀렉터 그룹별 밝은 색으로 override. */
+
+  /* Success green text */
+  .new-inbound-note-success,
+  .adjust-stock-success-icon,
+  .refill-modal-success-icon,
+  .section-register-success-icon,
+  .new-inbound-success-icon,
+  .disable-confirm-icon.is-success .material-symbols-outlined,
+  .user-mgmt-status.is-active,
+  .op-stats-confirm-rate.is-good,
+  .zone-card-primary.is-normal,
+  .zone-detail-fefo-rate.is-good,
+  .section-detail-hero-value.is-normal,
+  .sku-detail-events-adj.is-positive,
+  .sku-detail-kpi-baseline.is-above .sku-detail-kpi-value,
+  .sku-detail-events-status.is-status-completed,
+  .zone-detail-legend-normal,
+  .op-stats-events-type-replenishment,
+  [data-action="add-user-copy-pwd"].is-copied,
+  [data-action="temp-pwd-copy"].is-copied {
+    color: #8be9a5;
+  }
+
+  /* Warning amber/orange text */
+  .new-inbound-note-warning,
+  .adjust-stock-note-warning,
+  .op-stats-confirm-rate.is-watch,
+  .zone-detail-fefo-rate.is-warn,
+  .zone-overview-issue.is-warning,
+  .sku-detail-validity-lot-dday.is-warning,
+  .user-mgmt-reset-strip .material-symbols-outlined,
+  .temp-pwd-icon .material-symbols-outlined,
+  .op-stats-events-type-low_stock,
+  .alert-list-type-icon-validity_risk {
+    color: #ecc88a;
+  }
+
+  /* Info blue text */
+  .adjust-stock-note-info,
+  .op-stats-fefo-rate-value,
+  .op-stats-events-type-picking {
+    color: #9bc1f3;
+  }
+
+  /* Danger red text — 라이트 진한 빨강(#9b111e, #b02a37, #b91c1c 등) → 다크 밝은 분홍 */
+  .op-stats-events-type-fefo_violation,
+  .op-stats-events-type-scan_failure,
+  .dday-pill.dday-critical,
+  .alert-list-type-icon-abnormal_access,
+  .section-detail-scan-chip.is-error {
+    color: #f8b4b9;
+  }
+
+  /* Success green — 추가 누락 셀렉터 */
+  .dday-pill.dday-normal,
+  .section-detail-scan-chip.is-finished {
+    color: #8be9a5;
+  }
+
+  /* Warning amber — 추가 누락 셀렉터 (text/icon) */
+  .dday-pill.dday-warning,
+  .sku-detail-events-status.is-status-pending,
+  .aura-toast-warning .aura-toast-icon,
+  .aura-alert-center-item-warning .aura-alert-center-item-icon,
+  .new-inbound-note-warning .material-symbols-outlined,
+  .adjust-stock-note-warning .material-symbols-outlined,
+  .validity-chip-warning .validity-chip-icon,
+  .zone-overview-issue.is-warning,
+  .sku-detail-validity-lot-dday.is-warning,
+  .password-reset-success-icon .material-symbols-outlined,
+  .alert-settings-banner .material-symbols-outlined {
+    color: #ecc88a;
+  }
+
+  /* Info blue — 추가 누락 셀렉터 */
+  .sku-detail-events-status.is-status-processing,
+  .aura-toast-info .aura-toast-icon,
+  .aura-alert-center-item-info .aura-alert-center-item-icon,
+  .adjust-stock-note-info .material-symbols-outlined,
+  .aura-alert-center-view-all {
+    color: #9bc1f3;
+  }
+
+  /* Success — note 아이콘 (#2c9a5d) 별도. note 부모 color 와 다름 */
+  .new-inbound-note-success .material-symbols-outlined {
+    color: #8be9a5;
+  }
+
+  /* Warning — new-inbound tag.is-active 텍스트 (amber on yellow tint) */
+  .new-inbound-tag.is-active {
+    color: #ecc88a;
+  }
+
+  /* password-reset-success-icon — border + bg 도 함께 다크 정합 */
+  .password-reset-success-icon {
+    border-color: #ecc88a;
+    background: rgba(236, 200, 138, 0.10);
+  }
+
+  /* alert-settings-banner — dashed border 다크 정합 */
+  .alert-settings-banner {
+    border-color: #ecc88a;
+  }
+
+  /* alert-settings-rule-card.is-dirty — warning 강조 */
+  .alert-settings-rule-card.is-dirty {
+    border-color: #ecc88a;
+    box-shadow: 0 0 0 1px rgba(236, 200, 138, 0.25);
+  }
+
+  /* Neutral text/icon — 라이트 dark grey(#4b5563/#adb5bd) → 다크 보조 텍스트 */
+  .section-detail-scan-chip,
+  .op-stats-kpi-sitewide {
+    color: var(--text-secondary);
+  }
+  .alert-settings-trigger-readonly .material-symbols-outlined {
+    color: var(--text-muted);
+  }
+
+  /* Alert settings toggle slider — off state (#c4c4c4 light gray) */
+  .alert-settings-toggle-slider {
+    background: var(--surface-elevated);
+  }
 }
 
 body {
@@ -729,7 +923,7 @@ code, pre {
   align-items: center;
   justify-content: space-between;
   padding: 0.85rem 1rem;
-  border-bottom: 1px solid #eceef1;
+  border-bottom: 1px solid var(--border-subtle);
 }
 .aura-alert-center-title {
   font-size: 0.95rem;
@@ -754,7 +948,7 @@ code, pre {
   align-items: flex-start;
   gap: 0.55rem;
   padding: 0.7rem 1rem;
-  border-bottom: 1px solid #f1f3f5;
+  border-bottom: 1px solid var(--border-subtle);
   cursor: pointer;
   transition: background 0.12s ease;
 }
@@ -807,7 +1001,7 @@ code, pre {
   display: flex;
   justify-content: center;
   padding: 0.55rem;
-  border-top: 1px solid #eceef1;
+  border-top: 1px solid var(--border-subtle);
 }
 .aura-alert-center-view-all {
   background: transparent;
@@ -1795,7 +1989,7 @@ code, pre {
   padding: 0.35rem 0.6rem;
   font-size: 0.85rem;
   line-height: 1;
-  border-color: #d8dbe0;
+  border-color: var(--border-subtle);
   color: var(--aura-text-muted);
 }
 .sku-detail-adjust .material-symbols-outlined { font-size: 1.05rem !important; }
@@ -1993,7 +2187,7 @@ code, pre {
 }
 .sku-detail-events-table tbody td {
   padding: 0.6rem 0.7rem;
-  border-bottom: 1px solid #f1f3f5;
+  border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
 }
 .sku-detail-events-table tbody tr:last-child td { border-bottom: none; }
@@ -2308,7 +2502,7 @@ code, pre {
 
 .new-inbound-tag.is-active {
   color: #b88300;
-  background: #fff4d6;
+  background: var(--tint-warning);
 }
 
 .new-inbound-tag-dot {
@@ -2424,12 +2618,12 @@ code, pre {
   font-size: 1.05rem !important;
 }
 .new-inbound-note-success {
-  background: #e9f7ef;
+  background: var(--tint-success);
   color: #1b6c3c;
 }
 .new-inbound-note-success .material-symbols-outlined { color: #2c9a5d; }
 .new-inbound-note-warning {
-  background: #fff4d6;
+  background: var(--tint-warning);
   color: #8a5a00;
 }
 .new-inbound-note-warning .material-symbols-outlined { color: #b88300; }
@@ -2445,7 +2639,7 @@ code, pre {
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
-  border-top: 1px solid #eceef1;
+  border-top: 1px solid var(--border-subtle);
   padding-top: 0.85rem;
 }
 
@@ -2543,7 +2737,7 @@ code, pre {
 .adjust-stock-readonly {
   padding: 0.6rem 0.85rem;
   background: var(--surface-sunken);
-  border: 1px solid #eceef1;
+  border: 1px solid var(--border-subtle);
   border-radius: 8px;
   font-size: 0.95rem;
   color: var(--aura-text);
@@ -2572,12 +2766,12 @@ code, pre {
 }
 .adjust-stock-note .material-symbols-outlined { font-size: 1.05rem !important; }
 .adjust-stock-note-info {
-  background: #eef4ff;
+  background: var(--tint-info);
   color: #1f4f9c;
 }
 .adjust-stock-note-info .material-symbols-outlined { color: #2f6fd0; }
 .adjust-stock-note-warning {
-  background: #fff4d6;
+  background: var(--tint-warning);
   color: #8a5a00;
 }
 .adjust-stock-note-warning .material-symbols-outlined { color: #b88300; }
@@ -2587,7 +2781,7 @@ code, pre {
   justify-content: flex-end;
   align-items: center;
   gap: 0.5rem;
-  border-top: 1px solid #eceef1;
+  border-top: 1px solid var(--border-subtle);
   padding-top: 0.85rem;
 }
 
@@ -2770,7 +2964,7 @@ code, pre {
   justify-content: space-between;
   padding: 0.5rem 0.8rem;
   background: var(--surface-card);
-  border-top: 1px solid #f1f3f5;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .user-mgmt-row { cursor: pointer; transition: background-color 0.12s; }
@@ -3287,7 +3481,7 @@ code, pre {
 }
 .alert-list-table tbody td {
   padding: 0.6rem 0.8rem;
-  border-bottom: 1px solid #f1f3f5;
+  border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
 }
 .alert-list-table tbody tr:last-child td { border-bottom: none; }
@@ -3349,7 +3543,7 @@ code, pre {
   justify-content: space-between;
   padding: 0.51rem 0.8rem;
   background: var(--surface-card);
-  border-top: 1px solid #f1f3f5;
+  border-top: 1px solid var(--border-subtle);
 }
 
 /* ─── Alert Detail Modal ───────────────────────────────── */
@@ -3440,7 +3634,7 @@ code, pre {
   width: 100%;
   max-height: 22rem;
   object-fit: contain;
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border-subtle);
   border-radius: 0.4rem;
   background: var(--surface-sunken);
 }
@@ -3795,7 +3989,7 @@ code, pre {
 }
 .validity-list-table tbody td {
   padding: 0.54rem 0.8rem;
-  border-bottom: 1px solid #f1f3f5;
+  border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
 }
 .validity-list-table tbody tr:last-child td { border-bottom: none; }
@@ -3803,8 +3997,8 @@ code, pre {
 .validity-list-row:hover { background: var(--surface-hover); }
 
 /* F-004 — expired = 격리/출고 차단: 옅은 빨강 row + 전용 뱃지 (긴급 "치워라" 시각) */
-.validity-row-hold { background: #fdeaea; }
-.validity-row-hold:hover { background: #fbdcdc; }
+.validity-row-hold { background: var(--tint-danger); }
+.validity-row-hold:hover { background: var(--tint-danger-hover); }
 .validity-hold-badge {
   background: #e9ecef;
   color: #c0392b;
@@ -3840,7 +4034,7 @@ code, pre {
   justify-content: space-between;
   padding: 0.46rem 0.8rem;
   background: var(--surface-card);
-  border-top: 1px solid #f1f3f5;
+  border-top: 1px solid var(--border-subtle);
 }
 
 /* Detail modal */
@@ -4008,7 +4202,7 @@ code, pre {
   justify-content: space-between;
   align-items: center;
   padding: 0.5rem 0.7rem;
-  border: 1px solid #f1f3f5;
+  border: 1px solid var(--border-subtle);
   border-radius: 0.4rem;
   margin-bottom: 0.35rem;
   font-size: 0.92rem;
@@ -4101,7 +4295,7 @@ code, pre {
 }
 .op-stats-fefo-chip {
   flex: 1;
-  border: 1px solid #f1f3f5;
+  border: 1px solid var(--border-subtle);
   border-radius: 0.4rem;
   padding: 0.45rem 0.6rem;
 }
@@ -4305,7 +4499,7 @@ code, pre {
   margin-left: 0.4rem;
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
-  background: #eef2f7;
+  background: var(--tint-neutral);
   color: #4b5563;
   font-size: 0.78rem;
   font-weight: 600;
@@ -4327,7 +4521,7 @@ code, pre {
 }
 .op-stats-zone-table tbody td {
   padding: 0.55rem 0.5rem;
-  border-bottom: 1px solid #f1f3f5;
+  border-bottom: 1px solid var(--border-subtle);
   font-variant-numeric: tabular-nums;
 }
 .op-stats-zone-table tbody tr:last-child td { border-bottom: none; }
@@ -4348,7 +4542,7 @@ code, pre {
   align-items: center;
   gap: 0.7rem;
   padding: 0.55rem 0;
-  border-bottom: 1px solid #f1f3f5;
+  border-bottom: 1px solid var(--border-subtle);
   font-size: 0.92rem;
 }
 .op-stats-events-item:last-child { border-bottom: none; }
@@ -4477,7 +4671,7 @@ code, pre {
   align-items: center;
   gap: 0.25rem;
   padding-top: 0.7rem;
-  border-top: 1px solid #edf0f2;
+  border-top: 1px solid var(--border-subtle);
   margin-top: auto;
   color: var(--aura-dhl-red, #d40511) !important;
   font-weight: 700;
@@ -4515,7 +4709,7 @@ code, pre {
 }
 .zone-overview-attention-table tbody td {
   padding: 0.55rem 0.5rem;
-  border-bottom: 1px solid #f1f3f5;
+  border-bottom: 1px solid var(--border-subtle);
   vertical-align: top;
 }
 .zone-overview-attention-table tbody tr:last-child td { border-bottom: none; }
@@ -4608,7 +4802,7 @@ code, pre {
 }
 .section-register-footer {
   display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem;
-  border-top: 1px solid #eceef1; padding-top: 0.85rem;
+  border-top: 1px solid var(--border-subtle); padding-top: 0.85rem;
 }
 .section-register-success { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.5rem 0; }
 .section-register-success-icon { font-size: 2.5rem !important; color: #22c55e; flex-shrink: 0; }
@@ -4740,7 +4934,7 @@ code, pre {
   list-style: none;
   margin: 0.5rem 0 0;
   padding: 0;
-  border-top: 1px solid #f1f3f5;
+  border-top: 1px solid var(--border-subtle);
 }
 .zone-detail-fefo-row {
   display: grid;
@@ -4748,7 +4942,7 @@ code, pre {
   align-items: baseline;
   gap: 0.75rem;
   padding: 0.45rem 0;
-  border-bottom: 1px solid #f1f3f5;
+  border-bottom: 1px solid var(--border-subtle);
   font-size: 0.85rem;
 }
 .zone-detail-fefo-row:last-child { border-bottom: none; }
@@ -4882,7 +5076,7 @@ code, pre {
   align-items: center;
   gap: 0.5rem;
   padding: 0.35rem 0;
-  border-bottom: 1px solid #f1f3f5;
+  border-bottom: 1px solid var(--border-subtle);
   font-size: 0.9rem;
 }
 .section-panel-sku-row:last-child { border-bottom: none; }
@@ -5038,7 +5232,7 @@ code, pre {
   min-height: 2.8rem;
   min-width: 10.5rem; /* idle/busy·KO/EN 최댓값 고정 → 상태 전환 시 폭 불변(레이아웃 0 이동) */
   padding: 0.7rem 1rem;
-  border: 1px solid #d8dbe0;
+  border: 1px solid var(--border-subtle);
   border-radius: 0.35rem;
   background: var(--surface-card);
   color: var(--aura-text);
@@ -5056,7 +5250,7 @@ code, pre {
   border-radius: 999px;
   font-size: 0.78rem;
   font-weight: 600;
-  background: #eef2f7;
+  background: var(--tint-neutral);
   color: #4b5563;
   white-space: nowrap;
 }
@@ -5065,8 +5259,8 @@ code, pre {
   height: 0.8rem;
   border-width: 0.14em;
 }
-.section-detail-scan-chip.is-finished { background: #e9f7ef; color: #1b6c3c; }
-.section-detail-scan-chip.is-error    { background: #fdeaea; color: #b02a37; }
+.section-detail-scan-chip.is-finished { background: var(--tint-success); color: #1b6c3c; }
+.section-detail-scan-chip.is-error    { background: var(--tint-danger); color: #b02a37; }
 
 .section-detail-layout {
   display: grid;
@@ -5094,7 +5288,7 @@ code, pre {
   gap: 0.5rem;
   flex-wrap: wrap;
   padding: 1.35rem 1.55rem 1.25rem;
-  border-bottom: 1px solid #edf0f2;
+  border-bottom: 1px solid var(--border-subtle);
 }
 .section-detail-card-header h2 {
   margin: 0;
@@ -5125,11 +5319,11 @@ code, pre {
   color: var(--bs-secondary-color, #6c757d);
   padding: 0.75rem 0.8rem;
   background: var(--surface-sunken);
-  border-bottom: 1px solid #edf0f2;
+  border-bottom: 1px solid var(--border-subtle);
 }
 .section-detail-sku-table tbody td {
   padding: 0.82rem 0.8rem;
-  border-bottom: 1px solid #f1f3f5;
+  border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
 }
 .section-detail-sku-table tbody tr:last-child td { border-bottom: none; }
@@ -5181,7 +5375,7 @@ code, pre {
   align-items: center;
   gap: 0.7rem;
   padding: 1.35rem 1.55rem 1.25rem;
-  border-bottom: 1px solid #edf0f2;
+  border-bottom: 1px solid var(--border-subtle);
 }
 .section-detail-alert-title .material-symbols-outlined {
   color: var(--aura-dhl-red, #d40511);
@@ -5237,11 +5431,11 @@ code, pre {
   color: var(--bs-secondary-color, #6c757d);
   padding: 0.75rem 0.8rem;
   background: var(--surface-sunken);
-  border-bottom: 1px solid #edf0f2;
+  border-bottom: 1px solid var(--border-subtle);
 }
 .section-detail-events-table tbody td {
   padding: 0.82rem 0.8rem;
-  border-bottom: 1px solid #f1f3f5;
+  border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
 }
 .section-detail-events-table tbody tr:last-child td { border-bottom: none; }
@@ -5407,7 +5601,7 @@ code, pre {
 .alert-settings-thresholds-scroll {
   max-height: 60vh;
   overflow-y: auto;
-  border: 1px solid #f1f3f5;
+  border: 1px solid var(--border-subtle);
   border-radius: 0.4rem;
 }
 .alert-settings-table {
@@ -5433,7 +5627,7 @@ code, pre {
 .alert-settings-table tbody td {
   /* 임계값 행 — 상하 padding 축소 */
   padding: 0.4rem 0.7rem;
-  border-bottom: 1px solid #f1f3f5;
+  border-bottom: 1px solid var(--border-subtle);
   vertical-align: middle;
 }
 .alert-settings-table tbody tr:last-child td { border-bottom: none; }
@@ -5631,7 +5825,7 @@ code, pre {
   gap: 0.6rem;
   margin-top: 0.25rem;
   padding-top: 0.6rem;
-  border-top: 1px dashed #eef0f2;
+  border-top: 1px dashed var(--border-subtle);
 }
 .alert-settings-rule-actions-label {
   font-size: 0.85rem;

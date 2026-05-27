@@ -414,6 +414,8 @@ const TREND_OVERLAY_PLUGIN = {
     if (!opts?.enabled) return;
     const { ctx, chartArea, scales } = chart;
     if (!chartArea || !scales?.y) return;
+    // theming §6.3 — 매 그리기마다 현재 theme 기반 색 결정
+    const isDark = appStore.getState().theme === 'dark';
     const standardQty = Number(opts.standardQty);
     // dashed threshold line
     if (Number.isFinite(standardQty) && standardQty > 0) {
@@ -421,7 +423,7 @@ const TREND_OVERLAY_PLUGIN = {
       if (yPos > chartArea.top && yPos < chartArea.bottom) {
         ctx.save();
         ctx.setLineDash([5, 4]);
-        ctx.strokeStyle = '#9ca3af';
+        ctx.strokeStyle = isDark ? '#6b7280' : '#9ca3af';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.moveTo(chartArea.left, yPos);
@@ -430,7 +432,7 @@ const TREND_OVERLAY_PLUGIN = {
         // label
         ctx.setLineDash([]);
         ctx.font = '10px system-ui, -apple-system, sans-serif';
-        ctx.fillStyle = '#6c757d';
+        ctx.fillStyle = isDark ? '#b8bdc4' : '#6c757d';
         ctx.textAlign = 'right';
         ctx.textBaseline = 'bottom';
         ctx.fillText(opts.thresholdLabel ?? '', chartArea.right - 4, yPos - 2);
@@ -452,8 +454,8 @@ const TREND_OVERLAY_PLUGIN = {
       // 박스 위치: 마지막 점 좌측 아래 (그래프 밖으로 안 나가게)
       const boxX = Math.min(x - w - 6, chartArea.right - w - 4);
       const boxY = Math.min(y + 10, chartArea.bottom - h - 2);
-      ctx.fillStyle = 'var(--aura-dhl-red, #d40511)';
-      ctx.fillStyle = '#d40511';
+      // DHL red — 다크 채도 -25 보정 (accent-primary 통일)
+      ctx.fillStyle = isDark ? '#d24852' : '#d40511';
       ctx.beginPath();
       // rounded rect manual fallback (Chart.js canvas)
       const r = 3;
@@ -595,7 +597,7 @@ function buildTrendOptions() {
       y: {
         beginAtZero: true,
         ticks:  { font: { size: 11 } },
-        grid:   { color: '#f1f3f5' },
+        /* grid.color 명시 제거 → Chart.defaults.borderColor (ChartCanvas 가 테마별 갱신) */
         border: { display: false },
       },
     },

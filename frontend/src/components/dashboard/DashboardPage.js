@@ -49,7 +49,8 @@ const DATALABEL_RIGHT_PLUGIN = {
 
     ctx.save();
     ctx.font = '12px system-ui, -apple-system, sans-serif';
-    ctx.fillStyle = '#40484c';      // var(--aura-text-variant) 대응
+    // theming §6.3 — 다크 모드 대응 (라이트=text-secondary, 다크=text-secondary 다크값)
+    ctx.fillStyle = appStore.getState().theme === 'dark' ? '#b8bdc4' : '#40484c';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
 
@@ -503,14 +504,13 @@ function buildTopItemsOptions(topItems, activeTab) {
 }
 
 function getDhlYellow() {
-  // CSS 변수에서 직접 읽기 (테마 변경 시 자동 반영). fallback은 #ffcc00
-  const root = document.documentElement;
-  return getComputedStyle(root).getPropertyValue('--aura-dhl-yellow').trim() || '#ffcc00';
+  // Top Movement 막대 차트용 (큰 면적) — 다크에선 채도 -25 보정 (theming §6.3).
+  // 작은 아이콘 액센트는 var(--accent-warning) 그대로 사용 (#ffcc00 brand 유지).
+  return appStore.getState().theme === 'dark' ? '#caa83b' : '#ffcc00';
 }
 
 function getDhlYellowHover() {
-  // 약간 진한 톤
-  return '#e6b800';
+  return appStore.getState().theme === 'dark' ? '#b59030' : '#e6b800';
 }
 
 // ─── Validity Top List (3-col simplified) ────────────────

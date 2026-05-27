@@ -134,8 +134,9 @@ export default function OperationalStatsPage() {
         labels: ['Compliant', 'Remaining'],
         datasets: [{
           data: [pct, Math.max(0, 100 - pct)],
-          backgroundColor: ['#d40511', '#e9ecef'],  // DHL red vs 회색 — 강한 대비
-          borderColor: '#fff',
+          // theming §6.3 — 다크 모드 정합 (헬퍼가 자동 분기)
+          backgroundColor: [getOpStatsAccuracyColor(), getOpStatsAccuracyTrackColor()],
+          borderColor: getOpStatsDonutBorderColor(),   // 카드 배경과 같은 색 → 분리 효과
           borderWidth: 2,
           cutout: '60%',           // Chart.js v4 권장 위치 = dataset 내부
         }],
@@ -476,7 +477,7 @@ function buildKpiTrendOptions() {
           callback: (val) => val + '%',
           font: { size: 11 },
         },
-        grid: { color: '#f1f3f5' },
+        /* grid.color 명시 제거 → Chart.defaults.borderColor (ChartCanvas 가 테마별 갱신) */
         border: { display: false },
       },
     },
@@ -484,12 +485,25 @@ function buildKpiTrendOptions() {
 }
 
 function getOpStatsAccuracyColor() {
+  // CSS 변수 alias 경유 → 라이트=#d40511, 다크=#d24852 자동 정합
   const root = document.documentElement;
   return getComputedStyle(root).getPropertyValue('--aura-dhl-red').trim() || '#d40511';
 }
 
+/* 도넛 두번째 색 — 라이트=light gray, 다크=어두운 회색 */
+function getOpStatsAccuracyTrackColor() {
+  return appStore.getState().theme === 'dark' ? '#3a3d44' : '#e9ecef';
+}
+
+/* 도넛 segment 경계선 — 카드 배경과 동일 색 (양 모드 자연 분리) */
+function getOpStatsDonutBorderColor() {
+  const root = document.documentElement;
+  return getComputedStyle(root).getPropertyValue('--surface-card').trim() || '#ffffff';
+}
+
 function getOpStatsFefoColor() {
-  return '#0d6efd';   // Bootstrap blue (.op-stats-legend-fefo와 동일)
+  // Bootstrap blue. 다크에선 채도 -25 보정 (theming §6.3)
+  return appStore.getState().theme === 'dark' ? '#5e8fd6' : '#0d6efd';
 }
 
 // ─── SKU Consumption (Phase 5.6 — Chart.js horizontal bar) ─
@@ -569,12 +583,12 @@ function buildConsumptionOptions() {
 }
 
 function getConsumptionColor() {
-  // 연한 노란색 — KPI red 와 차별화 (BK 결정 2026-05-21)
-  return '#fde68a';
+  // 연한 노란색 — KPI red 와 차별화 (BK 결정 2026-05-21). 다크에선 채도 -25 보정
+  return appStore.getState().theme === 'dark' ? '#a89260' : '#fde68a';
 }
 
 function getConsumptionColorHover() {
-  return '#fcd34d';
+  return appStore.getState().theme === 'dark' ? '#c2a76b' : '#fcd34d';
 }
 
 // ─── Zone Activity (CONFIRMED → Confirm Rate derive) ───

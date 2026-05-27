@@ -687,7 +687,7 @@ function escapeHtml(s) {
 // ─── 인쇄 / 리포트 전용 CSS ─────────────────────────────
 
 const REPORT_STYLE = `
-  .op-stats-report .card-header { border-bottom: 1px solid #e9ecef; }
+  .op-stats-report .card-header { border-bottom: 1px solid var(--border-subtle); }
   .op-stats-report-section table { font-size: 0.92rem; }
 
   @media print {

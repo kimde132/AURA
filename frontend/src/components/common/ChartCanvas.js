@@ -49,6 +49,16 @@ import { appStore } from '../../store/appStore.js';
 // 1회만 register (모듈 로드 시점).
 Chart.register(...registerables);
 
+/**
+ * 테마별 Chart.defaults 동기화 (theming_strategy.md §6.3).
+ * 모든 차트의 라벨/그리드 기본색이 다크 배경 위에서 가독성 확보되도록.
+ */
+function applyChartDefaults(theme) {
+  const isDark = theme === 'dark';
+  Chart.defaults.color       = isDark ? '#e6e8eb' : '#191c1e';
+  Chart.defaults.borderColor = isDark ? 'rgba(230,232,235,0.12)' : 'rgba(25,28,30,0.15)';
+}
+
 export function createChartCanvas({
   id,
   type,
@@ -66,6 +76,7 @@ export function createChartCanvas({
   let chart      = null;
   let unsubApp   = null;
   let lastLang   = null;   // lang 변경 감지용 closure
+  let lastTheme  = null;   // theme 변경 감지용 closure
 
   const wrapperClass = `chart-canvas-wrap ${className}`.trim();
   const styleAttr    = style ? ` style="${style}"` : '';
@@ -88,20 +99,31 @@ export function createChartCanvas({
       return;
     }
 
+    // mount 시점 theme에 맞춰 Chart.defaults 동기화 (첫 차트 mount 시 효과 발생)
+    applyChartDefaults(appStore.getState().theme);
+
     chart = new Chart(ctx, {
       type,
       data:    data(),
       options: typeof options === 'function' ? options() : (options ?? {}),
     });
-    lastLang = appStore.getState().lang;
+    lastLang  = appStore.getState().lang;
+    lastTheme = appStore.getState().theme;
 
-    // lang 변경 → 라벨 / tooltip callback 재실행을 위해 chart.update('none')
+    // lang 또는 theme 변경 시 차트 재갱신
     unsubApp = appStore.subscribe((state) => {
       if (!chart) return;
-      if (state.lang === lastLang) return;
-      lastLang = state.lang;
-      // i18n이 콜백 형태로 들어있다면 update만으로 라벨이 재계산됨.
-      // options 자체가 lang 의존적인 부분이 있다면 함수 재호출 필요.
+      let needsUpdate = false;
+      if (state.lang !== lastLang) {
+        lastLang = state.lang;
+        needsUpdate = true;
+      }
+      if (state.theme !== lastTheme) {
+        lastTheme = state.theme;
+        applyChartDefaults(state.theme);   // 전역 default 갱신 → 모든 차트 영향
+        needsUpdate = true;
+      }
+      if (!needsUpdate) return;
       if (typeof options === 'function') {
         chart.options = options();
       }

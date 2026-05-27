@@ -23,22 +23,6 @@
 
 ## 2. 미결정 항목 (TODO 로드맵)
 
-### 2.1 추가 필요 페이지 — 와이어프레임 / 역할별 차이
-
-> 00 Auth 와이어프레임은 §3.1 완료. 남은 작업은 신규 페이지 와이어프레임 산출과 역할별 분기 결정.
-
-실제 와이어프레임 (Stitch / Figma) 생성:
-
-- [ ] 09 Account Profile 와이어프레임 (좌측 하단 사용자 영역 진입)
-- [ ] 10-1 User List, 10-2 Invite User, 10-3 User Detail, 10-4 Permission Assignment 와이어프레임
-- [ ] 11-1 Company List, 11-2 Scope Management, 11-3 Operator Assignment 와이어프레임 (Post-MVP 이연이지만 향후 참고)
-
-역할별 화면 분기:
-
-- [ ] Account Profile을 모든 역할이 동일하게 쓸지, 역할별로 일부 정보 표시 차이를 둘지
-- [ ] Dashboard 01-1 Field Manager / 01-2 Ops Manager를 별도 화면으로 분기할지, 같은 화면 + Scope만 차이로 처리할지 (현재 카탈로그상 분기되어 있음, 실 와이어프레임 시 결정)
-- [ ] 슈퍼 어드민의 `View as Operator` 도입 시점과 진입점 (Post-MVP 후보)
-
 ### 2.9 Capacity / Standard Qty — 잔여
 
 > Capacity 의미·라벨·Dashboard 카드 표시값 등 7개 항목은 §3.9 / §3.19에 통합됨.
@@ -630,6 +614,18 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 - [x] 재고 운영 관리자: 본인 Scope 이하만 권한 부여 가능
 - [x] Super Admin: 현장/운영 관리자 모두 권한 부여 가능
 - [x] Super Admin의 운영 화면 직접 사용은 후순위, `View as Operator` 형태 검토
+
+**[2026-05-27 §2.1 종결]** — 와이어프레임 산출 + 역할별 분기 사실확인:
+
+- [x] 09 Account Profile 와이어프레임 PNG 정착 (`09_account_profile.png` + `09_password_change_modal.png`)
+- [x] 10-1 User List 와이어프레임 PNG 정착 + 변형 2개(`no_selection_draft` / `with_reset_request`)
+- [x] 10-2 Add User 와이어프레임 PNG 정착 (`default` / `submitted`)
+- [x] **10-3 User Detail = 10-1 User List 우측 패널로 통합** (별도 페이지 X, BK 2026-05-27 확정). `10-1_user_list_with_reset_request.png` 가 detail 패널 통합 상태 캡처
+- [x] 10-4 Permission Assignment 와이어프레임 PNG 정착
+- [x] 11 Company Management 와이어프레임 미생성 = §2.29 Post-MVP 이연 결정 적용 (정당)
+- [x] Account Profile 역할별 차이 = 4 role 동일 화면 (좌하단 사용자 진입) 으로 결정·구현 — manual 4개 검증
+- [x] Dashboard 01-1 Field / 01-2 Ops 분기 = 단일 `/dashboard` path + scope·메뉴 차이로 통합 결정·구현 (`menu.js`)
+- [ ] Super Admin `View as Operator` = Post-MVP 후보 인덱스 유지 (§3.34 분기 정책과 연계)
 
 ### 3.2 Heading / 현재 위치
 

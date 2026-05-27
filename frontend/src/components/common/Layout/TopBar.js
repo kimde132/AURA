@@ -200,7 +200,9 @@ function render() {
   if (!topbar) return;
 
   const { accessScope, user } = authStore.getState();
-  const { lang } = appStore.getState();
+  const { lang, theme } = appStore.getState();
+  const themeIcon  = theme === 'dark' ? 'light_mode' : 'dark_mode';
+  const themeTitle = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
 
   // role 변경 시 selection / open 상태 reset
   if (user?.role !== lastRole) {
@@ -231,8 +233,8 @@ function render() {
         <span class="material-symbols-outlined">language</span>
         <span class="topbar-util-text">${lang.toUpperCase()}</span>
       </button>
-      <button type="button" class="topbar-util topbar-util-icon" data-action="toggle-theme" title="Theme (single in MVP)">
-        <span class="material-symbols-outlined">dark_mode</span>
+      <button type="button" class="topbar-util topbar-util-icon" data-action="toggle-theme" title="${themeTitle}" aria-label="${themeTitle}">
+        <span class="material-symbols-outlined">${themeIcon}</span>
       </button>
       <button type="button" class="topbar-util topbar-util-icon" data-action="sign-out" title="Sign out" aria-label="Sign out">
         <span class="material-symbols-outlined">logout</span>
@@ -286,8 +288,9 @@ function render() {
       return;
     }
     if (action === 'toggle-theme') {
-      // 단일 테마(DHL)라 placeholder. Post-MVP에서 활성.
-      console.log('[TopBar] theme toggle — single theme in MVP');
+      const next = appStore.getState().theme === 'dark' ? 'light' : 'dark';
+      appStore.setTheme(next);
+      // appStore.subscribe 로 render() 자동 재호출 → 아이콘/타이틀 갱신
       return;
     }
     if (action === 'sign-out') {
