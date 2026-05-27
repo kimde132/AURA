@@ -161,7 +161,7 @@ class InventoryService(InventoryServiceInterface):
 
         first = docs[0]
         sec_info = section_map.get(first.get("section_id"), {}) or {}
-        section_name = sec_info.get("section_name")
+        section_name = _resolve_section_name(sec_info, lang)
         zone_name = sec_info.get("zone_name")
 
         last_updated = max(
@@ -219,7 +219,7 @@ class InventoryService(InventoryServiceInterface):
             "sku_id": d["sku_id"],
             "display_name": _resolve_display_name(sku, lang),
             "section_id": d.get("section_id"),
-            "section_name": sec_info.get("section_name"),
+            "section_name": _resolve_section_name(sec_info, lang),
             "zone_id": d["zone_id"],
             "zone_name": sec_info.get("zone_name"),
             "current_qty": current,
@@ -361,7 +361,7 @@ class InventoryService(InventoryServiceInterface):
             sku_count = len({d["sku_id"] for d in sec_docs})
             items.append(ZoneSectionItem(
                 section_id=sec_id,
-                section_name=sec["section_name"],
+                section_name=_resolve_section_name(sec, lang) or sec["section_name"],
                 section_code=sec.get("section_code"),  # FE Q-4 (ADR-030)
                 total_qty=total_qty,
                 standard_qty=standard_qty,
@@ -421,7 +421,7 @@ class InventoryService(InventoryServiceInterface):
 
         return SectionDetailResponse(
             section_id=section_id,
-            section_name=section["section_name"],
+            section_name=_resolve_section_name(section, lang) or section["section_name"],
             section_code=section.get("section_code"),  # FE Q-4 (ADR-030)
             zone_id=zone_id,
             zone_name=section.get("zone_name"),
@@ -746,6 +746,19 @@ def _resolve_display_name(sku: dict[str, Any], lang: str) -> str:
     if lang == "en":
         return sku.get("sku_name_en") or sku.get("sku_name") or sku.get("sku_id", "")
     return sku.get("sku_name") or sku.get("sku_id", "")
+
+
+def _resolve_section_name(section: dict[str, Any] | None, lang: str) -> str | None:
+    """sections 행 dict 에서 lang 기반 section 표시명 선택. NULL 인 경우 fallback.
+
+    en  → section_name_en (NULL 이면 section_name fallback)
+    ko/* → section_name
+    """
+    if not section:
+        return None
+    if lang == "en":
+        return section.get("section_name_en") or section.get("section_name")
+    return section.get("section_name")
 
 
 # 시연 demo SKU — 더 타이트한 threshold (alert_jobs.py 의 _DEMO_TIGHT_SKUS 와 동기).
