@@ -90,6 +90,14 @@ function suggestedQty(item) {
   return Math.max((item.standardQty ?? 0) - (item.currentQty ?? 0), 0);
 }
 
+// 모든 선택 SKU 가 같은 section(=locationLabel) 이면 그 라벨 반환.
+// 다중 section 이면 null — 모달 헤더 부제목 표시 여부 결정용.
+function uniqueLocation(items) {
+  if (!items || items.length === 0) return null;
+  const set = new Set(items.map((i) => i.locationLabel).filter(Boolean));
+  return set.size === 1 ? [...set][0] : null;
+}
+
 function paintContent() {
   if (!_modalEl) return;
   const inner = _modalEl.querySelector(`#${REFILL_MODAL_ID}-content`);
@@ -162,12 +170,18 @@ function renderShell() {
 }
 
 function renderContent(state) {
-  const { submitted } = state;
+  const { submitted, items } = state;
+  const location = uniqueLocation(items);
   return `
     <div class="modal-header">
-      <h5 class="modal-title" id="${REFILL_MODAL_ID}-title">
-        ${escapeHtml(submitted ? t('refill.titleSubmitted') : t('refill.title'))}
-      </h5>
+      <div>
+        <h5 class="modal-title mb-0" id="${REFILL_MODAL_ID}-title">
+          ${escapeHtml(submitted ? t('refill.titleSubmitted') : t('refill.title'))}
+        </h5>
+        ${location && !submitted
+          ? `<small class="text-muted">${escapeHtml(location)}</small>`
+          : ''}
+      </div>
       <button type="button" class="btn-close"
               data-action="refill-close" data-bs-dismiss="modal"
               aria-label="${escapeHtml(t('common.close'))}"
@@ -200,6 +214,7 @@ function renderForm(state) {
             <th>${escapeHtml(t('refill.col.location'))}</th>
             <th class="text-end">${escapeHtml(t('refill.col.current'))}</th>
             <th class="text-end">${escapeHtml(t('refill.col.standard'))}</th>
+            <th class="text-end">${escapeHtml(t('refill.col.shortage'))}</th>
             <th class="text-end refill-qty-col">${escapeHtml(t('refill.col.requestQty'))}</th>
           </tr>
         </thead>
@@ -228,22 +243,29 @@ function renderForm(state) {
 }
 
 function refillRow(item) {
+  const shortage = suggestedQty(item);
   return `
     <tr>
       <td>
-        <div class="refill-modal-sku-id">${escapeHtml(item.skuId)}</div>
         <div class="refill-modal-sku-name">${escapeHtml(item.displayName)}</div>
+        <div class="refill-modal-sku-id">${escapeHtml(item.skuId)}</div>
       </td>
       <td class="text-muted small">${escapeHtml(item.locationLabel ?? '—')}</td>
       <td class="text-end">${(item.currentQty ?? 0).toLocaleString()}</td>
       <td class="text-end">${(item.standardQty ?? 0).toLocaleString()}</td>
+      <td class="text-end refill-shortage-cell ${shortage > 0 ? 'is-short' : ''}">
+        ${shortage > 0 ? `−${shortage.toLocaleString()}` : '—'}
+      </td>
       <td class="text-end refill-qty-col">
-        <input type="number" min="0" step="1"
-               class="form-control form-control-sm refill-qty-input"
-               data-action="refill-qty"
-               data-sku-id="${escapeHtml(item.skuId)}"
-               value="${suggestedQty(item)}"
-               aria-label="${escapeHtml(tf('refill.reqQtyAria', { skuId: item.skuId }))}" />
+        <div class="input-group input-group-sm refill-qty-group">
+          <input type="number" min="0" step="1"
+                 class="form-control form-control-sm refill-qty-input"
+                 data-action="refill-qty"
+                 data-sku-id="${escapeHtml(item.skuId)}"
+                 value="${shortage}"
+                 aria-label="${escapeHtml(tf('refill.reqQtyAria', { skuId: item.skuId }))}" />
+          <span class="input-group-text">${escapeHtml(t('refill.unit'))}</span>
+        </div>
       </td>
     </tr>
   `;
@@ -255,7 +277,7 @@ function renderFormFooter(state) {
     <button type="button" class="btn btn-outline-secondary"
             data-action="refill-close" data-bs-dismiss="modal"
             ${state.submitting ? 'disabled' : ''}>${escapeHtml(t('refill.cancel'))}</button>
-    <button type="button" class="btn btn-warning"
+    <button type="button" class="btn btn-danger"
             data-action="refill-submit"
             ${state.submitting || state.items.length === 0 ? 'disabled' : ''}>
       ${state.submitting ? `
@@ -288,7 +310,7 @@ function renderSuccess(state) {
 
 function renderSuccessFooter() {
   return `
-    <button type="button" class="btn btn-warning"
+    <button type="button" class="btn btn-danger"
             data-action="refill-close-success">${escapeHtml(t('refill.success.ok'))}</button>
   `;
 }

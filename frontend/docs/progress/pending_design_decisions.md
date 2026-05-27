@@ -596,27 +596,6 @@ ALTER TABLE zones ADD FOREIGN KEY (warehouse_id) REFERENCES warehouses(warehouse
 
 **재진입 트리거**: 발표 후 여유 시 — (1) 트리맵 라이브러리 도입 검토 / (2) backend 시간버킷 집계 합의되면 2D 매트릭스. F-017 MVP 자체는 A+로 종결 처리.
 
-### 2.58 07 Op Stats Zone Activity — Avg Dwell(체류시간) 컬럼 제거 (2026-05-18 결정·반영)
-
-> ✅ **결정·반영 완료. backend 요청 안 함(구 B-3 frontend 측 종결).**
-
-**결정**: Op Stats Zone Activity 표에서 `Avg Dwell`(평균 체류) 컬럼 **제거**. 관련 i18n 키(`opStats.zone.col.avgDwell` ko/en)·`formatDwell` 헬퍼 동반 제거.
-
-**사유 (스펙 권위 기반)**:
-- **고객 SSAFY 연동 문서에 체류시간 요구 0건**(전수 grep). F-017 고객측 핵심 = 접근 **빈도**.
-- 팀 frontend 명세(page_layout §1094 / page_feature_outline §517 / page_data_requirements §627)에 "avg dwell time 표기"가 있으나 **팀 2차 설계**(고객 계약 아님) → 본 제거는 그 팀 명세 대비 **의도적 제외**.
-- backend `zone_access_events.dwell_time_sec` 미구현(구 B-3). frontend 미사용 구두 합의(BK↔backend).
-- 0/`—` 컬럼 잔존 = "왜 항상 비지?" 혼선 → 안 쓸 거면 표에서도 제거가 정직.
-
-**B-3 영향**: 본 제거로 frontend dwell 의존 소멸 → **구 B-3(dwell_time_sec 저장 정책)은 frontend 측 종결**. backend dwell 요청·followup 큐 등록 **안 함**(BK 보류). backend 자체 정책 여부와 frontend 무관.
-
-**발전 방향 (Post-MVP 후보 — 기록만, 지금 실행/요청 안 함)**:
-- [ ] zone 체류시간(dwell) 분석 재도입: backend `dwell_time_sec` 저장 시(EXIT−ENTER) → Zone Activity 체류시간 또는 "혼잡 시간대 분석"
-- [ ] §2.57 2D 시간매트릭스와 묶어 "zone × 시간 × 체류" 운영 인사이트로 발전
-- [ ] 계산 자체는 backend가 ENTER/EXIT 이벤트로 산출 가능(기술 불가 아님 — MVP 가치/우선순위로 보류)
-
-**재진입 트리거**: Post-MVP 운영 분석 고도화 + backend dwell 정책 결정 시.
-
 ---
 
 ## 3. 확정된 결정 사항 (이력)
@@ -1102,6 +1081,14 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - safety 미달 = `stock_status` critical 뱃지 + F-013 alert (`alert_jobs.py` 20%↓ critical 전이) 가 담당
 - **BE 구현과 별 영역 확인**: BE `PATCH /admin/capacity-settings` 는 `standard_qty` 절대값 변경(운영자 가능), BE `PATCH /alerts/settings/{type}` 는 알림 임계값 변경(운영자 가능). 두 endpoint 모두 §2.53 X안의 "화면 표시 기준 동적 전환" 과 다른 계층 — BE 가 endpoint 추가해도 X안 자체는 FE 표시 로직 영역
 - **재진입 트리거** (post_mvp): F-021 소비 패턴 예측 진입 시 동적 기준 + 예측 + 상황별 안내 묶음으로 재검토
+
+### 3.58 07 Op Stats Zone Activity Avg Dwell 컬럼 제거 (2026-05-18 결정·반영, §2.58 종결)
+
+- [x] 결정: Op Stats Zone Activity 표 `Avg Dwell` 컬럼 + i18n 키(`opStats.zone.col.avgDwell` ko/en) + `formatDwell` 헬퍼 동반 제거
+- [x] 사유: 고객 SSAFY 문서 체류시간 요구 0건(전수 grep) / BE `zone_access_events.dwell_time_sec` 미구현 / 0·"—" 잔존은 "왜 비지?" 혼선
+- [x] B-3 영향: frontend dwell 의존 소멸 → 구 B-3(dwell_time_sec 저장 정책) frontend 측 종결, BE 요청·followup 등록 안 함
+- **Post-MVP 후보** (기록만, 실행 안 함): zone 체류 분석 재도입(BE dwell_time_sec 저장 시) / §2.57 2D 시간매트릭스와 묶어 "zone × 시간 × 체류" 인사이트 / 계산 자체는 BE ENTER-EXIT 산출 가능
+- **재진입 트리거**: Post-MVP 운영 분석 고도화 + BE dwell 정책 결정 시
 
 ### 3.50 F-011 재고 변화량 02-1 SKU List 행별 컬럼 — 보류 확정 (2026-05-24, §2.50 종결)
 

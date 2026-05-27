@@ -2045,11 +2045,27 @@ code, pre {
   color: var(--aura-text);
 }
 
-.refill-qty-col { width: 110px; }
+.refill-qty-col { width: 140px; }
 
 .refill-qty-input {
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+
+.refill-qty-group .input-group-text {
+  font-size: 0.75rem;
+  color: var(--aura-text-muted);
+  background: var(--aura-surface-low);
+}
+
+.refill-shortage-cell {
+  color: var(--aura-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.refill-shortage-cell.is-short {
+  color: var(--aura-danger, #d40511);
+  font-weight: 600;
 }
 
 /* Success overlay */
