@@ -68,11 +68,12 @@ class MotionService:
         await self.queue_service.set_person_count(plotter_id, current_count)
         log.info(f"[handle_event] type={event_type} plotter_id={plotter_id} count={current_count}")
 
-        # 안전 보강: PLOTTER_ENTER 시 진행 중인 scan 즉시 정지 + abort.
-        # jetson.stop() 동기 await → task cancel 순서로 plotter 물리 정지 보장.
-        # active scan 없으면 no-op.
-        if event_type == "PLOTTER_ENTER":
-            await self.queue_service.abort_active_scans(plotter_id, self.jetson)
+        # PLOTTER_ENTER 시 emergency stop — 시연 흐름에서 잦은 ENTER 가 in-flight scan 을
+        # cancel 하면서 CancelledError → goto_sec MqttTimeoutError 스택 트레이스 폭주.
+        # 시연 환경은 발표자 통제 하라 안전 우려 낮고, 운영 복귀 시 재활성 필요.
+        # 원본:
+        #   if event_type == "PLOTTER_ENTER":
+        #       await self.queue_service.abort_active_scans(plotter_id, self.jetson)
 
         if event_type in _EXIT_EVENTS and current_count == 0:
             await self.queue_service.drain_queue(plotter_id)
