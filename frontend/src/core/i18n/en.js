@@ -357,6 +357,8 @@ export default {
   'refill.submitting':      'Submitting…',
   'refill.cancel':          'Cancel',
   'refill.selectedCount':   '{n} SKU selected',
+  'refill.restore.tooltip': 'Restore suggested ({n})',
+  'refill.restore.aria':    'Restore suggested quantity',
   'refill.submitFailed':    'Failed to submit the request.',
   'refill.success.title':   'Your request has been submitted.',
   'refill.success.body':    'It has been added to the operations review queue.',

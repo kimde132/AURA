@@ -2045,7 +2045,14 @@ code, pre {
   color: var(--aura-text);
 }
 
-.refill-qty-col { width: 140px; }
+.refill-qty-col { width: 150px; }
+
+.refill-qty-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  justify-content: flex-end;
+}
 
 .refill-qty-input {
   text-align: right;
@@ -2056,6 +2063,45 @@ code, pre {
   font-size: 0.75rem;
   color: var(--aura-text-muted);
   background: var(--aura-surface-low);
+}
+
+/* C-10 (refined): 추천값 복원 버튼 — input-group 바깥, 박스 없는 plain icon */
+.refill-qty-restore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  padding: 0.2rem;
+  border-radius: 0.25rem;
+  color: var(--aura-text-muted);
+  cursor: pointer;
+}
+
+.refill-qty-restore:hover:not(:disabled) {
+  background: var(--aura-surface-low);
+  color: var(--aura-text);
+}
+
+.refill-qty-restore:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.refill-qty-restore.is-active {
+  color: var(--aura-danger, #d40511);
+}
+
+.refill-qty-restore .material-symbols-outlined {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+/* C-9: 헤더 칩 — 굵은 title 옆에서 살짝 가라앉도록 */
+.refill-modal-chip {
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
 }
 
 .refill-shortage-cell {
