@@ -447,7 +447,7 @@ function userRow(u, isSelected, pendingResets) {
   const statusLabel = u.isActive ? t('users.row.active') : t('users.row.disabled');
   const roleLabel   = t('users.roleFilter.' + u.role) || u.role;
   const resetDot = pendingResets > 0
-    ? `<span class="user-mgmt-reset-dot" title="${escapeHtml(t('users.row.pendingReset'))}" style="margin-left:7px;font-size:0.5em;color:#9ca3af;vertical-align:middle;">●</span>`
+    ? `<span class="user-mgmt-reset-dot" title="${escapeHtml(t('users.row.pendingReset'))}" style="margin-left:7px;font-size:0.5em;color:var(--text-muted);vertical-align:middle;">●</span>`
     : '';
   return `
     <tr class="user-mgmt-row ${isSelected ? 'is-selected' : ''}"
@@ -584,7 +584,7 @@ function renderResetStrip(items) {
       <span class="material-symbols-outlined">lock_reset</span>
       <span class="flex-grow-1">
         <span style="display:block;">${escapeHtml(t('users.detail.resetRequested'))}</span>
-        ${reqAt ? `<span style="display:block;font-size:0.85em;color:#6b7280;">${escapeHtml(reqAt)}</span>` : ''}
+        ${reqAt ? `<span style="display:block;font-size:0.85em;color:var(--text-secondary);">${escapeHtml(reqAt)}</span>` : ''}
       </span>
       <button type="button" class="btn btn-sm btn-warning" data-action="reset-password">${escapeHtml(t('users.detail.resetBtn'))}</button>
     </div>

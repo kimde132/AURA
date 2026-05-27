@@ -15,7 +15,7 @@ const ROOT_ID = 'session-expired-root';
 function html() {
   return `
     <section id="${ROOT_ID}" class="container py-5 text-center" style="max-width:540px;">
-      <span class="material-symbols-outlined" style="font-size:3rem;color:#9ca3af;" aria-hidden="true">schedule</span>
+      <span class="material-symbols-outlined" style="font-size:3rem;color:var(--text-muted);" aria-hidden="true">schedule</span>
       <h1 class="h3 fw-bold mt-3 mb-2">${escapeHtml(t('error.sessionExpired.title'))}</h1>
       <p class="text-muted mb-4">${escapeHtml(t('error.sessionExpired.description'))}</p>
       <a href="#/login" class="btn btn-primary">${escapeHtml(t('error.sessionExpired.loginBtn'))}</a>

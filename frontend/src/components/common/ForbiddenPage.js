@@ -13,7 +13,7 @@ function html(user) {
     : escapeHtml(t('error.forbidden.pleaseLogin'));
   return `
     <section id="${ROOT_ID}" class="container py-5 text-center" style="max-width:540px;">
-      <span class="material-symbols-outlined" style="font-size:3rem;color:#9ca3af;" aria-hidden="true">lock</span>
+      <span class="material-symbols-outlined" style="font-size:3rem;color:var(--text-muted);" aria-hidden="true">lock</span>
       <h1 class="h3 fw-bold mt-3 mb-2">${escapeHtml(t('error.forbidden.title'))}</h1>
       <p class="text-muted mb-1">${escapeHtml(t('error.forbidden.description'))}</p>
       <p class="text-muted small mb-4">${roleLine}</p>

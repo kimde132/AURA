@@ -32,11 +32,11 @@ function renderRoleSwitcher(currentRole) {
 
   const noRoleUrl = `${window.location.pathname}${hash || '#/login'}`;
   return `
-    <span style="font-weight:700;color:var(--aura-text-variant);">role:</span>
+    <span style="font-weight:700;color:var(--text-secondary);">role:</span>
     ${roleLinks}
     <a href="${noRoleUrl}" style="opacity:0.5;">(no role)</a>
     <span style="opacity:0.4;">|</span>
-    <span style="font-weight:700;color:var(--aura-text-variant);">routes:</span>
+    <span style="font-weight:700;color:var(--text-secondary);">routes:</span>
   `;
 }
 

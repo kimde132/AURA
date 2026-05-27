@@ -33,6 +33,7 @@ let _modalEl      = null;
 let _bsModal      = null;
 let _onSubmit     = null;
 let _clickHandler = null;
+let _inputHandler = null;
 let _state        = initialState([]);
 
 // ─── public API ──────────────────────────────────────────
@@ -53,14 +54,19 @@ export function mountRefillModal({ onSubmit }) {
 
   _clickHandler = (e) => handleClick(e);
   _container.addEventListener('click', _clickHandler);
+
+  // C-10: 요청 수량 변경 감지 → 복원 버튼 활성/비활성 토글
+  _inputHandler = (e) => handleInput(e);
+  _container.addEventListener('input', _inputHandler);
 }
 
 export function unmountRefillModal() {
   if (!_container) return;
   if (_clickHandler) _container.removeEventListener('click', _clickHandler);
+  if (_inputHandler) _container.removeEventListener('input', _inputHandler);
   _bsModal?.dispose();
   _container.remove();
-  _container = _modalEl = _bsModal = _onSubmit = _clickHandler = null;
+  _container = _modalEl = _bsModal = _onSubmit = _clickHandler = _inputHandler = null;
   _state = initialState([]);
 }
 
@@ -90,6 +96,14 @@ function suggestedQty(item) {
   return Math.max((item.standardQty ?? 0) - (item.currentQty ?? 0), 0);
 }
 
+// 모든 선택 SKU 가 같은 section(=locationLabel) 이면 그 라벨 반환.
+// 다중 section 이면 null — 모달 헤더 부제목 표시 여부 결정용.
+function uniqueLocation(items) {
+  if (!items || items.length === 0) return null;
+  const set = new Set(items.map((i) => i.locationLabel).filter(Boolean));
+  return set.size === 1 ? [...set][0] : null;
+}
+
 function paintContent() {
   if (!_modalEl) return;
   const inner = _modalEl.querySelector(`#${REFILL_MODAL_ID}-content`);
@@ -100,6 +114,22 @@ async function handleClick(e) {
   const submitBtn = e.target.closest('[data-action="refill-submit"]');
   if (submitBtn) {
     await doSubmit();
+    return;
+  }
+
+  // C-10: 추천값 복원 버튼 — 입력값을 data-suggested-qty 로 되돌리고 버튼 비활성화
+  const restoreBtn = e.target.closest('[data-action="refill-restore"]');
+  if (restoreBtn) {
+    const skuId = restoreBtn.dataset.skuId;
+    const suggested = restoreBtn.dataset.suggestedQty;
+    const input = _modalEl.querySelector(
+      `input[data-action="refill-qty"][data-sku-id="${CSS.escape(skuId)}"]`,
+    );
+    if (input) {
+      input.value = suggested;
+      restoreBtn.classList.remove('is-active');
+      restoreBtn.disabled = true;
+    }
     return;
   }
 
@@ -116,6 +146,29 @@ async function handleClick(e) {
   // refill-close (Cancel / X) 버튼은 `data-bs-dismiss="modal"`로 Bootstrap 처리
 }
 
+// C-10: 입력값이 추천값과 다를 때 복원 버튼 활성화
+// P-4: 사유 textarea auto-resize (rows=1 시작, 내용에 따라 늘어남)
+function handleInput(e) {
+  const input = e.target.closest('[data-action="refill-qty"]');
+  if (input) {
+    const suggested = input.dataset.suggestedQty;
+    const row = input.closest('tr');
+    const restoreBtn = row?.querySelector('[data-action="refill-restore"]');
+    if (restoreBtn) {
+      const isModified = String(input.value) !== String(suggested);
+      restoreBtn.classList.toggle('is-active', isModified);
+      restoreBtn.disabled = !isModified;
+    }
+    return;
+  }
+
+  const reason = e.target.closest('[data-action="refill-reason"]');
+  if (reason) {
+    reason.style.height = 'auto';
+    reason.style.height = `${Math.min(reason.scrollHeight, 160)}px`;
+  }
+}
+
 async function doSubmit() {
   if (_state.submitting || !_onSubmit) return;
 
@@ -127,6 +180,14 @@ async function doSubmit() {
   }));
   const reasonEl = _modalEl.querySelector('[data-action="refill-reason"]');
   const reason = reasonEl?.value?.trim() || undefined;
+
+  // P-3: 모든 수량이 0이면 거절 (실수 보호)
+  const totalQty = items.reduce((sum, it) => sum + it.requested_qty, 0);
+  if (totalQty <= 0) {
+    _state = { ..._state, error: t('refill.errAllZero') };
+    paintContent();
+    return;
+  }
 
   _state = { ..._state, submitting: true, error: null };
   paintContent();
@@ -162,12 +223,23 @@ function renderShell() {
 }
 
 function renderContent(state) {
-  const { submitted } = state;
+  const { submitted, items } = state;
+  const location = uniqueLocation(items);
   return `
     <div class="modal-header">
-      <h5 class="modal-title" id="${REFILL_MODAL_ID}-title">
-        ${escapeHtml(submitted ? t('refill.titleSubmitted') : t('refill.title'))}
-      </h5>
+      <div>
+        <h5 class="modal-title mb-0" id="${REFILL_MODAL_ID}-title">
+          ${escapeHtml(submitted ? t('refill.titleSubmitted') : t('refill.title'))}
+          ${!submitted && items.length > 0
+            ? `<span class="badge rounded-pill text-bg-secondary ms-2 align-middle refill-modal-chip">
+                  ${escapeHtml(tf('refill.selectedCount', { n: items.length }))}
+                </span>`
+            : ''}
+        </h5>
+        ${location && !submitted
+          ? `<small class="text-muted">${escapeHtml(location)}</small>`
+          : ''}
+      </div>
       <button type="button" class="btn-close"
               data-action="refill-close" data-bs-dismiss="modal"
               aria-label="${escapeHtml(t('common.close'))}"
@@ -200,6 +272,7 @@ function renderForm(state) {
             <th>${escapeHtml(t('refill.col.location'))}</th>
             <th class="text-end">${escapeHtml(t('refill.col.current'))}</th>
             <th class="text-end">${escapeHtml(t('refill.col.standard'))}</th>
+            <th class="text-end">${escapeHtml(t('refill.col.shortage'))}</th>
             <th class="text-end refill-qty-col">${escapeHtml(t('refill.col.requestQty'))}</th>
           </tr>
         </thead>
@@ -213,8 +286,8 @@ function renderForm(state) {
       <label for="refill-reason" class="form-label small fw-semibold">${escapeHtml(t('refill.reason'))}</label>
       <textarea id="refill-reason"
                 data-action="refill-reason"
-                class="form-control form-control-sm"
-                rows="2"
+                class="form-control form-control-sm refill-reason-textarea"
+                rows="1"
                 placeholder="${escapeHtml(t('refill.reasonPlaceholder'))}"
                 ${state.submitting ? 'disabled' : ''}></textarea>
     </div>
@@ -228,22 +301,42 @@ function renderForm(state) {
 }
 
 function refillRow(item) {
+  const shortage = suggestedQty(item);
   return `
     <tr>
       <td>
-        <div class="refill-modal-sku-id">${escapeHtml(item.skuId)}</div>
         <div class="refill-modal-sku-name">${escapeHtml(item.displayName)}</div>
+        <div class="refill-modal-sku-id">${escapeHtml(item.skuId)}</div>
       </td>
       <td class="text-muted small">${escapeHtml(item.locationLabel ?? '—')}</td>
       <td class="text-end">${(item.currentQty ?? 0).toLocaleString()}</td>
       <td class="text-end">${(item.standardQty ?? 0).toLocaleString()}</td>
+      <td class="text-end refill-shortage-cell ${shortage > 0 ? 'is-short' : ''}">
+        ${shortage > 0 ? `−${shortage.toLocaleString()}` : '—'}
+      </td>
       <td class="text-end refill-qty-col">
-        <input type="number" min="0" step="1"
-               class="form-control form-control-sm refill-qty-input"
-               data-action="refill-qty"
-               data-sku-id="${escapeHtml(item.skuId)}"
-               value="${suggestedQty(item)}"
-               aria-label="${escapeHtml(tf('refill.reqQtyAria', { skuId: item.skuId }))}" />
+        <div class="refill-qty-wrap">
+          <button type="button"
+                  class="refill-qty-restore"
+                  data-action="refill-restore"
+                  data-sku-id="${escapeHtml(item.skuId)}"
+                  data-suggested-qty="${shortage}"
+                  title="${escapeHtml(tf('refill.restore.tooltip', { n: shortage }))}"
+                  aria-label="${escapeHtml(t('refill.restore.aria'))}"
+                  disabled>
+            <span class="material-symbols-outlined">restart_alt</span>
+          </button>
+          <div class="input-group input-group-sm refill-qty-group">
+            <input type="number" min="0" step="1"
+                   class="form-control form-control-sm refill-qty-input"
+                   data-action="refill-qty"
+                   data-sku-id="${escapeHtml(item.skuId)}"
+                   data-suggested-qty="${shortage}"
+                   value="${shortage}"
+                   aria-label="${escapeHtml(tf('refill.reqQtyAria', { skuId: item.skuId }))}" />
+            <span class="input-group-text">${escapeHtml(t('refill.unit'))}</span>
+          </div>
+        </div>
       </td>
     </tr>
   `;
@@ -251,11 +344,10 @@ function refillRow(item) {
 
 function renderFormFooter(state) {
   return `
-    <span class="me-auto text-muted small">${escapeHtml(tf('refill.selectedCount', { n: state.items.length }))}</span>
     <button type="button" class="btn btn-outline-secondary"
             data-action="refill-close" data-bs-dismiss="modal"
             ${state.submitting ? 'disabled' : ''}>${escapeHtml(t('refill.cancel'))}</button>
-    <button type="button" class="btn btn-warning"
+    <button type="button" class="btn btn-danger"
             data-action="refill-submit"
             ${state.submitting || state.items.length === 0 ? 'disabled' : ''}>
       ${state.submitting ? `
@@ -288,7 +380,7 @@ function renderSuccess(state) {
 
 function renderSuccessFooter() {
   return `
-    <button type="button" class="btn btn-warning"
+    <button type="button" class="btn btn-danger"
             data-action="refill-close-success">${escapeHtml(t('refill.success.ok'))}</button>
   `;
 }

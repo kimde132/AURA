@@ -91,7 +91,7 @@ function html() {
           <div class="card mb-2">
             <div class="card-header py-2 small text-muted">실행 로그</div>
             <div class="card-body py-2">
-              <pre id="${LOG_ID}" class="small mb-0" style="max-height: 18vh; overflow-y: auto; background: #f6f8fa; padding: 6px; font-size: 11px;"></pre>
+              <pre id="${LOG_ID}" class="small mb-0" style="max-height: 18vh; overflow-y: auto; background: var(--surface-sunken); padding: 6px; font-size: 11px;"></pre>
             </div>
           </div>
 
