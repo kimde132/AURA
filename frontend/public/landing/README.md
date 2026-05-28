@@ -2,8 +2,6 @@
 
 발표용 랜딩 페이지의 사진 인벤토리입니다.
 
-관련 계획서: [`docs/frontend/presentation/landing_page_plan.md`](../../../docs/frontend/presentation/landing_page_plan.md) §9 L-7
-
 ## 사용 방법
 
 이 폴더의 파일은 페이지에서 `<img src="/landing/파일명">`으로 직접 참조됩니다. Vite의 `public/` 하위라 빌드 시 `dist/landing/`로 그대로 복사됩니다.
