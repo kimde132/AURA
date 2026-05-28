@@ -54,7 +54,7 @@ FastAPI 백엔드 → MongoDB / MySQL / Redis
 | **실시간 알림 + Change Stream** | 재고 부족·유통기한 임박을 APScheduler 잡으로 평가하고, MongoDB Change Stream → Socket.io 로 대시보드에 즉시 push | FastAPI + MongoDB rs0 + Socket.io |
 | **운영 대시보드** | section/zone/site 계층 뷰, KPI · 알림 · 스캔 이력 · 다크모드 · ko/en i18n · 시연 narrative 자동 재생 | [frontend/](frontend/) (Vite + vanilla JS) |
 | **RBAC + JWT 인증** | super_admin / ops_manager / viewer 등 역할 기반 권한, super_admin 은 모든 zone 자동 부여 | [backend/](backend/) |
-| **AI 운영 보고서** | 시점별 KPI·이상치를 자연어 요약으로 산출 (운영자 일일 점검용) | [backend/](backend/) |
+| **운영 통계 리포트** | 정형 KPI 리포트 + Top SKU 30일 수요 선형회귀 예측 + PDF/CSV 내보내기 (LLM 원인분석은 backend 미구현, gated stub) | [frontend/src/components/operationalStats/](frontend/src/components/operationalStats/) |
 
 상세 시퀀스·도메인 모델은 [`docs/diagrams/`](docs/diagrams/), [`docs/api/`](docs/api/) 참조.
 
