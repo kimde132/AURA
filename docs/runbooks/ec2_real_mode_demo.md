@@ -315,7 +315,7 @@ sudo docker logs device_control --tail 30 | grep -E "TSP planner|plan_path"
 
 기대: `[run_scan] TSP planner: current=(x,y) sections=[1,2,3] → ordered=[...] cost=...` 메시지.
 
-(section 좌표 미등록이면 fallback 으로 원본 순서 사용 — 정렬 안 함. ADR-048 의 safety first 정책)
+(section 좌표 미등록이면 fallback 으로 원본 순서 사용 — 정렬 안 함. safety first 정책)
 
 ### Step E — Emergency stop (race case, 옵션)
 

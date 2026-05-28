@@ -70,13 +70,13 @@ erDiagram
     }
     sections {
         INT section_id PK "AUTO_INCREMENT"
-        VARCHAR section_code UK "S-N (ADR-030/032)"
+        VARCHAR section_code UK "S-N"
         VARCHAR zone_id FK
         DECIMAL x_mm
         DECIMAL y_mm
         DECIMAL z_mm
         VARCHAR camera_id
-        DATETIME last_scanned_at "NULL=초기 스캔 (ADR-042)"
+        DATETIME last_scanned_at "NULL=초기 스캔"
     }
     plotters {
         VARCHAR plotter_id PK
@@ -243,7 +243,7 @@ erDiagram
         INT item_id "UK (scan_id, item_id)"
         INT section_id
         VARCHAR sku_id "nullable — 매핑 실패 시 null"
-        VARCHAR barcode "GS1-128 (ADR-043)"
+        VARCHAR barcode "GS1-128"
         DATE expiry_date "AI(17) 또는 SSS expiry"
         BOOLEAN read_success
         BOOLEAN sku_identified
@@ -317,7 +317,7 @@ MongoDB의 다음 필드는 **MySQL과 ID로만 연결**됩니다 (FK 제약 없
 |---|---|---|
 | `site_id` (모든 컬렉션) | `sites.site_id` | |
 | `zone_id` | `zones.zone_id` | |
-| `section_id` (INT) | `sections.section_id` | ADR-028/030 — INT 통일 |
+| `section_id` (INT) | `sections.section_id` | INT 통일 |
 | `sku_id` | `skus.sku_id` | |
 | `camera_id` | `camera_roi_mappings.camera_id` | string 식별자 (PK 아님) |
 | `target.batch_id` (alerts) | `batches.batches[].batch_id` (embedded) | MongoDB 내부 임베디드 참조 |
@@ -333,13 +333,13 @@ ERD 작성 중 코드와 ADR·docs 사이 다음 불일치가 보입니다. 사�
 
 | # | 위치 | 발견 | 영향 |
 |---|---|---|---|
-| **F1** | ~~`01_ddl.sql:145-147`~~ | ~~`skus.width_mm` / `depth_mm` / `height_mm` 컬럼~~ → **해소됨 (2026-05-20)**: DDL/seed/BE 코드에서 3 컬럼 제거 + `infra/mysql/migrations/20260520_skus_drop_physical_dimensions.sql` 운영 마이그레이션 추가. ADR-025 정합 완료. | ✅ 컬럼 제거 적용 |
-| **F2** | ~~ADR-044 vs init-indexes.js~~ | 재검토 결과 **불일치 아님**. ADR-044가 정의한 batch 단위는 *임베디드 entry 단위*(`batches[]` 배열 element)이고, MongoDB doc 수준 unique `(site_id, section_id, sku_id)`는 init-indexes.js와 정합. ADR-044 본문에 doc vs 임베디드 구분 추가로 해소. | ✅ 본문 보강 완료 |
-| **F3** | ~~`01_ddl.sql:87`~~ | ~~`sections.plotter_id` 비정규화·FK 제약 없음~~ → **해소됨 (2026-05-19)**: `section_no`/`plotter_id`를 `plotter_sections`로 이전. ADR-015 N:M 완전 표현. plan: `docs/plan/sections_normalization.md` | ✅ 정규화 적용 |
+| **F1** | ~~`01_ddl.sql:145-147`~~ | ~~`skus.width_mm` / `depth_mm` / `height_mm` 컬럼~~ → **해소됨 (2026-05-20)**: DDL/seed/BE 코드에서 3 컬럼 제거 + `infra/mysql/migrations/20260520_skus_drop_physical_dimensions.sql` 운영 마이그레이션 추가. | ✅ 컬럼 제거 적용 |
+| **F2** | ~~batch vs init-indexes.js~~ | 재검토 결과 **불일치 아님**. batch 단위는 *임베디드 entry 단위*(`batches[]` 배열 element)이고, MongoDB doc 수준 unique `(site_id, section_id, sku_id)`는 init-indexes.js와 정합. 본문에 doc vs 임베디드 구분 추가로 해소. | ✅ 본문 보강 완료 |
+| **F3** | ~~`01_ddl.sql:87`~~ | ~~`sections.plotter_id` 비정규화·FK 제약 없음~~ → **해소됨 (2026-05-19)**: `section_no`/`plotter_id`를 `plotter_sections`로 이전. N:M 완전 표현. plan: `docs/plan/sections_normalization.md` | ✅ 정규화 적용 |
 | **F4** | ~~`01_ddl.sql` plotter_id 타입~~ | F3 정규화 작업으로 `sections.plotter_id` 컬럼 자체가 제거되어 **자동 해소**. plotters / camera_roi_mappings / plotter_sections 모두 VARCHAR(36)으로 통일. | ✅ F3로 자동 해소 |
 | **F5** | `01_ddl.sql:278-288` | `image_assets.reference_id VARCHAR(100)` 단일 컬럼. scan_image_upload plan에서 S3 key에 `section_id`/`frame_id`를 임베드하는 방향으로 결정. DDL 변경 없음(설계 의도). 다만 DDL/실 운영상 컬럼 추가가 필요해질 가능성 있음 — plan §7 후속. | 🟢 의도된 상태, 추가 처리는 미래 |
 | **F6** | ~~`01_ddl.sql:150` skus.is_temp 미명시~~ | **해소됨 (2026-05-19)**: `03_db_schema.md` skus 주요 변경사항에 `is_temp` 한 줄 추가. | ✅ 문서 보강 완료 |
-| **F7** | ~~scan_sessions 도큐먼트~~ | ~~`scan_id` 타입 string/int 혼재~~ → **해소됨 (2026-05-20)**: DCA `motion_service`·`scan_repo_memory`·헬퍼 시그니처를 int로 통일 (SSS analysis 호출 시점만 `str(scan_id)` 명시). BE 측 이미 int 정합. `infra/mongodb/20260520_scan_id_int_unify.js` 운영 마이그레이션 추가. ADR-028/030 정합. | ✅ int 통일 적용 |
+| **F7** | ~~scan_sessions 도큐먼트~~ | ~~`scan_id` 타입 string/int 혼재~~ → **해소됨 (2026-05-20)**: DCA `motion_service`·`scan_repo_memory`·헬퍼 시그니처를 int로 통일 (SSS analysis 호출 시점만 `str(scan_id)` 명시). BE 측 이미 int 정합. `infra/mongodb/20260520_scan_id_int_unify.js` 운영 마이그레이션 추가. | ✅ int 통일 적용 |
 
 ## 5. 변경 이력
 
@@ -347,5 +347,5 @@ ERD 작성 중 코드와 ADR·docs 사이 다음 불일치가 보입니다. 사�
 |---|---|
 | 2026-05-19 | 초안 작성 — MySQL 20 테이블 + MongoDB 9 컬렉션. 정합 이슈 F1~F7 발견 |
 | 2026-05-19 | F3 해소 — sections 정규화 적용. section_no/plotter_id를 plotter_sections로 이전 |
-| 2026-05-19 | F2/F4/F6 해소 — ADR-044 본문 보강(doc vs 임베디드), F3 정규화로 F4 자동 해소, 03_db_schema skus 변경사항 is_temp 추가 |
+| 2026-05-19 | F2/F4/F6 해소 — batch 본문 보강(doc vs 임베디드), F3 정규화로 F4 자동 해소, 03_db_schema skus 변경사항 is_temp 추가 |
 | 2026-05-20 | F1/F7 해소 — skus 물리치수 3 컬럼 제거 + scan_id int 통일. erd_followup_cleanup plan 폐기. 모든 정합 이슈 ✅ 종결 |

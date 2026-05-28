@@ -16,15 +16,15 @@
 | **AI** (온프레미스) | `vision/` | 카메라 분석 · SSS forward · 자동 트리거 | HTTP(SSS/DCA/BE) |
 | **FE** | `frontend/` | 대시보드 · 운영자 인터페이스 (Vite + JS) | HTTP(BE) + Socket.io |
 
-추가로 외부 시스템 **SSS**(Section Scan Server, enterprise) — paymentinapp.iptime.org:9000. ADR-039.
+추가로 외부 시스템 **SSS**(Section Scan Server, enterprise) — paymentinapp.iptime.org:9000.
 
 ### 핵심 결정 5개 (모르고 코드 읽으면 헷갈리는 것들)
 
 1. **BaseModel `SuccessResponse[T]` Generic 응답** — `models/common.py`. 거의 모든 endpoint가 `{success, data, message}`로 wrap. events·DCA-internal-sections는 예외 (외부 호환).
-2. **interface(ABC) 분리** — `services/interfaces/` + `repositories/interfaces/`. 헥사고날 → 3계층 변환 (ADR-001/002). DI는 router에서 수동.
-3. **section 식별자 3종** — `section_id`(int PK), `section_code`("S-N" 자연 키, ADR-030), `section_no`(plotter-specific, plotter_sections). BE/AI는 section_code가 진실, DCA는 section_no+plotter_id로 plotter goto.
-4. **재고 절대값 reconcile** (ADR-041) — 스캔 결과 = 절대값. delta는 BE가 계산. depth/delta 입력 방식은 폐기.
-5. **batch = (section_id, sku_id, expiry_date)** (ADR-044) — 같은 SKU라도 expiry_date 다르면 별도 batch. FEFO는 expiry_date asc.
+2. **interface(ABC) 분리** — `services/interfaces/` + `repositories/interfaces/`. 헥사고날 → 3계층 변환. DI는 router에서 수동.
+3. **section 식별자 3종** — `section_id`(int PK), `section_code`("S-N" 자연 키), `section_no`(plotter-specific, plotter_sections). BE/AI는 section_code가 진실, DCA는 section_no+plotter_id로 plotter goto.
+4. **재고 절대값 reconcile** — 스캔 결과 = 절대값. delta는 BE가 계산. depth/delta 입력 방식은 폐기.
+5. **batch = (section_id, sku_id, expiry_date)** — 같은 SKU라도 expiry_date 다르면 별도 batch. FEFO는 expiry_date asc.
 
 ---
 
@@ -61,10 +61,10 @@ edge/device_control_api/    # DCA
 │   │   ├── plotter_service.py   # Jetson 위임
 │   │   └── backend_client.py    # BE 호출 (이미지 업로드 fire-and-forget)
 │   ├── repositories/
-│   │   └── section_repo_http.py # BE /internal/sections/* 호출 (ADR-047)
+│   │   └── section_repo_http.py # BE /internal/sections/* 호출
 │   ├── models/                  # SectionCreate/Response, AnalysisItem 등
 │   ├── real/                    # 실제 구현 (MQTT, SSS HTTP)
-│   ├── mock/                    # Mock 구현 (런타임 전환 ADR-046)
+│   ├── mock/                    # Mock 구현
 │   └── core/                    # config, deps
 
 vision/                              # AI
@@ -215,7 +215,7 @@ router (api/v1/{domain}.py)
 **A**: ✗ — `/internal/sections/*`는 INNER JOIN plotter_sections이라 null 불가. 만약 admin이 zone-only section 만들었다면 internal API에 노출 안 됨. `/admin/sections`로 관리.
 
 ### Q5. AI가 section_code를 어떻게 section_id로 변환하나요?
-**A**: BE settings-sync 응답의 `section_mappings`로 변환. mapping 없으면 정규식 "S-N → N" fallback + 경고. ADR-030 정합.
+**A**: BE settings-sync 응답의 `section_mappings`로 변환. mapping 없으면 정규식 "S-N → N" fallback + 경고.
 
 ### Q6. FE가 mock 모드에서 실제 BE를 안 부르는 이유?
 **A**: `import.meta.env.VITE_USE_MOCK !== 'false'` 또는 `SCAN_API_BACKEND_READY=false` 분기. 일부 endpoint는 BE ship 후에도 mock 고정 (스캔 트리거 — FE 측 활성화 대기).
@@ -246,7 +246,7 @@ docker logs -f backend  # BE 로그
 
 | 알고 싶은 것 | 어디서 | 비고 |
 |---|---|---|
-| 결정 이력 (왜 이렇게 했나) | `docs/adr/adr_NNN_*.md` (47개) | ADR-001~047 |
+| 결정 이력 (왜 이렇게 했나) | `docs/project/07_decisions.md` | 결정 요약 표 |
 | 결정 요약 | `docs/project/07_decisions.md` | 표 형태 |
 | API endpoint 목록 | `docs/project/04_api_endpoints.md` | 도메인별 |
 | DB 스키마 | `docs/project/03_db_schema.md` | 20 테이블 + 9 컬렉션 |

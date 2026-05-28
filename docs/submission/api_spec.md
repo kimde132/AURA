@@ -229,7 +229,7 @@ GET /endpoint?page=1&limit=20
 
 | Method | Path | 설명 |
 |---|---|---|
-| POST | `/scans` | 운영자가 수동으로 스캔 트리거. BE가 scan_id 생성 후 DCA `/scan-queue` 호출 (ADR-047) |
+| POST | `/scans` | 운영자가 수동으로 스캔 트리거. BE가 scan_id 생성 후 DCA `/scan-queue` 호출 |
 | GET | `/scans/{scan_id}` | scan 진행 상태 |
 
 ### 3-12. `/internal` — DCA/AI 전용 (네트워크 단계 신뢰)
@@ -249,7 +249,7 @@ GET /endpoint?page=1&limit=20
 
 운영 EC2 내부 또는 온프레미스. 정본: `docs/api/dca/http_api.md`, `edge/device_control_api/app/api/v1/*.py`.
 
-### 4-1. `/event/access` — AI 이벤트 수신 (ADR-029)
+### 4-1. `/event/access` — AI 이벤트 수신
 
 | Method | Path | 설명 |
 |---|---|---|
@@ -267,7 +267,7 @@ GET /endpoint?page=1&limit=20
 ```
 응답: `202 Accepted`.
 
-### 4-2. `/scan-queue` — 스캔 트리거 (ADR-039)
+### 4-2. `/scan-queue` — 스캔 트리거
 
 | Method | Path | 설명 |
 |---|---|---|
@@ -563,21 +563,3 @@ BE가 connect 시 `sio.enter_room(sid, f"site_{site_id}")` — site별 격리.
 | 2026-05-20 | scan_id INT 통일, expiry_date string, admin debug endpoint 추가 |
 | 2026-05-21 | /inventory/skus 권한 분리, /inventory/events에 scan_id 노출, 산출물 제출용 통합 |
 
----
-
-## 11. 관련 ADR
-
-- ADR-009 — 알림 발송 (Pushgateway 미활용 결정)
-- ADR-012 — 알림 발송 조건 (rank-based + auto-close)
-- ADR-015 — plotter-section N:M
-- ADR-016 — DCA 분리 배포
-- ADR-024/036 — Z·retry 정책
-- ADR-027/034 — 카메라 ROI 매핑
-- ADR-028 — section_id INT 통일
-- ADR-029 — DCA 인원 게이팅
-- ADR-033 — event_type 정의
-- ADR-039 — SSS enterprise 메인 + DCA 주도 루프
-- ADR-041 — 절대값 reconcile
-- ADR-042 — 초기 스캔 분기
-- ADR-044 — batch by expiry_date
-- ADR-047 — 운영자 수동 스캔 통합

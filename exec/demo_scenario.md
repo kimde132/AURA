@@ -225,7 +225,7 @@ curl -X POST https://k14s302.p.ssafy.io/api/v1/admin/alerts/trigger-stock \
 시나리오 상세: [`docs/demo/demo_scenario_v2.md`](../docs/demo/demo_scenario_v2.md).
 
 행동 2번 narrative (시작 qty=6, standard_qty=6 으로 임시 변경, 사람 행동만 — modal 입력 없음):
-1. **사람이 박스 3개 꺼냄** → vision PLOTTER_EXIT → ADR-014 compute lag → DCA `/scan-queue` → SSS scan (mock cycle index 0, count=3, expiry=[+180d]×3) → BE `process_scan_result` reconcile 6→3 → `check_stock_alerts` fanout → `stock_warning` 신규.
+1. **사람이 박스 3개 꺼냄** → vision PLOTTER_EXIT → DCA `/scan-queue` → SSS scan (mock cycle index 0, count=3, expiry=[+180d]×3) → BE `process_scan_result` reconcile 6→3 → `check_stock_alerts` fanout → `stock_warning` 신규.
 2. **사람이 박스 2개 보충** → vision PLOTTER_EXIT → 재 scan (mock cycle index 1, count=5, expiry=[+180,+180,+180,**+1d**,+180]) → BE reconcile:
    - 기존 batch qty 3→4 (정상 expiry 박스 1개 추가)
    - **새 batch (qty=1, expiry=+1d) 자동 등록**

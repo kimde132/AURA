@@ -145,7 +145,7 @@ POST /events/access → 인원 감지 이벤트 수신 (클라우드 백엔드 r
                       (ZONE_EXIT는 DCA relay 내부 변환 전용 — 외부 직접 전송 안 함)
 ```
 
-## 수동 스캔 트리거 (ADR-039)
+## 수동 스캔 트리거
 ```
 POST /scans         → 운영자 수동 스캔 트리거
                       JWT 필수. role ∈ {operation_admin, site_admin}.
@@ -177,16 +177,16 @@ PATCH      /admin/capacity-settings
 ```
 POST /internal/scan/result            → 스캔 결과 수신
 POST /internal/scan/item-update       → 스캔 항목 업데이트
-POST /internal/scan/state             → DCA가 스캔 진행 단계 push (ADR-039)
+POST /internal/scan/state             → DCA가 스캔 진행 단계 push
                                          요청: {scan_id, section_id, status, plotter_id?, zone_id?,
                                                 trigger_source?, current_action?, error_message?, ts?}
                                          처리: scan_sessions.status_history[] push + 최신 status 갱신
                                               → Socket.io scan_state 이벤트 emit
                                          무인증 (/internal/* 정책 일관)
-POST /internal/ai/settings-sync       → AI 서버 calibration body 수신 → MongoDB calibrations 저장 (ADR-034 B안)
+POST /internal/ai/settings-sync       → AI 서버 calibration body 수신 → MongoDB calibrations 저장
                                          요청: {site_id, camera_id, calibration: {plotters, sections, camera_resolution}}
                                          응답: {timezone, delay_sec, section_mappings: [{section_code, section_id, section_no}]}
-GET  /internal/sections/{section_id}  → DCA section 좌표 조회 (ADR-047)
+GET  /internal/sections/{section_id}  → DCA section 좌표 조회
                                          응답: {section_id, section_no, x_mm, y_mm, z_mm}
                                          무인증 (/internal/* 정책 일관)
 POST /internal/scan/{scan_id}/image   → 스캔 이미지 업로드 (multipart, AI 서버/DCA → BE)
@@ -209,7 +209,7 @@ POST /event/access  → PLOTTER_ENTER | PLOTTER_EXIT 이벤트 수신
                       PLOTTER_ENTER → relay 생략 (person_count 캐시 갱신 전용)
                       응답: 202 Accepted (fire-and-forget)
 
-POST /scan-queue    → 탐색할 section 목록 전달 (ADR-031/039)
+POST /scan-queue    → 탐색할 section 목록 전달
                       요청: {sections: int[], plotter_id: str, zone_id?: str,
                              scan_id?: int, trigger_source?: "access"|"manual"}
                       scan_id/trigger_source는 BE 수동 트리거 시 외부 주입.
@@ -220,7 +220,7 @@ POST /scan-queue    → 탐색할 section 목록 전달 (ADR-031/039)
 
 ### 외부 클라이언트 수동 제어 (대시보드 / 캘리브레이션)
 ```
-POST /set-position  → 기준점 이동 (ADR-031)
+POST /set-position  → 기준점 이동
                       요청: {position_type: HOME|SECTION|CUSTOM, section_id: int, section_no: int}
                       큐 게이팅 적용 (인원 감지 중이면 대기)
 POST /shot-image    → 촬영 후 JPEG 반환 (큐 게이팅 적용)
@@ -228,7 +228,7 @@ POST /move          → 현재 위치 기준 미세 이동 (큐 게이팅 적용
                       요청: {direction: LEFT|RIGHT|UP|DOWN|FRONT|BACK, distance_mm: float}
                       FRONT/BACK(Z축)은 큐 미경유 즉시 실행
 ```
-> `/analyze/overview`, `/analyze/retry` 엔드포인트 폐기 (ADR-039). DCA가 SSS를 직접 호출하는 방향으로 전환, SSS→DCA proxy 불필요.
+> `/analyze/overview`, `/analyze/retry` 엔드포인트 폐기. DCA가 SSS를 직접 호출하는 방향으로 전환, SSS→DCA proxy 불필요.
 > 위 엔드포인트들은 자동 스캔 루프에서 사용하지 않으며, 프론트 대시보드 수동 제어 / 미래 SSS 주도 전환 시 사용한다.
 
 ### 내부 디버그 / 관리자
@@ -238,10 +238,10 @@ GET  /get-position → 현재 XY 위치 조회
                      응답: {p_x: float, p_y: float, bool: bool}
                      ※ Z축은 Jetson 펌웨어 SSoT — 응답에 미포함 (docs/api/mqtt/protocol.md §3-7)
 ```
-> `/move-z` 엔드포인트 폐기. Z축 이동은 `/move` direction=FRONT/BACK으로 통합 (ADR-039).  
+> `/move-z` 엔드포인트 폐기. Z축 이동은 `/move` direction=FRONT/BACK으로 통합.  
 > `/z-home` HTTP 엔드포인트 없음. z_home은 /stop 및 /shot-image 내부에서 자동 호출.
 
-### Section 관리 (외부 클라이언트용, ADR-031)
+### Section 관리 (외부 클라이언트용)
 ```
 GET    /sections              → 전체 Section 목록
 GET    /sections/{section_id} → 단건 Section 조회
@@ -291,7 +291,7 @@ normal:          days_remaining > warning_days
 pending → in_process → completed | cancelled
 ```
 
-## MQTT 액션별 타임아웃 (DCA ↔ Jetson, ADR-037)
+## MQTT 액션별 타임아웃 (DCA ↔ Jetson)
 ```
 goto_sec / goto_xy: 60s
 homing:             30s

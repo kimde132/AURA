@@ -32,7 +32,7 @@
 | POST | `/analyze/overview` | 섹션 도착 후 overview 촬영 이미지 분석. next_action 반환 |
 | POST | `/analyze/retry` | 특정 item 재촬영 결과 분석. next_action 반환 |
 
-ADR-031에 따라 `/set-position`은 SSS 소속이 아니며 DCA 측 엔드포인트로 분리되었다. SSS는 위 두 개만 제공한다.
+`/set-position`은 SSS 소속이 아니며 DCA 측 엔드포인트로 분리되었다. SSS는 위 두 개만 제공한다.
 
 ---
 
@@ -73,7 +73,7 @@ ADR-031에 따라 `/set-position`은 SSS 소속이 아니며 DCA 측 엔드포�
 
 #### `next_action` 값 집합
 
-> **retry 의도는 `next_action` 값이 아니라 `retry_target_ids` 필드로 표현**된다 (ADR-039 §retry 분기 기반).
+> **retry 의도는 `next_action` 값이 아니라 `retry_target_ids` 필드로 표현**된다.
 > SSS는 retry가 필요한 경우에도 `next_action`에는 *어디로 이동해서 재촬영할지*(MOVE_* 또는 SECTION_FINISH)를 반환하고, retry 대상 item_id는 `retry_target_ids: list[int]`에 담는다.
 > `next_action == "RETRY"` 값은 정의되지 않으며 실제 SSS 응답에 나타나지 않는다 (샘플 참조).
 
@@ -97,7 +97,7 @@ ADR-031에 따라 `/set-position`은 SSS 소속이 아니며 DCA 측 엔드포�
 
 | 필드 | 타입 | 비고 |
 |---|---|---|
-| `retry_target_ids` | list[int] | retry 대상 item_id 목록. 비어있지 않으면 DCA가 재촬영 후 `/analyze/retry`로 분기 (ADR-039) |
+| `retry_target_ids` | list[int] | retry 대상 item_id 목록. 비어있지 않으면 DCA가 재촬영 후 `/analyze/retry`로 분기 |
 | `retry_target_column` | int \| null | RETRY 대상 column 인덱스 |
 | `detected_item_count` | int | 이번 프레임 감지 총 개수 |
 | `read_success_count` | int | 바코드/OCR 읽기 성공 개수 |
@@ -229,7 +229,7 @@ DCA scan_queue _scan_section
 
 ## 6. 정합성 메모
 
-- **타입 불일치 (의도된 변환)**: DCA·DB는 `scan_id`/`section_id`를 int로 통일했지만(ADR-030 / result.md C1), SSS 인터페이스는 string으로 정의되어 있어 DCA가 `str()` 변환 후 전송. 응답 시 `AnalysisResponse.section_id`에 pydantic validator를 두어 string → int 시도.
+- **타입 불일치 (의도된 변환)**: DCA·DB는 `scan_id`/`section_id`를 int로 통일했지만, SSS 인터페이스는 string으로 정의되어 있어 DCA가 `str()` 변환 후 전송. 응답 시 `AnalysisResponse.section_id`에 pydantic validator를 두어 string → int 시도.
 - **frame_id 카운터**: DCA가 단독으로 1부터 매기며 SSS는 echo만 한다. swagger 테스트 시 0을 임의 입력한 흔적이 응답 샘플에 남아 있음(실 운영은 1-based).
 - **sku_id**: SSS는 sku_id를 반환하지 않는다. DCA가 `barcode → sku_id` 매핑을 별도로 수행한다(`motion_service.py:260-262`).
 - **v1 ↔ v2 응답 호환**: DCA는 `confirmed_items` 등 v2 필드가 하나라도 있으면 v2 분기, 없으면 v1(`items` only) 분기로 동작 (`motion_service.py:231-251`).

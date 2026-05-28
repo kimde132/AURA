@@ -3,7 +3,7 @@
 > 대상: 백엔드 / AI / 기업 분석 서버 / 하드웨어 전체 팀
 > 목적: 모든 팀이 공유해야 하는 용어, 식별자 체계, 공간 구조, 통신 흐름을 정의합니다.
 > 이 문서를 먼저 읽고 각 팀별 API 명세서를 참조하세요.
-> 최종 확정 기준: ADR-027 (2026-05-13)
+> 최종 확정 기준: 2026-05-13
 
 ---
 
@@ -38,7 +38,7 @@ Site (현장)
 
 제거된 개념:
 ```text
-Slot  → 제거됨 (ADR-020). Section이 최소 단위
+Slot  → 제거됨. Section이 최소 단위
 Rack  → 미도입. plotters ↔ sections 매핑으로 대체
 ```
 
@@ -87,7 +87,7 @@ site_id / zone_id
   → camera_id + plotter_id 기반으로 클라우드가 자동 매핑
 
 camera_id / plotter_id
-  → 명명 규칙: {타입}-{숫자} (예: camera-001, plotter-001) (ADR-032)
+  → 명명 규칙: {타입}-{숫자} (예: camera-001, plotter-001)
 
 camera_id
   → 고정 카메라 식별자 (플로터 카메라 아님)
@@ -99,10 +99,10 @@ plotter_id
   → settings-sync로 수신한 section_mappings로 section_code → section_id 변환
 
 section_id
-  → int 타입. DB PK. 전 레이어 int 통일 (ADR-028/030)
+  → int 타입. DB PK. 전 레이어 int 통일
 
 section_code
-  → AI 서버 calibration.json 기준 "S-1", "S-2" 형태 (대문자) (ADR-032)
+  → AI 서버 calibration.json 기준 "S-1", "S-2" 형태 (대문자)
 
 item_id
   → 기업 분석 서버가 스캔 응답에서 감지 항목마다 부여하는 임시 ID

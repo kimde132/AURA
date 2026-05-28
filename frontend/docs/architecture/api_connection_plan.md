@@ -371,14 +371,14 @@ Phase 7 (실 API 전환) 진입 시 본 문서의 매핑대로 다음 파일들�
 | 00-2 | Password Reset Modal | ✅ 확정 | ✅ [`backend_user_management_agreements.md §3.2·§5.1`](api_feedback/agreements/backend_user_management_agreements.md) — `POST /auth/password-reset-requests` 적용 완료 (MVP 진입) | — |
 | 00-3 | First Login Setup | 🔵 Post-MVP | — | — |
 | 01 | Dashboard | ✅ 구현 완료 | ✅ [`backend_dashboard_agreements.md`](backend_dashboard_agreements.md) | — |
-| 02-1 | SKU List | ✅ 구현 완료 | ✅ ADR-018 (inventory §3.1·§3.2) | — |
-| 02-2 | SKU Detail | ✅ 구현 완료 | ✅ inventory §3.3 (ADR-018) + alerts §3.1·§3.2.A~C (ADR-019) / 🟢 trend §3.5 후순위 / ❌ alerts §3.2.D reject (title/message 자유 텍스트 유지) | trend / refill / events 영역 Phase 4 후반 |
+| 02-1 | SKU List | ✅ 구현 완료 | ✅ (inventory §3.1·§3.2) | — |
+| 02-2 | SKU Detail | ✅ 구현 완료 | ✅ inventory §3.3 + alerts §3.1·§3.2.A~C / 🟢 trend §3.5 후순위 / ❌ alerts §3.2.D reject (title/message 자유 텍스트 유지) | trend / refill / events 영역 Phase 4 후반 |
 | 02-3 | Refill Request Modal | 🟡 정책 확정 / Stitch 작성 대상 | 🟢 inventory §3.4 후순위 | Modal 작업 시점 |
 | 03-1 | Zone Overview | ✅ 확정 | ⏳ [`backend_zone_request.md §3.1`](api_feedback/requests/backend_zone_request.md) | backend 회신 대기 |
 | 03-2 | Zone Detail | ✅ 확정 | ⏳ [`backend_zone_request.md §3.2`](api_feedback/requests/backend_zone_request.md) | backend 회신 대기 (Section 좌표는 §3.5 Post-MVP) |
 | 03-3 | Section Detail | ✅ 확정 | ⏳ [`backend_zone_request.md §3.3·§3.4`](api_feedback/requests/backend_zone_request.md) | backend 회신 대기 |
 | 04 | Validity Tracking | 🟠 재설계 필요 | ❌ 대조 안 됨 | layout 확정 후 `backend_validity_request.md` 신설 |
-| 05 | Alert List | 🟠 재설계 필요 | ✅ ADR-019 (status 4단계 / severity / target denormalize / pending·in_process·critical count) / 🟡 §3.3 추가 query는 Phase 5 진입 시 | layout 재설계 + Phase 5 진입 시 |
+| 05 | Alert List | 🟠 재설계 필요 | ✅ (status 4단계 / severity / target denormalize / pending·in_process·critical count) / 🟡 §3.3 추가 query는 Phase 5 진입 시 | layout 재설계 + Phase 5 진입 시 |
 | 06 | Alert Settings | 🟠 재설계 필요 | 🟡 alerts §3.5 Phase 5 진입 시 확정 | 위와 동일 |
 | 07 | Operational Stats | 🟠 재설계 필요 | ❌ 대조 안 됨 | Post-MVP 후보 검토 |
 | 08 | AI Monitoring Console | 🟢 Grafana 위임 | — | frontend 진입점만 |
@@ -404,8 +404,8 @@ Phase 7 (실 API 전환) 진입 시 본 문서의 매핑대로 다음 파일들�
 | 문서 파일 | 커버 페이지 | 상태 |
 |---|---|---|
 | [`agreements/backend_dashboard_agreements.md`](api_feedback/agreements/backend_dashboard_agreements.md) | 01 Dashboard | ✅ 합의 완료 |
-| [`agreements/backend_inventory_agreements.md`](api_feedback/agreements/backend_inventory_agreements.md) | 02 SKU 도메인 | ✅ ADR-018 (§3.1·§3.2·§3.3) / 🟢 §3.4·§3.5·§3.6 후순위 |
-| [`agreements/backend_alerts_agreements.md`](api_feedback/agreements/backend_alerts_agreements.md) | 05 Alert + 06 Alert Settings + 02-2 관련 알림 | ✅ ADR-019 (§3.1·§3.2.A~C·§3.4·§3.6) / ❌ §3.2.D reject / 🟡 §3.3·§3.5 Phase 5 |
+| [`agreements/backend_inventory_agreements.md`](api_feedback/agreements/backend_inventory_agreements.md) | 02 SKU 도메인 | ✅ (§3.1·§3.2·§3.3) / 🟢 §3.4·§3.5·§3.6 후순위 |
+| [`agreements/backend_alerts_agreements.md`](api_feedback/agreements/backend_alerts_agreements.md) | 05 Alert + 06 Alert Settings + 02-2 관련 알림 | ✅ (§3.1·§3.2.A~C·§3.4·§3.6) / ❌ §3.2.D reject / 🟡 §3.3·§3.5 Phase 5 |
 | [`agreements/backend_account_agreements.md`](api_feedback/agreements/backend_account_agreements.md) | 00 Auth + 09 Account Profile | ✅ §3.1 확정 / 🔵 §3.2 Post-MVP / ❓ §3.4 미확인 |
 | [`requests/backend_zone_request.md`](api_feedback/requests/backend_zone_request.md) | 03 Zone (Overview / Detail / Section Detail) | ⏳ 회신 대기 |
 | [`agreements/backend_user_management_agreements.md`](api_feedback/agreements/backend_user_management_agreements.md) (통합) | 10 User Management 전반 + 00-2 Password Reset + 09 Account display_name | ✅ 합의 완료 (4 신설). Frontend 측 워크플로우 결정만 pending §2.38 |

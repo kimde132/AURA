@@ -73,10 +73,10 @@ MQTT_BROKER_HOST=mosquitto
 # Device Control API 전용
 MQTT_USERNAME=s302
 MQTT_PASSWORD=1
-# SSS_BASE_URL — ADR-039 enterprise (paymentinapp.iptime.org:9000) 기본값. override 필요할 때만 .env에 명시
-BACKEND_URL=http://backend:8000  # ADR-047: section 좌표 등은 BE REST API로 조회
-# ADR-047: MYSQL_*, REDIS_* 환경변수 제거됨 (DCA 직접 접근 폐기)
-# 2026-05-20: DEVICE_MOCK_MODE / ANALYSIS_MOCK_MODE 변수 폐기 (real/mock 박멸, ADR-046 폐기)
+# SSS_BASE_URL — enterprise (paymentinapp.iptime.org:9000) 기본값. override 필요할 때만 .env에 명시
+BACKEND_URL=http://backend:8000  # section 좌표 등은 BE REST API로 조회
+# MYSQL_*, REDIS_* 환경변수 제거됨 (DCA 직접 접근 폐기)
+# 2026-05-20: DEVICE_MOCK_MODE / ANALYSIS_MOCK_MODE 변수 폐기 (real/mock 박멸)
 ```
 
 ## DB 접속 정보
@@ -87,7 +87,7 @@ MySQL (root — 백엔드/DBeaver)
   DB: 127.0.0.1:3306, aura, root
   Driver: allowPublicKeyRetrieval=true, useSSL=false
 
-MySQL (aura 유저 — Device Control API용, ADR-047 구현 후 불필요)
+MySQL (aura 유저 — Device Control API용, 현재 불필요)
   user: aura, password: aura_pass, database: aura
 
 MongoDB

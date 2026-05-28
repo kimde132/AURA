@@ -29,7 +29,7 @@
 - `mqtt_api.md` 등 백엔드 협의·외부 인터페이스 문서
 
 ### `edge/device_control_api/`
-ADR-016 기준 별도 FastAPI 서버.
+별도 FastAPI 서버.
 
 ```
 device_control_api/

@@ -1,7 +1,7 @@
 # 인원 감지 기반 플로터 동작 제어 — 큐 메커니즘 설명서
 
 > 대상 독자: DCA 신규 기여자, AI팀 연동 담당자
-> 최종 업데이트: 2026-05-19 (ADR-047 반영: Redis 제거, asyncio in-memory 단일화)
+> 최종 업데이트: 2026-05-19
 
 ---
 
@@ -35,7 +35,7 @@ DCA는 플로터를 제어하는 서버입니다. 플로터가 동작 중에 사
   │                              │  → 큐 drain (순차 실행) ────────────► [Jetson]
 ```
 
-> DCA 주도 스캔 루프(`POST /scan-queue`)는 동일한 큐 게이팅을 거치지만 별도 경로다(ADR-039 참고).
+> DCA 주도 스캔 루프(`POST /scan-queue`)는 동일한 큐 게이팅을 거치지만 별도 경로다.
 
 **핵심 원칙**: 플로터가 물리적으로 이동하는 명령은 사람이 없을 때만 실행됩니다.
 
@@ -45,7 +45,7 @@ DCA는 플로터를 제어하는 서버입니다. 플로터가 동작 중에 사
 
 ### 저장소
 
-- **asyncio in-memory dict**: `QueueService._counts: dict[plotter_id, int]` (ADR-047)
+- **asyncio in-memory dict**: `QueueService._counts: dict[plotter_id, int]`
 - DCA가 단일 프로세스이므로 외부 캐시(Redis 등)를 두지 않습니다.
 - 프로세스 재시작 시 캐시는 초기화됩니다.
 
@@ -236,13 +236,13 @@ if await get_person_count(plotter_id) == 0:
 
 ---
 
-## 7. 운영 구성 (ADR-046 폐기 후)
+## 7. 운영 구성
 
 Mock/Real 모드 토글은 박멸됨 (2026-05-20). 운영은 단일 클라이언트 구성으로만 동작.
 
 | 컴포넌트 | 클래스 (`app/clients/`) | 비고 |
 |------|------|------|
-| person_count 캐시 | `QueueService._counts` | asyncio dict, ADR-047 (외부 캐시 없음) |
+| person_count 캐시 | `QueueService._counts` | asyncio dict (외부 캐시 없음) |
 | MQTT 발행 | `MqttPublisher` | Mosquitto 브로커 연결 |
 | Jetson 응답 | `JetsonClient` | MQTT `plotter/res` T_ID 매칭 |
 | 분석 서버 | `AnalysisServer` | enterprise SSS (`paymentinapp.iptime.org:9000`) HTTP multipart |
@@ -340,7 +340,7 @@ cat .env | grep MQTT_PLOTTER_ID
 | `app/services/motion_service.py` | `handle_event()` — ENTER/EXIT 처리, drain 트리거 |
 | `app/api/v1/motion.py` | `POST /event/access` 핸들러 |
 | `app/api/v1/plotter.py` | `/move`, `/set-position`, `/shot-image` — enqueue_or_execute 경유 |
-| `app/api/v1/scan_queue.py` | `POST /scan-queue` — DCA 주도 스캔 루프 (ADR-039) |
+| `app/api/v1/scan_queue.py` | `POST /scan-queue` — DCA 주도 스캔 루프 |
 | `app/core/config.py` | `MQTT_PLOTTER_ID` 등 설정 |
 
 ---

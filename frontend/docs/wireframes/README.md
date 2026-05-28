@@ -1,6 +1,6 @@
 # Wireframe Image Index
 
-This folder stores the accepted v2 wireframe PNG files used as visual references for frontend implementation.
+This folder stores the accepted v2 wireframe PNG files used as visual references for frontend implementation. Layout details are in [`../specs/page_layout_outline.md`](../specs/page_layout_outline.md).
 
 ## Naming Rule
 
@@ -109,7 +109,7 @@ Examples:
 - `06_alert_settings.png` is the accepted Alert Settings baseline.
 - Stock Thresholds table uses `Standard Qty` (UI label). Internal code and backend may use `standard_qty` / `baseline` — UI surface stays `Standard`.
 - Trigger Rule column is a read-only `Below standard` placeholder. SKU-level `alert_when` is Post-MVP and not yet agreed with backend.
-- Alert Rules are 4 cards aligned with ADR-019: `stock_shortage`, `validity_risk`, `device_issue`, `abnormal_access`.
+- Alert Rules are 4 cards: `stock_shortage`, `validity_risk`, `device_issue`, `abnormal_access`.
 - Each rule card has a single threshold value with a unit-aware label; per-rule action channels are shown as disabled chips (Post-MVP).
 - Save and Reset are global, not row-level. The store accumulates a draft `Map` per slice and the global `Save Settings` button issues sequential PATCH calls; `Reset to Defaults` clears the drafts back to the last fetched response.
 - Backend endpoints (mock + real):
@@ -137,20 +137,6 @@ Examples:
 - **Scope / Category 헤더 칩 영역**도 동일 사유로 미구현. 단일 site / 단일 category MVP 가정 하에서는 표시 가치가 낮음.
 - **Rule 카드의 active 상태 외곽 outline** (와이어프레임의 빨간 테두리) — 현재는 dirty(미저장) 상태 강조에만 사용. active vs dirty 시각 분리는 디자인 정합 후속 turn에서 결정.
 
-## Remaining High-Priority Wireframes
-
-| Status | File | Notes |
-|---|---|---|
-| Missing | `10-3_user_detail.png` | User list right-side selected-user detail panel |
-
-## Modal Work Queue
-
-Modal screens are secondary to the main page layout and can be refined iteratively.
-
-| Candidate | Source Page | Purpose | Current Direction |
-|---|---|---|---|
-| `10-3_user_detail.png` | User Management | Inspect selected user details | Right-side panel is likely better than a modal |
-
 ## 07 Operational Stats Modal Notes
 
 - `07_purchase_order_offline_modal.png` is the accepted modal for the `Create Purchase Order` placeholder.
@@ -165,13 +151,3 @@ Modal screens are secondary to the main page layout and can be refined iterative
 - User detail should remain a right-side selected-user panel on the User Management page, not a modal by default.
 - Warehouse selection can represent all zones under the warehouse; partial zone selection should be visually distinguishable in implementation.
 
-## Non-Canonical Draft Files
-
-The following files may exist locally as Stitch drafts or previous iterations and are not implementation references:
-
-- `02-1_sku_list_previous.png`
-- `02-3_refill_request_modal_multi_draft.png`
-- `02-3_refill_request_modal_single_draft.png`
-- `10-1_user_list_no_selection_draft.png`
-
-They should not be referenced from implementation docs unless explicitly promoted.

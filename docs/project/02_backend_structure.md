@@ -1,7 +1,7 @@
 # 02. 백엔드 구조
 
 ## 아키텍처
-3계층 구조 (헥사고날 → 변환, ADR-001)
+3계층 구조 (헥사고날 → 변환)
 
 ```
 backend/app/
@@ -101,7 +101,7 @@ Accept-Language 헤더로 분기
 ## 의도적 미구현 / 확정 사항
 ```
 AuthService.logout: Redis blacklist 구현 완료 (jti TTL 기반 무효화)
-InternalService: 스캔 절대값 기반 재고 갱신 구현 완료 (ADR-041/042/043/044)
+InternalService: 스캔 절대값 기반 재고 갱신 구현 완료
   → scan_qty vs before_qty delta → picking/replenishment 이벤트
   → is_initial_scan(last_scanned_at IS NULL) → batches 초기화만
   → GS1-128 AI(01) GTIN 추출, AI(17) 유통기한 추출
@@ -125,12 +125,12 @@ edge/device_control_api/app/
                       POST /set-position, GET /get-position, POST /shot-image
                       ※ /set-position: {position_type, section_id: int, section_no: int}
                       ※ /move: direction=LEFT|RIGHT|UP|DOWN|FRONT|BACK (enterprise 매핑 포함)
-                      ※ /move-z 폐기 — /move FRONT/BACK으로 통합 (ADR-039)
-    scan_queue.py  → POST /scan-queue (AI 서버 스캔 구역 큐 등록, ADR-031)
+                      ※ /move-z 폐기 — /move FRONT/BACK으로 통합
+    scan_queue.py  → POST /scan-queue (AI 서버 스캔 구역 큐 등록)
     sections.py    → Section CRUD 5개 엔드포인트 (JWT 인증, JWT_SECRET 없으면 스킵)
     internal.py    → POST /internal/snap (Jetson JPEG 수신, T_ID Future resolve)
     router.py
-    ※ analyze.py 삭제 — ADR-039 DCA 주도 루프 전환으로 SSS→DCA proxy 불필요
+    ※ analyze.py 삭제 — DCA 주도 루프 전환으로 SSS→DCA proxy 불필요
 
   services/
     motion_service.py   → handle_event (person_count 캐시 갱신, ZONE_EXIT 시 큐 재개)
@@ -138,7 +138,7 @@ edge/device_control_api/app/
                            (기업 AI서버 요청 SSS forward → SECTION_FINISH 집계 → 클라우드 전송)
                            ※ _run_scan 루프 제거됨. 스캔 루프 주체는 기업 AI 서버.
     queue_service.py    → person_count asyncio 변수 + asyncio.Queue 인원 대기 큐
-                           (ADR-047 적용 완료 — Redis person_count 캐시 제거, asyncio 변수로 통합)
+                           (Redis person_count 캐시 제거, asyncio 변수로 통합)
     plotter_service.py  → Jetson 제어 위임 (stop/move/move_z/set_position/get_position/shot_image)
     section_service.py  → Section CRUD 비즈니스 로직
 
@@ -153,7 +153,7 @@ edge/device_control_api/app/
     interfaces/
       section_repo_interface.py
       scan_repo_interface.py
-    section_repo_http.py    → BE GET /internal/sections/{section_id} 호출로 section 좌표 조회 (ADR-047 적용 완료, 기존 section_repo_mysql.py 폐기)
+    section_repo_http.py    → BE GET /internal/sections/{section_id} 호출로 section 좌표 조회 (기존 section_repo_mysql.py 폐기)
     scan_repo_memory.py     → in-memory 스캔 세션 (재시작 시 초기화)
 
   models/
@@ -173,10 +173,10 @@ edge/device_control_api/app/
 
   core/
     config.py   → MQTT 브로커/인증, SSS URL, Mock 모드, JWT 설정, BACKEND_URL
-                   (ADR-047 적용 완료 — MySQL/Redis 설정 제거, BACKEND_URL 추가)
+                   (MySQL/Redis 설정 제거, BACKEND_URL 추가)
     deps.py     → 서비스 빌드/주입 (build_services: QueueService,
                    MotionService, PlotterService, SectionService)
-                   (ADR-047 적용 완료 — aiomysql pool 제거)
+                   (aiomysql pool 제거)
 ```
 
 ### internal.py 엔드포인트 상세 (클라우드 백엔드)
@@ -185,11 +185,11 @@ edge/device_control_api/app/
 |-----------|---------|------|
 | POST /internal/scan/result | 초기 | DCA → 클라우드 스캔 결과 전송 |
 | POST /internal/scan/item-update | 초기 | 스캔 아이템 개별 수정 |
-| POST /internal/scan/state | ADR-039 | DCA → BE 스캔 진행 단계 push (accepted/moving/scanning/analyzing/finished/error) + Socket.io `scan_state` emit |
-| POST /internal/ai/settings-sync | ADR-034 | AI 서버 calibration push + timezone/section_mappings 반환 |
-| GET  /internal/sections/{section_id} | ADR-047 | DCA section 좌표 조회 (외 by-no, by-mapping, CRUD 7종) |
-| POST /events/access | ADR-029 | DCA relay 수신 (ZONE_EXIT 이벤트 저장 + Socket.io emit) |
-| POST /scans | ADR-039 | 운영자 수동 스캔 트리거 (JWT 필수). BE가 scan_id 생성 → DCA `/scan-queue` 호출 |
+| POST /internal/scan/state | — | DCA → BE 스캔 진행 단계 push (accepted/moving/scanning/analyzing/finished/error) + Socket.io `scan_state` emit |
+| POST /internal/ai/settings-sync | — | AI 서버 calibration push + timezone/section_mappings 반환 |
+| GET  /internal/sections/{section_id} | — | DCA section 좌표 조회 (외 by-no, by-mapping, CRUD 7종) |
+| POST /events/access | — | DCA relay 수신 (ZONE_EXIT 이벤트 저장 + Socket.io emit) |
+| POST /scans | — | 운영자 수동 스캔 트리거 (JWT 필수). BE가 scan_id 생성 → DCA `/scan-queue` 호출 |
 
 ## nginx 설정
 ```nginx

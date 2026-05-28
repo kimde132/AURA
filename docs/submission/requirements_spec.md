@@ -48,7 +48,6 @@ AURA는 의약품 진열대 위 박스 단위 SKU를 카메라+플로터+AI로 �
 - [`docs/diagrams/system_architecture.md`](../diagrams/system_architecture.md) — 시스템 아키텍처
 - [`docs/submission/erd_mysql.md`](erd_mysql.md), [`erd_mongodb.md`](erd_mongodb.md) — 데이터 모델
 - [`docs/submission/api_spec.md`](api_spec.md) — API 명세
-- [`docs/adr/`](../adr/) — 모든 설계 결정 (ADR-001 ~ 047)
 - [`docs/api/sss/external_api.md`](../api/sss/external_api.md) — 외부 SSS 명세
 
 ---
@@ -107,8 +106,8 @@ AURA는 단독 SaaS가 아닌 **하이브리드 시스템**이다:
 ### 2.5 가정·의존성
 
 - 고객사가 AI 카메라·Jetson·MQTT 브로커를 현장 설치
-- 진열대는 **한 층 진열 정책** (ADR-025) — 전면 감지 수 = 실재고
-- SSS는 stateless, DCA 주도 루프 (ADR-039)
+- 진열대는 **한 층 진열 정책** — 전면 감지 수 = 실재고
+- SSS는 stateless, DCA 주도 루프
 - 박스 단위 SKU 식별 — 낱개 단위는 향후
 - 운영자가 사전에 SKU 마스터·capacity 등록
 
@@ -134,26 +133,26 @@ AURA는 단독 SaaS가 아닌 **하이브리드 시스템**이다:
 | ID | 요구사항 | 우선순위 |
 |---|---|---|
 | FR-SCAN-001 | AI 카메라가 사람 진입(PLOTTER_ENTER)·이탈(PLOTTER_EXIT)을 감지해 DCA에 전송 | 필수 |
-| FR-SCAN-002 | person_count == 0일 때만 플로터 이동·촬영 (안전 정책, ADR-029) | 필수 |
+| FR-SCAN-002 | person_count == 0일 때만 플로터 이동·촬영 (안전 정책) | 필수 |
 | FR-SCAN-003 | AI 서버가 스캔 대상 sections list를 DCA에 전송 (`POST /scan-queue`) | 필수 |
 | FR-SCAN-004 | DCA는 sections 전체 순차 처리: goto_sec → snap → analyze → next_action → 다음 section → home | 필수 |
 | FR-SCAN-005 | SSS의 next_action에 따라 분기: SECTION_FINISH/MOVE_FRONT/MOVE_BACK/MOVE_LEFT/RIGHT/UP/DOWN/NEXT_AREA/MOVE_*_SECTION | 필수 |
 | FR-SCAN-006 | retry 케이스: SSS의 `retry_target_ids` 순회하며 `analyze_retry` 호출 | 필수 |
 | FR-SCAN-007 | 한 스캔당 최대 반복 횟수 제한 (`SCAN_MAX_ITERATIONS`, 기본 20) | 필수 |
 | FR-SCAN-008 | non-finish next_action 2회 누적 시 강제 SECTION_FINISH (시간 안전망) | 권장 |
-| FR-SCAN-009 | 운영자 수동 스캔 트리거: `POST /api/v1/scans` → BE가 scan_id 생성 후 DCA `/scan-queue` 호출 (ADR-047) | 필수 |
+| FR-SCAN-009 | 운영자 수동 스캔 트리거: `POST /api/v1/scans` → BE가 scan_id 생성 후 DCA `/scan-queue` 호출 | 필수 |
 | FR-SCAN-010 | scan 결과는 `scan_sessions`·`scan_items`·`scan_logs`에 적재 | 필수 |
 
 ### 3.3 재고 reconcile (FR-INV)
 
 | ID | 요구사항 | 우선순위 |
 |---|---|---|
-| FR-INV-001 | 절대값 reconcile (ADR-041): `delta = scan_qty - before_qty` | 필수 |
+| FR-INV-001 | 절대값 reconcile: `delta = scan_qty - before_qty` | 필수 |
 | FR-INV-002 | `delta > 0` → replenishment, `delta < 0` → picking, `delta == 0` → 이벤트 미생성 | 필수 |
-| FR-INV-003 | 초기 스캔 분기 (ADR-042): `sections.last_scanned_at IS NULL` → batches 초기화만, events 미생성 | 필수 |
+| FR-INV-003 | 초기 스캔 분기: `sections.last_scanned_at IS NULL` → batches 초기화만, events 미생성 | 필수 |
 | FR-INV-004 | `batches.total_qty` = `batches[]` 합. 절대값 동기화 | 필수 |
-| FR-INV-005 | expiry_date별 batch 분리 (ADR-044) — FEFO 정렬 가능 | 필수 |
-| FR-INV-006 | FEFO 위반 감지: picking 시 만료 빠른 batch가 안 줄고 늦은 batch만 줄어든 경우 (ADR-013) | 필수 |
+| FR-INV-005 | expiry_date별 batch 분리 — FEFO 정렬 가능 | 필수 |
+| FR-INV-006 | FEFO 위반 감지: picking 시 만료 빠른 batch가 안 줄고 늦은 batch만 줄어든 경우 | 필수 |
 | FR-INV-007 | 운영자가 수동 입고 등록 가능: `POST /inventory/inbound` | 필수 |
 | FR-INV-008 | 운영자가 수동 재고 조정 가능: `POST /inventory/manual` (감소만, 증가는 inbound) | 필수 |
 | FR-INV-009 | field_manager가 보충 요청 생성: `POST /inventory/refill-requests` | 권장 |
@@ -177,7 +176,7 @@ AURA는 단독 SaaS가 아닌 **하이브리드 시스템**이다:
 | FR-ALERT-001 | 알림 종류 9종: `stock_warning`·`stock_critical`·`out_of_stock`·`stock_overstock`·`expiry_warning`·`expiry_critical`·`fefo_violation`·`scan_anomaly`·`system_health` | 필수 |
 | FR-ALERT-002 | severity 3단계: `info` / `warning` / `critical` | 필수 |
 | FR-ALERT-003 | 알림 라이프사이클: `pending` → `in_process` → `completed` | 필수 |
-| FR-ALERT-004 | rank-based 발송: 악화(rank ↑) 시만 발송. 회복(rank ↓) 시 미발송 (ADR-012) | 필수 |
+| FR-ALERT-004 | rank-based 발송: 악화(rank ↑) 시만 발송. 회복(rank ↓) 시 미발송 | 필수 |
 | FR-ALERT-005 | 회복 시 기존 pending 알림 auto-close (2026-05-20 정책 갱신) | 필수 |
 | FR-ALERT-006 | reconcile 직후 자동 알림 잡 호출 (fire-and-forget) | 필수 |
 | FR-ALERT-007 | cron daily 00:05 UTC fallback (APScheduler) | 권장 |
@@ -207,7 +206,7 @@ AURA는 단독 SaaS가 아닌 **하이브리드 시스템**이다:
 |---|---|---|
 | FR-SYS-001 | DCA ↔ Jetson MQTT 통신 (`plotter/cmd`·`plotter/res`·`plotter/state`) | 필수 |
 | FR-SYS-002 | DCA가 한 snap 이미지를 BE(S3 업로드)·SSS(분석)로 동시 분기 (fire-and-forget) | 필수 |
-| FR-SYS-003 | 단일 `scan_id` (int) — DCA·SSS·BE·MongoDB·MySQL·S3 모두 정합 (ADR-028) | 필수 |
+| FR-SYS-003 | 단일 `scan_id` (int) — DCA·SSS·BE·MongoDB·MySQL·S3 모두 정합 | 필수 |
 | FR-SYS-004 | BE process_scan_result에서 scan_items·scan_sessions·inventory_events·batches 일괄 적재 | 필수 |
 | FR-SYS-005 | barcode 매핑 실패 시 임시 SKU 자동 생성 (`tmp-{barcode}`) — 운영자 후속 정식 등록 | 권장 |
 | FR-SYS-006 | DCA 인원 게이팅 큐 + TOCTOU 방어 — 명령이 영구 대기 안 됨 | 필수 |
@@ -335,12 +334,12 @@ AURA는 단독 SaaS가 아닌 **하이브리드 시스템**이다:
 
 ### 6.1 기술 제약
 - 한 site에 한 AI 카메라 + 한 plotter (현재 PoC) — 향후 N대 검토
-- Jetson Z 모터 범위 [0, 55mm] (ADR-022 안전 한계)
+- Jetson Z 모터 범위 [0, 55mm]
 - 단일 EC2 호스트 (멀티 host 분산은 향후)
 - MongoDB Replica Set 단일 노드 (정식 HA 클러스터는 향후)
 
 ### 6.2 운영 제약
-- 진열대는 한 층 진열 (ADR-025) — 다층은 향후
+- 진열대는 한 층 진열 — 다층은 향후
 - 박스 단위 SKU만 (낱개 단위는 향후)
 - 한국어·영어만 (다른 언어는 i18n 사전 추가)
 
@@ -422,24 +421,6 @@ AURA는 단독 SaaS가 아닌 **하이브리드 시스템**이다:
 ---
 
 ## 11. 부록
-
-### 11.1 관련 ADR 목록
-ADR-001 ~ 047 — `docs/adr/` 폴더 참조.
-
-핵심 ADR:
-- ADR-012 — 알림 발송 정책
-- ADR-013 — FEFO 위반 정책
-- ADR-015 — plotter-section N:M
-- ADR-016 — DCA 분리 배포
-- ADR-022 — Z 모터 안전 범위
-- ADR-025 — 한 층 진열 정책
-- ADR-028 — section_id INT 통일
-- ADR-029 — DCA 인원 게이팅
-- ADR-039 — SSS 연동·DCA 주도 루프
-- ADR-041 — 절대값 reconcile
-- ADR-042 — 초기 스캔 분기
-- ADR-044 — batch by expiry_date
-- ADR-047 — 운영자 수동 스캔 통합
 
 ### 11.2 용어 사전
 [§1.3](#13-정의약어) 참조.

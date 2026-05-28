@@ -211,7 +211,7 @@ Mock 모드 (VITE_USE_MOCK):
 
 | 영역 | endpoint | 상태 |
 |---|---|---|
-| Login form submit | `POST /auth/login` | ✅ backend 구현됨 (ADR-004) |
+| Login form submit | `POST /auth/login` | ✅ backend 구현됨 |
 | User/scope 조회 | `GET /auth/me` | ✅ ADR 없이 직접 구현 확정 (account §3.1 B안) |
 | Mock 진입 | (네트워크 X) | ✅ `authStore.MOCK_ACCOUNTS` |
 
@@ -238,7 +238,7 @@ Mock 모드 (VITE_USE_MOCK):
 
 ## 02-1 SKU List (Phase 4.1)
 
-- 출처 합의: [backend_inventory_agreements.md §3.1·§3.2](api_feedback/agreements/backend_inventory_agreements.md) — ADR-018 확정
+- 출처 합의: [backend_inventory_agreements.md §3.1·§3.2](api_feedback/agreements/backend_inventory_agreements.md)
 - 레이아웃: [page_layout_outline.md §02-1](../specs/page_layout_outline.md)
 - Mock: [src/mocks/inventoryMock.js](../../src/mocks/inventoryMock.js)
 - API 어댑터: [src/api/inventoryApi.js](../../src/api/inventoryApi.js)
@@ -260,8 +260,8 @@ query 구성 (toolbar / pagination):
 
 | 영역 | endpoint | 상태 |
 |---|---|---|
-| List 조회 | `GET /inventory/stock` | ✅ ADR-018 (§3.1 search/status/sort + §3.2 명명·필드 확정) |
-| 단건 상세 | `GET /inventory/stock/{sku_id}` | ✅ ADR-018 §3.3 |
+| List 조회 | `GET /inventory/stock` | ✅ (§3.1 search/status/sort + §3.2 명명·필드 확정) |
+| 단건 상세 | `GET /inventory/stock/{sku_id}` | ✅ §3.3 |
 | Refill submit | `POST /refill-requests` | 🟢 §3.4 후순위 — mock만 사용 |
 
 ### UI 표시 ↔ 응답 필드 (row)
@@ -272,7 +272,7 @@ query 구성 (toolbar / pagination):
 | Product Name (link) | `items[i].displayName` | 동일 |
 | Current Qty | `items[i].currentQty` | `toLocaleString()` |
 | Capacity % | `Math.round(items[i].capacityRate * 100)` | backend가 `capacity_rate` float 제공 |
-| Location | `items[i].zoneName + ' / ' + items[i].sectionName` | ADR-018 denormalize ✅ |
+| Location | `items[i].zoneName + ' / ' + items[i].sectionName` | denormalize ✅ |
 | Status badge | `items[i].stockStatus` (6단계 enum) | backend enum 직접 — `.bg-status-{key}` 매핑 |
 | Checkbox disabled | `items[i].stockStatus === 'overstock'` | layout outline §02-1 정책 |
 
@@ -298,7 +298,7 @@ query 구성 (toolbar / pagination):
 
 ## 02-2 SKU Detail (Phase 4.2)
 
-- 출처 합의: [backend_inventory_agreements.md §3.3](api_feedback/agreements/backend_inventory_agreements.md) ADR-018 + [backend_alerts_agreements.md §3.1·§3.2.A~C](api_feedback/agreements/backend_alerts_agreements.md) ADR-019
+- 출처 합의: [backend_inventory_agreements.md §3.3](api_feedback/agreements/backend_inventory_agreements.md) + [backend_alerts_agreements.md §3.1·§3.2.A~C](api_feedback/agreements/backend_alerts_agreements.md)
 - 레이아웃: [page_layout_outline.md §02-2](../specs/page_layout_outline.md)
 - Store: [src/store/skuDetailStore.js](../../src/store/skuDetailStore.js) — `Promise.all` 2 endpoint 합성
 - 컴포넌트: [src/components/inventory/SkuDetailPage.js](../../src/components/inventory/SkuDetailPage.js)
@@ -318,8 +318,8 @@ mount(skuId) → skuDetailStore.fetchDetail(skuId)
 
 | 영역 | endpoint | 상태 |
 |---|---|---|
-| 단건 상세 | `GET /inventory/stock/{sku_id}` | ✅ ADR-018 §3.3 |
-| 관련 알림 | `GET /alerts?sku_id=...` | ✅ ADR-019 §3.1 (sku_id query) + §3.2.A~C (status·severity·target denormalize) |
+| 단건 상세 | `GET /inventory/stock/{sku_id}` | ✅ §3.3 |
+| 관련 알림 | `GET /alerts?sku_id=...` | ✅ §3.1 (sku_id query) + §3.2.A~C (status·severity·target denormalize) |
 | Stock Trend chart | `GET /inventory/stock/{sku_id}/trend` (예정) | 🟢 §3.5 후순위 — placeholder만 |
 | Validity Summary (Lot/Batch) | `GET /expiry/batches?sku_id=...` 추정 | placeholder만 |
 | Recent Stock Events | `GET /inventory/events?sku_id=...` 추정 | placeholder만 |
@@ -336,19 +336,19 @@ mount(skuId) → skuDetailStore.fetchDetail(skuId)
 | Status badge | `detail.stockStatus` 6단계 |
 | Capacity % | `Math.round(detail.capacityRate * 100)` |
 | Current / Standard Qty | `detail.currentQty` / `detail.standardQty` + `detail.uom` |
-| Location chip | `detail.locationLabel` (backend 산출, ADR-018 §4) |
+| Location chip | `detail.locationLabel` (backend 산출) |
 
 **SKU Information**:
 
 | UI | 응답 필드 |
 |---|---|
 | Category | `detail.category` |
-| Supplier | `detail.supplier` (현재 backend null — ADR-018 거부된 방향) |
+| Supplier | `detail.supplier` (현재 backend null) |
 | UoM | `detail.uom` |
 | Safety Stock | `detail.safetyStock` |
 | Last Updated | `detail.lastUpdatedAt` |
 
-**Related Alerts** (ADR-019 schema):
+**Related Alerts**:
 
 | UI | 응답 필드 |
 |---|---|

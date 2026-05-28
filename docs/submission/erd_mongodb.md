@@ -187,7 +187,7 @@ erDiagram
 
 ### 3-1. `batches` — 재고 정본 (site·zone·section·sku 단위)
 
-**용도**: 현재 재고 상태. (site, zone, section, sku) 단위로 1 doc. expiry_date별 batch 배열로 보관 (ADR-044).
+**용도**: 현재 재고 상태. (site, zone, section, sku) 단위로 1 doc. expiry_date별 batch 배열로 보관.
 
 **Document 구조**:
 ```javascript
@@ -195,7 +195,7 @@ erDiagram
   _id: ObjectId,
   site_id: "site-001",
   zone_id: "zone-A",
-  section_id: 1,                          // INT (ADR-028)
+  section_id: 1,                          // INT
   sku_id: "sku-001",                      // MySQL skus 참조
   total_qty: 15,                          // batches[] qty 합산
   fefo_status: "compliant" | "violated" | "unknown",
@@ -203,7 +203,7 @@ erDiagram
   batches: [                              // expiry_date별 batch 배열
     {
       batch_id: "batch-1001a",
-      expiry_date: "2026-08-20",          // YYYY-MM-DD string (ADR-044 + 형식 통일)
+      expiry_date: "2026-08-20",          // YYYY-MM-DD string
       qty: 15,
       registered_at: ISODate,
       source: "manual" | "scan"
@@ -220,7 +220,7 @@ erDiagram
 
 ### 3-2. `inventory_events` — 재고 변동 이벤트
 
-**용도**: picking·replenishment delta 이벤트. 절대값 reconcile (ADR-041) 결과로 발생.
+**용도**: picking·replenishment delta 이벤트. 절대값 reconcile 결과로 발생.
 
 **Document 구조**:
 ```javascript
@@ -265,7 +265,7 @@ erDiagram
 ```javascript
 {
   _id: ObjectId,
-  scan_id: 1716200000001,                 // INT (ADR-028)
+  scan_id: 1716200000001,                 // INT
   site_id: "site-001",
   zone_id: "zone-A",
   section_id: 1,
@@ -277,7 +277,7 @@ erDiagram
   section_total_quantity: 17,             // SSS detected_item_count
   identified_quantity: 17,                // sku 매핑 성공 개수
   unknown_quantity: 0,                    // 매핑 실패 또는 read_fail
-  is_initial_scan: false,                 // last_scanned_at IS NULL 판정 (ADR-042)
+  is_initial_scan: false,                 // last_scanned_at IS NULL 판정
   read_success_count: 17,
   read_fail_count: 0,
   fefo_violation_count: 0,
@@ -456,7 +456,7 @@ erDiagram
 **인덱스**:
 - `{site_id: 1, metric_type: 1, measured_at: -1}`
 
-### 3-10. `calibrations` — 카메라 ROI 픽셀 좌표 (ADR-034)
+### 3-10. `calibrations` — 카메라 ROI 픽셀 좌표
 
 **용도**: 카메라 해상도 + 플로터·섹션별 픽셀 ROI 보관. MySQL `camera_roi_mappings`는 ID 매핑, pixel 좌표는 여기.
 
@@ -489,7 +489,7 @@ MongoDB의 다음 필드는 **MySQL과 ID로만 연결**됩니다 (외래 참조
 |---|---|---|
 | `site_id` (모든 컬렉션) | `sites.site_id` | 권한·multi-tenancy 키 |
 | `zone_id` (대부분) | `zones.zone_id` | |
-| `section_id` (batches·events·scan_*) | `sections.section_id` | ADR-028 INT 통일 |
+| `section_id` (batches·events·scan_*) | `sections.section_id` | INT 통일 |
 | `sku_id` (batches·events·scan_items) | `skus.sku_id` | barcode 매핑 결과 |
 | `plotter_id` (scan_sessions·calibrations) | `plotters.plotter_id` | |
 | `user_id` (alerts.target — 필요 시) | `users.user_id` | |
@@ -521,20 +521,10 @@ db.alerts.watch([{"$match":{"operationType":"insert"}}])
 
 | 날짜 | 파일 | 내용 |
 |---|---|---|
-| 2026-05-20 | `infra/mongodb/migrations/20260520_scan_id_int_unify.js` | scan_id string → int 통일 (ADR-028/030) |
+| 2026-05-20 | `infra/mongodb/migrations/20260520_scan_id_int_unify.js` | scan_id string → int 통일 |
 | 2026-05-21 | `infra/mongodb/migrations/20260521_expiry_date_to_string.js` | batches[].expiry_date / batches_affected[].expiry_date datetime → 'YYYY-MM-DD' string. legacy string list → dict 5 필드 변환 |
 
 모든 마이그레이션 **멱등** — 이미 변환된 doc 자동 skip.
-
-## 7. 관련 ADR
-
-- ADR-028 / 030 — section_id·scan_id INT 통일
-- ADR-033 — event_type (PLOTTER_ENTER/EXIT)
-- ADR-041 — 절대값 reconcile
-- ADR-042 — 초기 스캔 분기
-- ADR-044 — batch by expiry_date (배열 임베디드)
-- ADR-009 — Pushgateway (관제, 미활성)
-- ADR-012 — 알림 발송 정책
 
 ## 8. 변경 이력
 

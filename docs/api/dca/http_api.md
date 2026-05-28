@@ -179,7 +179,7 @@ Content-Type: image/jpeg
 
 AI 서버는 고정 카메라로 사람의 plotter 접근을 감지해 (1) 이벤트를 DCA에 알리고 (2) 스캔 대상 section을 DCA에 큐잉한다.
 
-> AI 서버는 추가로 BE의 `POST /api/v1/internal/ai/settings-sync`도 호출하지만 이는 DCA가 아니라 클라우드 백엔드 엔드포인트다. AI ↔ BE 컨트랙트는 ADR-034 및 backend 측 문서 참조.
+> AI 서버는 추가로 BE의 `POST /api/v1/internal/ai/settings-sync`도 호출하지만 이는 DCA가 아니라 클라우드 백엔드 엔드포인트다. AI ↔ BE 컨트랙트는 backend 측 문서 참조.
 
 ### 3-1. POST `/event/access` — 인원 감지 이벤트 수신
 
@@ -284,7 +284,7 @@ AI 서버 또는 BE가 스캔 대상 섹션 목록을 제출. 인원 감지 중�
 }
 ```
 
-> **scan_state push (ADR-039)**: DCA는 스캔 진행 단계마다 BE의 `POST /api/v1/internal/scan/state`로 상태를 push한다. 상태값: `accepted` → `moving` → `scanning` → `analyzing` → `finished` / `error`.
+> **scan_state push**: DCA는 스캔 진행 단계마다 BE의 `POST /api/v1/internal/scan/state`로 상태를 push한다. 상태값: `accepted` → `moving` → `scanning` → `analyzing` → `finished` / `error`.
 
 ---
 
@@ -436,7 +436,7 @@ Jetson이 `snap` MQTT 명령 완료 후 촬영 JPEG를 업로드. MQTT `snap` �
 
 ## 7. 큐 게이팅·인원 캐시 정책
 
-### 7-1. person_count 캐시 (ADR-047)
+### 7-1. person_count 캐시
 
 ```
 POST /event/access 수신
@@ -455,7 +455,7 @@ PLOTTER_EXIT
   → current_person_count > 0  → 이동 보류 유지
 ```
 
-### 7-2. 단순 통행 처리 정책 (ADR-033)
+### 7-2. 단순 통행 처리 정책
 
 장비 동작 차단은 **특정 plotter에 실제 접근 중인 경우에만** 적용된다. 단순히 zone을 통과하는 사람은 차단 대상이 아님.
 
@@ -466,7 +466,7 @@ PLOTTER_EXIT
 ```
 
 plotter_id 결정 방식:
-- AI 서버가 calibration.json의 `plotter.points` 폴리곤 영역 기준으로 자체 판단 (ADR-034)
+- AI 서버가 calibration.json의 `plotter.points` 폴리곤 영역 기준으로 자체 판단
 - 사람 BB 중심점이 plotter 폴리곤 내에 포함 → 해당 `plotter_id` 사용
 - 매칭 없는 경우 → 이벤트 미발송 (단순 통행으로 처리)
 
@@ -519,7 +519,7 @@ SSS API 상세는 [`../sss/external_api.md`](../sss/external_api.md).
 
 ---
 
-## 9. 명명 규칙 (ADR-032)
+## 9. 명명 규칙
 
 | 식별자 | 형식 | 예시 |
 |---|---|---|
@@ -535,15 +535,15 @@ SSS API 상세는 [`../sss/external_api.md`](../sss/external_api.md).
 
 | 항목 | 결정 | 출처 |
 |---|---|---|
-| `event_type` | `PLOTTER_ENTER` \| `PLOTTER_EXIT` (`ZONE_EXIT`은 DCA 내부 변환 전용) | ADR-033 |
-| `plotter_id` | 필수, null 불가 | ADR-027 |
-| `/set-position` vs `/scan-queue` | AI 서버는 `/scan-queue` 사용, `/set-position`은 SSS 전용 | ADR-031 |
-| `section_id` 타입 | int (DB PK) | ADR-028/030 |
-| `section_code` 형식 | `S-1`, `S-2` (calibration.json 기준) | ADR-030/032 |
-| calibration 전달 | settings-sync body에 포함 (AI → BE) | ADR-034 |
-| `plotter_id` 결정 | calibration.json 폴리곤 기준 (AI 서버 자체 판단) | ADR-034 |
-| 출입 집계 | `PLOTTER_ENTER` 후 `PLOTTER_EXIT`만 유효 접근 | ADR-033 |
-| 단순 통행 | 이벤트 미발송 | ADR-033 |
+| `event_type` | `PLOTTER_ENTER` \| `PLOTTER_EXIT` (`ZONE_EXIT`은 DCA 내부 변환 전용) | — |
+| `plotter_id` | 필수, null 불가 | — |
+| `/set-position` vs `/scan-queue` | AI 서버는 `/scan-queue` 사용, `/set-position`은 SSS 전용 | — |
+| `section_id` 타입 | int (DB PK) | — |
+| `section_code` 형식 | `S-1`, `S-2` (calibration.json 기준) | — |
+| calibration 전달 | settings-sync body에 포함 (AI → BE) | — |
+| `plotter_id` 결정 | calibration.json 폴리곤 기준 (AI 서버 자체 판단) | — |
+| 출입 집계 | `PLOTTER_ENTER` 후 `PLOTTER_EXIT`만 유효 접근 | — |
+| 단순 통행 | 이벤트 미발송 | — |
 
 ### Post-MVP
 - **최적 경로 탐색**: 현재 `sections` 전달 순서대로 실행. 향후 DCA 내부에서 `x_mm/y_mm` 기준 최적 순서 계산 (AI 서버 인터페이스 변경 없음)

@@ -33,38 +33,38 @@ skus
   + warning_days INT NULL          (SKU별 유통기한 경고 임계값, NULL=alert_settings 사용)
   + critical_days INT NULL         (SKU별 유통기한 위험 임계값, NULL=alert_settings 사용)
   + is_temp BOOLEAN NOT NULL DEFAULT FALSE  (미등록 바코드 자동 생성 임시 SKU 플래그)
-  - width_mm / depth_mm / height_mm  (ADR-025 갱신 2026-05-19 영구 폐기, 컬럼 제거 — depth 기반 수량 계산 폐기)
+  - width_mm / depth_mm / height_mm  (2026-05-19 영구 폐기, 컬럼 제거 — depth 기반 수량 계산 폐기)
 
 capacity_settings
   capacity → standard_qty (컬럼명 변경)
-  slot_id  → section_id   (ADR-020, slot 제거)
+  slot_id  → section_id   (slot 제거)
 
-plotters (신규, ADR-015)
+plotters (신규)
   플로터 마스터 (이동형 OAK-D Pro 카메라)
 
-plotter_sections (신규, ADR-015)
+plotter_sections (신규)
   플로터-Section N:M 매핑 (priority 포함)
 
-slots (제거, ADR-020)
+slots (제거)
   → section_id 가 재고 관리 최소 단위
 ```
 
-### sections 테이블 구조 (ADR-015 정규화, 2026-05-19)
+### sections 테이블 구조 (2026-05-19)
 ```
 section_id   INT          PK AUTO_INCREMENT  -- SSS section_id 전달용 (DB PK)
 section_name VARCHAR(100) NOT NULL           -- 표시용
-section_code VARCHAR(20)  NOT NULL UK        -- AI 임베딩용 짧은 코드 S-N (ADR-030)
+section_code VARCHAR(20)  NOT NULL UK        -- AI 임베딩용 짧은 코드 S-N
 zone_id      VARCHAR(36)  NOT NULL FK → zones
 x_mm         DECIMAL(7,1) NULL               -- 절대 좌표 X (mm)
 y_mm         DECIMAL(7,1) NULL               -- 절대 좌표 Y (mm)
 z_mm         DECIMAL(7,1) NULL               -- Z 오프셋 (NULL이면 move_z 스킵)
 camera_id    VARCHAR(50)  NULL               -- 담당 고정 카메라
-last_scanned_at DATETIME  NULL               -- NULL=초기 스캔 (ADR-042)
+last_scanned_at DATETIME  NULL               -- NULL=초기 스캔
 is_active    BOOLEAN      NOT NULL DEFAULT TRUE
 created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 updated_at   DATETIME     NULL ON UPDATE CURRENT_TIMESTAMP
 
-정규화: section_no, plotter_id는 plotter_sections로 이전 (ADR-015 N:M 완전 표현).
+정규화: section_no, plotter_id는 plotter_sections로 이전 (N:M 완전 표현).
 미포함 (Deprecated): image_roi_x1/y1/x2/y2, site_id, description, shelf_depth_mm
 ```
 
@@ -94,7 +94,7 @@ created_at    DATETIME
 updated_at    DATETIME
 ```
 
-### plotter_sections 테이블 구조 (ADR-015 정규화)
+### plotter_sections 테이블 구조
 ```
 plotter_id  VARCHAR(36)  PK_FK → plotters
 section_id  INT          PK_FK → sections
@@ -145,7 +145,7 @@ section_id = NULL (SKU 전체 기준)
 inventory_events  → 재고 변동 이력
 batches           → Section·SKU 단위 배치 현황 (FEFO)
 scan_sessions     → 스캔 세션
-scan_items        → 스캔 항목 (분석 서버 item_id 단위, ADR-020)
+scan_items        → 스캔 항목 (분석 서버 item_id 단위)
 alerts            → 알림
 scan_logs         → 스캔 실패 로그
 motion_logs       → 모션 감지 로그
@@ -179,7 +179,7 @@ detection_metrics → AI 감지 메트릭 (TTL 30일)
 `column_status` 값: `SAFE_COLUMN` | `RETRY_COLUMN` | `CLIPPED_COLUMN` | `PAST_CLIPPED_COLUMN`  
 저장 대상: `save_status = "CONFIRMED"` 인 아이템만 저장 (v1 하위 호환: 필드 없을 경우 `CONFIRMED` 처리)
 
-### batches 도큐먼트 구조 (ADR-020 — slot_id 제거)
+### batches 도큐먼트 구조 (slot_id 제거)
 ```json
 {
   "site_id": "site-001",

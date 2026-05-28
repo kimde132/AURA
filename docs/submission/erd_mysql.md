@@ -251,11 +251,11 @@ erDiagram
 #### `sections` — zone 내 진열 섹션
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
-| `section_id` | INT | PK, AUTO_INCREMENT | 1~12 (ADR-028 INT 통일) |
+| `section_id` | INT | PK, AUTO_INCREMENT | 1~12 |
 | `section_name` | VARCHAR(100) | NOT NULL | `항생제 코너` |
 | `section_code` | VARCHAR(20) | | `S-1`, `S-7` |
 | `zone_id` | VARCHAR(36) | FK → zones, NOT NULL | |
-| `last_scanned_at` | DATETIME | NULL | ADR-042 초기 스캔 판정 |
+| `last_scanned_at` | DATETIME | NULL | NULL=초기 스캔 판정 |
 
 ### 3-2. 장치 (Devices)
 
@@ -267,7 +267,7 @@ erDiagram
 | `plotter_name` | VARCHAR(100) | | |
 | `status` | VARCHAR(20) | DEFAULT `active` | `active` / `maintenance` |
 
-#### `plotter_sections` — 플로터-섹션 N:M (ADR-015)
+#### `plotter_sections` — 플로터-섹션 N:M
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
 | `plotter_id` | VARCHAR(36) | FK → plotters, PK | |
@@ -275,7 +275,7 @@ erDiagram
 | `section_no` | VARCHAR(10) | | 플로터 내부 번호 |
 | `priority` | INT | DEFAULT 0 | |
 
-#### `camera_roi_mappings` — 카메라 ROI ↔ 플로터/섹션 (ADR-027/034)
+#### `camera_roi_mappings` — 카메라 ROI ↔ 플로터/섹션
 | 컬럼 | 타입 | 제약 | 설명 |
 |---|---|---|---|
 | `site_id` | VARCHAR(36) | FK → sites | |
@@ -389,7 +389,7 @@ PK: `(site_id, sku_id, year, month)`
 
 ### 4-1. FK 제약
 - 모든 1:N·N:M 관계에 ON DELETE RESTRICT (계층 보존)
-- `plotter_sections`는 N:M 분리 (ADR-015) — `sections.plotter_id` 직접 컬럼 제거됨
+- `plotter_sections`는 N:M 분리 — `sections.plotter_id` 직접 컬럼 제거됨
 
 ### 4-2. UNIQUE 제약
 - `users.username`, `users.email`
@@ -398,7 +398,7 @@ PK: `(site_id, sku_id, year, month)`
 
 ### 4-3. 코드 측 정합 (FK 외)
 - `skus.barcode` 매칭으로 SSS·DCA가 sku_id 결정 (`internal_service._map_sku`)
-- `sections.last_scanned_at IS NULL` → ADR-042 초기 스캔 분기
+- `sections.last_scanned_at IS NULL` → 초기 스캔 분기
 - `users.role` 4종 — 코드 enum 검증 (`super_admin` / `ops_manager` / `field_manager` / `staff`)
 
 ## 5. 인덱스 정책
@@ -422,8 +422,8 @@ CREATE INDEX idx_monthly_site_sku_period ON monthly_consumption(site_id, sku_id,
 | 날짜 | 파일 | 내용 |
 |---|---|---|
 | 2026-05-19 | `infra/mysql/migrations/20260519_customer_region_backfill.sql` | customers/regions 시드 backfill (`INSERT IGNORE` 멱등) |
-| 2026-05-19 | `infra/mysql/migrations/20260519_sections_normalize.sql` | `sections.plotter_id`·`section_no` → `plotter_sections`로 이전 (ADR-015 N:M 정규화) |
-| 2026-05-20 | `infra/mysql/migrations/20260520_skus_drop_physical_dimensions.sql` | `skus.width_mm` / `depth_mm` / `height_mm` 3 컬럼 제거 (ADR-025 한 층 진열 정책 정합) |
+| 2026-05-19 | `infra/mysql/migrations/20260519_sections_normalize.sql` | `sections.plotter_id`·`section_no` → `plotter_sections`로 이전 (N:M 정규화) |
+| 2026-05-20 | `infra/mysql/migrations/20260520_skus_drop_physical_dimensions.sql` | `skus.width_mm` / `depth_mm` / `height_mm` 3 컬럼 제거 (한 층 진열 정책 정합) |
 
 모든 마이그레이션 **멱등** (INSERT IGNORE / IF NOT EXISTS / WHERE 조건 — 재실행 안전).
 
@@ -432,22 +432,12 @@ CREATE INDEX idx_monthly_site_sku_period ON monthly_consumption(site_id, sku_id,
 | # | 이슈 | 해소 |
 |---|---|---|
 | F1 | ~~`skus` 물리치수 3컬럼~~ | 마이그레이션으로 제거 ✅ |
-| F2 | ADR-044 vs init-indexes.js | 본문 보강으로 해소 (불일치 아님) ✅ |
+| F2 | batch vs init-indexes.js | 본문 보강으로 해소 (불일치 아님) ✅ |
 | F3 | ~~`sections.plotter_id` 비정규화~~ | `plotter_sections` N:M으로 이전 ✅ |
 | F4 | plotter_id 타입 혼재 | F3 정규화로 자동 해소 ✅ |
 | F5 | `image_assets.reference_id` 단일 컬럼 | 의도된 상태 (S3 key에 임베드) 🟢 |
 | F6 | `skus.is_temp` 문서 누락 | 문서 보강 ✅ |
-| F7 | scan_id 타입 혼재 | int 통일 (ADR-028/030) ✅ |
-
-## 8. 관련 ADR
-
-- ADR-015 — plotter-section N:M 분리
-- ADR-025 — 한 층 진열 정책 (depth 폐기)
-- ADR-027/034 — 카메라 ROI 매핑
-- ADR-028 — section_id INT 통일
-- ADR-030 — section identifier 정합
-- ADR-041 — 절대값 reconcile
-- ADR-042 — 초기 스캔 분기
+| F7 | scan_id 타입 혼재 | int 통일 ✅ |
 
 ## 9. 변경 이력
 

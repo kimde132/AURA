@@ -63,12 +63,12 @@ flowchart LR
 
 | 화살표 | 설명 |
 |---|---|
-| DCA → BE `/internal/sections` | 섹션 좌표 조회 (ADR-047: MySQL 직접 접근 제거) |
+| DCA → BE `/internal/sections` | 섹션 좌표 조회 (MySQL 직접 접근 제거) |
 | BE ↔ MySQL | SKU·섹션·구역·유저 등 정형 데이터 CRUD |
 | BE ↔ MongoDB | 스캔 결과·재고 이벤트·배치 데이터 저장 |
 | BE ↔ Redis | JWT 블랙리스트, 알림 상태 캐시 |
 | DCA → BE `/internal/scan/{scan_id}/image` | 스캔 캡처 이미지 업로드 (motion_service에서 fire-and-forget, BE가 S3 PUT + image_assets INSERT — `scan_image_upload_dca.md`) |
-| DCA → BE `/internal/scan/state` | 스캔 진행 단계 push (accepted/moving/scanning/analyzing/finished/error, ADR-039) |
+| DCA → BE `/internal/scan/state` | 스캔 진행 단계 push (accepted/moving/scanning/analyzing/finished/error) |
 | BE → S3 PUT image | image_assets.s3_url에 key 저장 |
 | FE -.-> S3 GET | inventory 응답의 presigned URL로 이미지 직접 다운로드 |
 | FE → DCA `/move, /set-position, /shot-image` | 대시보드 수동 플로터 제어 / 섹션 캘리브레이션 |
@@ -92,7 +92,7 @@ flowchart LR
 | AWS S3 | AWS 매니지드 | 스캔 캡처 이미지 저장. BE가 PUT, FE가 presigned URL로 직접 GET |
 | 프론트 대시보드 | 클라우드 EC2 | Socket.io 실시간 수신, 재고 현황 표시, 수동 장비 제어, S3 presigned URL로 이미지 표시 |
 
-## SSS_MODE 전환 (ADR-039)
+## SSS_MODE 전환
 
 | SSS_MODE | 스캔 루프 주체 | SSS 엔드포인트 |
 |---|---|---|
@@ -100,4 +100,4 @@ flowchart LR
 | `local` (레거시) | DCA (`/scan-queue`) | `http://52.78.20.134:9000` (GPU EC2, 자체 SSS 삭제됨) |
 
 > 두 모드 모두 DCA 주도 루프. SSS는 이미지를 받아 분석 후 next_action만 반환 (stateless).  
-> Mock 전환: `/mock-control` 페이지에서 런타임 ON/OFF (ADR-046).
+> Mock 전환: `/mock-control` 페이지에서 런타임 ON/OFF.

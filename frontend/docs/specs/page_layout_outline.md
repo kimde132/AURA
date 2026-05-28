@@ -478,7 +478,7 @@ MVP에서는 요청 생성 / 큐잉만 처리하며 실제 발주 API 호출은 
 > batches를 자동 reconcile + 등록한다 (수동 modal 호출 없음).
 > 이 modal은 다음 경우의 fallback path: (1) SSS 다운/지연, (2) 미등록 SKU의 초기
 > 검증 데이터 시드, (3) SSS가 못 읽은 박스 사람 손 보정. 시연 narrative ([SimPage v2](../../../docs/demo/demo_scenario_v2.md))
-> 에서는 modal trigger를 호출하지 않는다. 자동 path 정합: ADR-024, ADR-039, ADR-044.
+> 에서는 modal trigger를 호출하지 않는다.
 
 > 2026-05-15 Track 2 decision candidate: `New Inbound`은 별도 페이지를 만들지 않고 02-1 SKU List 상단 액션에서 여는 focused modal로 둔다. 기존에는 버튼 위치만 MVP에 두고 입력 UI를 Post-MVP로 미뤘지만, 비상 상황에서 수동 입고가 필요할 수 있으므로 MVP 후보로 재검토한다.
 
