@@ -106,6 +106,7 @@ frontend/docs/
 |---|---|
 | [presentation/scenarios/field_manager.md](./presentation/scenarios/field_manager.md) | 현장 매니저 라이브 시연 동선 (4:00, step별 시간 누적·발표 멘트·트러블슈팅 fallback) |
 | [presentation/scenarios/ops_manager.md](./presentation/scenarios/ops_manager.md) | 운영자 라이브 시연 동선 (4:30, 동일 톤) |
+| [presentation/scenarios/plotter_sim.md](./presentation/scenarios/plotter_sim.md) | 플로터 시뮬레이터 (`/sim`) 시연 시나리오 — v2/v3 narrative, 알림 발화 흐름 |
 | presentation/\*.local.md / \*.pptx / \*.pdf | BK 발표 노트·슬라이드 (일부 gitignored) |
 
 > 일반 사용자 안내용 매뉴얼은 6) manual/ 참조 — 시연 시나리오와 톤·구조가 다릅니다.

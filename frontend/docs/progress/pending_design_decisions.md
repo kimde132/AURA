@@ -23,12 +23,6 @@
 
 ## 2. 미결정 항목 (TODO 로드맵)
 
-### 2.9 Capacity / Standard Qty — 잔여
-
-> Capacity 의미·라벨·Dashboard 카드 표시값 등 7개 항목은 §3.9 / §3.19에 통합됨.
-
-- [ ] **`inventory_snapshots` 기반 "이전 scan 대비 SKU별 변화량" Dashboard 표시 위치** — SSAFY 연동 PDF Section 22 권장 표시값(전체 변화량, SKU별 증가/감소량) 참고. Capacity 카드 / Stock Watchlist / Inbound·Outbound 카드 / 별도 영역 중 어디에 둘지 결정
-
 ### 2.20 AI Monitoring Console = Grafana 위임 후속 작업
 
 > AI / 시스템 모니터링 담당자 콘솔 (08)은 frontend가 직접 패널을 설계하지 않고 **Grafana로 위임**하기로 결정 (§3.20). 본 항목은 위임 결정에 따른 후속 작업.
@@ -206,36 +200,6 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 - [ ] Post-MVP 바코드 스캐너 / 모바일 연동 (03번 명세 F-014 Post-MVP 아이디어)
 - [ ] 후면 입고 vs 수동 보정 시각적 구분 (`eventType: inbound_manual` vs `manual_correction`)
 
-### 2.29 11 Company Management — Post-MVP 이연 결정 (2026-05-11)
-
-11 Company Management 페이지(11-1 Company List / 11-2 Scope Mgmt / 11-3 Operator Assignment)를 **Post-MVP로 이연**.
-
-**결정 사유**:
-
-| 관점 | 평가 |
-|---|---|
-| Backend 도메인 상태 | ❌ `/companies/*` endpoint 전무. DDL / 모델 / repo / service / endpoint 모두 신설 필요 |
-| MVP 운영 환경 | site-001 단일 운영. company 개념 자체가 운영 가치 ↓ |
-| 데모 가치 | "Multi-tenant 시연" 불가 (DHL 어필 포인트 ↓), 다만 Track 1 일정 압박 ↑↑ |
-| 모델 복잡도 | company / region / warehouse / zone / section 4-level 트리 + Section 좌표 등록 도입 → 큰 작업 |
-
-**MVP 포함 장점**: 데모 시 Multi-tenant 시연 / 슈퍼 어드민 메뉴 풍부 / DHL 인계 어필
-**MVP 포함 단점**: backend 도메인 신설 + frontend 3 sub-page 신설 + v1 단일 site에서 실 사용 X
-**Post-MVP 이연 장점**: MVP 일정 압박 ↓ / v1 안정화 후 multi-tenant 확장 시점에 자연스럽게 진입
-**Post-MVP 이연 단점**: 슈퍼 어드민 메뉴 단순화 (User Mgmt만) / Multi-tenant 시연 불가
-
-**영향 범위 (반영 완료)**:
-- `page_layout_outline §4` 카탈로그 11 행 → 🔵 Post-MVP
-- `page_layout_outline §16` 11 섹션 → Post-MVP 라벨 + 보존 (향후 설계 참고용)
-- `page_layout_outline §3` 슈퍼 어드민 사이드바 → Company Management 제거
-- `api_connection_plan §7` 매트릭스 → 11 행 🔵
-- `backend_user_management_agreements.md` (통합 합의서)에선 11 제외하고 10 User Management만 다룸
-
-**Post-MVP 진입 트리거**:
-- multi-tenant 필요 (예: DHL이 여러 회사 동시 운영)
-- Site 추가 등록 흐름 필요
-- 운영자가 admin tool로 zone/section 직접 등록하는 흐름 필요 (현재는 backend seed 데이터)
-
 ### 2.28 Password Reset Request 정책 — 임시 비밀번호 발급 / 전달 흐름 (Post-MVP)
 
 00-2 Password Reset Request Modal에서 사용자가 이메일 입력 → 운영자에게 전달 → 임시 비밀번호 발급 흐름. 다음 정책 미정 상태로 **Post-MVP 후순위**:
@@ -274,124 +238,7 @@ v2 Zone 화면은 Zone 안의 Section을 최소 단위로 두고 2D Layout을 �
 
 각 Phase 진입 시 [api_connection_plan §7](architecture/api_connection_plan.md) 페이지 매트릭스와 함께 본 §2.27 재검토.
 
-### 2.36 10 Edit User Modal — 수정 가능 필드 확장 검토 (2026-05-12)
-
-**[2026-05-19 RESOLVED — §9 (a) 결정 A, BK]**: **MVP = email-only 확정.** frontend 이미 구현·정합 완료(EditUserModal: Email 입력 / username·role read-only / is_active=별도 Disable 버튼 / `PATCH /admin/users/{id}` = backend `UpdateUserRequest` email+is_active와 1:1). **코드·UI 변경 0** — 만들 것 없음. `display_name` 등 확장은 backend `account_agreements §3.4`(display_name 컬럼) 회신 종속 → **Post-MVP**(`post_mvp_backlog #17`). §9.1 §2.36 ✅종결. 회신 도착 시 모달 입력칸+표시+mock 일괄 신설(+1턴).
-
-**현재**: backend `UpdateUserRequest`는 `email`, `is_active`만 허용. `is_active`는 Disable User 버튼이 별도 담당이므로 본 modal에서 의미 있는 수정 필드는 email 1개. `username` / `role` 수정 불가.
-
-**확장 후보**:
-
-| 후보 | DB 컬럼 | 우선순위 |
-|---|---|---|
-| `display_name` (실명) | ✅ `users.display_name` 있음 | 🟡 가성비 ↑ |
-| `phone` / `department` | ❌ 없음 | 🟢 Post-MVP |
-
-**중복 영역**: `backend_account_agreements §3.4`에 display_name 컬럼 추가 요청 — 회신 미확인(❓). 본 modal의 display_name 수정 가능 여부는 §3.4 회신에 종속.
-
-**현재 결정**: email만으로 진행. 확장은 §3.4 회신 후 (a) 일괄 합의 / (b) 단독 요청 / (c) 보류 분기.
-
-**현재 frontend 정합 처리**:
-- `EditUserModal.js` — email input + username/role read-only
-- `UserListPage` detail panel — `displayName ?? username` fallback 고려
-
-**관련 항목**:
-- LoginPage wireframe ↔ backend 불일치: wireframe은 Email 라벨이지만 backend `/auth/login`은 username 필드 (실제 로그인 키)
-- username 영구 식별자 정책 (backend `UpdateUserRequest`에 username 필드 없음)
-- `backend_account_agreements §3.4` display_name 컬럼 추가
-
-### 2.41 02-4 New Inbound Modal — 400 분기 메시지 시그니처 취약 (2026-05-16 등록, 2026-05-19 압축)
-
-> (a) mock/실 API 양방향 정합 · (b) section_id 타입 · (c) 실 API smoke 블로커 → **§3.41 종결**. 본 §2.41 = **잔여 (d) 1건만 추적**.
-
-**(d) 취약점**: `NewInboundModal.js doSubmit` 의 400 분기가 backend **한국어 메시지 문자열 시그니처**(`includes('섹션 정보가 등록되어 있지 않습니다')`) 매치로 `newInbound.error.noBatchDoc` i18n 치환. → backend 가 그 메시지 텍스트를 바꾸면 분기 깨짐(일반 에러로 노출).
-
-**재진입 트리거**: 실 API 검증 turn 또는 backend 메시지 변경 감지 시 → ① 시그니처 갱신 또는 ② backend 별도 `error_code` 필드 추가 협의. (실 API 검증 자체의 seed 블로커는 §3.41·Q-5 가 단일 추적 — 본 항목 중복 추적 아님)
-
-### 2.43 section 표시 라벨 정책 — ADR-030 후속 (2026-05-16 등록)
-
-**배경**: backend가 ADR-030에서 4개 식별자 신설 (`section_id` INT / `section_no` INT / `section_name` "Section A1" / `section_code` "S-1"). 현재 frontend는 `sectionName`만 사용 중.
-
-**충돌 우려 (BK 의견)**: AI / 임베디드 / SSS 팀이 자기들 통신에서 "S-1"로 부르다가 "웹에서는 왜 Section A1로 보이지?" 라고 다른 표기로 보일 가능성.
-
-**검토 필요 항목**:
-- 본 화면 (03-3 헤더, breadcrumb 등): section_name vs section_code
-- 외부 communication context (alert 메시지, 로그): backend 응답 그대로 vs 통일
-- 짧은 코드(S-1)와 긴 이름(Section A1) 둘 다 표시할 위치 있는지
-
-**결정 트리거**: AI 또는 임베디드 팀에서 "표기 불일치 확인" 요청이 들어올 때. 또는 다국어 표기와 함께 통일 정책 검토 시.
-
-**[2026-05-18 RESOLVED — C-1, 결정 B 적용]**
-- **검증**: 고객 SSAFY 문서에 웹 라벨/section_code 요구 **0건**(grep) → 본 결정 권위 = 팀 ADR-030 단독(고객 강제 아님). backend frontend-API(`inventory_repo.find_sections*`)는 `section_code` 미노출(AI settings-sync `internal.py`에만) — ADR-030 "프론트=name+code" 대비 backend 미반영 확인.
-- **결정**: 프론트 **`section_name (section_code)` 병기**. section_code 미수신이라 **`S-${section_id}` 파생 폴백**(`sectionCode ?? 'S-'+id`) — ADR-030 DDL 기본값 `CONCAT('S-',section_id)`과 동일값이라 현 표시 정확. backend가 추후 응답에 넣으면 **프론트 수정 0으로 자동 정합**.
-- **적용 범위**: 03-3 SectionDetail hero 타이틀 / 03-2 ZoneDetail 섹션타일·선택패널·Recent Events selected. (alert 메시지/로그 = backend 텍스트 그대로 — 통일 안 함)
-- **backend 요청**: `backend_followup_request.md Q-4` 등록(우선순위 낮음 — 파생값=기본값 일치라 무차단. backend가 section_code 커스텀 운영 시에만 필수).
-- **잔여 트리거**: backend가 section_code를 `S-{id}` 아닌 **커스텀**으로 운영 시 Q-4 노출 필수화(폴백이 자동 실필드 전환, 추가작업 0). 다국어 통일 시 라벨 포맷 재검토.
-
-### 2.44 SSAFY §8 Section 드래그 설정 UI — Post-MVP 이연 (2026-05-16 등록)
-
-**배경**: SSAFY 연동 §8.1에 명시된 section 등록 권장 흐름 (카메라 이미지 위에서 영역 드래그 → x/y/z 좌표 + image_roi 저장).
-
-**현재 상태**:
-- backend Section CRUD API + DDL 구현 완료
-- 다만 `sections.image_roi_x1/y1/x2/y2` 컬럼은 **Deprecated** (`06_pending_tasks ❌`) — 이미지 좌표 기반 영역 드래그는 backend가 폐기. 좌표는 `x_mm/y_mm/z_mm/camera_id` 4개만 저장
-
-**검토 필요**:
-- backend가 image_roi 컬럼 폐기한 정확한 이유 확인
-- 드래그 UI 대신 어떤 형태로 section 등록 가능한지 (직접 좌표 입력? 또는 관리자 admin seed?)
-- MVP에서는 admin이 직접 SQL/Swagger로 채우는 가정. UI는 Post-MVP
-
-**결정 트리거**: Section 등록을 운영자가 직접 해야 하는 운영 요구 발생 시.
-
-**[2026-05-19 RESOLVED — C-2, mock-first 구현]**
-- **검증**: 고객 SSAFY §8 (line 418 "section 영역 드래그 + 현재 장비 좌표 저장", line 432 "section 드래그 설정")은 **고객 요청 맞음**. 단 고객이 *카메라-드래그 전제는 본인 오해라며 철회*. backend `image_roi` = **MVP 제외 확정**(`06_pending_tasks:517`). 좌표 `x_mm/y_mm/z_mm` = HW 실측 전 NULL(`06_pending_tasks:207/789`). section = `02_data.sql` admin seed 로 이미 동작.
-- **결정**: 드래그 캔버스 아닌 **좌표/식별자 폼**으로 **mock-first 풀구현**(가짜 아님 — 실 폼·검증·흐름, 데이터만 mock). `SectionRegisterModal.js` 신규 + `zoneApi.createSection` + `mockCreateSection`. 진입 = 03-2 Zone Detail 헤더 `+ 섹션 등록` 버튼, **OPS_MANAGER·SUPER_ADMIN 게이트**(섹션=인프라 셋업). 필드: zone(고정)·section_name·section_no(필수) / section_code(미지정 시 S-{no})·x/y/z_mm·camera_id(선택, HW 실측 전 비움). build✓.
-- **즉시연결 준비**: backend 회신 시 `zoneApi.createSection` 의 `http.post` 한 줄만 실 endpoint·계약으로 — UI/검증/계약 변경 0. (계약: `{zone_id, section_name, section_no, section_code?, x_mm?, y_mm?, z_mm?, camera_id?}`)
-- **backend 요청**: `backend_followup_request.md` **Q-6 등록**(2026-05-19, BK 결정 — 큐에 적음). 협의 톤 — 필수 구현 아님 + endpoint·계약 확정 + **"원안의 *드래그 시점 현재 장비좌표 자동 저장*"을 현 구현은 좌표 수동입력으로 대체**한 갭을 명시해 backend에 더 나은 방식 의견 요청.
-- **잔여 트리거**: backend section 등록 endpoint/계약 회신 시 실 연결(코드 1줄). HW 실측 완료 시 좌표 실값.
-
-### 2.45 SSAFY §6 Scan 수동 트리거 (2026-05-16 등록)
-
-**배경**: SSAFY 연동 §6 / §21.2에 사용자가 scan할 section을 직접 선택 → 시작하는 흐름 명시.
-
-**현재 상태**:
-- ADR-029: **스캔 루프 주체 = 기업 분석 서버**. 자동 흐름이고 사용자가 트리거 안 함
-- 인원 캐시 0 시점에 큐가 자동 실행
-- 즉 ADR-029의 자동 흐름과 SSAFY §21.2의 수동 흐름이 충돌
-
-**검토 필요**:
-- 운영자가 "지금 이 section 재스캔" 수동 트리거가 필요한 케이스가 진짜 있는가?
-- 있다면 03-3 Section Detail 상단에 `Rescan Now` 버튼 추가 후보
-- backend `/scan-queue` 엔드포인트가 사용자 의도 입력을 받는지 확인 필요
-
-**결정 트리거**: 운영 흐름 분석 / 사용자 인터뷰 후 결정.
-
-**[2026-05-19 RESOLVED — backend agreement 확정 (C-3)]**
-- 출처: `agreements/backend_device_api_agreements.md` (backend 강동휘 통보·합의, 2026-05-19).
-- **ADR-029 충돌 해소**: ADR-029 폐기 → **ADR-039 DCA 주도 스캔 루프**. 자동/수동 모두 동일 `/scan-queue` 게이트 → 양립 자연(충돌 없음). ADR-047 = DCA DB 의존 제거.
-- **확정 계약**: 수동 트리거 = **`POST /api/v1/scans { section_id }`**(JWT). 202 `{scan_id(BE생성), section_id, status}`. `trigger_source`=BE가 `"manual"` 강제(FE 미전송). 권한=운영/현장관리자(JWT zone_id == section.zone_id). plotter_id/zone_id=BE join 도출. 409 미사용. 옵션 A(클라우드 프록시) 단일 채택.
-- **진행 전파**: Socket.io **`scan_state`** 채널 신설(accepted/moving/scanning/analyzing/finished/error).
-- **FE 구현**(agreement §3): `src/api/scanApi.js`(POST /api/v1/scans) · `src/store/scanStore.js`(scan_state 상태머신) · Section Console 수동버튼+진행표시. mock-first 가능, prod는 backend ship 후·실패 graceful.
-- 후보 결론: A(수동 제거) 기각 / **B(03-3 Section Detail `Rescan Now` 버튼) 채택 방향** — 단 화면/스코프는 C-3 구현 시 확정.
-- §3.1~§3.6(라이브뷰·calibration·retry·Section CRUD 권한·데이터계약)은 **후속 회차 분리**(agreement §4).
-
-### 2.47 SSAFY §17 Retry / 실패 항목 운영자 표시 (2026-05-16 등록)
-
-**배경**: SSAFY §17 FRONT/BACK 재촬영, §23 우선순위 5번. `read_success=false` 또는 retry_count 누적 항목을 운영자가 확인.
-
-**현재 상태**:
-- backend `scan_logs` 컬렉션에 confidence < 80% 또는 sku_identified=false 항목 적재
-- 08 AI Monitoring Console (Grafana)에서 일부 확인 가능 (`pending §3.20` Grafana 위임)
-- 운영자(non-AI-monitoring) 권한 사용자가 retry 큐를 봐야 하는지 미정
-
-**검토 필요**:
-- 운영자 권한에서 retry 큐 / 실패 항목을 봐야 하는 운영 요구가 있는가?
-- 있다면 03-3 Section Detail에 "Failed Reads" 패널 추가 또는 별도 페이지
-- Grafana 위임으로 충분하다면 MVP 제외
-
-**결정 트리거**: 운영자 인터뷰 또는 Grafana 위임 검증 후 결정.
-
-**RESOLVED (2026-05-19, BK)**: 후보 C — **MVP 제외 → Post-MVP**. 사유: 고객 SSAFY retry=권장구조·비강제(연동 line 48)·SSAFY 현장측 구현대상(운영자 화면 요구 아님) / backend `agreement §4 §3.5` retry=DCA 내부 루프·FE 노출 후속분리(FE endpoint 없음) / Grafana 위임(§2.20) / 운영자 인터뷰 마감 내 불가. 최소 인지형(Section Detail Last Scan `unknown`+▲recheck-needed)은 MVP에 기존 구현. Post-MVP 인덱스: `post_mvp_backlog §1 #14`. 재검토 트리거: 운영자 인터뷰/Grafana 검증.
+_§2.36 종결 → §3.36 으로 이동 (2026-05-28)_
 
 ### 2.49 Multi-warehouse 도입 — Post-MVP backend 협의 (2026-05-17 등록)
 
@@ -751,6 +598,14 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
   - `warning`은 기준 수량의 20% 이상 70% 미만, `watch`는 70% 이상 95% 미만
   - 화면 기준 수량 라벨은 `Target Qty` 대신 `Standard Qty` 또는 `Capacity Standard` 우선
 
+**[2026-05-28 §2.9 잔여 종결]** — `inventory_snapshots` 기반 "이전 scan 대비 SKU별 변화량" Dashboard 표시 위치 결정:
+
+- [x] **Dashboard 변화량 카드 추가 안 함** — §2.50/§3.50 결정("변화량은 03-3 Section Detail 로 충족") 과 일관
+- [x] SSAFY §22-1 (section 요약 변화량) = 03-3 상단 KPI 4개(감지/식별/실패/이전대비)로 반영 완료
+- [x] SSAFY §22-2 (SKU별 변화량) = 03-3 Recent Events Change 컬럼으로 반영 완료
+- Dashboard 의 4 카드(입고·출고·유통기한·재고 충족률) = 지표 요약 역할 유지, 변화량은 운영 이력 영역(03-3)과 분리
+- **재진입 트리거** (post_mvp): Dashboard 에 변화량 트렌드 카드가 별도 가치를 가질 운영 피드백 시 (현재 트리거 0)
+
 ### 3.10 OCR / 분석 서버 — 확정 응답 schema (2026-05-06 SSAFY 연동 PDF 기준)
 
 > 2026-05-06: 기업측이 공유한 "SSAFY 연동용 최종 정리 문서" PDF로 schema가 최종 확정. 기존 `slot_results[]` + `slot_depth[]` 가정은 폐기되고 `items[]` 단일 배열로 통합됨.
@@ -1070,6 +925,13 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - [x] (c) 실 API smoke 블로커(배포 DB inventory/batches seed 미비) = **Q-5 line 68-70 가 정확히 추적 중** 확인 — 배포 `GET /inventory/stock` empty · `register_inbound` 선행 Mongo `batches` 요구 · seed 경로(scan/스크립트) 명시. seed 해소 시 inbound 동시 검증 → 별도 inbound Q 불요(난립 방지)
 - 잔여 (d) 400 메시지 시그니처 취약점만 pending §2.41 에 추적 보존
 
+**[2026-05-28 §2.41 (d) 종결]** — 현 시그니처 유지, BE 핸드오프 안 함:
+
+- [x] BE 실 메시지 확인: `inventory_service.py:643` = `"섹션 정보가 등록되어 있지 않습니다. 먼저 섹션·SKU 매핑이 필요합니다."` (FE `includes` 시그니처와 정확히 매치)
+- [x] **현 FE 시그니처 유지** — BE 메시지 변동 가능성 낮음 + 시그니처 깨져도 graceful fallback(일반 에러 메시지)으로 기능 차단 없음
+- [x] BE error_code 필드 추가 협의 = post_mvp_backlog 인덱스 (정공이지만 시연 종료 후 우선순위 낮음)
+- **재진입 트리거** (post_mvp): BE 메시지 변경 감지 또는 BE error_code 필드 협의 진행 시
+
 ### 3.53 02-2 SKU Detail 부족수량 — 동적 기준 X안 보류, 현행 A안 유지 (2026-05-24, §2.53 종결)
 
 - [x] 현행 A안 = `Below Standard N / target M` 고정 표시 + Capacity% KPI (`SkuDetailPage.js:246-271`)
@@ -1077,6 +939,54 @@ SSAFY 연동 PDF 기반 정정 (2026-05-06):
 - safety 미달 = `stock_status` critical 뱃지 + F-013 alert (`alert_jobs.py` 20%↓ critical 전이) 가 담당
 - **BE 구현과 별 영역 확인**: BE `PATCH /admin/capacity-settings` 는 `standard_qty` 절대값 변경(운영자 가능), BE `PATCH /alerts/settings/{type}` 는 알림 임계값 변경(운영자 가능). 두 endpoint 모두 §2.53 X안의 "화면 표시 기준 동적 전환" 과 다른 계층 — BE 가 endpoint 추가해도 X안 자체는 FE 표시 로직 영역
 - **재진입 트리거** (post_mvp): F-021 소비 패턴 예측 진입 시 동적 기준 + 예측 + 상황별 안내 묶음으로 재검토
+
+### 3.29 11 Company Management Post-MVP 이연 (2026-05-11 §2.29 종결)
+
+- [x] 11 Company Management (List/Scope/Operator Assignment) **Post-MVP 이연 결정**
+- [x] 사유: BE `/companies/*` endpoint 전무·MVP site-001 단일 운영·multi-tenant 시연 가치 < 일정 압박·모델 복잡도 큼
+- [x] 반영: `page_layout_outline §4·§16·§3` 카탈로그 🔵 표시, `api_connection_plan §7` 11 행 🔵, 슈퍼 어드민 사이드바에서 제거, user_mgmt agreements 11 제외
+- post_mvp_backlog **#6** 인덱스
+- **재진입 트리거**: multi-tenant 운영 요구 / Site 추가 등록 흐름 / 운영자 admin tool zone·section 등록 요구
+
+### 3.43 section 표시 라벨 정책 ADR-030 후속 (2026-05-18 §2.43 종결, C-1 결정 B)
+
+- [x] 결정: 프론트 `section_name (section_code)` 병기 / section_code 미수신 시 `S-${section_id}` 파생 폴백 (ADR-030 DDL 기본값과 동일)
+- [x] 적용: 03-3 SectionDetail hero / 03-2 ZoneDetail 섹션타일·선택패널·Recent Events selected (alert 메시지·로그는 BE 텍스트 그대로)
+- [x] 권위: 고객 SSAFY 문서 web 라벨/section_code 요구 0건 → 팀 ADR-030 단독 결정
+- [x] BE 요청: `backend_followup_request.md Q-4` 등록 (우선순위 낮음, 폴백=DDL 기본값 일치)
+- post_mvp_backlog **#26·#27** 인덱스 (alert section 라벨 통일 / BE inventory.py 보조 응답 section_code)
+- **재진입 트리거**: BE 가 section_code 를 `S-{id}` 외 커스텀(예: `LAB-A1`)으로 운영 시 / 다국어 라벨 통일 검토 시
+
+### 3.44 SSAFY §8 Section 드래그 설정 UI mock-first (2026-05-19 §2.44 종결, C-2)
+
+- [x] 결정: 드래그 캔버스 대신 **좌표/식별자 폼**으로 mock-first 풀구현 — `SectionRegisterModal.js` + `zoneApi.createSection` + `mockCreateSection`
+- [x] 진입: 03-2 Zone Detail 헤더 `+ 섹션 등록` 버튼, **OPS_MANAGER·SUPER_ADMIN 게이트** (섹션 = 인프라 셋업)
+- [x] 권위: 고객 카메라-드래그 전제 본인 철회. BE `image_roi` MVP 제외 확정 (06_pending_tasks:517). 좌표는 HW 실측 전 NULL
+- [x] BE 요청: `backend_followup_request.md Q-6` 등록 (필수 구현 아님 + endpoint·계약 + 좌표 자동 저장 갭 명시)
+- **재진입 트리거**: BE section 등록 endpoint/계약 회신 시 `zoneApi.createSection` http.post 한 줄 교체 (UI/검증 변경 0) / HW 실측 완료 시 좌표 실값
+
+### 3.45 SSAFY §6 Scan 수동 트리거 — BE agreement 확정 (2026-05-19 §2.45 종결, C-3)
+
+- [x] 출처: `agreements/backend_device_api_agreements.md` (BE 강동휘 통보·합의, 2026-05-19)
+- [x] ADR-029 충돌 해소: ADR-029 폐기 → **ADR-039 DCA 주도 스캔 루프**. 자동/수동 모두 동일 `/scan-queue` 게이트로 양립
+- [x] 확정 계약: 수동 트리거 = `POST /api/v1/scans { section_id }` (JWT). 202 `{scan_id(BE생성), section_id, status}`. `trigger_source` = BE가 `"manual"` 강제. 권한 = 운영/현장 매니저 (JWT zone_id == section.zone_id)
+- [x] 진행 전파: Socket.io `scan_state` 채널 (accepted/moving/scanning/analyzing/finished/error)
+- [x] FE 구현: `src/api/scanApi.js` + `src/store/scanStore.js` + Section Detail `Rescan Now` 버튼. mock-first → prod backend ship 후
+- §3.1~§3.6 (라이브뷰·calibration·retry·Section CRUD 권한·데이터계약) = 후속 회차 분리 (agreement §4)
+
+### 3.47 SSAFY §17 Retry / 실패 항목 운영자 표시 — MVP 제외 → Post-MVP (2026-05-19 §2.47 종결)
+
+- [x] 결정: MVP 제외 → Post-MVP. 최소 인지형 (Section Detail Last Scan `unknown` + ▲recheck-needed) 만 MVP 유지
+- [x] 권위: 고객 SSAFY retry = 권장구조·비강제(연동 line 48) + SSAFY 현장 측 구현 대상 (운영자 화면 요구 아님) + BE agreement §4 §3.5 retry = DCA 내부 루프 (FE endpoint 없음) + §2.20 Grafana 위임
+- post_mvp_backlog **§1 #14** 인덱스
+- **재진입 트리거**: 운영자 인터뷰 또는 Grafana 위임 검증 결과
+
+### 3.36 10 Edit User Modal MVP = email-only (2026-05-19 §2.36 종결)
+
+- [x] MVP 확정: EditUserModal 의 의미 있는 수정 필드 = email 1개 (username/role read-only, is_active = 별도 Disable 버튼)
+- [x] BE `UpdateUserRequest` (email + is_active) 와 FE 1:1 정합 — 코드·UI 변경 0
+- [x] 확장(display_name·phone·department) = post_mvp_backlog **#17** 인덱스 (BE `account_agreements §3.4` 회신 종속)
+- **재진입 트리거**: BE display_name 컬럼 정책 회신 도착 시 → 모달 입력칸 + UserList 표시 + mock 일괄 신설 (+1턴)
 
 ### 3.58 07 Op Stats Zone Activity Avg Dwell 컬럼 제거 (2026-05-18 결정·반영, §2.58 종결)
 
