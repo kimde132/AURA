@@ -302,7 +302,7 @@ npm run dev
 ## 7. Vision (venv)
 
 > 풀스택 검증에는 vision 단독 실행 불필요 (DCA가 SSS mock 모드라 vision 없이도 흐름 동작).
-> 실제 카메라 트리거 시연하려면 [`vision/docs/01_quick_start.md`](../../vision/docs/01_quick_start.md) 참고.
+> 실제 카메라 트리거 시연하려면 [`docs/vision/01_quick_start.md`](../vision/01_quick_start.md) 참고.
 
 ```bash
 cd vision
@@ -345,7 +345,7 @@ PYTHONUTF8=1 pip install -r tools/requirements.txt   # ← UTF-8 필수 (§4 동
 
 # PDF → PNG 렌더 예시
 tools/venv/Scripts/python tools/scripts/render_pdf.py \
-  "edge/docs/Plotter/CoreXY Plotter 3D설계 정리본.pdf" tools/scratch/
+  "docs/edge/Plotter/CoreXY Plotter 3D설계 정리본.pdf" tools/scratch/
 
 # STEP CAD 부품 치수 추출
 PYTHONIOENCODING=utf-8 tools/venv/Scripts/python -X utf8 tools/scripts/extract_step_dims.py
@@ -469,8 +469,8 @@ docker compose down -v
 - [`README.md`](../../README.md) — 프로젝트 개요
 - [`backend/README.md`](../../backend/README.md) (있다면)
 - [`frontend/src/components/sim/README.md`](../../frontend/src/components/sim/README.md) — 디지털 트윈 FE
-- [`vision/docs/01_quick_start.md`](../../vision/docs/01_quick_start.md) — vision 단독
-- [`vision/docs/10_real_sss_walkthrough.md`](../../vision/docs/10_real_sss_walkthrough.md) — mock 끄고 real SSS 시연
+- [`docs/vision/01_quick_start.md`](../vision/01_quick_start.md) — vision 단독
+- [`docs/vision/10_real_sss_walkthrough.md`](../vision/10_real_sss_walkthrough.md) — mock 끄고 real SSS 시연
 - [`e2e/README.md`](../../e2e/README.md) — Playwright E2E
 - [`tools/README.md`](../../tools/README.md) — 유틸 venv
 - [`exec/db_dumps/README.md`](../../exec/db_dumps/README.md) — DB 시드/복원

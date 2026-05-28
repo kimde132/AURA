@@ -10,7 +10,7 @@
 | 영역 | 트래킹? | 비고 |
 |---|---|---|
 | `edge/README.md`, `CONTRIBUTING.md` | ✅ | 본 문서 포함 |
-| `edge/docs/**` | ✅ | API 명세 등 |
+| `docs/edge/**` | ✅ | API 명세 등 (루트 docs/로 통합) |
 | `edge/device_control_api/app/**` | ✅ | FastAPI 소스 |
 | `edge/device_control_api/Dockerfile`, `requirements.txt`, `.env.example` | ✅ | |
 | `edge/plotter_ws/src/**` | ✅ | ROS2 패키지 소스·launch·config |
@@ -25,8 +25,8 @@
 
 ## 1. ✅ 트래킹하는 것 (커밋 OK)
 
-### `edge/docs/`
-- `mqtt_api.md` 등 백엔드 협의·외부 인터페이스 문서
+### `docs/edge/`
+- `mqtt_api.md` 등 백엔드 협의·외부 인터페이스 문서 (루트 `docs/edge/`로 통합됨)
 
 ### `edge/device_control_api/`
 별도 FastAPI 서버.

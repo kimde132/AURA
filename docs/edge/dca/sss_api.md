@@ -1,6 +1,6 @@
 # SSS API (외부 기업 분석 서버)
 
-> 정본은 루트 [`docs/api/sss/external_api.md`](../../../../docs/api/sss/external_api.md)에 있다.
+> 정본은 루트 [`docs/api/sss/external_api.md`](../../../docs/api/sss/external_api.md)에 있다.
 > 본 파일은 DCA 코드 옆에서 빠르게 참조하기 위한 포인터다 — 내용 갱신은 항상 루트 문서를 먼저 수정한 뒤 본 파일의 요약을 맞춘다.
 
 ## 빠른 참조
@@ -28,4 +28,4 @@
 - `next_action` 분기: `SECTION_FINISH` / `RETRY` / `MOVE_FRONT|BACK` / `MOVE_LEFT|RIGHT|UP|DOWN` / `NEXT_AREA`
 - v1/v2 응답 호환: `confirmed_items` 등이 있으면 v2로 분기
 
-상세 필드표·샘플·정합성 메모는 [루트 문서](../../../../docs/api/sss/external_api.md)를 참조.
+상세 필드표·샘플·정합성 메모는 [루트 문서](../../../docs/api/sss/external_api.md)를 참조.

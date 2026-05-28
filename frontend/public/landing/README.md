@@ -2,13 +2,13 @@
 
 발표용 랜딩 페이지의 사진 인벤토리입니다.
 
-관련 계획서: [`frontend/docs/presentation/landing_page_plan.md`](../../docs/presentation/landing_page_plan.md) §9 L-7
+관련 계획서: [`docs/frontend/presentation/landing_page_plan.md`](../../../docs/frontend/presentation/landing_page_plan.md) §9 L-7
 
 ## 사용 방법
 
 이 폴더의 파일은 페이지에서 `<img src="/landing/파일명">`으로 직접 참조됩니다. Vite의 `public/` 하위라 빌드 시 `dist/landing/`로 그대로 복사됩니다.
 
-와이어프레임도 본 폴더에 `wireframe-*.png`로 사전 크롭본 보관 — 좌측 메뉴 컬럼 제거본. 원본 `frontend/docs/wireframes/*.png`는 무수정.
+와이어프레임도 본 폴더에 `wireframe-*.png`로 사전 크롭본 보관 — 좌측 메뉴 컬럼 제거본. 원본 `docs/frontend/wireframes/*.png`는 무수정.
 
 ## 명명 규칙
 
@@ -68,7 +68,7 @@
 
 ### Wireframe (사전 크롭본, 2장 🆕)
 
-좌측 메뉴 컬럼을 사전 크롭한 발표용 본. 원본은 `frontend/docs/wireframes/`에 무수정 보관.
+좌측 메뉴 컬럼을 사전 크롭한 발표용 본. 원본은 `docs/frontend/wireframes/`에 무수정 보관.
 
 | 파일 | 원본 | 크롭 | 사용 위치 | 우선 |
 |---|---|---|---|---|
@@ -137,10 +137,10 @@ function Crop-Image($src, $dst, $cropLeft) {
     $g.DrawImage($i, (New-Object System.Drawing.Rectangle 0,0,$w,$h), (New-Object System.Drawing.Rectangle $cropLeft,0,$w,$h), [System.Drawing.GraphicsUnit]::Pixel)
     $g.Dispose(); $o.Save($dst, [System.Drawing.Imaging.ImageFormat]::Png); $o.Dispose(); $i.Dispose()
 }
-$x1 = Find-YellowStartX 'frontend/docs/wireframes/01_dashboard.png' 30
-Crop-Image 'frontend/docs/wireframes/01_dashboard.png' 'frontend/public/landing/wireframe-dashboard.png' $x1
-$x2 = Find-YellowStartX 'frontend/docs/wireframes/04_validity_tracking.png' 50
-Crop-Image 'frontend/docs/wireframes/04_validity_tracking.png' 'frontend/public/landing/wireframe-fefo.png' $x2
+$x1 = Find-YellowStartX 'docs/frontend/wireframes/01_dashboard.png' 30
+Crop-Image 'docs/frontend/wireframes/01_dashboard.png' 'frontend/public/landing/wireframe-dashboard.png' $x1
+$x2 = Find-YellowStartX 'docs/frontend/wireframes/04_validity_tracking.png' 50
+Crop-Image 'docs/frontend/wireframes/04_validity_tracking.png' 'frontend/public/landing/wireframe-fefo.png' $x2
 ```
 
 ## 권장 사양 (향후 추가 자산용)

@@ -1,21 +1,16 @@
-# Device Control API ↔ Jetson MQTT API 명세서 (v4, historical)
+# Device Control API ↔ Jetson MQTT API 명세서 (v5, deprecated)
 
-> 🚫 **Historical (2026-05-24)** — v4는 Z 한계 `[0, 55mm]` 최초 반영본. 이후 v5가 일부 항목 outdated되어 superseded됨. 정본:
-> - **정본**: [`docs/api/mqtt/protocol.md`](../../docs/api/mqtt/protocol.md)
-> - 보조 동일본: [`edge/docs/mqtt_api_최신.md`](mqtt_api_최신.md)
+> 🚫 **Deprecated (2026-05-24)** — 본 v5 문서는 **outdated 정보 포함** (예: Z 안전 한계 `[0, 80mm]`는 펌웨어 실측 `[0, 55mm]`와 모순). 정본 사용:
+> - **정본**: [`docs/api/mqtt/protocol.md`](../../docs/api/mqtt/protocol.md) (515줄, Z=55mm 정합)
+> - 보조 동일본: [`docs/edge/mqtt_api_최신.md`](mqtt_api_최신.md) (522줄, Z=55mm 정합)
+> - 이전 historical: [`docs/edge/mqtt_api_v4.md`](mqtt_api_v4.md) (749줄, Z=55mm 최초 반영)
 >
-> 본 v4는 history record로 보존. 새 작업에서는 정본 사용.
+> 본 v5는 history record로 보존. 새 작업에서는 인용 금지.
 
 > 대상: 백엔드(Device Control API 구현) ↔ 하드웨어(Jetson/plotter_ws 구현)
 > 목적: Device Control API와 Jetson 사이 MQTT 통신 규약 및 JPEG 이미지 전송 방식 정의
 > 최종 업데이트: 2026-05-14
-># 2. 토픽 구조
-
-| 토픽 | 방향 | QoS | Retain | 용도 |
-| --- | --- | --- | --- | --- |
-| `plotter/cmd` | Device Control API → Jetson | 1 | false | 명령 전달 |
-| `plotter/res` | Jetson → Device Control API | 1 | false | 명령 응답 |
-| `plotter/state` | Jetson → Device Control API | 0 | true | 주기 상태 (TBD) |
+>
 > ⚠️ TBD 항목은 §8 협의 필요 사항 참조. 확정 시 §9 변경 이력 갱신.
 
 ---
@@ -25,7 +20,7 @@
 XY와 Z는 **서로 다른 좌표계**입니다. 독립적으로 관리합니다.
 
 - **XY (CoreXY)** — 좌하단 (0,0), +X=우, +Y=위, 단위 mm (소수점 한 자리까지). 절대 위치 추적 (모터 인코더). home 명령으로 원점 복귀 가능하므로 절대 좌표 이동 액션 별도 추가 불필요.
-- **Z (카메라 서보)** — `z=0`이 **선반 밀착 상태**. **`+z`는 카메라가 선반에서 멀어지는 방향**. 시간 적분으로 위치 추정하므로 매 부팅마다 수동 영점화 필수. 안전 한계 `[0, 55mm]` (랙앤피니언 트래블 실측 한계).
+- **Z (카메라 서보)** — `z=0`이 **선반 밀착 상태**. **`+z`는 카메라가 선반에서 멀어지는 방향**. 시간 적분으로 위치 추정하므로 매 부팅마다 수동 영점화 필수. 안전 한계 `[0, 80mm]`.
 
 ---
 
@@ -65,25 +60,23 @@ Device Control API .env에서 MQTT_BROKER_HOST 변경
 
 ```json
 {
-  "T_ID":    "<uuid4 — 명령 단위 고유값>",
-  "P_ID":    "<plotter_id>",
-  "scan_id": <integer — 현재 스캔 세션 ID>,
-  "action":  "<액션 이름>",
-  "param":   { ... }
+  "T_ID":   "<uuid4 — 명령 단위 고유값>",
+  "P_ID":   "<plotter_id>",
+  "action": "<액션 이름>",
+  "param":  { ... }
 }
 ```
 
 | 필드 | 타입 | 설명 |
 | --- | --- | --- |
-| `T_ID` | string | **명령 단위 고유 식별자** (uuid4). 응답 매칭용. scan_id와 별개 |
+| `T_ID` | string | **명령 단위 고유 식별자** (uuid4). 응답 매칭용 |
 | `P_ID` | string | 플로터 디바이스 식별자 |
-| `scan_id` | integer | 현재 스캔 세션 ID. 로그 추적용. snap 외 명령은 생략 가능 |
 | `action` | string | 액션 이름 (§4 참조) |
 | `param` | object | 액션별 파라미터 |
 
-> T_ID와 scan_id는 역할이 다릅니다.
-> T_ID: 명령마다 새로 생성 (uuid4) → 요청-응답 매칭
-> scan_id: 스캔 세션 단위 → 로그/추적용. 한 스캔 세션 안에서 여러 명령이 같은 scan_id를 공유
+> scan_id는 MQTT 메시지에 포함하지 않습니다.
+> scan_id는 Section Scan Server(SSS) 호출 시 Device Control API가 전달하는 값으로,
+> Jetson은 scan_id를 알 필요 없습니다.
 
 ## 3-2. 응답 (`plotter/res`)
 
@@ -314,11 +307,10 @@ stop → home 한 세트
 **명령**
 ```json
 {
-  "T_ID":    "550e8400-e29b-41d4-a716-446655440003",
-  "P_ID":    "plotter-01",
-  "scan_id": 101,
-  "action":  "snap",
-  "param":   {}
+  "T_ID":   "550e8400-e29b-41d4-a716-446655440003",
+  "P_ID":   "plotter-01",
+  "action": "snap",
+  "param":  {}
 }
 ```
 
@@ -390,7 +382,8 @@ file:       <JPEG 바이너리>
 2. Jetson이 RGB 촬영 (depth 없음)
 3. Jetson → HTTP POST /internal/snap (JPEG multipart)     ─┐ 순서 바뀔 수 있음
 4. Jetson → MQTT plotter/res { image_name, ext }          ─┘ 둘 다 도착 후 완료 처리
-5. Device Control API가 image_name 기준으로 두 응답 매칭
+5. Device Control API가 image_name 기준으로 HTTP + MQTT 두 응답 매칭
+   (image_name = YYYYMMDDhhmmss, 초 단위 유일성 보장. scan 중 명령 불가 정책으로 충돌 없음)
 6. Device Control API → Section Scan Server로 JPEG 전달
 ```
 
@@ -469,9 +462,25 @@ DEVICE_CONTROL_URL 환경변수로 HTTP 전송 대상 설정
 > `bool`이 `data` 안에 위치하는 것은 **의도된 구조** (확정).
 > Z 좌표는 XY와 다른 좌표계이므로 별도 관리. get_position 응답에 포함하지 않음.
 
+**goto_xy 이후 get_position은 자동으로 호출되지 않습니다.**
+
+```text
+goto_xy 도착 감지 흐름 (Jetson 내부 자동 처리)
+  1. Jetson이 /plotter/state 토픽을 200ms 주기로 자동 publish
+  2. 현재 좌표가 목표 좌표 ±goto_tol_mm 범위 진입
+  3. goto_settle_s 안정화 대기
+  4. plotter/res { bool: true } 응답
+  → Device Control API는 plotter/res만 기다림
+  → get_position 별도 호출 없음
+
+get_position 명시적 호출 시점
+  retry 시 현재 XY 위치 기록 (overview 좌표 보존용)
+  디버깅 또는 위치 확인이 필요한 경우
+```
+
 임베디드 매핑:
 ```text
-라우터가 캐시한 마지막 /plotter/state 토픽 값을 응답
+라우터가 캐시한 마지막 /plotter/state 토픽 값을 응답 (200ms 주기 수신)
 ```
 
 ---
@@ -514,7 +523,7 @@ DEVICE_CONTROL_URL 환경변수로 HTTP 전송 대상 설정
 **실패 조건 (`bool=false` + `error` 필드)**
 ```text
 dist <= 0                          → error: "dist must be positive"
-추정 위치 + delta가 [0, 55mm] 밖  → error: "z out of [0,55]mm"
+추정 위치 + delta가 [0, 80mm] 밖  → error: "z out of [0,80]mm"
 Z 서보 미설정                      → error: "z servo not ready"
 타임아웃                           → error: "timeout"
 ```
@@ -601,9 +610,10 @@ distance/rate 기반 대기 후 응답
    → section XY 이동 + Z 자동 빼기
    → 응답 수신
 
-2. snap { scan_id: 101 }
+2. snap {}
    → RGB JPEG 촬영
    → HTTP + MQTT 둘 다 수신 후 완료
+   → Device Control API가 SSS /analyze/overview 호출 시 scan_id 전달
 
 3. [XY 이동 전 필수] move_z { dir: "-z", dist: <뺀 거리> }
    → 카메라 밀착 복귀
@@ -624,7 +634,7 @@ distance/rate 기반 대기 후 응답
 2. move_z { dir: "+z", dist: 15~30mm }
    → 근접 촬영 준비
 
-3. snap { scan_id: 101 }
+3. snap {}
    → 판독 실패 item 재촬영
 
 4. 결과 수신
@@ -654,7 +664,7 @@ stop {}  (최우선, 즉시 실행)
 snap 수신 엔드포인트 (구현 완료)
   POST /internal/snap
   Content-Type: multipart/form-data
-  image_name + scan_id로 매칭
+  image_name으로 매칭 (timestamp 기반, 초 단위 유일성 보장)
   HTTP 수신 + MQTT 수신 둘 다 도착 후 완료 처리
   수신 후 Section Scan Server로 JPEG 전달
 
@@ -678,8 +688,8 @@ MQTT 인증 설정
 
 | 항목 | 확정 내용 |
 | --- | --- |
-| T_ID | 명령 단위 uuid4. scan_id와 별개 |
-| scan_id | 스캔 세션 단위 ID. snap 명령에 포함. 로그/추적용 |
+| T_ID | 명령 단위 uuid4. 요청-응답 매칭용 |
+| scan_id | SSS /analyze/overview 호출 시 Device Control API가 전달. MQTT에는 포함 안 함 |
 | 좌표 단위 | mm, 소수점 한 자리까지 |
 | XY / Z 좌표계 | 서로 다른 좌표계. 독립 관리 |
 | 응답 외부/data 중복 | 의도된 구조 |
@@ -699,21 +709,18 @@ MQTT 인증 설정
 | `plotter/res` 토픽 통일 | `plotter/res`로 확정 |
 | `goto_xy.dir` 형식 | `+x` / `-x` / `+y` / `-y` |
 | `move_z.dir` 형식 | `+z` / `-z` |
-| Z 안전 한계 | `[0, 55mm]` (랙앤피니언 트래블 실측) |
+| Z 안전 한계 | `[0, 80mm]` |
 | `z_home` 호출 방식 | 수동 호출. 자동 호출 없음 |
 | MQTT 인증 | username: `s302` / password: `1` |
 | `plotter/event` 토픽 | 미사용 확정 |
 | LWT | 미사용 확정 |
 | `add_sec` ~ `set_shelf` | 추후 개발 예정 |
-| 부팅 시 초기화 | z_home → home 순서 |
+| `goto_sec.num` ↔ section 매핑 | `goto_sec.num` = `sections.section_no` (임베디드 이동용 정수). SSS `section_id` = `sections.section_id` (DB PK integer). 별개 필드로 분리 |
+| `sections.section_id` 타입 | integer (auto increment PK). 의미있는 문자열(p1s1 등) 사용 안 함. 이유: MVP 이후 플로터 재배치·섹션 재구성·다중 현장 확장 시 ID 재발급 문제 발생. 표시용은 `section_name` 컬럼으로 분리. |
 
 ## 미확정 항목 ⬜
 
-| 항목 | 내용 |
-| --- | --- |
-| `goto_sec` 섹션 식별자 결합 | `"SECTION" + "1"` → `"SECTION1"`? num 단독? |
-| `plotter/state` 주기 publish | 필요 여부, 주기 미정 |
-| snapshot 자동 정리 정책 | 시간 기준 or 장수 기준 협의 필요 |
+현재 미확정 항목 없음.
 
 ---
 
@@ -739,7 +746,7 @@ MQTT 인증 설정
 | 2026-05-14 | MQTT 인증 확정 — username `s302` / password `1` |
 | 2026-05-14 | `plotter/event` 토픽 미사용 확정. LWT 제거 |
 | 2026-05-14 | `add_sec` ~ `set_shelf` 추후 개발 예정 확정 |
-| 2026-05-14 | **T_ID / scan_id 역할 분리 확정** — T_ID: 명령 단위 uuid4, scan_id: 세션 단위 로그용 |
+| 2026-05-14 | **T_ID / scan_id 역할 분리 확정** — T_ID: 명령 단위 uuid4, scan_id: SSS 호출 시 전달. MQTT에는 포함 안 함 |
 | 2026-05-14 | **좌표 소수점 한 자리 확정** |
 | 2026-05-14 | **XY / Z 다른 좌표계 확정** — get_position에서 p_z 제거 |
 | 2026-05-14 | **`goto_sec` Z 자동 복귀 안 함** — 하드웨어 보호 이유. XY 이동 전 반드시 복귀 명시 |
@@ -750,6 +757,7 @@ MQTT 인증 설정
 | 2026-05-14 | **절대 좌표 액션 불필요** 확정 — home으로 원점 복귀 가능 |
 | 2026-05-14 | **snap 수신 완료 기준** — HTTP + MQTT 둘 다 도착 후 완료 처리 |
 | 2026-05-14 | **snap 우선 구현** — 응답값 로그 확인 후 파이프라인 연동 |
-| 2026-05-14 | **snapshot 자동 정리** — 시간 or 장수 기준 협의 필요 (TBD) |
+| 2026-05-14 | **section_id 구조 확정** — integer PK + section_name 분리. goto_sec.num = section_no (임베디드용), SSS section_id = sections.section_id (DB PK) |
+| 2026-05-14 | **plotter/state 주기** — 200ms 확정 |
+| 2026-05-14 | **get_position 자동 호출 없음** 명시 — goto_xy 도착 감지는 Jetson 내부 state 폴링으로 처리. get_position은 명시적 호출 시에만 실행 |
 | 2026-05-14 | §4 명령 우선순위 및 큐 정책 섹션 신설 |
-| 2026-05-14 | **Z 안전 한계 80mm → 55mm 변경** — 펌웨어 `TRAVEL_MAX_MM` 실측값과 정합. `move_z.error` 메시지도 `[0,55]mm`로 갱신 |

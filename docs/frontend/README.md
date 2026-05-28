@@ -5,7 +5,7 @@ AURA 프론트엔드의 화면 설계, 데이터 요구사항, API 연결 계획
 ## 구조
 
 ```text
-frontend/docs/
+docs/frontend/
 ├─ README.md                          본 인덱스
 │
 ├─ specs/                             설계 명세 (reference)
@@ -51,6 +51,6 @@ frontend/docs/
 
 | 위치 | 설명 |
 |---|---|
-| [`../README.md`](../README.md) | Frontend 배포용 README (빌드·환경 변수·배포 절차) |
+| [`../../frontend/README.md`](../../frontend/README.md) | Frontend 배포용 README (빌드·환경 변수·배포 절차) |
 | [`../../README.md`](../../README.md) | 루트 프로젝트 README |
 | [`../../docs/api/`](../../docs/api/) | Backend·DCA·MQTT·SSS API 명세 |
