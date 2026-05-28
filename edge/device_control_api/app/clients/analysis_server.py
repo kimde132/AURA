@@ -1,7 +1,6 @@
-"""Section Scan Server (SSS) 클라이언트 (ADR-039).
+"""Section Scan Server (SSS) 클라이언트.
 
-운영 enterprise SSS 단일 사용 (http://paymentinapp.iptime.org:9000).
-URL은 config.SSS_BASE_URL 한 곳에서 관리. SSS_MODE 토글 박멸 (2026-05-20).
+URL은 config.SSS_BASE_URL 한 곳에서 관리.
 
 analyze_overview → POST {base_url}/analyze/overview  (multipart/form-data)
 analyze_retry    → POST {base_url}/analyze/retry     (multipart/form-data)
@@ -28,25 +27,18 @@ _OVERVIEW_PATH = "/analyze/overview"
 _RETRY_PATH = "/analyze/retry"
 _HTTP_TIMEOUT = 60.0
 
-# 2026-05-21 시연 임시 — SSS 서버 다운 우회. HTTP 호출 자체 생략하고 mock 응답 즉시 반환.
-# 호출 카운트로 detected_item_count 를 cycle 따라 순서 반환. next_action=SECTION_FINISH 고정.
-#
-# env-driven (default true) — 2026-05-22 hardcoded 플래그에서 승격.
-# SSS 복구 후 운영 EC2의 /home/ubuntu/app/.env 에 SSS_DEMO_STUB=false 추가하고 DCA 재시작.
-# docs/plan/z_motor_temp_clamp.md 참조.
+# SSS 서버 대신 mock 응답을 반환하는 stub. env flag로 제어 (기본값: true).
+# SSS 복구 후 .env 에 SSS_DEMO_STUB=false 추가하고 DCA 재시작하면 실제 SSS 사용.
 _SSS_DEMO_STUB = os.getenv("SSS_DEMO_STUB", "true").lower() in {"true", "1", "yes"}
 
-# Per-section cycle (2026-05-25 v3 narrative — multi-section TSP 가시화).
-# v2 (single-section) 호환 유지: section_id=1 cycle 은 v2 그대로.
-# (count, [days_from_today per box], barcode) 순서로 cycle 진행. cycle 은 section 별 독립.
+# Per-section cycle — (count, [days_from_today per box], barcode) 순서. section 별 독립.
 #
-# section 1 — 타이레놀 (20763000001136). v2 narrative 그대로 (v3 도 동일):
-#   index 0 = 3개 정상 (Action 1: 6→3, stock_warning)
-#   index 1+ = 5개 (1 critical) (Action 2: 보충 후 expiry_critical 자동)
-# section 2 — 판콜에이 (20753000091136). v3 추가:
-#   모두 정상 expiry — Action 1 의 multi-section scan 에서 s-2 는 변화 / 알림 없음.
-#   "한 곳(s-1)에서만 알림" narrative 와 정합 — TSP planner 발동 evidence 만 제공.
-# 기타 section_id 들어오면 fallback to section 1 cycle (legacy 호환).
+# section 1 — 타이레놀 (20763000001136):
+#   index 0 = 3개 정상 (6→3 감소, stock_warning)
+#   index 1+ = 5개 (1개 expiry_critical 포함)
+# section 2 — 판콜에이 (20753000091136):
+#   모두 정상 expiry
+# 기타 section_id: section 1 cycle fallback.
 _DEMO_CYCLES: dict[int, list[tuple[int, list[int], str]]] = {
     1: [
         # Action 1: 3개 꺼냄 → 3개 남음. _classify_stock 의 절대 qty<=3 룰로 critical 발화.
@@ -103,7 +95,7 @@ def _section_state(section_id: int) -> dict:
 def mock_cycle_state(section_id: int | None = None) -> dict:
     """mock cycle 상태 반환.
 
-    section_id 미지정: section=1 상태 + 구버전 호환 필드 (v2 client 가 next_count/next_index 파싱).
+    section_id 미지정: section=1 상태.
     section_id 지정: 해당 section 만.
     """
     target = 1 if section_id is None else section_id
@@ -115,7 +107,7 @@ def mock_cycle_state(section_id: int | None = None) -> dict:
 
 
 def mock_cycle_state_all() -> dict:
-    """모든 section cycle 상태 반환 (v3 다중 section 시연 확인용)."""
+    """모든 section cycle 상태 반환."""
     return {
         "stub_enabled": _SSS_DEMO_STUB,
         "sections": {sid: _section_state(sid) for sid in _DEMO_CYCLES},
@@ -125,7 +117,7 @@ def mock_cycle_state_all() -> dict:
 def mock_cycle_advance(n: int = 1, section_id: int | None = None) -> dict:
     """cycle 을 n 칸 강제 진행 — 시연 warm-up 용. 음수/0 거부.
 
-    section_id 미지정: section=1 (v2 호환). 지정 시 해당 section 만 진행.
+    section_id 미지정: section=1. 지정 시 해당 section 만 진행.
     """
     if n < 1:
         raise ValueError("n must be >= 1")
@@ -141,7 +133,7 @@ def mock_cycle_advance(n: int = 1, section_id: int | None = None) -> dict:
 def mock_cycle_reset(section_id: int | None = None) -> dict:
     """cycle 을 0 으로 리셋.
 
-    section_id 미지정: 모든 section 리셋 (v2 reset 도 안전, 단일 section 만 사용했으므로).
+    section_id 미지정: 모든 section 리셋.
     section_id 지정: 해당 section 만 리셋.
     """
     if section_id is None:
@@ -157,7 +149,7 @@ def mock_cycle_reset(section_id: int | None = None) -> dict:
 
 
 def _demo_mock_response(scan_id: str, section_id: int, frame_id: int, mode: str) -> AnalysisResponse:
-    """SSS 다운 우회 mock — section 별 call count cycle 로 v2/v3 시나리오 반복.
+    """SSS stub mock — section 별 call count cycle 로 응답 반복.
 
     cycle entry = (count, days_from_today per box, barcode). 박스별 expiry 다양화로
     보충 후 scan 응답에 critical 박스 1개가 포함되도록 함 → backend reconcile 시
@@ -224,7 +216,6 @@ class AnalysisServer(AnalysisServerInterface):
         camera_id: Optional[str] = None,
         calibration_id: Optional[str] = None,
     ) -> AnalysisResponse:
-        # 시연 임시 — SSS 서버 다운 우회. HTTP 호출 생략하고 mock 응답 반환.
         if _SSS_DEMO_STUB:
             return _demo_mock_response(scan_id, section_id, frame_id, "overview")
 
@@ -271,7 +262,6 @@ class AnalysisServer(AnalysisServerInterface):
         overview_y_mm: Optional[float] = None,
         overview_z_mm: Optional[float] = None,
     ) -> AnalysisResponse:
-        # 시연 임시 — SSS 다운 우회. retry도 동일 mock 토글.
         if _SSS_DEMO_STUB:
             return _demo_mock_response(scan_id, section_id, frame_id, "retry")
 

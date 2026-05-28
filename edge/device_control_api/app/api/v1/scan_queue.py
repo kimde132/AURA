@@ -1,4 +1,4 @@
-"""POST /scan-queue — DCA 스캔 루프 (enterprise 모드, ADR-039).
+"""POST /scan-queue — DCA 스캔 루프.
 
 AI 서버가 스캔 대상 section_id 목록을 제출하면 person_count 확인 후
 즉시 또는 대기 후 첫 섹션 이동.
@@ -52,8 +52,7 @@ class ScanQueueRequest(BaseModel):
     sections: list[int]
     plotter_id: str
     zone_id: str = ""
-    # ADR-047/039 운영자 수동 트리거 통합: BE가 scan_id를 생성해 외부 주입할 수 있다.
-    # 미지정 시 DCA가 자체 생성 (자동 흐름 호환).
+    # BE가 scan_id를 생성해 외부 주입할 수 있다. 미지정 시 DCA가 자체 생성 (자동 흐름 호환).
     scan_id: int | None = None
     trigger_source: str = "access"  # "access" (AI 자동) | "manual" (BE /scans)
 

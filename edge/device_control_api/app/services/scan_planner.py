@@ -3,7 +3,7 @@
 AI 서버가 단순 `sections: [int]` 리스트만 보내고, DCA 가 plotter 현재 좌표 +
 section 좌표 + 이동 시간 비용으로 modeling 한 TSP 로 변환 → optimal 순서 산출.
 
-알고리즘 선택 근거 (ADR-048):
+알고리즘 선택 근거:
   - Brute force O(n!): n ≤ 7 한계
   - Held-Karp O(2ⁿ · n²): n ≤ 20 까지 millisecond. 운영 plotter section 수 대비 충분
   - Nearest-neighbor greedy: ~75% optimal, 정확도 부족

@@ -1,4 +1,4 @@
-"""Section HTTP 저장소 (ADR-047).
+"""Section HTTP 저장소.
 
 MySQL 직접 접근 대신 클라우드 백엔드 /api/v1/internal/sections/* 를 호출한다.
 """

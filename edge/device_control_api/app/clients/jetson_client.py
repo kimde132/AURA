@@ -218,7 +218,7 @@ class JetsonClient(JetsonClientInterface):
                      image_name, len(_MOCK_JPEG_BYTES))
             return _MOCK_JPEG_BYTES
 
-        # 2) ADR-022: Jetson은 HTTP를 MQTT보다 먼저 전송한다.
+        # 2) Jetson은 HTTP를 MQTT보다 먼저 전송할 수 있다.
         #    MQTT 응답 처리 전에 HTTP가 이미 도착해 _image_buffer에 적재됐을 수 있음.
         if image_name in self._image_buffer:
             jpeg = self._image_buffer.pop(image_name)

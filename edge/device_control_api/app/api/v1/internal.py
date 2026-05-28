@@ -4,7 +4,7 @@ POST /internal/snap  — Jetson 이 촬영한 JPEG를 업로드하는 수신 창
   image_name: MQTT snap 응답의 image_name (T_ID 매칭 키)
   file: RGB JPEG 바이너리
 
-JetsonClient.shot_image() 가 image_name 기준 Future를 등록해 두고
+JetsonClient.shot_image() 가 image_name 기준 Future를 등록해두고
 이 핸들러가 도착한 JPEG 바이너리로 Future를 resolve 한다.
 """
 from __future__ import annotations
@@ -28,7 +28,7 @@ async def receive_snap_image(
     image_pending: dict | None = getattr(jetson, "_image_pending", None)
 
     if image_pending is None or image_name not in image_pending:
-        # ADR-022: HTTP는 MQTT보다 먼저 도착한다. shot_image()가 아직 Future를
+        # HTTP는 MQTT보다 먼저 도착할 수 있다. shot_image()가 아직 Future를
         # 등록하기 전일 수 있으므로 _image_buffer에 적재해 두고 성공 응답한다.
         image_buffer: dict | None = getattr(jetson, "_image_buffer", None)
         if image_buffer is not None:

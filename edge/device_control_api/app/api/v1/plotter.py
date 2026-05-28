@@ -1,6 +1,6 @@
-"""외부 클라이언트용 수동 플로터 제어 엔드포인트 (ADR-029 / ADR-031).
+"""외부 클라이언트용 수동 플로터 제어 엔드포인트.
 
-호출 주체: 프론트 대시보드(현재) / 기업 SSS(미래 SSS 주도 전환 시).
+호출 주체: 프론트 대시보드.
 DCA 주도 스캔 루프(scan_queue.py)와는 별도 경로 — 캘리브레이션 / 수동 운영 / 테스트용.
 
 POST /shot-image   — 인원 캐시 확인 후 즉시 촬영 또는 큐 대기, JPEG 바이너리 반환
@@ -37,7 +37,7 @@ class MoveRequest(BaseModel):
 
 class SetPositionRequest(BaseModel):
     position_type: str          # HOME | SECTION | CUSTOM
-    section_id: int | None = None   # SECTION 시 필수 (ADR-030 INT)
+    section_id: int | None = None   # SECTION 시 필수
     section_no: int | None = None   # SECTION 시 필수 (goto_sec.num)
 
 

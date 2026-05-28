@@ -12,12 +12,12 @@
   set_home     → params: {}
 
 GET/POST /debug/sss-mock/* — SSS_DEMO_STUB cycle 제어 (시연 warm-up 용).
-  GET  /debug/sss-mock/state                          → section=1 cycle 상태 (v2 호환)
+  GET  /debug/sss-mock/state                          → section=1 cycle 상태
   GET  /debug/sss-mock/state?section_id=N             → section N cycle 상태
-  GET  /debug/sss-mock/state-all                      → 모든 section cycle 상태 (v3)
-  POST /debug/sss-mock/advance?n=1                    → section=1 n 칸 진행 (v2 호환)
+  GET  /debug/sss-mock/state-all                      → 모든 section cycle 상태
+  POST /debug/sss-mock/advance?n=1                    → section=1 n 칸 진행
   POST /debug/sss-mock/advance?n=1&section_id=N       → section N n 칸 진행
-  POST /debug/sss-mock/reset                          → 모든 section 0 으로 리셋 (v2 안전)
+  POST /debug/sss-mock/reset                          → 모든 section 0 으로 리셋
   POST /debug/sss-mock/reset?section_id=N             → section N 만 리셋
 """
 from __future__ import annotations
@@ -71,9 +71,9 @@ async def post_debug_action(payload: DebugActionRequest, request: Request) -> di
     return {"action": payload.action, "params": payload.params, "result": result_json}
 
 
-# ── SSS mock cycle 제어 (시연 warm-up 자동화) ─────────────────────────
-# v2 시연 시작 직전 cycle 을 원하는 index 로 정렬해서 첫 액션이 정확한
-# count 반환하도록. 운영자가 박스 물리적으로 꺼냈다 넣는 hack 대체.
+# ── SSS mock cycle 제어 ───────────────────────────────────────────────
+# 시연 시작 직전 cycle 을 원하는 index 로 정렬해서 첫 액션이 정확한
+# count 반환하도록. 운영자가 박스 물리적으로 꺼냈다 넣는 방식 대체.
 
 @router.get("/sss-mock/state")
 async def get_sss_mock_state(section_id: int | None = Query(None)) -> dict:

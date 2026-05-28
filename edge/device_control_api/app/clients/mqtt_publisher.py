@@ -8,8 +8,7 @@ paho-mqtt 는 자체 백그라운드 스레드에서 네트워크 루프를 돌�
 - on_message: paho 스레드에서 실행 → set_response_callback 으로 등록한
   콜백을 호출. 응답 매칭(Future resolve)은 JetsonClient 이 담당.
 
-원본: ad1d5bf `backend/app/infrastructure/mqtt/client.py` 의 MQTTClient.
-ADR-016 결정 5 에 따라 device_control_api 로 이전됨.
+backend/app/infrastructure/mqtt/client.py 에서 device_control_api 로 이전된 구현체.
 """
 from __future__ import annotations
 

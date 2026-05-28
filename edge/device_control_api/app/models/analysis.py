@@ -36,7 +36,7 @@ class AnalysisItem(BaseModel):
     is_clipped_bottom: bool = False
     needs_retry: bool = False
     retry_count: int = 0
-    # v2 save_status 필드
+    # save_status 필드
     save_status: str | None = None     # "CONFIRMED" | "PENDING" | "RETRY_REQUIRED" | "SKIPPED"
     save_reason: str | None = None
     column_status: str | None = None   # "SAFE_COLUMN" | "RETRY_COLUMN" | "CLIPPED_COLUMN" | "PAST_CLIPPED_COLUMN"
@@ -63,7 +63,7 @@ class AnalysisResponse(BaseModel):
     read_fail_count: int = 0
     items: list[AnalysisItem] = Field(default_factory=list)
 
-    # v2 save_status 분류 리스트 (overview 전용)
+    # save_status 분류 리스트 (overview 전용)
     confirmed_items: list[AnalysisItem] = Field(default_factory=list)
     pending_items: list[AnalysisItem] = Field(default_factory=list)
     retry_items: list[AnalysisItem] = Field(default_factory=list)
@@ -73,7 +73,7 @@ class AnalysisResponse(BaseModel):
     retry_count: int = 0
     skipped_count: int = 0
 
-    # 시각화 요약 (기업 SSS v2)
+    # 시각화 요약
     visual_column_summary: dict | None = None
     visual_row_summary: dict | None = None
     horizontal_progress: dict | None = None

@@ -1,4 +1,4 @@
-"""MQTT 발행 인터페이스 (ADR-016 결정 4)."""
+"""MQTT 발행 인터페이스."""
 from __future__ import annotations
 
 from abc import ABC, abstractmethod

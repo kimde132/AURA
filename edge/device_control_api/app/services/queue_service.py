@@ -1,4 +1,4 @@
-"""인원 캐시 + 요청 큐 서비스 (ADR-029, ADR-047).
+"""인원 캐시 + 요청 큐 서비스.
 
 plotter_id별 person_count를 asyncio 변수로 관리한다.
 person_count > 0일 때 /shot-image · /move 요청을 asyncio.Queue에 대기시킨다.
@@ -8,7 +8,7 @@ ZONE_EXIT + count==0 수신 시 큐를 순차 드레인하여 HTTP 응답을 반
 section_id는 스캔 큐 가시화 용 — 운영 로그에서 어떤 섹션이 대기 중인지 보기 위함.
 section 정보가 없는 호출(/shot-image, /move 등)은 section_id=None.
 
-scan in-flight serialize (2026-05-24):
+scan in-flight serialize:
 plotter_id별 asyncio.Lock으로 같은 plotter에서 동시 다발 _run_scan을 직렬화한다.
 person_count==0 분기에서 즉시 실행하던 path가 lock 보호 — 짧은 간격으로 scan-queue가
 두 번 도착해도 두 번째는 첫 번째 끝날 때까지 대기 (Jetson "snap in progress (busy)"
@@ -34,10 +34,7 @@ class QueueService:
         # Jetson snap 명령이 진행 중인데 두 번째 scan-queue 가 즉시 시작해
         # "busy" 응답 받는 race condition 차단.
         self._scan_locks: dict[str, asyncio.Lock] = {}
-        # plotter_id별 in-flight scan task tracking — PLOTTER_ENTER 안전 보강용.
-        # 사람이 접근하면 motion_service 가 abort_active_scans 호출해서
-        # 1) jetson.stop() 동기 발사 → plotter 물리 정지
-        # 2) tracking 된 task 들 cancel → DCA 측 후속 명령 차단
+        # plotter_id별 in-flight scan task tracking
         self._active_tasks: dict[str, set[asyncio.Task]] = {}
 
     # ── person_count ──────────────────────────────────────────────────────

@@ -1,4 +1,4 @@
-"""인원 감지 이벤트 처리 + DCA 주도 스캔 루프 지원 (ADR-029, ADR-039).
+"""인원 감지 이벤트 처리 + DCA 주도 스캔 루프 지원.
 
 handle_event           — AI 서버(고정 카메라) 이벤트 수신, person_count 캐시 갱신.
                          ZONE_EXIT + count==0 시 대기 큐 재개.
@@ -30,7 +30,6 @@ from app.services.section_service import SectionService
 
 log = logging.getLogger(__name__)
 
-# ADR-033(2026-05-21 보강): AI 단일 source. ZONE_EXIT 수신 정의 제거.
 _EXIT_EVENTS = frozenset({"PLOTTER_EXIT"})
 _FINISH_ACTIONS = frozenset({"SECTION_FINISH", "", None})
 
@@ -68,13 +67,6 @@ class MotionService:
         await self.queue_service.set_person_count(plotter_id, current_count)
         log.info(f"[handle_event] type={event_type} plotter_id={plotter_id} count={current_count}")
 
-        # PLOTTER_ENTER 시 emergency stop — 시연 흐름에서 잦은 ENTER 가 in-flight scan 을
-        # cancel 하면서 CancelledError → goto_sec MqttTimeoutError 스택 트레이스 폭주.
-        # 시연 환경은 발표자 통제 하라 안전 우려 낮고, 운영 복귀 시 재활성 필요.
-        # 원본:
-        #   if event_type == "PLOTTER_ENTER":
-        #       await self.queue_service.abort_active_scans(plotter_id, self.jetson)
-
         if event_type in _EXIT_EVENTS and current_count == 0:
             await self.queue_service.drain_queue(plotter_id)
 
@@ -103,8 +95,7 @@ class MotionService:
 
         진입 직후 BE에 이미지 fire-and-forget 업로드 (plan: scan_image_upload_dca.md §3 P3).
 
-        scan_id 타입: int (ADR-028/030, erd_followup F7 정합). SSS analysis 호출 시점에서만
-        외부 spec 보호를 위해 str(scan_id)로 변환.
+        scan_id 타입: int. SSS analysis 호출 시점에서만 외부 spec 보호를 위해 str(scan_id)로 변환.
         """
         effective_zone_id = zone_id or self.settings.ZONE_ID
 
@@ -228,7 +219,7 @@ class MotionService:
 
         전제: scan_queue 규약으로 매 snap 직후 항상 z_home이 호출돼 z=0 보장.
         MQTT plotter/res 응답에 z 절대값이 안 오므로 DCA의 current_z 추적이 무의미했음.
-        z=0 가정으로 단순화 (2026-05-20).
+        z=0 가정으로 단순화.
 
         MOVE_FRONT: z=0 상태에서는 -z 방향 이동 불가 (Jetson "target out of range" 거부).
                     이동 생략하고 다음 분기로 진입.

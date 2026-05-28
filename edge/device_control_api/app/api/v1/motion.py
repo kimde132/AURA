@@ -1,4 +1,4 @@
-"""POST /event/access — AI 서버(고정 카메라)로부터 인원 감지 이벤트 수신 (ADR-029)."""
+"""POST /event/access — AI 서버(고정 카메라)로부터 인원 감지 이벤트 수신."""
 from __future__ import annotations
 
 import asyncio
@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/event", tags=["scan"])
 
-# ENTER/EXIT 둘 다 클라우드 ZONE_* 로 relay (ADR-033 2026-05-24 확장).
+# ENTER/EXIT 둘 다 클라우드 ZONE_* 로 relay.
 # 의도: BE 가 zone access lifecycle 전체 수신 → audit log, abnormal_access detect,
 #       대시보드 "현재 사람 있음" 표시 등 비즈니스 로직 토대.
 # DCA 의 person_count 캐시 + plotter 차단 로직은 ENTER/EXIT 둘 다로 동일 동작.
