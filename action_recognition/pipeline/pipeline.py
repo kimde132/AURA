@@ -121,7 +121,6 @@ class AIPipeline:
         self.pending_events: dict[str, dict] = {}
         self.pending_events_lock = threading.Lock()
         self.last_person_bbox_in_plotter = None
-        # TODO(multi-session): split state by person_id and plotter_id for simultaneous access.
         self.active_plotter_id: str | None = None
         self.last_no_section_plotter_id: str | None = None
         self.video_name = video_name or "camera"

@@ -225,7 +225,6 @@ class PredictionLogger:
             ),
             "top_section": self._json(top_section),
             "section_scores": self._json(section_scores),
-            # TODO: Wire actual fallback path when candidate/VLM fallback logic is implemented explicitly.
             "fallback_used": result.get("fallback_used"),
             "vlm_called": bool(result.get("vlm_called")),
             "processing_time_ms": round(processing_time_ms, 3),

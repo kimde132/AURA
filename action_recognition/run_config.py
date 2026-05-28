@@ -79,7 +79,6 @@ def write_run_config(
             "min_pose_presence_confidence": POSE_MIN_PRESENCE_CONFIDENCE,
             "min_tracking_confidence": POSE_MIN_TRACKING_CONFIDENCE,
             "output_segmentation_masks": POSE_OUTPUT_SEGMENTATION_MASKS,
-            # TODO: If MediaPipe options become CLI/configurable later, collect them from that single source.
         },
         "plotter_and_session": {
             "plotter_overlap_threshold": thresholds.PLOTTER_OVERLAP_THRESHOLD,
@@ -88,10 +87,8 @@ def write_run_config(
             "exit_dwell_seconds": thresholds.EXIT_DWELL_SECONDS,
         },
         "candidate_section": {
-            "top_n_candidates": thresholds.TOP_N_CANDIDATES,
             "frame_section_score_threshold": thresholds.FRAME_SECTION_SCORE_THRESHOLD,
             "reach_section_score_threshold": thresholds.REACH_SECTION_SCORE_THRESHOLD,
-            "candidate_section_top_k": thresholds.CANDIDATE_SECTION_TOP_K,
             "final_section_score_threshold": thresholds.FINAL_SECTION_SCORE_THRESHOLD,
             "candidate_score_gap_threshold": thresholds.CANDIDATE_SCORE_GAP_THRESHOLD,
             "max_candidate_sections": thresholds.MAX_CANDIDATE_SECTIONS,
@@ -108,7 +105,6 @@ def write_run_config(
             "model_id": VLM_MODEL_ID,
             "max_frames": VLM_MAX_FRAMES,
             "max_new_tokens": VLM_MAX_NEW_TOKENS,
-            # TODO: Make VLM enable/disable and model id explicit CLI/config options for evaluation runs.
         },
         "settings": {
             "debug": settings.DEBUG,
