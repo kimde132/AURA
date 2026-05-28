@@ -78,10 +78,14 @@ export async function fetchZoneSectionDetail(zoneId, sectionId) {
   const sectionIdInt = toIntOrRaw(sectionId);
   if (USE_MOCK) return fromMock(mockZoneSectionDetail(zoneId, sectionIdInt));
 
-  const [sectionsRes, detailRes, eventsRes] = await Promise.all([
+  // backend /inventory/zones/{}/sections/{} 가 related_alerts 를 내려주지 않아
+  //   /alerts?section_id=&status=pending 으로 직접 합성. 알림 API 실패해도 section detail
+  //   본체 로딩은 유지되도록 .catch 로 빈 envelope fallback.
+  const [sectionsRes, detailRes, eventsRes, alertsRes] = await Promise.all([
     http.get(`/inventory/zones/${encodeURIComponent(zoneId)}/sections`),
     http.get(`/inventory/zones/${encodeURIComponent(zoneId)}/sections/${encodeURIComponent(sectionIdInt)}`),
     http.get('/inventory/events', { section_id: sectionIdInt, limit: 5 }).catch(() => ({ data: { items: [] } })),
+    http.get('/alerts', { section_id: sectionIdInt, status: 'pending', limit: 5 }).catch(() => ({ data: { items: [] } })),
   ]);
   const aggregate = (sectionsRes?.data?.items ?? []).find((s) => s.sectionId === sectionIdInt);
   const detail = detailRes?.data ?? {};
@@ -96,7 +100,7 @@ export async function fetchZoneSectionDetail(zoneId, sectionId) {
       capacityRate: detail.capacityRate ?? aggregate?.capacityRate,
       stockStatus:  detail.stockStatus  ?? aggregate?.stockStatus,
       recentEvents: detail.recentEvents ?? eventsRes?.data?.items ?? [],
-      relatedAlerts: detail.relatedAlerts ?? [],
+      relatedAlerts: detail.relatedAlerts ?? alertsRes?.data?.items ?? [],
     },
   };
 }
