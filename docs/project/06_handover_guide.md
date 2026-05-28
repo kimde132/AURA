@@ -13,7 +13,7 @@
 |---|---|---|---|
 | **BE** (클라우드) | `backend/` | FastAPI · MySQL · MongoDB · Socket.io · S3 | 외부 진입점, JWT 인증, 데이터 마스터 |
 | **DCA** (온프레미스) | `edge/device_control_api/` | 플로터 제어 + AI 서버 ↔ BE 중계 | MQTT(플로터) · HTTP(BE/AI) |
-| **AI** (온프레미스) | `vision/` | 카메라 분석 · SSS forward · 자동 트리거 | HTTP(SSS/DCA/BE) |
+| **AI** (온프레미스) | `action_recognition/` | 카메라 분석 · SSS forward · 자동 트리거 | HTTP(SSS/DCA/BE) |
 | **FE** | `frontend/` | 대시보드 · 운영자 인터페이스 (Vite + JS) | HTTP(BE) + Socket.io |
 
 추가로 외부 시스템 **SSS**(Section Scan Server, enterprise) — paymentinapp.iptime.org:9000.
@@ -67,7 +67,7 @@ edge/device_control_api/    # DCA
 │   ├── mock/                    # Mock 구현
 │   └── core/                    # config, deps
 
-vision/                              # AI
+action_recognition/                  # AI
 ├── api/
 │   ├── device_control.py        # BE/DCA 호출 (settings-sync, scan-queue forward)
 │   └── settings_sync.py         # calibration.json mtime 감시 daemon
@@ -127,7 +127,7 @@ router (api/v1/{domain}.py)
 
 ```
 1. 카메라가 ZONE_ENTER 감지
-2. AI: vision/api/device_control.py:send_scan_queue
+2. AI: action_recognition/api/device_control.py:send_scan_queue
    → DCA POST /scan-queue
 3. DCA: edge/device_control_api/app/api/v1/scan_queue.py:post_scan_queue
    → queue_service.enqueue_or_execute → _run_scan
@@ -187,7 +187,7 @@ router (api/v1/{domain}.py)
 ### E. AI calibration 변경
 
 ```
-1. AI: vision/api/settings_sync.py daemon이 calibration.json mtime 감시
+1. AI: action_recognition/api/settings_sync.py daemon이 calibration.json mtime 감시
 2. mtime 변경 시 device_control.py:sync_settings 호출
    → BE POST /internal/ai/settings-sync (site_id, camera_id, calibration)
 3. BE: api/v1/internal.py:post_ai_settings_sync
@@ -285,7 +285,7 @@ docker logs -f backend  # BE 로그
 | 컴포넌트 | 권한 | 비고 |
 |---|---|---|
 | `backend/` | 자유 | 본 팀 |
-| `vision/` | 자유 (단, ML 모델·detector·pipeline 핵심은 보수적) | AI 팀 MVP 마무리 |
+| `action_recognition/` | 자유 (단, ML 모델·detector·pipeline 핵심은 보수적) | AI 팀 MVP 마무리 |
 | `edge/` | 자유 | DCA·plotter |
 | `frontend/` | **협의** | FE 팀 작업 분담 |
 

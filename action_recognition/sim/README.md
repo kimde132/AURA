@@ -1,6 +1,6 @@
-# vision/sim — 가상 시연 시뮬레이터
+# action_recognition/sim — 가상 시연 시뮬레이터
 
-> 실 vision/플로터 ROS/SSS 없이 BE/DCA 실 코드 흐름을 그대로 통과시키는 시뮬레이터.
+> 실 action_recognition/플로터 ROS/SSS 없이 BE/DCA 실 코드 흐름을 그대로 통과시키는 시뮬레이터.
 > 설계: [`docs/plan/virtual_demo_simulators.md`](../../docs/plan/virtual_demo_simulators.md)
 
 > ⚠️ **2026-05-24 변경**: SimPage(`#/sim`) 의 ▶ Play 자동 시연은 `person_simulator` 를
@@ -25,7 +25,7 @@
 
 ```bash
 # vision venv 활성 후
-cd vision/sim
+cd action_recognition/sim
 python person_simulator.py --section 1 --dca-url http://localhost:8801
 ```
 
@@ -103,6 +103,6 @@ curl http://localhost:8000/api/v1/alerts -H "Authorization: Bearer $TOKEN"
 ## 관련 문서
 
 - [`docs/plan/virtual_demo_simulators.md`](../../docs/plan/virtual_demo_simulators.md) — 전체 design
-- [`vision/api/device_control.py`](../api/device_control.py) — 실 vision 의 DCA 호출 코드 (simulator 가 흉내내는 대상)
+- [`action_recognition/api/device_control.py`](../api/device_control.py) — 실 action_recognition 의 DCA 호출 코드 (simulator 가 흉내내는 대상)
 - [`docs/api/dca/http_api.md`](../../docs/api/dca/http_api.md) — DCA HTTP 컨트랙트
 - [`docs/runbooks/local_setup.md`](../../docs/runbooks/local_setup.md) — 로컬 셋업 (BE/DCA 띄우는 절차)

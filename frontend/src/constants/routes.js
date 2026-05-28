@@ -122,7 +122,7 @@ export const routes = {
   },
 
   // ─── 12 Sim — 플로터 디지털 트윈 (super_admin / ops_manager 전용) ────
-  // docs/plan/plotter_digital_twin.md · vision/sim/spec.json 정합
+  // docs/plan/plotter_digital_twin.md · action_recognition/sim/spec.json 정합
   '/sim': {
     component: () => import('../components/sim/SimPage.js'),
     requiresAuth: true, requiresRoles: OPS_SUPER, requiresScope: null, layout: 'app',

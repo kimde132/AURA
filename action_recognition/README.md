@@ -1,12 +1,12 @@
 # Intelligent Shelf Monitoring & Action Analysis System
 
-> **이 디렉토리(`vision/`)의 범위 — 우리 자체 AI/CV pipeline.**
+> **이 디렉토리(`action_recognition/`)의 범위 — 우리 자체 AI/CV pipeline.**
 > 사람 감지·접근 인식·행동 분석 (YOLOX-S + VLM). 결과를 DCA `/event/access` 로 push.
 >
 > 박스의 barcode/expiry 인식은 **외부 enterprise SSS** (paymentinapp.iptime.org:9000) 가
 > 별도로 담당 — 본 디렉토리에 코드 없음. SSS client만 [edge/device_control_api/app/clients/analysis_server.py](../edge/device_control_api/app/clients/analysis_server.py) 에 있음.
 >
-> 즉 광의의 "vision/scan" 영역 중 *사람 측 인식*만 `vision/`, *박스 측 인식*은
+> 즉 광의의 "vision/scan" 영역 중 *사람 측 인식*만 `action_recognition/`, *박스 측 인식*은
 > SSS (외부) 가 담당. 분류 모호함은 backlog — 향후 self-deploy SSS 통합 시
 > `ai/` 디렉토리로 재구성 검토.
 

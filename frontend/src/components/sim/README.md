@@ -15,7 +15,7 @@
 
 ## 파일
 
-- `spec.js` — `vision/sim/spec.json` FE 사본 (build-time copy 대신 inline). 갱신 시 양쪽 동시 수정.
+- `spec.js` — `action_recognition/sim/spec.json` FE 사본 (build-time copy 대신 inline). 갱신 시 양쪽 동시 수정.
 - `PlotterScene.js` — Three.js scene (frame · sections · 헤드 · 박스 4개 + frustum).
 - `SimPage.js` — 라우트 페이지. 우측 패널에서 헤드 위치·박스 qty 조작 + v2 시연 스크립트 버튼.
 

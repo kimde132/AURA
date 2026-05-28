@@ -107,7 +107,7 @@ frontend/                 # Vite + Vanilla JS (Node)
 edge/
   ├── device_control_api/ # DCA (Python)
   └── plotter_ws/         # ROS2 (별도 시스템, 로컬 검증 외)
-vision/                   # AI/비전 (Python)
+action_recognition/       # AI/비전 (Python)
 infra/                    # Docker compose 보조 파일 (mongo init, nginx 등)
 exec/                     # 시연·제출 자료 (db_dumps, infra-frozen)
 docs/                     # cross-cutting docs
@@ -302,10 +302,10 @@ npm run dev
 ## 7. Vision (venv)
 
 > 풀스택 검증에는 vision 단독 실행 불필요 (DCA가 SSS mock 모드라 vision 없이도 흐름 동작).
-> 실제 카메라 트리거 시연하려면 [`docs/vision/01_quick_start.md`](../vision/01_quick_start.md) 참고.
+> 실제 카메라 트리거 시연하려면 [`docs/action_recognition/01_quick_start.md`](../action_recognition/01_quick_start.md) 참고.
 
 ```bash
-cd vision
+cd action_recognition
 py -3.11 -m venv venv          # Windows
 # python3 -m venv venv         # Linux/macOS
 
@@ -469,8 +469,8 @@ docker compose down -v
 - [`README.md`](../../README.md) — 프로젝트 개요
 - [`backend/README.md`](../../backend/README.md) (있다면)
 - [`frontend/src/components/sim/README.md`](../../frontend/src/components/sim/README.md) — 디지털 트윈 FE
-- [`docs/vision/01_quick_start.md`](../vision/01_quick_start.md) — vision 단독
-- [`docs/vision/10_real_sss_walkthrough.md`](../vision/10_real_sss_walkthrough.md) — mock 끄고 real SSS 시연
+- [`docs/action_recognition/01_quick_start.md`](../action_recognition/01_quick_start.md) — action_recognition 단독
+- [`docs/action_recognition/10_real_sss_walkthrough.md`](../action_recognition/10_real_sss_walkthrough.md) — mock 끄고 real SSS 시연
 - [`e2e/README.md`](../../e2e/README.md) — Playwright E2E
 - [`tools/README.md`](../../tools/README.md) — 유틸 venv
 - [`exec/db_dumps/README.md`](../../exec/db_dumps/README.md) — DB 시드/복원

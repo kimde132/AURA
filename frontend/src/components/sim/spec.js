@@ -1,7 +1,7 @@
 /**
- * Plotter Digital Twin spec — vision/sim/spec.json 사본 (FE inline).
+ * Plotter Digital Twin spec — action_recognition/sim/spec.json 사본 (FE inline).
  *
- * 단일 source는 vision/sim/spec.json. 본 파일은 그 사본 (build-time copy 대신 inline).
+ * 단일 source는 action_recognition/sim/spec.json. 본 파일은 그 사본 (build-time copy 대신 inline).
  * 값 갱신 시 두 곳을 함께 수정. 향후 vite plugin으로 build-time fetch 통합 권장.
  *
  * 검증 상태:

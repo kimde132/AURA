@@ -1,6 +1,6 @@
-"""사람 측 simulator — vision 대체.
+"""사람 측 simulator — action_recognition 대체.
 
-실 vision (vision/pipeline + api/device_control) 없이 DCA HTTP API 를 그대로 호출해
+실 action_recognition (action_recognition/pipeline + api/device_control) 없이 DCA HTTP API 를 그대로 호출해
 가상 시연 흐름을 재현. 4단계 state machine:
 
     1. PLOTTER_ENTER — POST /event/access  (YOLO+pose 가 사람 진입 즉시 발사)
@@ -69,7 +69,7 @@ def post_access_event(
     event_type: str,
     current_person_count: int,
 ) -> dict:
-    """POST DCA /event/access — vision/api/device_control.py 의 send_access_event 정합.
+    """POST DCA /event/access — action_recognition/api/device_control.py 의 send_access_event 정합.
 
     NOTE: DCA 는 /api/v1 prefix 없이 라우터 mount (motion router prefix=/event).
     """
@@ -90,7 +90,7 @@ def post_access_event(
 
 
 def post_scan_queue(cfg: SimConfig, sections: list) -> dict:
-    """POST DCA /scan-queue — vision/api/device_control.py 의 send_scan_queue 정합.
+    """POST DCA /scan-queue — action_recognition/api/device_control.py 의 send_scan_queue 정합.
 
     NOTE: DCA 는 /api/v1 prefix 없이 라우터 mount (scan_queue router prefix 없음).
     """
