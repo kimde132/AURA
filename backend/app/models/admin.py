@@ -157,7 +157,7 @@ class ResetRequestResponse(BaseModel):
 
 
 # ---------- /admin/sections (FE Q-6) ----------
-# section은 sections + plotter_sections로 정규화되어 있어 (ADR-015) 응답·요청에서
+# section은 sections + plotter_sections로 정규화되어 있어 응답·요청에서
 # 두 테이블 필드가 평탄(flat)하게 합쳐진다. payload 시점에 plotter_id/section_no/priority가
 # 있으면 plotter_sections에 INSERT, 없으면 sections만.
 

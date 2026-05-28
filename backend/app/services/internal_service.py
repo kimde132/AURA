@@ -39,11 +39,8 @@ from app.services.interfaces.internal_service_interface import (
 
 NOISE_DELTA_THRESHOLD = 1
 
-# 2026-05-21 시연 임시 — 박스 4개를 section_id 1~4에 분산 + SSS 결과 무관하게 강제 매핑.
-# 시연 종료·SSS sku 인식 정확도 회복 후 운영 EC2의 .env에서 BE_DEMO_STUB=false 설정.
-# 운영 capacity_settings·batches doc은 별도 SQL/Mongo update로 정합 (docs/plan/z_motor_temp_clamp.md).
-#
-# env-driven (default true) — 2026-05-22 hardcoded 분기에서 승격.
+# 박스 4개를 section_id 1~4에 분산 + SSS 결과 무관하게 강제 매핑 (BE_DEMO_STUB=true 일 때만).
+# 운영 EC2의 .env에서 BE_DEMO_STUB=false 로 해제.
 # inventory_repo.py 의 _DEMO_LAST_SCAN_* 와 동일 토글 (paired mock).
 _BE_DEMO_STUB = os.getenv("BE_DEMO_STUB", "true").lower() in {"true", "1", "yes"}
 DEMO_SECTION_TO_SKU: dict[int, str] = {
@@ -395,10 +392,8 @@ class InternalService(InternalServiceInterface):
         expiry_date: SSS 값 우선, None 이면 바코드 AI(17) fallback.
         log_reason: None=정상 | "auto_created_sku"=임시 SKU 생성 | None+identified=False=매핑 실패
 
-        2026-05-21 시연 임시 — DEMO_SECTION_TO_SKU에 등록된 section_id는
-        SSS의 barcode/OCR 인식 결과 무관하게 강제 매핑.
-        SSS의 sku 정확도가 낮아 시연 매끄러움 보장용. detected_item_count로 reconcile.
-        docs/plan/z_motor_temp_clamp.md (시연 임시 fix 묶음) 참조.
+        DEMO_SECTION_TO_SKU에 등록된 section_id는 SSS의 barcode/OCR 인식 결과 무관하게 강제 매핑.
+        SSS sku 정확도 보완용. detected_item_count로 reconcile.
         """
         # 시연 강제 매핑 — 박스 4개를 section 1~4에 분산 (BE_DEMO_STUB=true 일 때만)
         if _BE_DEMO_STUB and section_id in DEMO_SECTION_TO_SKU:

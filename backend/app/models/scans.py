@@ -1,4 +1,4 @@
-"""스캔 트리거 도메인 Request/Response 모델 (ADR-039 운영자 수동 스캔)."""
+"""스캔 트리거 도메인 Request/Response 모델."""
 from __future__ import annotations
 
 from pydantic import BaseModel

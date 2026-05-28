@@ -408,7 +408,7 @@ class AdminRepository(AdminRepositoryInterface):
         )
         return result.rowcount
 
-    # ===== sections (FE Q-6, ADR-015 정규화 후) =====
+    # ===== sections =====
     #
     # sections + plotter_sections를 평탄(flat) dict로 반환. plotter_id/section_no/priority는
     # plotter_sections JOIN 결과. LEFT JOIN으로 plotter 매핑 없는 section도 반환됨.

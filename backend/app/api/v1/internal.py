@@ -151,7 +151,7 @@ async def upload_scan_image(
     return SuccessResponse(data=ScanImageUploadResponse(scan_id=scan_id, s3_key=key))
 
 
-# ---------- DCA 전용 Section 조회 / CRUD (ADR-047 + ADR-015 정규화) ----------
+# ---------- DCA 전용 Section 조회 / CRUD ----------
 #
 # sections 정규화 이후:
 #   - sections: zone 단위 마스터 (section_no/plotter_id 컬럼 없음)
@@ -403,7 +403,7 @@ async def delete_section(
     await session.commit()
 
 
-# ---------- DCA → BE 스캔 진행 상태 push (ADR-039) ----------
+# ---------- DCA → BE 스캔 진행 상태 push ----------
 
 
 class ScanStateRequest(BaseModel):
@@ -488,7 +488,7 @@ async def post_ai_settings_sync(
     db: AsyncIOMotorDatabase = Depends(get_mongo_db),
     session: AsyncSession = Depends(get_mysql_session),
 ):
-    """AI 서버 calibration push + 설정 응답 (ADR-034 B안).
+    """AI 서버 calibration push + 설정 응답.
 
     AI 서버가 calibration.json을 body에 포함하여 호출.
     MongoDB calibrations 컬렉션에 upsert 후 timezone/section_mappings 반환.
@@ -516,7 +516,7 @@ async def post_ai_settings_sync(
     ).mappings().first()
     timezone_str = site_row["timezone"] if site_row else "Asia/Seoul"
 
-    # plotter_sections JOIN으로 section_no 가져옴 (ADR-015 정규화 후)
+    # plotter_sections JOIN으로 section_no 가져옴
     section_rows = (
         await session.execute(
             text(

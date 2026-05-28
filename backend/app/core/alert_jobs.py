@@ -82,10 +82,10 @@ def _classify_stock(qty: int, standard_qty: int | None, sku_id: str | None = Non
 
     standard_qty가 0/None인 경우 절대 수량으로만 판단한다.
 
-    2026-05-26 — threshold 정책:
+    threshold 정책:
       일반 SKU: critical<20% / warning<50% / watch<70% / normal<=130% / overstock>130%
       시연 SKU (_DEMO_TIGHT_SKUS): critical<60% / normal<=130% / overstock>130%
-        → 6/6 normal, 3/6=50%<60% critical 으로 v2/v3 narrative Action 1 알림 발화.
+        → 6/6 normal, 3/6=50%<60% critical 으로 Action 1 알림 발화.
     """
     if not standard_qty or standard_qty == 0:
         return "out_of_stock" if qty == 0 else "normal"
@@ -111,7 +111,7 @@ def _classify_stock(qty: int, standard_qty: int | None, sku_id: str | None = Non
 
 
 def _should_alert_expiry(prev: str | None, new: str) -> bool:
-    """ADR-012 발송 조건 (2026-05-26 갱신 — 심각(critical)만 발화, 주의(warning) 차단).
+    """유통기한 알림 발송 조건 — 심각(critical)만 발화, 주의(warning) 차단.
 
       normal → expiry_critical : Y (심각)
       any → expired            : Y (심각)
@@ -133,7 +133,7 @@ def _should_alert_expiry(prev: str | None, new: str) -> bool:
 
 
 def _should_alert_stock(prev: str | None, new: str) -> bool:
-    """ADR-012 발송 조건 (2026-05-26 갱신 — 심각(critical/out_of_stock)만 발화, 주의/관찰 차단).
+    """재고 알림 발송 조건 — 심각(critical/out_of_stock)만 발화, 주의/관찰 차단.
 
       normal → critical / out_of_stock : Y (심각)
       watch / warning → critical       : Y (심각으로 격상 시 발화)
@@ -306,7 +306,7 @@ async def check_stock_alerts(app: FastAPI) -> None:
     db = mongo_client[settings.MONGODB_DATABASE]
 
     alert_type_map = {
-        "watch": "stock_warning",        # 2026-05-20 시연 정합: watch도 알림 발생
+        "watch": "stock_warning",        # watch도 알림 발생
         "warning": "stock_warning",
         "critical": "stock_critical",
         "out_of_stock": "out_of_stock",

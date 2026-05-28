@@ -19,18 +19,16 @@ from app.repositories.interfaces.inventory_repo_interface import (
     InventoryRepositoryInterface,
 )
 
-# 2026-05-21 시연 임시 — Last Scan Information 데모 mock + KST 표시.
+# Last Scan Information 데모 mock + KST 표시.
 # section 1·2 호출 시 항상 "방금 스캔됨"으로 토글 (DCA SSS STUB의 detected_item_count 4·3과 정합).
-# 시연 종료 후 운영 EC2의 .env에서 BE_DEMO_STUB=false 설정.
-# 관련: docs/plan/z_motor_temp_clamp.md
+# 운영 EC2의 .env에서 BE_DEMO_STUB=false 로 해제.
 #
-# env-driven (default true) — 2026-05-22 hardcoded 분기에서 승격.
-# internal_service.py의 DEMO_SECTION_TO_SKU 와 동일 토글 (paired mock).
+# env-driven (default true). internal_service.py의 DEMO_SECTION_TO_SKU 와 동일 토글 (paired mock).
 _KST = timezone(timedelta(hours=9))
 _BE_DEMO_STUB = os.getenv("BE_DEMO_STUB", "true").lower() in {"true", "1", "yes"}
 _DEMO_LAST_SCAN_SECTIONS = {1, 2}
 _DEMO_LAST_SCAN_CALL = 0
-# v2 시연 시퀀스 (2026-05-22): 4 → 3(꺼냄) → 2(expired 폐기) → 4(replenish) → 반복.
+# 시연 시퀀스: 4 → 3(꺼냄) → 2(expired 폐기) → 4(replenish) → 반복.
 # DCA SSS mock의 _DEMO_COUNT_CYCLE 과 같은 길이/값.
 _DEMO_COUNT_CYCLE = [4, 3, 2, 4]
 
@@ -400,7 +398,7 @@ class InventoryRepository(InventoryRepositoryInterface):
     # ===== MySQL: sections =====
 
     async def find_sections(self, site_id: str) -> list[dict[str, Any]]:
-        """sections + zones JOIN. section_code 포함 (ADR-030 정합, FE Q-4).
+        """sections + zones JOIN. section_code 포함.
 
         section_name_en 도 함께 SELECT — service layer 의 _resolve_section_name(lang) 가 사용.
         """
@@ -451,7 +449,7 @@ class InventoryRepository(InventoryRepositoryInterface):
                last_scan_at, scan_delta} 또는 None (scan 이력 없음).
         scan_delta는 직전 scan 대비 section_total_quantity 차이 (이전 scan 부재 시 None).
 
-        2026-05-21 시연 임시 — section 1·2는 SSS 다운 상황에서 "항상 방금 스캔됨" 강제.
+        section 1·2는 SSS 다운 상황에서 "항상 방금 스캔됨" 강제 (BE_DEMO_STUB=true 일 때만).
         DCA STUB의 detected_item_count 4·3 토글과 정합. last_scan_at은 KST tz-aware.
         """
         if _BE_DEMO_STUB and section_id in _DEMO_LAST_SCAN_SECTIONS:

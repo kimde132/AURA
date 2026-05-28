@@ -268,7 +268,7 @@ class AdminService(AdminServiceInterface):
             completed_at=self._fmt_dt(updated["completed_at"]) if updated else None,
         )
 
-    # ===== sections (FE Q-6, ADR-015 정규화 후) =====
+    # ===== sections =====
 
     def _to_section_item(self, row: dict[str, Any]) -> SectionAdminItem:
         """admin_repo의 JOIN dict → SectionAdminItem 변환."""

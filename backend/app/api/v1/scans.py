@@ -1,4 +1,4 @@
-"""POST /scans — 운영자 수동 스캔 트리거 (ADR-039).
+"""POST /scans — 운영자 수동 스캔 트리거.
 
 흐름:
   1. JWT 검증 + role 권한 확인 (super_admin / ops_manager / field_manager)
@@ -40,7 +40,7 @@ _MANUAL_TRIGGER_ROLES = frozenset({"super_admin", "ops_manager", "field_manager"
 async def _resolve_section(
     section_id: int, session: AsyncSession
 ) -> dict[str, Any]:
-    # plotter_id는 plotter_sections JOIN으로 (sections 정규화 ADR-015 후)
+    # plotter_id는 plotter_sections JOIN으로 (sections 정규화 후)
     row = (
         await session.execute(
             text(

@@ -362,7 +362,7 @@ class InventoryService(InventoryServiceInterface):
             items.append(ZoneSectionItem(
                 section_id=sec_id,
                 section_name=_resolve_section_name(sec, lang) or sec["section_name"],
-                section_code=sec.get("section_code"),  # FE Q-4 (ADR-030)
+                section_code=sec.get("section_code"),
                 total_qty=total_qty,
                 standard_qty=standard_qty,
                 capacity_rate=round(capacity_rate, 4),
@@ -422,7 +422,7 @@ class InventoryService(InventoryServiceInterface):
         return SectionDetailResponse(
             section_id=section_id,
             section_name=_resolve_section_name(section, lang) or section["section_name"],
-            section_code=section.get("section_code"),  # FE Q-4 (ADR-030)
+            section_code=section.get("section_code"),
             zone_id=zone_id,
             zone_name=section.get("zone_name"),
             total_qty=sec_total,
@@ -766,11 +766,10 @@ _DEMO_TIGHT_SKUS = frozenset({"20763000001136", "20753000091136"})
 
 
 def _classify_stock(qty: int, standard_qty: int, sku_id: str | None = None) -> str:
-    """capacity_rate 기반 6단계 분류 (ADR-012 정합).
+    """capacity_rate 기반 6단계 분류.
 
     standard_qty 가 0 이면 절대 수량으로만 판단.
-
-    2026-05-26 — 일반 SKU: 70~130% normal (loose). 시연 SKU (_DEMO_TIGHT_SKUS): <60% critical.
+    일반 SKU: 70~130% normal (loose). 시연 SKU (_DEMO_TIGHT_SKUS): <60% critical.
     """
     if standard_qty <= 0:
         return "out_of_stock" if qty == 0 else "normal"

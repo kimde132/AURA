@@ -158,7 +158,7 @@ class StockDetail(StockItem):
 class ZoneSectionItem(BaseModel):
     section_id: int
     section_name: str
-    section_code: str | None = None    # FE Q-4 (ADR-030)
+    section_code: str | None = None
     total_qty: int
     standard_qty: int
     capacity_rate: float
@@ -223,7 +223,7 @@ class StockTrendResponse(BaseModel):
 
 class Batch(BaseModel):
     batch_id: str
-    expiry_date: str | None = None   # ISO 'YYYY-MM-DD' (ADR-044). GS1-128 AI(17) 미파싱 시 None
+    expiry_date: str | None = None   # ISO 'YYYY-MM-DD'. GS1-128 AI(17) 미파싱 시 None
     qty: int
     is_priority: bool
 

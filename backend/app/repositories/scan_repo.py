@@ -70,7 +70,7 @@ class ScanRepository(ScanRepositoryInterface):
     async def push_scan_state(
         self, scan_id: int, entry: dict[str, Any], session_fields: dict[str, Any]
     ) -> None:
-        """status_history[]에 push + 세션 최신 상태 갱신 (ADR-039 scan_state).
+        """status_history[]에 push + 세션 최신 상태 갱신.
 
         upsert로 동작: scan_sessions doc이 아직 없는 경우(자동 흐름의 첫 accepted 등)도
         새로 만들어 적재한다. session_fields에는 trigger_source/zone_id/section_id 등 메타.

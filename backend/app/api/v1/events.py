@@ -1,7 +1,6 @@
 """POST /events/access — 현장 장비(고정 카메라 등)의 Zone 접근 이벤트 수신.
 
 인증 불필요 (Device-to-Backend 내부 통신, 네트워크 신뢰 가정).
-TODO: 향후 API Key 방식 인증 도입 예정.
 """
 from __future__ import annotations
 

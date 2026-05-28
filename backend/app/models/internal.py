@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict
 
 
 class ScanItem(BaseModel):
-    """분석 서버가 보고하는 item 단위 인식 결과 (ADR-020: section_id 기준)."""
+    """분석 서버가 보고하는 item 단위 인식 결과 (section_id 기준)."""
     section_id: int
     item_id: int | None = None
     barcode: str | None = None
