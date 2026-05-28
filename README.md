@@ -43,6 +43,23 @@ FastAPI 백엔드 → MongoDB / MySQL / Redis
 
 ---
 
+## 주요 기능
+
+| 기능 | 설명 | 핵심 컴포넌트 |
+|---|---|---|
+| **선반 접근 자동 감지** | 고정 카메라로 사람 동선·자세를 분석해 선반에 손이 닿는 순간만 스캔 트리거 (불필요한 스캔 억제) | YOLO + MediaPipe pose ([action_recognition/](action_recognition/)) |
+| **로봇 카메라 자율 스캔** | CoreXY 플로터에 카메라를 얹어 선반 좌표를 다중 section 순회. TSP planner 로 이동 거리 최소화 | ROS2 + MQTT ([edge/plotter_ws/](edge/plotter_ws/)), [edge/device_control_api/](edge/device_control_api/) |
+| **재고 절대값 reconcile** | 외부 분석 서버(SSS, OCR + Depth)가 반환한 SKU/수량을 절대값으로 받고, delta·이벤트는 BE 가 계산 | [analysis_server/](analysis_server/) (인수자 구현), [backend/](backend/) |
+| **FEFO 유통기한 관리** | `batch = (section, sku, expiry_date)` 단위로 보관. 출고/알림 모두 expiry_date 오름차순 우선 | [backend/](backend/) |
+| **실시간 알림 + Change Stream** | 재고 부족·유통기한 임박을 APScheduler 잡으로 평가하고, MongoDB Change Stream → Socket.io 로 대시보드에 즉시 push | FastAPI + MongoDB rs0 + Socket.io |
+| **운영 대시보드** | section/zone/site 계층 뷰, KPI · 알림 · 스캔 이력 · 다크모드 · ko/en i18n · 시연 narrative 자동 재생 | [frontend/](frontend/) (Vite + vanilla JS) |
+| **RBAC + JWT 인증** | super_admin / ops_manager / viewer 등 역할 기반 권한, super_admin 은 모든 zone 자동 부여 | [backend/](backend/) |
+| **AI 운영 보고서** | 시점별 KPI·이상치를 자연어 요약으로 산출 (운영자 일일 점검용) | [backend/](backend/) |
+
+상세 시퀀스·도메인 모델은 [`docs/diagrams/`](docs/diagrams/), [`docs/api/`](docs/api/) 참조.
+
+---
+
 ## 디렉토리 구조
 
 ```
