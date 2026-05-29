@@ -30,6 +30,8 @@ Super Admin 은 운영 현장 메뉴 대신 시스템 관리 전용 메뉴 2개�
 | 사용자 관리 | 사이드바 1번 | 모든 site 의 사용자 전체 관리 |
 | 회사 관리 | 사이드바 2번 | Customer / Region / Site 계층 관리 |
 
+> 그 외 **플로터 시뮬레이터** (`/sim`) 가 사이드바에 노출됩니다 — super_admin 본 책임은 아니지만 시연·디버그용으로 필요상 추가. 자세한 시나리오는 [`presentation/scenarios/plotter_sim.md`](../presentation/scenarios/plotter_sim.md).
+
 > Super Admin 은 site/zone scope 제한이 없습니다. 모든 customer · region · site · zone 의 데이터를 볼 수 있습니다.
 
 ---

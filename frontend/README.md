@@ -7,6 +7,20 @@ Vanilla JS SPA — 카메라 스캔 결과를 Socket.io 로 실시간 push 받�
 
 ---
 
+## Quick Start
+
+```bash
+cd frontend
+npm install                  # 의존성 설치 (최초 1회)
+npm run dev                  # 개발 서버 http://localhost:3000
+```
+
+mock 모드 기본값 — BE 없이 화면 동작 확인 가능. 실 BE 연동·운영 빌드·환경 변수 상세는 아래 §환경 변수 ~ §빌드 & 배포 참조.
+
+역할별 사용 매뉴얼은 [`docs/manual/`](docs/manual/) 참조.
+
+---
+
 ## 기술 스택
 
 | 분류 | 사용 |
@@ -172,6 +186,7 @@ npm run build                # dist/ 산출
 | 문서 | 설명 |
 |---|---|
 | [docs/README.md](docs/README.md) | docs 인덱스 (3카테고리: progress/specs/architecture) |
+| [docs/manual/README.md](docs/manual/README.md) | **역할별 사용 매뉴얼** (field/ops/super_admin/ai_monitor) — 인수받은 기업·운영자 진입점 |
 | [docs/architecture/architecture_plan.md](docs/architecture/architecture_plan.md) | 전체 아키텍처 (router·store·socket·http) |
 | [docs/architecture/api_connection_plan.md](docs/architecture/api_connection_plan.md) | API 어댑터 패턴 · snake↔camel · mock 분기 |
 | [docs/architecture/socket_io_guide.md](docs/architecture/socket_io_guide.md) | inventory_update / alert 실시간 push 흐름 |
