@@ -65,7 +65,7 @@ FastAPI 백엔드 → MongoDB / MySQL / Redis
 
 ```
 backend/                        FastAPI 백엔드 (Mongo / MySQL / Redis)
-frontend/                       React/Vite 대시보드
+frontend/                       Vite + vanilla JS 대시보드 (자체 hash router)
 edge/                           현장(On-Premise) 컴포넌트
   ├── device_control_api/         DCA — FastAPI, 플로터·AI 중계
   └── plotter_ws/                 ROS2 워크스페이스 (CoreXY + Z 서보 + 카메라 + MQTT)
