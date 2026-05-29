@@ -27,6 +27,13 @@ from app.core.deps import build_services, dispose_services  # noqa: E402
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # 운영 환경 안전망 — DEBUG=False 일 때 JWT_SECRET 누락이면 인증이 silently skip 되므로
+    # startup 단계에서 명시적으로 거부한다. dev/mock 환경 (DEBUG=True) 에서는 빈 secret 허용.
+    if not settings.DEBUG and not settings.JWT_SECRET:
+        raise RuntimeError(
+            "JWT_SECRET must be set when DEBUG=False (production). "
+            "Configure via .env or environment variable."
+        )
     services = await build_services(settings)
     app.state.services = services
     try:

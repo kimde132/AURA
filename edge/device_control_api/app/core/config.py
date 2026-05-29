@@ -27,8 +27,11 @@ class Settings(BaseSettings):
     MQTT_BROKER_PORT: int = 1883
     MQTT_PLOTTER_ID: str = "plotter-1"
     MQTT_RESPONSE_TIMEOUT: float = 10.0
-    MQTT_USERNAME: str = "s302"
-    MQTT_PASSWORD: str = "1"
+    # 인증 — 운영 환경 .env 로 반드시 강제. 빈 값이면 mqtt_publisher 가
+    # username_pw_set 호출을 건너뛰고 익명 연결 시도 (브로커가 require_auth=true 면 거절).
+    # 평문 default 를 코드에 두지 않는다 (credential 노출 방지).
+    MQTT_USERNAME: str = ""
+    MQTT_PASSWORD: str = ""
 
     # 클라우드 백엔드 — 스캔 결과 POST 대상
     BACKEND_URL: str = "http://backend:8000"
