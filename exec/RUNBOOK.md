@@ -180,6 +180,8 @@ sudo docker cp mongodb:/tmp/dump_$(date +%F) ./mongo_backup_$(date +%F)
 | `infra/mongodb/init-replica.js`, `init-data.js` | MongoDB replica set + 시드 |
 | `backend/app/core/config.py` | backend 환경변수 정의 |
 | `edge/device_control_api/app/core/config.py` | DCA 환경변수 정의 |
+| `exec/demo/v3-setup-ec2.sh`, `v3-replay-ec2.sh` 등 | 시연 baseline 데이터 셋업·replay·teardown (일상 운영에는 불필요. 인수 직후 시연 한 번 돌릴 때만 참고. 자세한 사용법은 각 스크립트 상단 주석) |
+| `infra/up.sh`, `down.sh`, `setup.sh` | 로컬 개발용 인프라 헬퍼 (별도 `docker-compose.local.yml` + `.env.local` 사용 — 본 RUNBOOK 의 운영 compose 흐름과 별개. 코드 만질 일 있을 때만) |
 
 ---
 
