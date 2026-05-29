@@ -1,6 +1,6 @@
 # Calibration Guide
 
-이 문서는 `vision`의 calibration 구조와 calibration tool 사용법을 설명합니다.
+이 문서는 `action_recognition`의 calibration 구조와 calibration tool 사용법을 설명합니다.
 
 Calibration은 카메라 화면 좌표계에서 plotter와 section의 위치를 정의합니다.
 

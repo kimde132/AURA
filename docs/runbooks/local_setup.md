@@ -389,13 +389,9 @@ pytest --headed
    - `expiry_critical` (타이레놀 보충 박스 1일 남음, Action 2)
 5. (선택) `/#/inventory/sku-detail?sku_id=20763000001136` → batches 5/6 + expiry=내일 batch 확인
 
-상세: [`docs/demo/demo_scenario_v3.md`](../demo/demo_scenario_v3.md).
-
 ### 10-2. v2 narrative (단일 section, 기존 narrative — freeze 유지)
 
 `/#/sim` → **▶ 재생** (v2 카드, 파랑) — Action 1 + Action 2 모두 section 1 만, 타이레놀 단일 SKU.
-
-상세: [`docs/demo/demo_scenario_v2.md`](../demo/demo_scenario_v2.md).
 
 ### 10-3. 운영 EC2 시연
 
@@ -475,6 +471,3 @@ docker compose down -v
 - [`tools/README.md`](../../tools/README.md) — 유틸 venv
 - [`exec/db_dumps/README.md`](../../exec/db_dumps/README.md) — DB 시드/복원
 - [`exec/infra-frozen/README.md`](../../exec/infra-frozen/README.md) — freeze 인프라 재배포
-- [`docs/demo/demo_scenario_v2.md`](../demo/demo_scenario_v2.md) — v2 시연 walkthrough
-- [`docs/plan/plotter_digital_twin.md`](../plan/plotter_digital_twin.md) — 디지털 트윈 design
-- [`docs/plan/sss_partial_result_memory.md`](../plan/sss_partial_result_memory.md) — row/col grid memory design

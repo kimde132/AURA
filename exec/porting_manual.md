@@ -249,8 +249,6 @@ docker exec -i mysql mysql --default-character-set=utf8mb4 \
   -uroot -p"$MYSQL_ROOT_PASSWORD" aura < /path/to/02_data.sql
 ```
 
-상세는 [`docs/plan/mysql_utf8mb4_reseed_runbook.md`](../docs/plan/mysql_utf8mb4_reseed_runbook.md).
-
 ### 4-3. EC2 보안그룹
 
 | 포트 | 외부 노출 | 용도 |
@@ -405,10 +403,10 @@ sudo docker exec -it mosquitto mosquitto_sub -h localhost -p 1883 -t 'plotter/#'
 | 증상 | 원인 후보 | 복구 |
 |---|---|---|
 | `/api/v1/*` 500 + CORS 헤더 누락 | unhandled exception (Pydantic validation 등) | backend log stack trace 확인. 데이터 정합 fix. |
-| 한글 mojibake | MySQL 시드가 latin-1로 적재 | `02_data.sql` `--default-character-set=utf8mb4` 재실행 ([runbook](../docs/plan/mysql_utf8mb4_reseed_runbook.md)) |
+| 한글 mojibake | MySQL 시드가 latin-1로 적재 | `02_data.sql` `--default-character-set=utf8mb4` 재실행 |
 | Change Stream 작동 X | replica set 미초기화 | `rs.status()` 확인. `infra/mongodb/init-replica.js` 수동 실행 |
 | MQTT timeout | Jetson MQTT 미연결 또는 broker_host 잘못 | mosquitto_sub로 토픽 흐름 확인 |
-| DCA Jetson move_z 오류 | Z 모터 부품 또는 임시 보호 코드 | [`docs/plan/z_motor_temp_clamp.md`](../docs/plan/z_motor_temp_clamp.md) |
+| DCA Jetson move_z 오류 | Z 모터 부품 또는 임시 보호 코드 | 임베디드팀에 위탁. DCA `_handle_z_action` 의 MOVE_FRONT 가드 참조 |
 
 ## 11. 로컬 개발
 

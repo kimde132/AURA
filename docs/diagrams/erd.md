@@ -323,7 +323,7 @@ MongoDB의 다음 필드는 **MySQL과 ID로만 연결**됩니다 (FK 제약 없
 | `target.batch_id` (alerts) | `batches.batches[].batch_id` (embedded) | MongoDB 내부 임베디드 참조 |
 
 추가로:
-- `image_assets.reference_id` (MySQL) → MongoDB `scan_sessions.scan_id` (논리 참조) — 현재 단일 컬럼이라 frame 단위 추적은 S3 key에 임베드 (`scan_image_upload_dca.md` §2-3).
+- `image_assets.reference_id` (MySQL) → MongoDB `scan_sessions.scan_id` (논리 참조) — 현재 단일 컬럼이라 frame 단위 추적은 S3 key에 임베드.
 
 ---
 

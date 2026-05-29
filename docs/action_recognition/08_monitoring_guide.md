@@ -133,7 +133,7 @@ state: UP
 1. AI 프로세스가 실행 중인가?
 2. `http://localhost:9101/metrics`에 직접 접속되는가?
 3. `monitoring/prometheus.yml` target이 `localhost:9101`인가?
-4. Prometheus를 `vision` 기준 경로에서 실행했는가?
+4. Prometheus를 `action_recognition` 기준 경로에서 실행했는가?
 5. 9101 포트를 다른 프로세스가 사용 중인가?
 6. Docker 환경이면 `localhost`가 컨테이너 내부를 가리키고 있지 않은가?
 

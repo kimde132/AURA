@@ -16,7 +16,7 @@ http://localhost:9101/metrics
 Prometheus 설정 파일 위치:
 
 ```text
-ai/monitoring/prometheus.yml
+action_recognition/monitoring/prometheus.yml
 ```
 
 Prometheus scrape target:
@@ -170,7 +170,7 @@ state: UP
 ```text
 1. AI 앱이 실행 중인가?
 2. http://localhost:9101/metrics 에 직접 접속되는가?
-3. ai/monitoring/prometheus.yml target이 localhost:9101인가?
+3. action_recognition/monitoring/prometheus.yml target이 localhost:9101인가?
 4. Prometheus를 ai 폴더 기준으로 실행했는가?
 5. 9101 포트를 다른 프로세스가 사용 중이지 않은가?
 ```

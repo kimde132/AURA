@@ -5,7 +5,6 @@
 > 작성 2026-05-24. 후속 변경 시 동일 흐름 유지면 본 runbook 우선 갱신.
 
 관련 문서:
-- [`docs/demo/demo_scenario_v2.md`](../demo/demo_scenario_v2.md) — narrative 정의 (Action 1/2, 알림 흐름)
 - [`docs/runbooks/local_setup.md`](local_setup.md) — 로컬 풀스택 구동
 - [`exec/demo/v2-setup-ec2.sh`](../../exec/demo/v2-setup-ec2.sh) / [`v2-warmup-ec2.sh`](../../exec/demo/v2-warmup-ec2.sh) / [`v2-teardown-ec2.sh`](../../exec/demo/v2-teardown-ec2.sh) — 시연 helper
 

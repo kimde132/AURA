@@ -5,7 +5,7 @@ Windows PowerShell 기준 AI 파트 명령어 레퍼런스입니다.
 기준 위치:
 
 ```powershell
-cd vision
+cd action_recognition
 ```
 
 ## 1. 기본 환경 명령어
@@ -441,7 +441,7 @@ Get-NetTCPConnection -LocalPort 9101 -ErrorAction SilentlyContinue
 ### 빠른 로컬 테스트
 
 ```powershell
-cd vision
+cd action_recognition
 .\venv\Scripts\activate
 $env:ENABLE_DEVICE_CONTROL_API = "false"
 .\venv\Scripts\python.exe main.py --source video --video-path test_videos\01_baseline.mp4 --video-mode all-frames --log-level INFO

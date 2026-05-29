@@ -1,7 +1,6 @@
 # AURA 시연 시나리오
 
 > 시연 평가관용 — site 화면별·실행별 상세 클릭 흐름.
-> 운영자 walkthrough는 [`docs/demo/demo_scenario_v1.md`](../docs/demo/demo_scenario_v1.md) 참조.
 
 ## 1. 시연 환경
 
@@ -165,11 +164,10 @@ URL: `#/admin/skus` 또는 동일 inventory/skus
 
 ### Pre-Demo Setup (운영자, 시연 시작 전)
 
-[`docs/demo/demo_scenario_v1.md` §4](../docs/demo/demo_scenario_v1.md) 그대로:
 - 박스 2개 `qty=4` reset
 - pending 알림 close
 - Redis 캐시 flush
-- admin trigger-stock
+- admin trigger-stock (아래 §5 명령 참조)
 
 ### 라이브 흐름
 
@@ -219,10 +217,9 @@ curl -X POST https://k14s302.p.ssafy.io/api/v1/admin/alerts/trigger-stock \
 ```
 
 ### 박스 4개 reset
-[`docs/demo/demo_scenario_v1.md` §4-1](../docs/demo/demo_scenario_v1.md) 명령 그대로.
+`exec/demo/demo-reset-local.ps1` (로컬) / `exec/demo/v2-setup-ec2.sh` (운영) 활용.
 
 ### 시연 v2 (사람 행동 중심 + expiry safety net) 흐름
-시나리오 상세: [`docs/demo/demo_scenario_v2.md`](../docs/demo/demo_scenario_v2.md).
 
 행동 2번 narrative (시작 qty=6, standard_qty=6 으로 임시 변경, 사람 행동만 — modal 입력 없음):
 1. **사람이 박스 3개 꺼냄** → vision PLOTTER_EXIT → DCA `/scan-queue` → SSS scan (mock cycle index 0, count=3, expiry=[+180d]×3) → BE `process_scan_result` reconcile 6→3 → `check_stock_alerts` fanout → `stock_warning` 신규.
@@ -266,13 +263,12 @@ sudo docker exec -it mosquitto mosquitto_sub -h localhost -p 1883 -t 'plotter/#'
 | Last Scan Information 옛 시각 | F5 새로고침 (mock이 매 호출 토글) |
 | API 500 | backend log 확인 — `sudo docker logs --tail 50 backend` |
 | MQTT timeout | `sudo docker logs mosquitto`로 Jetson 연결 확인 |
-| 한글 mojibake | utf8mb4 재시드 ([runbook](../docs/plan/mysql_utf8mb4_reseed_runbook.md)) |
+| 한글 mojibake | utf8mb4 재시드 (`exec/porting_manual.md` §4-2 참조) |
 
 ## 7. 관련 문서
 
 - [`exec/porting_manual.md`](porting_manual.md) — 빌드·배포 상세
 - [`exec/external_services.md`](external_services.md) — 외부 서비스 정보
-- [`docs/demo/demo_scenario_v1.md`](../docs/demo/demo_scenario_v1.md) — 운영자용 walkthrough (사전 세팅 명령 포함)
 - [`docs/api/dca/http_api.md`](../docs/api/dca/http_api.md) — DCA HTTP API
 - [`docs/api/sss/external_api.md`](../docs/api/sss/external_api.md) — SSS 컨트랙트
 - [`docs/api/mqtt/protocol.md`](../docs/api/mqtt/protocol.md) — Jetson MQTT

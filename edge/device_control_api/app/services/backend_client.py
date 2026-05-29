@@ -2,8 +2,6 @@
 
 motion_service.execute_analyze_overview / execute_analyze_retry 진입 직후
 asyncio.create_task로 발사. 실패해도 스캔 흐름과 SSS 호출에 영향 없음.
-
-plan: docs/plan/scan_image_upload_dca.md
 """
 from __future__ import annotations
 
@@ -35,7 +33,7 @@ class BackendClient:
 
         - file: JPEG 바이너리
         - site_id / section_id / frame_id / captured_at: form 필드
-        - section_id는 SSS와 동일하게 string으로 전송 (plan §2-4)
+        - section_id는 SSS와 동일하게 string으로 전송
 
         fire-and-forget 보조: HTTP 오류·예외 시 WARN 로깅만 하고 반환.
         """

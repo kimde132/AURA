@@ -3,8 +3,8 @@
 `2026-05-21` 시연 임시 mock 3건은 모두 env 토글로 분리되어 있다.
 SSS 복구 후 또는 개발자 노트북에서 직접 검증하려면 이 문서대로 stub을 끄고 실제 SSS forward 흐름을 돌린다.
 
-> 대상 독자: vision/BE/DCA 개발자, demo 검증자.
-> 전제: vision 노트북 단독 실행 절차는 [`01_quick_start.md`](01_quick_start.md) 참고.
+> 대상 독자: action_recognition/BE/DCA 개발자, demo 검증자.
+> 전제: action_recognition 노트북 단독 실행 절차는 [`01_quick_start.md`](01_quick_start.md) 참고.
 
 ## 1. 현재 mock 3건 위치 (2026-05-22 기준)
 
@@ -38,11 +38,11 @@ sudo docker logs --tail 30 device_control | grep -i 'demo\|stub'
 # stub 로그(`[SSS DEMO STUB] ...`) 가 더 이상 안 찍히면 OK
 ```
 
-## 3. Mock 끄기 (개발자 노트북, vision 단독)
+## 3. Mock 끄기 (개발자 노트북, action_recognition 단독)
 
-vision 단독 실행은 DCA·BE 호출 자체를 끄기 때문에 mock과 무관하다. [`01_quick_start.md §6`](01_quick_start.md) 의 `ENABLE_DEVICE_CONTROL_API=false` 가 그 토글.
+action_recognition 단독 실행은 DCA·BE 호출 자체를 끄기 때문에 mock과 무관하다. [`01_quick_start.md §6`](01_quick_start.md) 의 `ENABLE_DEVICE_CONTROL_API=false` 가 그 토글.
 
-vision → DCA → SSS 풀 경로를 노트북에서 보려면 DCA·BE 컨테이너도 노트북에 띄워야 한다:
+action_recognition → DCA → SSS 풀 경로를 노트북에서 보려면 DCA·BE 컨테이너도 노트북에 띄워야 한다:
 
 ```powershell
 # 1) BE/DCA 로컬 띄우기 (mosquitto, mongo, mysql, redis 포함)
@@ -54,8 +54,8 @@ docker compose up -d mongodb mysql redis mosquitto backend device_control
 #   SSS_DEMO_STUB=false
 #   BE_DEMO_STUB=false
 
-# 3) vision 노트북 실행 (ENABLE_DEVICE_CONTROL_API=true, BACKEND/DCA URL은 localhost)
-cd vision
+# 3) action_recognition 노트북 실행 (ENABLE_DEVICE_CONTROL_API=true, BACKEND/DCA URL은 localhost)
+cd action_recognition
 .\venv\Scripts\activate
 python main.py --source video --video-path test_videos\01_baseline.mp4 --video-mode all-frames --log-level INFO
 ```
@@ -64,7 +64,7 @@ DCA → SSS 호출은 **enterprise SSS endpoint** (`SSS_BASE_URL`, 기본 `http:
 
 ## 4. 실제 흐름 (mock 끈 상태)
 
-1. **vision (노트북)**: 카메라/영상에서 `PLOTTER_EXIT` 이벤트 발행 → DCA `POST /scan-queue` 호출
+1. **action_recognition (노트북)**: 카메라/영상에서 `PLOTTER_EXIT` 이벤트 발행 → DCA `POST /scan-queue` 호출
 2. **DCA**: `goto_sec` → `snap` → SSS `/analyze/overview` HTTP 호출 (real)
 3. **SSS**: 박스 감지·바코드 OCR → `AnalysisResponse` 반환 (real `detected_item_count`, items[])
 4. **DCA**: `next_action` 분기 (`SECTION_FINISH` / `MOVE_*` / `analyze_retry`)
@@ -132,8 +132,7 @@ sudo docker compose restart backend device_control
 
 ## 관련 문서
 
-- [`01_quick_start.md`](01_quick_start.md) — vision 단독 실행
+- [`01_quick_start.md`](01_quick_start.md) — action_recognition 단독 실행
 - [`03_command_guide.md`](03_command_guide.md) — main.py 옵션
 - [`06_calibration_guide.md`](06_calibration_guide.md) — calibration sync
 - [`../../docs/api/sss/external_api.md`](../../docs/api/sss/external_api.md) — SSS HTTP 컨트랙트
-- [`../../docs/plan/z_motor_temp_clamp.md`](../../docs/plan/z_motor_temp_clamp.md) — 시연 임시 fix 묶음 (이력)

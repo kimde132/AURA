@@ -93,7 +93,7 @@ class MotionService:
         SECTION_FINISH 또는 next_action 없음 → scan_items 집계 후 클라우드 전송.
         그 외 next_action → SSS 응답 반환 (scan_queue 루프가 후속 이동/재촬영 수행).
 
-        진입 직후 BE에 이미지 fire-and-forget 업로드 (plan: scan_image_upload_dca.md §3 P3).
+        진입 직후 BE에 이미지 fire-and-forget 업로드.
 
         scan_id 타입: int. SSS analysis 호출 시점에서만 외부 spec 보호를 위해 str(scan_id)로 변환.
         """
@@ -162,7 +162,7 @@ class MotionService:
 
         SECTION_FINISH → scan_items 집계 후 클라우드 전송.
 
-        진입 직후 BE에 이미지 fire-and-forget 업로드 (plan: scan_image_upload_dca.md §3 P3).
+        진입 직후 BE에 이미지 fire-and-forget 업로드.
         scan_queue 루프상 retry는 재촬영 후 호출되므로 새 image_data가 전달됨.
         """
         effective_zone_id = zone_id or self.settings.ZONE_ID

@@ -228,8 +228,8 @@ router (api/v1/{domain}.py)
 ### Q8. JWT 토큰은 어떻게 무효화하나요?
 **A**: AuthService.logout이 jti(JWT ID)를 Redis blacklist에 등록 (TTL = 토큰 만료 시점). 이후 get_current_user가 blacklist 확인.
 
-### Q9. 새 ADR을 추가하려면?
-**A**: `docs/adr/adr_NNN_*.md` 신설. 그 후 `docs/project/07_decisions.md` 표에 한 줄 추가. 47번까지 사용됨.
+### Q9. 결정 이력을 어떻게 추적하나요?
+**A**: 개발 진행 중 ADR (`docs/adr/`) + 결정 요약 (`docs/project/07_decisions.md`) 으로 47개 결정을 관리했으나, 인수인계 브랜치에서는 운영 시점 기준으로 노이즈 제거. 이후 결정은 인수자가 자체 정책으로 관리 (예: 새 `docs/adr/` 부활 또는 commit message·PR description 활용).
 
 ### Q10. 개발 환경 띄우기
 **A**: 
@@ -246,37 +246,36 @@ docker logs -f backend  # BE 로그
 
 | 알고 싶은 것 | 어디서 | 비고 |
 |---|---|---|
-| 결정 이력 (왜 이렇게 했나) | `docs/project/07_decisions.md` | 결정 요약 표 |
-| 결정 요약 | `docs/project/07_decisions.md` | 표 형태 |
 | API endpoint 목록 | `docs/project/04_api_endpoints.md` | 도메인별 |
 | DB 스키마 | `docs/project/03_db_schema.md` | 20 테이블 + 9 컬렉션 |
-| 인프라 (EC2, Jenkins) | `docs/project/05_infrastructure.md` | 배포 흐름 |
+| 인프라 (EC2 운영) | `docs/project/05_infrastructure.md` | 배포 흐름 |
 | BE 구조 | `docs/project/02_backend_structure.md` | 디렉토리 + 컨벤션 |
-| 외부 API 명세 (SSS, DCA, MQTT) | `docs/api/{sss,dca,mqtt,legacy}/` | 통신 contract |
+| 외부 API 명세 (SSS, DCA, MQTT) | `docs/api/{sss,dca,mqtt}/` | 통신 contract |
 | 데이터 모델 도식 | `docs/diagrams/erd.md` | MySQL + MongoDB |
 | 시스템 아키텍처 도식 | `docs/diagrams/system_architecture.md` | 흐름 도식 |
 | 자동 스캔 E2E sequence | `docs/diagrams/scan_e2e_sequence.md` | Mermaid sequence |
-| 협의 중인 plan | `docs/plan/*.md` | README 참조 |
+| 후속 리팩토링 backlog | `docs/project/refactoring_backlog.md` | 인수자 후속 작업 |
 
 ---
 
-## 7. 현재 대기 중인 후속 작업 (2026-05-20 기준)
+## 7. 인수자 후속 작업
 
-### FE 협의 대기 (audit 발견)
-- F3-1: `frontend/src/api/scanApi.js:18` `SCAN_API_BACKEND_READY = true`로 변경 (1줄)
-- F4-2: `frontend/src/store/scanStore.js` `wireSocket()` 활성화 호출
-- F6-1 잔여: `SectionDetailPage.js:362` `detail.deltaVsPrevScan` → `detail.scanDelta`로 변경 (BE는 이미 `scan_delta` 명명으로 평탄화 완료)
+### 잔존 FE 정리 (audit 미해소 항목)
 
-### 활성 plan (`docs/plan/README.md`)
-- `erd_followup_cleanup.md` — F1 skus 물리치수 컬럼 제거 + F7 scan_id int 통일
-- `dca_magic_numbers_to_env.md` — DCA sleep 상수 .env 외부화 (우선순위 낮음)
-- `section_mappings_invalidation_webhook.md` — 모든 통합 안정 후 진행 (보류)
-- `integration_flow_audit.md` — 본 audit, FE 협의 항목 외 BE/AI fix 적용 완료
+- `frontend/src/api/scanApi.js:18` `SCAN_API_BACKEND_READY = true`로 변경 (1줄)
+- `frontend/src/store/scanStore.js` `wireSocket()` 활성화 호출
+- `frontend/src/components/zone/SectionDetailPage.js:362` `detail.deltaVsPrevScan` → `detail.scanDelta` (BE는 이미 평탄화 완료)
 
-### 사용자 우선순위 (구두 합의 2026-05-20)
-1. ~~7 flow 정합 audit~~ ✅
-2. 초기 데이터 증강 (다음 작업)
-3. docs 추가 정비 — 본 가이드 신설로 1차 종료
+### 리팩토링 backlog
+
+코드 리뷰에서 식별된 시니어 권장 후속 리팩토링 항목 — 회귀 위험을 고려해 인수자에게 위임.
+상세는 [`refactoring_backlog.md`](refactoring_backlog.md) 참고. 핵심 항목 요약:
+
+- DCA `config.py` module-level env 평가 제거 (main.py 의 `# noqa: E402` 무더기 root cause)
+- DCA `TimeoutError` 전역 핸들러 좁히기 (명시적 예외 클래스)
+- DCA `MotionService._handle_section_finish` public 노출 (캡슐화)
+- DCA `scan_queue.py` 함수 분할 (533 LOC, 회귀 위험 큼 — 테스트 우선)
+- DCA 단위 테스트 디렉토리 신설 (현재 0건)
 
 ---
 

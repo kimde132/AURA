@@ -98,10 +98,10 @@ YOLO 모델은 사람 탐지를 담당한다.
 
 ```text
 Codex 확인:
-- 파일 경로: ai/detectors/person_detector.py, ai/config/thresholds.py
+- 파일 경로: action_recognition/detectors/person_detector.py, action_recognition/config/thresholds.py
 - 함수명/상수명: PersonDetector._load_model(), PersonDetector._infer(), YOLOX_MODEL_NAME, YOLOX_CHECKPOINT_NAME, YOLO_CONFIDENCE_THRESHOLD
-- line number: ai/detectors/person_detector.py:15-17, 69-78, 88-95, 142 / ai/config/thresholds.py:8
-- 수정 예시: 같은 YOLOX 계열에서 모델을 바꾸려면 YOLOX_MODEL_NAME = "yolox-m", YOLOX_CHECKPOINT_NAME = "yolox_m.pth"처럼 변경하고 ai/weights에 해당 checkpoint를 둔다. YOLOv8/YOLOv11 등 다른 계열은 현재 명시적 설정 없음 / 코드 구조 확인 필요.
+- line number: action_recognition/detectors/person_detector.py:15-17, 69-78, 88-95, 142 / action_recognition/config/thresholds.py:8
+- 수정 예시: 같은 YOLOX 계열에서 모델을 바꾸려면 YOLOX_MODEL_NAME = "yolox-m", YOLOX_CHECKPOINT_NAME = "yolox_m.pth"처럼 변경하고 action_recognition/weights에 해당 checkpoint를 둔다. YOLOv8/YOLOv11 등 다른 계열은 현재 명시적 설정 없음 / 코드 구조 확인 필요.
 ```
 
 ---
@@ -137,9 +137,9 @@ yolox-m = medium
 
 ```text
 Codex 확인:
-- 파일 경로: ai/detectors/person_detector.py
+- 파일 경로: action_recognition/detectors/person_detector.py
 - 함수명/상수명: YOLOX_MODEL_NAME, YOLOX_CHECKPOINT_NAME, PersonDetector._load_model()
-- line number: ai/detectors/person_detector.py:15-16, 69-78
+- line number: action_recognition/detectors/person_detector.py:15-16, 69-78
 - 수정 예시: 현재 YOLOX_MODEL_NAME = "yolox-s", YOLOX_CHECKPOINT_NAME = "yolox_s.pth"이다. 크기 실험 시 "yolox-s" -> "yolox-m" 또는 "yolox-l"로 바꾸고 checkpoint 파일명도 함께 맞춘다.
 ```
 
@@ -182,10 +182,10 @@ threshold 높음
 
 ```text
 Codex 확인:
-- 파일 경로: ai/detectors/pose_estimator.py, ai/config/thresholds.py
+- 파일 경로: action_recognition/detectors/pose_estimator.py, action_recognition/config/thresholds.py
 - 함수명/상수명: PoseEstimator._create_landmarker(), POSE_VISIBILITY_THRESHOLD, min_pose_detection_confidence, min_pose_presence_confidence, min_tracking_confidence
-- line number: ai/detectors/pose_estimator.py:64, 73-75, 110, 136 / ai/config/thresholds.py:13
-- 수정 예시: MediaPipe 자체 confidence는 ai/detectors/pose_estimator.py의 min_pose_detection_confidence=0.5 등을 0.3/0.7로 변경한다. 후보섹션에서 관절 visibility를 신뢰하는 기준은 ai/config/thresholds.py의 POSE_VISIBILITY_THRESHOLD = 0.5를 변경한다.
+- line number: action_recognition/detectors/pose_estimator.py:64, 73-75, 110, 136 / action_recognition/config/thresholds.py:13
+- 수정 예시: MediaPipe 자체 confidence는 action_recognition/detectors/pose_estimator.py의 min_pose_detection_confidence=0.5 등을 0.3/0.7로 변경한다. 후보섹션에서 관절 visibility를 신뢰하는 기준은 action_recognition/config/thresholds.py의 POSE_VISIBILITY_THRESHOLD = 0.5를 변경한다.
 ```
 
 ---
@@ -227,9 +227,9 @@ top-k 큼
 
 ```text
 Codex 확인:
-- 파일 경로: ai/config/thresholds.py, ai/logic/section_score_tracker.py
+- 파일 경로: action_recognition/config/thresholds.py, action_recognition/logic/section_score_tracker.py
 - 함수명/상수명: CANDIDATE_SECTION_TOP_K, SectionScoreTracker.finish()
-- line number: ai/config/thresholds.py:18 / ai/logic/section_score_tracker.py:100-123
+- line number: action_recognition/config/thresholds.py:18 / action_recognition/logic/section_score_tracker.py:100-123
 - 수정 예시: 최종 후보 개수를 바꾸려면 CANDIDATE_SECTION_TOP_K = 3을 1 또는 5로 변경한다. 현재 finish()에서 정렬된 candidates[:CANDIDATE_SECTION_TOP_K]를 반환한다.
 ```
 
@@ -271,9 +271,9 @@ threshold 높음
 
 ```text
 Codex 확인:
-- 파일 경로: ai/config/thresholds.py, ai/logic/section_score_tracker.py
+- 파일 경로: action_recognition/config/thresholds.py, action_recognition/logic/section_score_tracker.py
 - 함수명/상수명: FRAME_SECTION_SCORE_THRESHOLD, MIN_CONTINUOUS_REACH_SECONDS, MIN_TOTAL_REACH_SECONDS, MIN_SECTION_HIT_COUNT, SectionScoreTracker.update(), SectionScoreTracker.finish()
-- line number: ai/config/thresholds.py:14, 16-19 / ai/logic/section_score_tracker.py:50-77, 100-123
+- line number: action_recognition/config/thresholds.py:14, 16-19 / action_recognition/logic/section_score_tracker.py:50-77, 100-123
 - 수정 예시: 프레임 단위 후보 인정 기준은 FRAME_SECTION_SCORE_THRESHOLD = 0.5를 0.7처럼 변경한다. 세션 종료 후보 필터는 MIN_TOTAL_REACH_SECONDS, MIN_SECTION_HIT_COUNT를 조정한다.
 ```
 
@@ -323,9 +323,9 @@ plotter 겹침 가중치 증가
 
 ```text
 Codex 확인:
-- 파일 경로: ai/config/thresholds.py, ai/logic/section_score_tracker.py
+- 파일 경로: action_recognition/config/thresholds.py, action_recognition/logic/section_score_tracker.py
 - 함수명/상수명: WRIST_INSIDE_SECTION_SCORE, WRIST_DISTANCE_SCORE_WEIGHT, ARM_DIRECTION_SCORE_WEIGHT, ARM_DIRECTION_COSINE_THRESHOLD, SectionScoreTracker._calculate_arm_score(), _wrist_distance_score(), _arm_direction_score()
-- line number: ai/config/thresholds.py:21-24 / ai/logic/section_score_tracker.py:151-170, 186-207
+- line number: action_recognition/config/thresholds.py:21-24 / action_recognition/logic/section_score_tracker.py:151-170, 186-207
 - 수정 예시: 방향 벡터 비중을 높이려면 ARM_DIRECTION_SCORE_WEIGHT = 0.30을 0.45로 올리고, 거리 비중은 WRIST_DISTANCE_SCORE_WEIGHT = 0.25를 0.10처럼 낮춘다. 전체 score가 과도하게 커지지 않도록 가중치 합을 함께 관리한다.
 ```
 
@@ -369,9 +369,9 @@ plotter 내부 여부
 
 ```text
 Codex 확인:
-- 파일 경로: ai/logic/section_score_tracker.py
+- 파일 경로: action_recognition/logic/section_score_tracker.py
 - 함수명/상수명: SectionScoreTracker._wrist_distance_score(), _section_center(), _point_inside_bbox(), _calculate_arm_score()
-- line number: ai/logic/section_score_tracker.py:151-170, 177-195
+- line number: action_recognition/logic/section_score_tracker.py:151-170, 177-195
 - 수정 예시: 현재는 section bbox 중심점과 손목 사이의 정규화 거리 기반이다. 경계까지 최단거리 방식으로 실험하려면 _wrist_distance_score() 내부의 center_x/center_y 기반 계산을 bbox 경계 거리 계산으로 교체한다. 현재 명시적 설정값으로 방식 전환하는 옵션은 없음 / 코드 구조 확인 필요.
 ```
 
@@ -414,9 +414,9 @@ VLM은 영상 전체를 그대로 이해하는 것이 아니라, 입력된 프�
 
 ```text
 Codex 확인:
-- 파일 경로: ai/tools/vlm.py
+- 파일 경로: action_recognition/tools/vlm.py
 - 함수명/상수명: MAX_FRAMES, _sample_frame_indices(), _load_sampled_frames(), analyze_video()
-- line number: ai/tools/vlm.py:18, 42-55, 72-89, 91-118
+- line number: action_recognition/tools/vlm.py:18, 42-55, 72-89, 91-118
 - 수정 예시: VLM 입력 프레임 수 실험은 MAX_FRAMES = 16을 8 또는 32로 변경한다. analyze_video()에서 균등 샘플링된 프레임만 VLM 입력으로 전달한다.
 ```
 
@@ -460,9 +460,9 @@ max_new_tokens 감소
 
 ```text
 Codex 확인:
-- 파일 경로: ai/tools/vlm.py
+- 파일 경로: action_recognition/tools/vlm.py
 - 함수명/상수명: MAX_NEW_TOKENS, analyze_video(), model.generate()
-- line number: ai/tools/vlm.py:19, 91, 164
+- line number: action_recognition/tools/vlm.py:19, 91, 164
 - 수정 예시: 출력 길이 실험은 MAX_NEW_TOKENS = 512를 256 또는 1024로 변경한다. 실제 적용 지점은 model.generate(..., max_new_tokens=MAX_NEW_TOKENS)이다.
 ```
 
@@ -511,9 +511,9 @@ section/action only
 
 ```text
 Codex 확인:
-- 파일 경로: ai/tools/vlm.py
+- 파일 경로: action_recognition/tools/vlm.py
 - 함수명/상수명: analyze_video(), messages, system prompt, user prompt
-- line number: ai/tools/vlm.py:91, 123-142
+- line number: action_recognition/tools/vlm.py:91, 123-142
 - 수정 예시: reasoning 포함 여부나 JSON only 실험은 messages 내부 system content 또는 user text를 변경한다. 예를 들어 <think>...</think> 요구 문장을 제거하고 "Return only valid JSON inside <answer> tags."처럼 축소할 수 있다.
 ```
 
@@ -560,9 +560,9 @@ VLM 작업을 queue에 넣음
 
 ```text
 Codex 확인:
-- 파일 경로: ai/pipeline/pipeline.py, ai/utils/vlm_task.py
+- 파일 경로: action_recognition/pipeline/pipeline.py, action_recognition/utils/vlm_task.py
 - 함수명/상수명: run_vlm_analysis(), vlm_queue, vlm_worker(), threading.Thread
-- line number: ai/pipeline/pipeline.py:338 / ai/utils/vlm_task.py:14, 17, 77, 84, 92
+- line number: action_recognition/pipeline/pipeline.py:338 / action_recognition/utils/vlm_task.py:14, 17, 77, 84, 92
 - 수정 예시: 현재 VLM은 run_vlm_analysis()가 tuple payload를 queue에 넣고 daemon worker thread가 처리하는 비동기 구조다. 동기/비동기 전환용 명시적 설정값은 없음 / 코드 구조 확인 필요. 동기 실험은 pipeline.py에서 run_vlm_analysis() 호출 대신 직접 analyze_video()를 호출하는 별도 실험 브랜치로 분리하는 것을 권장한다.
 ```
 
@@ -610,9 +610,9 @@ frame skip = 5
 
 ```text
 Codex 확인:
-- 파일 경로: ai/main.py, ai/pipeline/pipeline.py
+- 파일 경로: action_recognition/main.py, action_recognition/pipeline/pipeline.py
 - 함수명/상수명: main(), AIPipeline.process_frame()
-- line number: ai/main.py:26-38 / ai/pipeline/pipeline.py:289
+- line number: action_recognition/main.py:26-38 / action_recognition/pipeline/pipeline.py:289
 - 수정 예시: 현재 프레임 스킵을 제어하는 명시적 설정 없음 / 코드 구조 확인 필요. 실험하려면 main.py의 루프에 FRAME_SKIP = 2 같은 상수를 추가하고 frame_count % FRAME_SKIP == 0일 때만 pipeline.process_frame(frame)을 호출하도록 구현한다. VLM 녹화 FPS는 별도 설정인 self.recorder_fps = 5와 혼동하지 않는다.
 ```
 

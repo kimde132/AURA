@@ -1,11 +1,11 @@
 # AI Quick Start
 
-처음 받은 개발자가 `vision`를 빠르게 실행하기 위한 최소 절차입니다.
+처음 받은 개발자가 `action_recognition`을 빠르게 실행하기 위한 최소 절차입니다.
 
 기준 위치:
 
 ```powershell
-cd vision
+cd action_recognition
 ```
 
 ## 1. 준비물 체크

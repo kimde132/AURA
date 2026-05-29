@@ -79,7 +79,7 @@ ssh -i ~/.ssh/<key>.pem ubuntu@k14s302.p.ssafy.io
 # SSS_BASE_URL=http://paymentinapp.iptime.org:9000
 ```
 
-> SSS는 외부 서버라 가용성 보장 X. 다운 시 시연용 mock 분기 — [`docs/plan/z_motor_temp_clamp.md`](../docs/plan/z_motor_temp_clamp.md) §4단계.
+> SSS는 외부 서버라 가용성 보장 X. 다운 시에는 DCA `.env` 의 `SSS_DEMO_STUB=true` 로 시연용 stub 분기 사용.
 
 ## 5. Let's Encrypt — TLS 인증서
 

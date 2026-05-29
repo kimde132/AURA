@@ -4,8 +4,8 @@
 > DCA가 이미지를 촬영해 SSS·BE 양쪽으로 전달 → SSS가 next_action 반환 → DCA가 next_action에 따라 재촬영 또는 종료.
 > SSS는 stateless: 매 호출마다 이미지를 받아 분석만 수행.
 >
-> **식별자 통일**: `scan_id` / `section_id` / `frame_id` 셋이 SSS·BE 양쪽 호출에 동일 값으로 전송 ([`docs/plan/scan_image_upload_dca.md`](../plan/scan_image_upload_dca.md) §2-4).
-> **retry 분기 기준**: `next_action == "RETRY"`는 SSS에 없는 값. 진짜 retry는 응답의 `retry_target_ids` 유무로 판단 ([`docs/plan/scan_queue_retry_branch_alignment.md`](../plan/scan_queue_retry_branch_alignment.md) §3 P1).
+> **식별자 통일**: `scan_id` / `section_id` / `frame_id` 셋이 SSS·BE 양쪽 호출에 동일 값으로 전송.
+> **retry 분기 기준**: `next_action == "RETRY"`는 SSS에 없는 값. 진짜 retry는 응답의 `retry_target_ids` 유무로 판단.
 
 ```mermaid
 sequenceDiagram
@@ -123,4 +123,4 @@ sequenceDiagram
 | 날짜 | 변경 내용 |
 |---|---|
 | 초기 작성 | DCA 주도 루프 시퀀스 |
-| 2026-05-19 | 갱신: (1) RETRY 분기 재정의 — `next_action == "RETRY"`는 SSS에 없는 죽은 값, 진짜 retry는 응답의 `retry_target_ids` 유무로 판단. (2) DCA → BE 이미지 업로드 fire-and-forget 추가. (3) scan_state push 단계별 표시. (4) `next_action_mm == 0 with MOVE_*` 예외 종료 분기 추가. (5) 식별자(scan_id/section_id/frame_id) SSS·BE 동일 전송 Note 추가. 근거: [`scan_image_upload_dca.md`](../plan/scan_image_upload_dca.md), [`scan_queue_retry_branch_alignment.md`](../plan/scan_queue_retry_branch_alignment.md). |
+| 2026-05-19 | 갱신: (1) RETRY 분기 재정의 — `next_action == "RETRY"`는 SSS에 없는 죽은 값, 진짜 retry는 응답의 `retry_target_ids` 유무로 판단. (2) DCA → BE 이미지 업로드 fire-and-forget 추가. (3) scan_state push 단계별 표시. (4) `next_action_mm == 0 with MOVE_*` 예외 종료 분기 추가. (5) 식별자(scan_id/section_id/frame_id) SSS·BE 동일 전송 Note 추가. |

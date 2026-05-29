@@ -1,7 +1,7 @@
 # E2E Tests — Playwright + pytest-playwright
 
 > AURA 시연 흐름 회귀 테스트. Selenium 대체.
-> 시연 시나리오 [`docs/demo/demo_scenario_v2.md`](../docs/demo/demo_scenario_v2.md) 와 같은 흐름을 자동화로 검증.
+> 시연 흐름은 [`exec/demo_scenario.md`](../exec/demo_scenario.md) 의 §3 (라이브 스캔) + §5 (v2 흐름) 참조.
 
 ## 셋업
 
@@ -100,6 +100,5 @@ stage('E2E') {
 
 ## 관련 문서
 
-- [`docs/demo/demo_scenario_v2.md`](../docs/demo/demo_scenario_v2.md) — v2 시연 흐름 (E2E와 같은 step)
-- [`exec/demo_scenario.md`](../exec/demo_scenario.md) — 평가관용 흐름
+- [`exec/demo_scenario.md`](../exec/demo_scenario.md) — 평가관용 시연 흐름 (E2E와 같은 step)
 - [Playwright Python docs](https://playwright.dev/python/)

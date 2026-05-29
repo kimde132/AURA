@@ -12,8 +12,6 @@ DCA가 snap(1회) + analyze/overview를 최초 forward.
 재촬영 후 분기 (_run_post_recapture_analysis):
   retry_target_ids 비어있음 → analyze_overview 계속
   retry_target_ids 있음 → 각 target_item_id별 analyze_retry 호출 (MAX_RETRY는 motion_service 측)
-
-plan: docs/plan/scan_queue_retry_branch_alignment.md (RETRY 분기 정합 작업)
 """
 from __future__ import annotations
 
@@ -92,8 +90,6 @@ async def _run_post_recapture_analysis(
     - retry_target_ids가 있으면 각 target_item_id별로 analyze_retry 호출 (MAX_RETRY는 motion_service 측 정책).
       마지막 retry_resp의 next_action을 다음 메인 루프 응답으로 반환.
     - 비어있으면 analyze_overview 계속 호출.
-
-    plan: docs/plan/scan_queue_retry_branch_alignment.md §2-3
     """
     pending_retry_ids = list(response.retry_target_ids or [])
 

@@ -1,11 +1,11 @@
 # AI Troubleshooting Runbook
 
-이 문서는 `vision` 운영/실험 중 자주 만나는 문제를 빠르게 좁히기 위한 runbook입니다.
+이 문서는 `action_recognition` 운영/실험 중 자주 만나는 문제를 빠르게 좁히기 위한 runbook입니다.
 
 기준 환경:
 
 ```powershell
-cd vision
+cd action_recognition
 .\venv\Scripts\activate
 ```
 

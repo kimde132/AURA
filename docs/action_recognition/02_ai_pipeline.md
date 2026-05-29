@@ -1,6 +1,6 @@
 # AI Pipeline Design
 
-이 문서는 `vision`의 AI 파이프라인 설계 의도를 설명합니다.
+이 문서는 `action_recognition`의 AI 파이프라인 설계 의도를 설명합니다.
 
 실행 방법 중심 문서는 아닙니다. 실제 처리 흐름, 후보 섹션(candidate section)을 사용하는 이유, VLM 보완 흐름, `final_event.json` 생성 및 평가 기준을 이해하기 위한 문서입니다.
 

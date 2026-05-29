@@ -124,8 +124,7 @@ async def upload_scan_image(
       scan-images/{scan_id}/{uuid}.{ext}
 
     image_assets.s3_url에는 S3 key(경로)를 저장한다.
-    section_id는 SSS와 동일하게 string으로 수신 (plan §2-4).
-    plan: docs/plan/scan_image_upload_dca.md
+    section_id는 SSS와 동일하게 string으로 수신.
     """
     file_bytes = await file.read()
     ext = (file.filename or "image.jpg").rsplit(".", 1)[-1].lower() or "jpg"

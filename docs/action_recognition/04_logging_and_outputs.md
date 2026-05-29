@@ -1,6 +1,6 @@
 # Logging and Outputs
 
-이 문서는 `vision` 실행 시 생성되는 runtime 산출물과 로그 구조를 설명합니다.
+이 문서는 `action_recognition` 실행 시 생성되는 runtime 산출물과 로그 구조를 설명합니다.
 
 핵심 기준:
 

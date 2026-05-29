@@ -67,7 +67,7 @@ flowchart LR
 | BE ↔ MySQL | SKU·섹션·구역·유저 등 정형 데이터 CRUD |
 | BE ↔ MongoDB | 스캔 결과·재고 이벤트·배치 데이터 저장 |
 | BE ↔ Redis | JWT 블랙리스트, 알림 상태 캐시 |
-| DCA → BE `/internal/scan/{scan_id}/image` | 스캔 캡처 이미지 업로드 (motion_service에서 fire-and-forget, BE가 S3 PUT + image_assets INSERT — `scan_image_upload_dca.md`) |
+| DCA → BE `/internal/scan/{scan_id}/image` | 스캔 캡처 이미지 업로드 (motion_service에서 fire-and-forget, BE가 S3 PUT + image_assets INSERT) |
 | DCA → BE `/internal/scan/state` | 스캔 진행 단계 push (accepted/moving/scanning/analyzing/finished/error) |
 | BE → S3 PUT image | image_assets.s3_url에 key 저장 |
 | FE -.-> S3 GET | inventory 응답의 presigned URL로 이미지 직접 다운로드 |

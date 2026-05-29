@@ -2,14 +2,14 @@
 
 AI 파트는 카메라 또는 테스트 영상을 입력으로 받아 사람 접근, MediaPipe pose 기반 후보 섹션(candidate section), VLM 분석 결과를 결합해 최종 이벤트(final event)를 생성하는 모듈입니다.
 
-이 문서는 전체 서비스가 아니라 `vision` 디렉토리 기준 AI 실행, 평가, 인수인계를 위한 문서입니다.
+이 문서는 전체 서비스가 아니라 `action_recognition` 디렉토리 기준 AI 실행, 평가, 인수인계를 위한 문서입니다.
 
 ## Quick Start
 
 Windows PowerShell 기준 최소 실행 절차입니다.
 
 ```powershell
-cd vision
+cd action_recognition
 
 py -3.11 -m venv venv
 .\venv\Scripts\activate
@@ -168,7 +168,7 @@ main.py
 ## 4. 주요 디렉토리 구조
 
 ```text
-ai/
+action_recognition/
   main.py                         # AI 실행 진입점
   input_source.py                 # camera/video 입력 처리
   run_config.py                   # run 디렉토리 및 run_config.json 생성
@@ -271,7 +271,7 @@ ai/
 Windows PowerShell 기준:
 
 ```powershell
-cd vision
+cd action_recognition
 py -3.11 -m venv venv
 .\venv\Scripts\activate
 python -m pip install --upgrade pip
@@ -773,12 +773,8 @@ evaluation 실행:
 - [Evaluation Guide](07_evaluation_guide.md)
 - [Monitoring Guide](08_monitoring_guide.md)
 - [Experiment Guide](09_experiment_guide.md)
-- [Archived AI Execution Guide](archive/AI_EXECUTION_GUIDE.md)
 - [GPU Setup](GPU_SETUP.md)
-- [Evaluation README](../evaluation/README.md)
-- [Archived Section Candidate Score Guide](<archive/section_candidate_score_guide_ver1(2026.04.29).md>)
-- [Archived VLM Candidate Section Guide](<archive/VLM을 사용한 후보섹션 추출.md>)
-- [Archived AI Code Structure Guide ver3](<archive/AI 코드 구조 설명서_ver3(2026.05.01).md>)
+- [Evaluation README](../../action_recognition/evaluation/README.md)
 
 ## 20. Known Issues / 주의사항
 
