@@ -24,7 +24,7 @@
     # 응답이 우리 Z 응답과 같은 T_ID 로 충돌할 수 있는데, 검증 단계에는 라우터
     # 미가동이라 OK. 운용 통합 시 라우터 측에서 Z 액션 forward 분기 추가 필요).
     # 운영 broker (mqtt_api.md §3). 로컬 개발 시 launch arg 로 localhost override.
-    mqtt_broker: "k14s302.p.ssafy.io"
+    mqtt_broker: "your-domain.example.com"
     mqtt_port: 1883
     mqtt_username: "s302"
     mqtt_password: "1"

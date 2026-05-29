@@ -7,7 +7,7 @@
 
 브로커 설정 변경:
   ros2 launch plotter_mqtt plotter_mqtt.launch.py \\
-    broker_host:=k14s302.p.ssafy.io broker_port:=1883
+    broker_host:=your-domain.example.com broker_port:=1883
 """
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
@@ -18,7 +18,7 @@ from launch_ros.actions import Node
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument(
-            'broker_host', default_value='k14s302.p.ssafy.io',
+            'broker_host', default_value='your-domain.example.com',
             description='MQTT broker host'),
         DeclareLaunchArgument(
             'broker_port', default_value='1883',
@@ -31,10 +31,10 @@ def generate_launch_description():
             description='MQTT topic to publish (responses to backend)'),
         DeclareLaunchArgument(
             'username', default_value='s302',
-            description='MQTT username (mqtt_api_v4.md §1)'),
+            description='MQTT username (docs/api/mqtt/protocol.md §1)'),
         DeclareLaunchArgument(
             'password', default_value='1',
-            description='MQTT password (mqtt_api_v4.md §1)'),
+            description='MQTT password (docs/api/mqtt/protocol.md §1)'),
 
         # MQTT 브리지 (mosquitto <-> ROS topic)
         Node(

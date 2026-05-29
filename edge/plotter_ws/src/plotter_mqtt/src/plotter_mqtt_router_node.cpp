@@ -96,7 +96,7 @@ public:
   }
 
 private:
-  // mqtt_api_v4.md §9 — 좌표는 mm, 소수점 한 자리.
+  // docs/api/mqtt/protocol.md §9 — 좌표는 mm, 소수점 한 자리.
   static double round1(double v) { return std::round(v * 10.0) / 10.0; }
 
   // ============================================================
@@ -133,7 +133,7 @@ private:
     std::string t_id = j["T_ID"].get<std::string>();
     std::string action = j["action"].get<std::string>();
     json param = j.value("param", json::object());
-    // mqtt_api_v4.md §3-1: scan_id는 snap에 포함, 로그/추적용. 응답에 echo 안 함.
+    // docs/api/mqtt/protocol.md §3-1: scan_id는 snap에 포함, 로그/추적용. 응답에 echo 안 함.
     std::string scan_id_str;
     if (j.contains("scan_id")) {
       try {
@@ -149,7 +149,7 @@ private:
                 scan_id_str.empty() ? "" : " scan_id=",
                 scan_id_str.c_str());
 
-    // mqtt_api_v4.md §4 + §6-8-2:
+    // docs/api/mqtt/protocol.md §4 + §6-8-2:
     //   snap 처리 중에는 stop 외 어떤 명령도 처리하지 않음.
     if (snap_in_progress_ && action != "stop") {
       send_error(t_id, "snap in progress (busy)");
@@ -270,7 +270,7 @@ private:
   //
   //  bool은 캐시된 state가 있는지 (false면 아직 state 못 받음).
   // ============================================================
-  // mqtt_api_v4.md §6-10: XY만. Z는 다른 좌표계 → 응답에서 제외 (확정).
+  // docs/api/mqtt/protocol.md §6-10: XY만. Z는 다른 좌표계 → 응답에서 제외 (확정).
   void handle_get_position(const std::string & t_id)
   {
     json resp = {
@@ -320,7 +320,7 @@ private:
       return;
     }
 
-    // mqtt_api_v4.md §6-1: dist는 양수만 허용. 부호는 dir로 표현.
+    // docs/api/mqtt/protocol.md §6-1: dist는 양수만 허용. 부호는 dir로 표현.
     if (dist <= 0.0) {
       send_error(t_id, "dist must be positive (use dir for sign)");
       return;
@@ -628,7 +628,7 @@ private:
   }
 
   // ============================================================
-  //  Action: snap (mqtt_api_v4.md §6-8)
+  //  Action: snap (docs/api/mqtt/protocol.md §6-8)
   //
   //  /plotter/snap (Trigger) 호출. response.message는 snap 노드의 JSON:
   //    {"image_name": "<ts>", "ext": "jpeg"}
@@ -704,7 +704,7 @@ private:
   double current_z_{0.0};
   bool state_received_{false};
 
-  // mqtt_api_v4.md §4 + §6-8-2: snap 처리 중 stop 외 명령 거부.
+  // docs/api/mqtt/protocol.md §4 + §6-8-2: snap 처리 중 stop 외 명령 거부.
   // async_send_request 콜백은 spin 스레드에서 실행 → 단일 executor 가정 시
   // on_mqtt_in과 동일 스레드라 atomic 불필요.
   bool snap_in_progress_{false};

@@ -50,7 +50,7 @@ app = FastAPI(title="AURA Device Control API", lifespan=lifespan)
 #
 # 환경별 권장 설정 (DCA_ALLOWED_ORIGINS 환경변수, comma-separated):
 #   - local 시연: 미설정 또는 '*' (SimPage 통합 검증)
-#   - 운영 EC2: 'https://k14s302.p.ssafy.io' (외부 노출 origin 제한, 보안)
+#   - 운영 EC2: 'https://your-domain.example.com' (외부 노출 origin 제한, 보안)
 import os
 _dca_origins = os.getenv("DCA_ALLOWED_ORIGINS", "*").split(",")
 _dca_origins = [o.strip() for o in _dca_origins if o.strip()]

@@ -15,7 +15,7 @@ def generate_launch_description():
     params_file = os.path.join(plotter_camera_share, 'config', 'camera.yaml')
     upstream_launch = os.path.join(depthai_share, 'launch', 'camera.launch.py')
 
-    # mqtt_api_v4.md §8 — DEVICE_CONTROL_URL 환경변수 기본값 (없으면 localhost:8001)
+    # docs/api/mqtt/protocol.md §8 — DEVICE_CONTROL_URL 환경변수 기본값 (없으면 localhost:8001)
     default_dcu = os.environ.get('DEVICE_CONTROL_URL', 'http://localhost:8001')
 
     return LaunchDescription([

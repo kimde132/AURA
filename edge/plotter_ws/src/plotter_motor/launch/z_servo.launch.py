@@ -31,7 +31,7 @@ def generate_launch_description():
 
     return LaunchDescription([
         DeclareLaunchArgument(
-            'broker_host', default_value='k14s302.p.ssafy.io',
+            'broker_host', default_value='your-domain.example.com',
             description='MQTT broker host (로컬 개발 시 localhost)'),
         DeclareLaunchArgument(
             'broker_port', default_value='1883',

@@ -72,7 +72,7 @@ curl -X POST http://localhost:9100/sim/run \
 - BE 가 `localhost:8000` 에 떠 있어야 (DCA 가 BE 로 forward)
 - DCA 가 `localhost:8801` 에 떠 있어야
 - Mongo/MySQL/Mosquitto/Redis 가 떠 있어야 (`bash infra/up.sh`)
-- 또는 운영 EC2 (`--dca-url https://k14s302.p.ssafy.io` 같이 override)
+- 또는 운영 EC2 (`--dca-url https://your-domain.example.com` 같이 override)
 
 ## 흐름 검증
 

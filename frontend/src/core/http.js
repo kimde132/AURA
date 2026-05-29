@@ -11,7 +11,7 @@
  *   // result = { data, message, receivedAt }   ← receivedAt: Date.now()
  *
  * Phase 7 실 API 전환:
- *   .env에 VITE_API_BASE_URL=https://k14s302.p.ssafy.io/api/v1 설정.
+ *   .env에 VITE_API_BASE_URL=https://your-domain.example.com/api/v1 설정.
  *   토큰은 authStore에서 가져옴 (현재는 import 미연결 → Phase 1.C에서 활성).
  */
 

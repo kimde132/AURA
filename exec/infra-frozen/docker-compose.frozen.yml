@@ -25,7 +25,7 @@ services:
       - /home/ubuntu/app/nginx:/etc/nginx/conf.d
       # Let's Encrypt 인증서 (read-only)
       - /etc/letsencrypt:/etc/letsencrypt:ro
-      # DCA 테스트 페이지 (https://k14s302.p.ssafy.io/test/dca_test.html)
+      # DCA 테스트 페이지 (https://your-domain.example.com/test/dca_test.html)
       - ./onpremise/embedded/device_control_api/test:/usr/share/nginx/test:ro
     depends_on:
       - backend
@@ -34,7 +34,6 @@ services:
     restart: unless-stopped
 
   backend:
-    # 빌드 컨텍스트: Jenkins workspace 기준 ./backend (리포 내 backend 디렉터리).
     build: ./backend
     container_name: backend
     env_file:
@@ -133,19 +132,6 @@ services:
       - app-network
     restart: unless-stopped
 
-  jenkins:
-    image: jenkins/jenkins:lts
-    container_name: jenkins
-    ports:
-      - "8080:8080"
-    volumes:
-      - jenkins_data:/var/jenkins_home
-      - /var/run/docker.sock:/var/run/docker.sock
-      - /home/ubuntu/app:/home/ubuntu/app
-    networks:
-      - app-network
-    restart: unless-stopped
-
   # ── 모니터링 스택 (미사용 — 필요 시 주석 해제) ──────────────
   # prometheus:
   #   image: prom/prometheus:latest
@@ -195,6 +181,5 @@ volumes:
   mongodb_data:
   mysql_data:
   redis_data:
-  jenkins_data:
   prometheus_data:
   grafana_data:

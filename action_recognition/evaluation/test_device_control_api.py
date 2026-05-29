@@ -411,7 +411,7 @@ class DeviceControlClientTest(unittest.TestCase):
     def test_plotter_enter_payload_matches_spec(self):
         session = _Session()
         client = DeviceControlClient(
-            base_url="http://k14s302.p.ssafy.io:8001",
+            base_url="http://your-domain.example.com:8001",
             camera_id="camera-001",
             session=session,
         )
@@ -425,7 +425,7 @@ class DeviceControlClientTest(unittest.TestCase):
         self.flush_worker(client)
 
         self.assertTrue(sent)
-        self.assertEqual(session.calls[0]["url"], "http://k14s302.p.ssafy.io:8001/event/access")
+        self.assertEqual(session.calls[0]["url"], "http://your-domain.example.com:8001/event/access")
         self.assertEqual(
             session.calls[0]["json"],
             {
@@ -439,7 +439,7 @@ class DeviceControlClientTest(unittest.TestCase):
 
     def test_access_event_success_logs_at_info(self):
         session = _Session([_Response(text='{"status":"success"}')])
-        client = DeviceControlClient(base_url="http://k14s302.p.ssafy.io:8001", session=session)
+        client = DeviceControlClient(base_url="http://your-domain.example.com:8001", session=session)
 
         with self.assertLogs("api.device_control", level="INFO") as logs:
             client.send_access_event(
@@ -472,18 +472,18 @@ class DeviceControlClientTest(unittest.TestCase):
 
     def test_scan_queue_payload_matches_spec(self):
         session = _Session()
-        client = DeviceControlClient(base_url="http://k14s302.p.ssafy.io:8001", session=session)
+        client = DeviceControlClient(base_url="http://your-domain.example.com:8001", session=session)
 
         sent = client.send_scan_queue(section_codes=["S-1", "S-2"], plotter_id="plotter-001")
         self.flush_worker(client)
 
         self.assertTrue(sent)
-        self.assertEqual(session.calls[0]["url"], "http://k14s302.p.ssafy.io:8001/scan-queue")
+        self.assertEqual(session.calls[0]["url"], "http://your-domain.example.com:8001/scan-queue")
         self.assertEqual(session.calls[0]["json"], {"sections": [1, 2], "plotter_id": "plotter-001"})
 
     def test_scan_queue_success_logs_at_info(self):
         session = _Session([_Response(text='{"status":"success"}')])
-        client = DeviceControlClient(base_url="http://k14s302.p.ssafy.io:8001", session=session)
+        client = DeviceControlClient(base_url="http://your-domain.example.com:8001", session=session)
 
         with self.assertLogs("api.device_control", level="INFO") as logs:
             client.send_scan_queue(section_codes=["S-1", "S-3"], plotter_id="plotter-001")
@@ -497,7 +497,7 @@ class DeviceControlClientTest(unittest.TestCase):
 
     def test_device_control_url_trailing_slash_is_safe_for_access_event(self):
         session = _Session()
-        client = DeviceControlClient(base_url="http://k14s302.p.ssafy.io:8001/", session=session)
+        client = DeviceControlClient(base_url="http://your-domain.example.com:8001/", session=session)
 
         client.send_access_event(
             event_type="PLOTTER_ENTER",
@@ -506,20 +506,20 @@ class DeviceControlClientTest(unittest.TestCase):
         )
         self.flush_worker(client)
 
-        self.assertEqual(session.calls[0]["url"], "http://k14s302.p.ssafy.io:8001/event/access")
+        self.assertEqual(session.calls[0]["url"], "http://your-domain.example.com:8001/event/access")
 
     def test_device_control_url_trailing_slash_is_safe_for_scan_queue(self):
         session = _Session()
-        client = DeviceControlClient(base_url="http://k14s302.p.ssafy.io:8001/", session=session)
+        client = DeviceControlClient(base_url="http://your-domain.example.com:8001/", session=session)
 
         client.send_scan_queue(section_codes=["S-1"], plotter_id="plotter-001")
         self.flush_worker(client)
 
-        self.assertEqual(session.calls[0]["url"], "http://k14s302.p.ssafy.io:8001/scan-queue")
+        self.assertEqual(session.calls[0]["url"], "http://your-domain.example.com:8001/scan-queue")
 
     def test_scan_queue_is_not_called_when_all_section_codes_are_invalid(self):
         session = _Session()
-        client = DeviceControlClient(base_url="http://k14s302.p.ssafy.io:8001", session=session)
+        client = DeviceControlClient(base_url="http://your-domain.example.com:8001", session=session)
 
         with self.assertLogs("api.device_control", level="WARNING"):
             sent = client.send_scan_queue(section_codes=["section-1", "S-A"], plotter_id="plotter-001")
@@ -529,7 +529,7 @@ class DeviceControlClientTest(unittest.TestCase):
 
     def test_scan_queue_works_without_settings_sync_mappings(self):
         session = _Session()
-        client = DeviceControlClient(base_url="http://k14s302.p.ssafy.io:8001", session=session)
+        client = DeviceControlClient(base_url="http://your-domain.example.com:8001", session=session)
         self.assertEqual(client.settings_cache.section_mappings, {})
 
         sent = client.send_scan_queue(section_codes=["S-1"], plotter_id="plotter-001")
@@ -540,7 +540,7 @@ class DeviceControlClientTest(unittest.TestCase):
 
     def test_scan_queue_maps_candidate_sections_to_payload(self):
         session = _Session()
-        client = DeviceControlClient(base_url="http://k14s302.p.ssafy.io:8001", session=session)
+        client = DeviceControlClient(base_url="http://your-domain.example.com:8001", session=session)
 
         client.send_scan_queue(section_codes=["S-1", "S-3"], plotter_id="plotter-001")
         self.flush_worker(client)

@@ -33,7 +33,7 @@ ZServoNode::ZServoNode()
   rate_mm_per_s_                  = declare_parameter<double>("rate_mm_per_s", 28.85);
   z_home_timeout_s_               = declare_parameter<double>("z_home_timeout_s", 8.0);
   move_timeout_margin_s_          = declare_parameter<double>("move_timeout_margin_s", 1.0);
-  mqtt_broker_                    = declare_parameter<std::string>("mqtt_broker", "k14s302.p.ssafy.io");
+  mqtt_broker_                    = declare_parameter<std::string>("mqtt_broker", "your-domain.example.com");
   mqtt_port_                      = declare_parameter<int>("mqtt_port", 1883);
   mqtt_username_                  = declare_parameter<std::string>("mqtt_username", "s302");
   mqtt_password_                  = declare_parameter<std::string>("mqtt_password", "1");
@@ -217,7 +217,7 @@ void ZServoNode::on_mqtt_message(const std::string & payload)
   if (action == "move_z")            handle_move_z(j);
   else if (action == "z_home")        handle_z_home(j);
   else if (action == "stop")          handle_stop(j);
-  // get_position 은 XY 전용 액션 (mqtt_api_최신.md §9-7) — 라우터가 단독 응답.
+  // get_position 은 XY 전용 액션 (docs/api/mqtt/protocol.md §9-7) — 라우터가 단독 응답.
   // 본 노드는 처리하지 않음.
 }
 

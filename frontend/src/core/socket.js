@@ -2,7 +2,7 @@
  * Socket.io 클라이언트 — Phase 6 실시간 push
  * ─────────────────────────────────────────────────────────────
  * Backend 가이드: docs/architecture/socket_io_guide.md (2026-05-16 갱신, enum 7종 정합)
- *  - Endpoint: VITE_SOCKET_URL or https://k14s302.p.ssafy.io
+ *  - Endpoint: VITE_SOCKET_URL or https://your-domain.example.com
  *  - Auth: { site_id }   ← 사용자 site_id로 자동 room join (site_{site_id})
  *  - 이벤트:
  *      inventory_update  (data.type: 'inventory_event' | 'batches')
@@ -46,7 +46,7 @@ function _resolveSocketUrl() {
   if (apiBase.startsWith('/')) {
     return '';   // io('') → browser same-origin (vite proxy /socket.io 가 BE 로 forward)
   }
-  return 'https://k14s302.p.ssafy.io';
+  return 'https://your-domain.example.com';
 }
 const SOCKET_URL = _resolveSocketUrl();
 

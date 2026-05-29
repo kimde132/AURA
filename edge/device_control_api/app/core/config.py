@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     CAMERA_ID: str = "fixed-camera-01"
 
     # 분석 서버 (SSS) — enterprise 운영 메인
-    SSS_BASE_URL: str = "http://paymentinapp.iptime.org:9000"
+    SSS_BASE_URL: str = "http://your-sss-host.example.com:9000"
 
     DELAY_SECONDS: float = 5.0
     NOISE_DELTA_THRESHOLD: int = 1
