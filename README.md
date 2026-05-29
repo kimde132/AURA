@@ -3,12 +3,15 @@
 병원·물류창고처럼 사람이 직접 물건을 꺼내가는 환경에서,
 카메라가 선반 접근을 감지해 재고 변화를 자동으로 추적하고 유통기한(FEFO)을 관리하는 시스템.
 
+> **처음 받으신 분은 [`HANDOVER.md`](HANDOVER.md) 부터** — Prerequisites · 5분 빠른 시작 · 테스트 · 트러블슈팅 한 곳에 정리.
+
 ---
 
 ## 빠른 시작
 
 | 대상 | 진입점 | 내용 |
 |---|---|---|
+| **처음 받은 분 (전 영역 5–10분)** | [`HANDOVER.md`](HANDOVER.md) | Prerequisites · Docker Compose 기동 · 테스트 · 자주 발생하는 문제 |
 | **운영자 — 빌드·기동·복원** | [`exec/README.md`](exec/README.md) | Docker Compose 빌드, DB 시드, `.env` 비밀값 발급, DB 덤프 복원 |
 | **개발자 — 인수인계** | [`docs/project/06_handover_guide.md`](docs/project/06_handover_guide.md) | 5분 오리엔테이션, 컴포넌트 4개, 코드 워크스루 |
 | **로컬 개발 환경** | [`docs/runbooks/local_setup.md`](docs/runbooks/local_setup.md) | 로컬 PC 셋업, mock/real 모드 전환 |
