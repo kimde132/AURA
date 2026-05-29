@@ -327,13 +327,13 @@ hf auth login
 주요 값:
 
 ```env
-DEVICE_CONTROL_URL=http://k14s302.p.ssafy.io:8001
+DEVICE_CONTROL_URL=http://your-domain.example.com:8001
 DEVICE_CONTROL_TIMEOUT=3.0
 ENABLE_DEVICE_CONTROL_API=true
 CAMERA_ID=camera-001
 SITE_ID=site-001
-BACKEND_URL=https://k14s302.p.ssafy.io/api/v1
-SETTINGS_SYNC_URL=https://k14s302.p.ssafy.io/api/v1/internal/ai/settings-sync
+BACKEND_URL=https://your-domain.example.com/api/v1
+SETTINGS_SYNC_URL=https://your-domain.example.com/api/v1/internal/ai/settings-sync
 ENABLE_VLM_PLOTTER_CROP=true
 VLM_CROP_MARGIN_RATIO=0.2
 ```

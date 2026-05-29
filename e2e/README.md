@@ -59,7 +59,7 @@ e2e/
 
 ## 사전조건
 
-- BE/FE 운영 환경(`https://k14s302.p.ssafy.io`)이 정상 가동 중
+- BE/FE 운영 환경(`https://your-domain.example.com`)이 정상 가동 중
 - mock 환경 (`SSS_DEMO_STUB=true`, `BE_DEMO_STUB=true`) 또는 mock-off 어느 쪽이든 동작
 - 시연 SKU 4개가 시드되어 있음 (특히 `tmp-20763000001136` 타이레놀)
 - test_03 실행 전 stock low 알림이 있다고 가정 (test_02 이후 또는 admin trigger-stock 호출)

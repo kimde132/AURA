@@ -1,12 +1,13 @@
 # 01. 프로젝트 컨텍스트
 
 ## 프로젝트 개요
+
 - **프로젝트명**: AURA (AI 비전 기반 지능형 재고 자율 운영 시스템)
-- **도메인**: 병원 창고 의약품 재고 관리
+- **도메인**: 병원/물류 창고 재고 관리
 - **목적**: AI 카메라로 재고 자동 스캔 → 실시간 재고 현황 제공
-- **인계 대상**: DHL (오픈이노베이션 프로젝트)
 
 ## 기술 스택
+
 ```
 Backend
   Python 3.11 + FastAPI 0.115+
@@ -18,50 +19,60 @@ Backend
   passlib[bcrypt]==1.7.4 + bcrypt==4.0.1
   python-jose (JWT)
 
+Frontend
+  Vite + vanilla JS
+  Bootstrap, Chart.js, Three.js
+
+Edge
+  Device Control API (FastAPI)
+  ROS 2 Humble (Jetson Orin Nano)
+  Mosquitto (MQTT)
+
 Infra
   AWS EC2 (Ubuntu)
   Docker Compose
-  Jenkins (CI/CD)
   nginx (리버스 프록시, SSL)
   MongoDB 6 (Replica Set rs0)
-  MySQL 8
+  MySQL 8.0
   Redis 7
-  Mosquitto (MQTT)
-  Prometheus + Grafana + Pushgateway
+  Pushgateway (선택)
 ```
 
-## EC2 인프라 현황
-- **EC2 IP**: 43.203.121.15
-- **도메인**: k14s302.p.ssafy.io
-- **Jenkins**: k14s302.p.ssafy.io:8080
-- **Swagger**: https://k14s302.p.ssafy.io/api/v1/docs
+## 배포 환경 (인수자가 자기 환경에 맞춰 설정)
 
-## 컨테이너 상태 (모두 정상)
+| 항목 | 값 |
+|---|---|
+| EC2 IP / 호스트 | `<your-ec2-host>` |
+| 도메인 | `<your-domain>` |
+| Swagger | `https://<your-domain>/api/v1/docs` |
+
+## 컨테이너 구성
+
 ```
 nginx          → 80, 443
-backend        → healthy (8000 내부)
-mongodb        → healthy, PRIMARY (rs0)
-mysql          → healthy (127.0.0.1:3306)
-redis          → 6379 내부
-mosquitto      → 1883, 9001
-device_control → healthy (8001)
-jenkins        → 8080
-prometheus     → 9090 내부
-grafana        → 3000 내부
-pushgateway    → 9091
+backend        → 8000 (내부)
+mongodb        → 27017 (내부, Replica Set rs0)
+mysql          → 127.0.0.1:3306
+redis          → 6379 (내부)
+mosquitto      → 1883 (TCP), 9001 (WebSocket)
+device_control → 8001
+pushgateway    → 9091 (On-Premise 장비 메트릭 수집용, 선택)
 ```
 
-## 주요 경로
+> Prometheus / Grafana 는 `docker-compose.yml` 에 주석 처리. 필요 시 활성화.
+
+## 주요 경로 (EC2 호스트 가정)
+
 ```
-Jenkins workspace: /var/jenkins_home/workspace/S14P31S302/
-  docker compose 실행 실제 경로:
-  /var/lib/docker/volumes/app_jenkins_data/_data/workspace/S14P31S302/
-환경변수: /home/ubuntu/app/.env
-nginx 설정: /home/ubuntu/app/nginx/default.conf
+환경변수:      /home/ubuntu/app/.env
+nginx 설정:    /home/ubuntu/app/nginx/default.conf
 MongoDB keyFile: /home/ubuntu/app/mongodb-keyfile
 ```
 
+> 인수자가 다른 경로 사용 시 `docker-compose.yml` 의 bind mount 경로를 그에 맞게 조정.
+
 ## 환경변수 (.env) 주요 항목
+
 ```
 # 공통
 MYSQL_HOST=mysql
@@ -70,45 +81,30 @@ MONGODB_HOST=mongodb
 REDIS_HOST=redis
 MQTT_BROKER_HOST=mosquitto
 
-# Device Control API 전용
-MQTT_USERNAME=s302
-MQTT_PASSWORD=1
-# SSS_BASE_URL — enterprise (paymentinapp.iptime.org:9000) 기본값. override 필요할 때만 .env에 명시
-BACKEND_URL=http://backend:8000  # section 좌표 등은 BE REST API로 조회
-# MYSQL_*, REDIS_* 환경변수 제거됨 (DCA 직접 접근 폐기)
-# 2026-05-20: DEVICE_MOCK_MODE / ANALYSIS_MOCK_MODE 변수 폐기 (real/mock 박멸)
+# Device Control API
+MQTT_USERNAME=<broker-user>
+MQTT_PASSWORD=<broker-password>
+BACKEND_URL=http://backend:8000
+JWT_SECRET=<your-jwt-secret>
+SSS_BASE_URL=<sss-endpoint>          # 외부 enterprise SSS (없으면 SSS_DEMO_STUB=true 로 우회)
 ```
 
-## DB 접속 정보
-```
-MySQL (root — 백엔드/DBeaver)
-  방법: DBeaver SSH 터널
-  SSH: 43.203.121.15:22, ubuntu, Public Key
-  DB: 127.0.0.1:3306, aura, root
-  Driver: allowPublicKeyRetrieval=true, useSSL=false
+## DB 접속 정보 (개발 시)
 
-MySQL (aura 유저 — Device Control API용, 현재 불필요)
-  user: aura, password: aura_pass, database: aura
+```
+MySQL (개발자 접속)
+  접속: docker exec -it mysql mysql -u root -p$MYSQL_ROOT_PASSWORD aura
+  SSH 터널 활용 시: SSH 22 → 내부 3306
 
 MongoDB
-  접속: docker exec -it mongodb mongosh -u admin -p {password} --authenticationDatabase admin
-  비밀번호: .env의 MONGO_INITDB_ROOT_PASSWORD
-
-MySQL 직접
-  접속: docker exec -it mysql mysql -u root -p aura
-  또는: docker exec -it mysql mysql -u aura -paura_pass aura
+  접속: docker exec -it mongodb mongosh -u admin -p$MONGO_INITDB_ROOT_PASSWORD \
+         --authenticationDatabase admin
 ```
 
 ## 초기 데이터
-```
-site: site-001 (AURA 병원 창고)
-admin: username=admin, password=Admin1234!
-  password_hash: $2b$12$8Y6FlmX7x0ViMnlY.FnHJ..LgVEOTP3lX5D4uZVgvlQGcRly5zQGq
-```
 
-## GitLab 설정
 ```
-브랜치 전략: develop/be (백엔드)
-Merge method: Merge commit (변경됨, 이전: Fast-forward)
-Squash: Allow (변경됨, 이전: Require)
+site: site-001 (기본 데모 site)
+admin: username=admin, password=<set-via-env-or-seed>
+       password_hash 는 시드 스크립트에서 생성 (infra/mysql/init/02_data.sql 참조)
 ```

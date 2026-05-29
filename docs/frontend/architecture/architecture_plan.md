@@ -401,7 +401,7 @@ export function createStore(initialState) {
 ### 5.3 `core/socket.js` — Socket.io 클라이언트
 
 > 백엔드 가이드 출처: [`socket_io_guide.md`](socket_io_guide.md)
-> - Endpoint: `https://k14s302.p.ssafy.io`, path `/socket.io/`
+> - Endpoint: `https://your-domain.example.com`, path `/socket.io/`
 > - Auth: `{ site_id }` — 사용자 site_id로 자동 room join
 > - 이벤트: `inventory_update` (type: `inventory_event` | `batches`), `alert` (alert_type: `expiry_warning` | `expiry_critical` | `stock_low` | `stock_shortage` | `stock_empty` | `fefo_violation`)
 
@@ -413,7 +413,7 @@ export function createStore(initialState) {
 import { io } from 'socket.io-client';
 import { authStore } from '../store/authStore.js';
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'https://k14s302.p.ssafy.io';
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'https://your-domain.example.com';
 
 let socket = null;
 

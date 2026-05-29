@@ -78,7 +78,6 @@ flowchart LR
 발표 1 슬라이드 분량을 고려해 의도적으로 뺀 컴포넌트.
 
 - **Pushgateway / Prometheus / Grafana** — 모니터링 슬라이드가 따로 있으면 거기서 다룸. ([docker-compose.yml](../../docker-compose.yml) 의 pushgateway 서비스 참조, Grafana는 주석 처리됨)
-- **Jenkins** — CI/CD. 배포 슬라이드 쪽으로.
 - **Jetson 내부 ROS2 노드 5개** (`plotter_mqtt`, `plotter_motor`, `plotter_camera`, `plotter_ai_depth`, `plotter_section`) — "Jetson + Plotter" 한 박스로 추상화. 질문 들어오면 한 마디 정도로 답변.
 
 ## 멘트와 그림 매칭 확인

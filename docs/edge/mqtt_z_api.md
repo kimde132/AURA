@@ -1,10 +1,6 @@
 # Z축 (카메라 서보) 운용 명세서
 
-> 대상: 백엔드(Device Control API 구현) ↔ 하드웨어(Jetson/plotter_ws 구현)
-> 목적: 카메라 Z축 서보(MG996R CR + 랙앤피니언) 관련 MQTT 운용 규약을 별도 정리
-> 최종 업데이트: 2026-05-16
->
-> ⚠️ TBD 항목은 §9 협의 필요 사항 참조. 확정 시 §10 변경 이력 갱신.
+카메라 Z축 서보(MG996R CR + 랙앤피니언) 관련 MQTT 운용 규약. Device Control API ↔ Jetson/plotter_ws.
 
 ---
 

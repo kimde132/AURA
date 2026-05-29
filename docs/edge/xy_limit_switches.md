@@ -1,8 +1,6 @@
 # XY 리미트 스위치 운용 명세
 
-> 대상: ESP32 펌웨어(motor_servo_bridge_dm542_v5) ↔ plotter_motor_node
-> 목적: CoreXY 플로터 X-/Y- 물리 리미트 스위치 (2중 안전장치) 의 시리얼 프로토콜 + ROS 동작 규약
-> 최종 업데이트: 2026-05-17
+CoreXY 플로터 X-/Y- 물리 리미트 스위치 (2중 안전장치) 의 시리얼 프로토콜 + ROS 동작 규약. ESP32 펌웨어(motor_servo_bridge_dm542_v5) ↔ plotter_motor_node.
 
 ---
 

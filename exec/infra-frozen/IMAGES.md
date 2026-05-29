@@ -18,7 +18,6 @@
 | redis       | (compose 참고 — 통상 `redis:7`)                     | `redis-7.tar`               | `s3://<TODO>/<TODO>/redis-7.tar`               | `sha256:<TODO>` |
 | mosquitto   | (compose 참고 — 통상 `eclipse-mosquitto:latest`)    | `mosquitto.tar`             | `s3://<TODO>/<TODO>/mosquitto.tar`             | `sha256:<TODO>` |
 | device_control_api (DCA) | local build                          | `aura-dca.tar`              | `s3://<TODO>/<TODO>/aura-dca.tar`              | `sha256:<TODO>` |
-| jenkins     | `jenkins/jenkins:lts`                              | `jenkins-lts.tar`           | `s3://<TODO>/<TODO>/jenkins-lts.tar`           | `sha256:<TODO>` |
 | pushgateway | `prom/pushgateway:latest`                          | `pushgateway.tar`           | `s3://<TODO>/<TODO>/pushgateway.tar`           | `sha256:<TODO>` |
 
 > **TODO**: 운영자(또는 강동휘 본인)가 S3 버킷명·prefix·각 이미지의 digest를 채워 넣을 것.
@@ -36,7 +35,6 @@ docker save mysql:8                          | gzip > mysql-8.tar.gz
 docker save eclipse-mosquitto                | gzip > mosquitto.tar.gz   # 정확한 image name은 compose 확인
 docker save redis:7                          | gzip > redis-7.tar.gz     # 동일
 docker save aura-dca                         | gzip > aura-dca.tar.gz
-docker save jenkins/jenkins:lts              | gzip > jenkins-lts.tar.gz
 docker save prom/pushgateway:latest          | gzip > pushgateway.tar.gz
 
 # 업로드 (예시)

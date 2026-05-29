@@ -40,28 +40,21 @@ FE는 presigned URL로만 접근 (BE의 `GET /events/{event_id}/snapshots`가 ur
 
 ### 2-2. Elastic IP 또는 도메인
 SSAFY는 `*.p.ssafy.io` 와일드카드 도메인을 학생 EC2에 매핑해줌:
-- `k14s302.p.ssafy.io` → EC2 public IP
+- `your-domain.example.com` → EC2 public IP
 
 ### 2-3. SSH 접속
 ```bash
-ssh -i ~/.ssh/<key>.pem ubuntu@k14s302.p.ssafy.io
+ssh -i ~/.ssh/<key>.pem ubuntu@your-domain.example.com
 ```
 
-## 3. SSAFY GitLab — 소스 저장소
+## 3. 소스 저장소 / CI/CD
 
-### 3-1. 접속
-- URL: https://lab.ssafy.com/s14-final/S14P31S302
-- 로그인: SSAFY 계정 SSO
-
-### 3-2. CI/CD
-- Jenkins 자체 호스팅 (EC2 안 컨테이너)
-- GitLab webhook → Jenkins `BUILD_TRIGGER_TOKEN` (선택)
-- 또는 Jenkins SCM polling (분 단위)
+인수자 자율 선택. GitHub / GitLab / 기타 Git 호스팅 + 임의의 CI/CD 도구 (GitHub Actions, GitLab CI, 직접 SSH deploy 등) 와 통합 가능.
 
 ## 4. 외부 SSS (Section Scan Server, 기업 제공)
 
 ### 4-1. 서비스 정보
-- 호스트: `paymentinapp.iptime.org:9000`
+- 호스트: `<sss-endpoint>` (외부 enterprise 제공)
 - 프로토콜: HTTP POST + multipart/form-data
 - 엔드포인트:
   - `POST /analyze/overview` — overview 촬영 이미지 분석
@@ -74,9 +67,8 @@ ssh -i ~/.ssh/<key>.pem ubuntu@k14s302.p.ssafy.io
 
 ### 4-3. `.env` 반영
 ```dotenv
-# 기본값(코드 하드코딩): http://paymentinapp.iptime.org:9000
-# 변경 시에만:
-# SSS_BASE_URL=http://paymentinapp.iptime.org:9000
+# DCA 의 .env 에 SSS endpoint 명시
+SSS_BASE_URL=<sss-endpoint>
 ```
 
 > SSS는 외부 서버라 가용성 보장 X. 다운 시에는 DCA `.env` 의 `SSS_DEMO_STUB=true` 로 시연용 stub 분기 사용.
@@ -90,9 +82,9 @@ sudo apt install -y certbot
 
 ### 5-2. 인증서 발급
 ```bash
-sudo certbot certonly --standalone -d k14s302.p.ssafy.io
+sudo certbot certonly --standalone -d <your-domain>
 # 또는 nginx 가동 중이면 webroot
-sudo certbot certonly --webroot -w /var/www/certbot -d k14s302.p.ssafy.io
+sudo certbot certonly --webroot -w /var/www/certbot -d <your-domain>
 ```
 
 ### 5-3. nginx volume mount
@@ -104,28 +96,7 @@ sudo crontab -e
 # 0 3 * * * certbot renew --quiet --deploy-hook "docker exec nginx nginx -s reload"
 ```
 
-## 6. Mattermost — CI 알림 (선택)
-
-### 6-1. webhook 발급
-- SSAFY Mattermost 워크스페이스
-- 채널 설정 → Incoming Webhook 생성
-- webhook URL 발급 (예: `https://meeting.ssafy.com/hooks/xxx`)
-
-### 6-2. Jenkins credentials 등록
-- Jenkins UI > Credentials > Add
-- Kind: Secret text
-- ID: `mattermost-webhook`
-- Secret: 발급된 webhook URL
-
-### 6-3. Jenkinsfile 사용
-```groovy
-mattermostSend(
-    color: 'good',
-    message: "✅ 배포 성공\n..."
-)
-```
-
-## 7. 외부 카메라 + Jetson (온프레미스)
+## 6. 외부 카메라 + Jetson (온프레미스)
 
 ### 7-1. AI 카메라
 - 고정 카메라 (현장 천장 설치)
@@ -155,9 +126,9 @@ MYSQL_ROOT_PASSWORD=...
 MYSQL_PASSWORD=...
 MONGO_INITDB_ROOT_PASSWORD=...
 
-# MQTT 인증 (mosquitto.conf의 allow_anonymous=true이지만 클라이언트가 보냄)
-MQTT_USERNAME=s302
-MQTT_PASSWORD=1
+# MQTT 인증 (.env 에 강제 설정. 빈 값이면 익명 연결 시도 — require_auth 브로커는 거절)
+MQTT_USERNAME=...
+MQTT_PASSWORD=...
 ```
 
 위 값들이 누락되거나 잘못되면 다음 증상:

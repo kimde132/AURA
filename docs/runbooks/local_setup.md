@@ -88,7 +88,7 @@ conda config --set auto_activate_base false   # 영구 끄기
 ## 1. Clone + 브랜치
 
 ```bash
-git clone https://lab.ssafy.com/s14-final/S14P31S302.git
+git clone https://your-git-host.example.com/your-repo.git
 cd S14P31S302
 git checkout chore/post-demo-consolidation     # 통합 작업 결과물
 ```
@@ -365,7 +365,7 @@ playwright install chromium                    # 브라우저 binary 다운로�
 cp .env.example .env
 # .env에서 E2E_BASE_URL 설정
 #   로컬: E2E_BASE_URL=http://localhost:3000
-#   운영: E2E_BASE_URL=https://k14s302.p.ssafy.io
+#   운영: E2E_BASE_URL=https://your-domain.example.com
 
 # smoke만
 pytest -m smoke
@@ -395,7 +395,7 @@ pytest --headed
 
 ### 10-3. 운영 EC2 시연
 
-본 runbook 대신 [`ec2_real_mode_demo.md`](ec2_real_mode_demo.md) — `.env` 변경 + jenkins workspace 통한 컨테이너 재생성 + Action 1/2 검증 명령까지 step-by-step.
+본 runbook 대신 [`ec2_real_mode_demo.md`](ec2_real_mode_demo.md) — `.env` 변경 + 컨테이너 재생성 + Action 1/2 검증 명령까지 step-by-step.
 
 ### Demo helper 스크립트 명명 (2026-05-26 통일)
 

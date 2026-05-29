@@ -20,8 +20,8 @@
 | 프로젝트명 | AURA — AI 비전 기반 지능형 재고 자율 운영 시스템 |
 | 도메인 | 의약품 재고 관리 (병원·약국 PoC) |
 | 기간 | 2026-04 ~ 2026-05 |
-| 소스 저장소 | https://lab.ssafy.com/s14-final/S14P31S302 |
-| 운영 URL | https://k14s302.p.ssafy.io |
+| 소스 저장소 | https://your-git-host.example.com/your-repo |
+| 운영 URL | https://your-domain.example.com |
 | GitLab 그룹 | s14-final |
 
 ## 빠른 시작 (운영자)

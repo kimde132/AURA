@@ -8,7 +8,7 @@
 | [`frontend/`](../../frontend/) | 대시보드 FE (Vite + Vanilla JS) | 단일 SPA |
 | [`edge/`](../../edge/) | on-premise edge | DCA (device_control_api), 플로터 ROS2 (plotter_ws) |
 | [`action_recognition/`](../../action_recognition/) | **우리 자체 AI/CV pipeline** (사람 감지·행동 분석) | YOLOX-S + VLM. 결과를 DCA `/event/access` 로 push |
-| (외부 SSS) | **외부 enterprise barcode/OCR scan** (`paymentinapp.iptime.org:9000`) | repo 코드 없음. client만 [edge/device_control_api/app/clients/analysis_server.py](../../edge/device_control_api/app/clients/analysis_server.py) |
+| (외부 SSS) | **외부 enterprise barcode/OCR scan** (`your-sss-host.example.com:9000`) | repo 코드 없음. client만 [edge/device_control_api/app/clients/analysis_server.py](../../edge/device_control_api/app/clients/analysis_server.py) |
 
 광의의 "vision/scan" 영역이 두 군데로 나뉜다: **사람 측 인식 = action_recognition/**, **박스 측 인식 = 외부 SSS**. 디렉토리 이름의 모호함은 인지된 채로 backlog — 향후 통합 재구성 시 `ai/` 로 재정렬 검토.
 
@@ -96,7 +96,7 @@ flowchart LR
 
 | SSS_MODE | 스캔 루프 주체 | SSS 엔드포인트 |
 |---|---|---|
-| `enterprise` (현재) | DCA (`/scan-queue`) | `http://paymentinapp.iptime.org:9000` |
+| `enterprise` (현재) | DCA (`/scan-queue`) | `http://your-sss-host.example.com:9000` |
 | `local` (레거시) | DCA (`/scan-queue`) | `http://52.78.20.134:9000` (GPU EC2, 자체 SSS 삭제됨) |
 
 > 두 모드 모두 DCA 주도 루프. SSS는 이미지를 받아 분석 후 next_action만 반환 (stateless).  

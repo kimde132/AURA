@@ -1,7 +1,7 @@
 # 플로터 빌드 매뉴얼
 
 > Jetson Orin Nano Super + ESP32 + DM542×2 기반 CoreXY 플로터의 **빌드 전용** 가이드.
-> 운영/실행 절차는 [`../README.md`](../README.md), 회로/배선은 [`coreXY 전기배선도.pdf`](coreXY%20전기배선도.pdf), MQTT API는 [`mqtt_api_최신.md`](mqtt_api_최신.md) 참고.
+> 운영/실행 절차는 [`../../edge/README.md`](../../edge/README.md), 회로/배선은 [`coreXY 전기배선도.pdf`](coreXY%20전기배선도.pdf), MQTT API는 [`../api/mqtt/protocol.md`](../api/mqtt/protocol.md) 참고.
 
 ---
 
@@ -259,7 +259,6 @@ embedded/
 │   ├── circuit_diagram.md
 │   ├── control_sequence.md
 │   ├── xy_limit_switches.md
-│   ├── mqtt_api_최신.md
 │   ├── mqtt_z_api.md
 │   └── coreXY 전기배선도.pdf
 ├── device_control_api/         ← 백엔드 영역

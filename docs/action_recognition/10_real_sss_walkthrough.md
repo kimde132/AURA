@@ -1,10 +1,6 @@
 # Real SSS Walkthrough — mock 끄고 실제 경로로 시연하기
 
-`2026-05-21` 시연 임시 mock 3건은 모두 env 토글로 분리되어 있다.
-SSS 복구 후 또는 개발자 노트북에서 직접 검증하려면 이 문서대로 stub을 끄고 실제 SSS forward 흐름을 돌린다.
-
-> 대상 독자: action_recognition/BE/DCA 개발자, demo 검증자.
-> 전제: action_recognition 노트북 단독 실행 절차는 [`01_quick_start.md`](01_quick_start.md) 참고.
+시연 임시 mock 3건은 모두 env 토글로 분리되어 있다. SSS 복구 후 또는 개발자 노트북에서 직접 검증하려면 이 문서대로 stub을 끄고 실제 SSS forward 흐름을 돌린다. action_recognition 노트북 단독 실행 절차는 [`01_quick_start.md`](01_quick_start.md) 참고.
 
 ## 1. 현재 mock 3건 위치 (2026-05-22 기준)
 
@@ -60,7 +56,7 @@ cd action_recognition
 python main.py --source video --video-path test_videos\01_baseline.mp4 --video-mode all-frames --log-level INFO
 ```
 
-DCA → SSS 호출은 **enterprise SSS endpoint** (`SSS_BASE_URL`, 기본 `http://paymentinapp.iptime.org:9000`) 로 나가므로 네트워크 도달 가능해야 한다.
+DCA → SSS 호출은 **enterprise SSS endpoint** (`SSS_BASE_URL`, 기본 `http://your-sss-host.example.com:9000`) 로 나가므로 네트워크 도달 가능해야 한다.
 
 ## 4. 실제 흐름 (mock 끈 상태)
 

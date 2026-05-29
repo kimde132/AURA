@@ -65,7 +65,7 @@ aws s3 ls s3://$BUCKET/scan-images/ --recursive | head -10
 ```json
 [
     {
-        "AllowedOrigins": ["https://k14s302.p.ssafy.io"],
+        "AllowedOrigins": ["https://your-domain.example.com"],
         "AllowedMethods": ["GET"],
         "AllowedHeaders": ["*"],
         "MaxAgeSeconds": 3000
@@ -110,7 +110,7 @@ sudo docker exec mongodb mongosh aura --quiet --eval \
 # 3. snapshots endpoint 호출 (scan_id 연결된 event 중 1건)
 EVENT_ID="evt-0002"   # sku-001 picking, scan_id=1716200000001
 curl -H "Authorization: Bearer $TOKEN" \
-  https://k14s302.p.ssafy.io/api/v1/inventory/events/$EVENT_ID/snapshots | jq
+  https://your-domain.example.com/api/v1/inventory/events/$EVENT_ID/snapshots | jq
 
 # 기대 응답:
 # {

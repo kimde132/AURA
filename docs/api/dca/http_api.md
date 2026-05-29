@@ -10,7 +10,7 @@
 
 | 환경 | URL | 비고 |
 |---|---|---|
-| 개발 | `http://k14s302.p.ssafy.io:8001` | 외부 노출 |
+| 개발 | `http://your-domain.example.com:8001` | 외부 노출 |
 | 운영(온프레미스) | `http://localhost:8001` | DCA 컨테이너 내부 |
 
 ### 호출자 목록

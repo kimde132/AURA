@@ -2,7 +2,7 @@
 
 ## Base URL
 ```
-클라우드 백엔드:  https://k14s302.p.ssafy.io/api/v1
+클라우드 백엔드:  https://your-domain.example.com/api/v1
 Device Control:  http://localhost:8001  (개발: EC2 내부)
 ```
 

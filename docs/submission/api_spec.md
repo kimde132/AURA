@@ -22,18 +22,18 @@
    │
    ├─ DCA ── MQTT ──▶ Mosquitto ──▶ Jetson 플로터
    │
-   └─ DCA ── HTTPS ──▶ 외부 SSS (paymentinapp.iptime.org:9000)
+   └─ DCA ── HTTPS ──▶ 외부 SSS (your-sss-host.example.com:9000)
 ```
 
 ### 1-2. API 카테고리
 
 | # | API | 위치 | 사용자 |
 |---|---|---|---|
-| 1 | **Backend REST** | `https://k14s302.p.ssafy.io/api/v1/*` | FE 브라우저 |
+| 1 | **Backend REST** | `https://your-domain.example.com/api/v1/*` | FE 브라우저 |
 | 2 | **Backend Internal** | `/api/v1/internal/*` | DCA·AI (네트워크 단계 신뢰) |
 | 3 | **DCA HTTP** | `http://localhost:8001/*` | AI 카메라·운영자 |
 | 4 | **DCA ↔ Jetson MQTT** | `plotter/cmd`, `plotter/res`, `plotter/state` | Jetson |
-| 5 | **외부 SSS HTTP** | `http://paymentinapp.iptime.org:9000/*` | DCA가 호출 |
+| 5 | **외부 SSS HTTP** | `http://your-sss-host.example.com:9000/*` | DCA가 호출 |
 
 ---
 
@@ -42,7 +42,7 @@
 ### 2-1. Base URL
 | 환경 | URL |
 |---|---|
-| 운영 | `https://k14s302.p.ssafy.io/api/v1` |
+| 운영 | `https://your-domain.example.com/api/v1` |
 | DCA (온프레미스) | `http://<dca-host>:8001` |
 
 ### 2-2. 응답 envelope
@@ -103,7 +103,7 @@ GET /endpoint?page=1&limit=20
 
 ## 3. Backend REST API
 
-운영 URL: `https://k14s302.p.ssafy.io/api/v1`. 정본: `backend/app/api/v1/router.py`, swagger UI: `/api/v1/docs`, OpenAPI JSON: `/api/v1/openapi.json`.
+운영 URL: `https://your-domain.example.com/api/v1`. 정본: `backend/app/api/v1/router.py`, swagger UI: `/api/v1/docs`, OpenAPI JSON: `/api/v1/openapi.json`.
 
 ### 3-1. `/auth` — 인증
 
@@ -340,7 +340,7 @@ person_count > 0이면 큐에 대기, == 0이면 즉시 실행.
 ### 5-1. 브로커
 | 항목 | 값 |
 |---|---|
-| 호스트 | `k14s302.p.ssafy.io:1883` (운영) |
+| 호스트 | `your-domain.example.com:1883` (운영) |
 | 인증 | username `s302`, password `1` (`allow_anonymous=true`라 클라이언트 인증 정보는 옵션) |
 | 프로토콜 | MQTT 3.1.1 (paho-mqtt v2) |
 
@@ -406,7 +406,7 @@ snap 중 중단 불가
 
 ## 6. 외부 SSS (Section Scan Server) API
 
-정본: `docs/api/sss/external_api.md`. 외부 기업 제공 (`paymentinapp.iptime.org:9000`).
+정본: `docs/api/sss/external_api.md`. 외부 기업 제공 (`your-sss-host.example.com:9000`).
 
 ### 6-1. 통신 규약
 - HTTP POST + `multipart/form-data`
@@ -529,7 +529,7 @@ snap 중 중단 불가
 
 ### 8-1. 연결
 ```javascript
-const socket = io('https://k14s302.p.ssafy.io', {
+const socket = io('https://your-domain.example.com', {
   auth: {site_id: 'site-001'},
   path: '/socket.io/'
 });

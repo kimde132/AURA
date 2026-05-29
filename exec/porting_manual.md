@@ -49,7 +49,6 @@
 | MySQL | mysql:8.0 | utf8mb4 |
 | Redis | redis:7 | 알림 상태 캐시 |
 | Mosquitto | eclipse-mosquitto:latest | MQTT 1883 + WebSocket 9001 |
-| Jenkins | jenkins/jenkins:lts | changeset 기반 자동 배포 |
 | ROS 2 | Humble (Jetson Orin) | `edge/plotter_ws/` |
 
 ### 1-5. 외부 서비스
@@ -57,9 +56,9 @@
 | 항목 | 호스트 | 비고 |
 |---|---|---|
 | AWS S3 | `ap-northeast-2` | 스캔 이미지 보관 |
-| AWS EC2 | `k14s302.p.ssafy.io` | 운영 호스트 (Ubuntu 22.04) |
+| AWS EC2 | `your-domain.example.com` | 운영 호스트 (Ubuntu 22.04) |
 | Let's Encrypt | `*.p.ssafy.io` 와일드카드 | nginx HTTPS 인증서 |
-| 기업 SSS | `paymentinapp.iptime.org:9000` | 외부 분석 서버 |
+| 기업 SSS | `your-sss-host.example.com:9000` | 외부 분석 서버 |
 
 ### 1-6. 권장 IDE
 
@@ -131,29 +130,26 @@ OVERVIEW_Z_MM=30.0
 SCAN_MAX_ITERATIONS=20
 
 # === SSS (분석 서버) ===
-# 기본값(코드 하드코딩): http://paymentinapp.iptime.org:9000
+# 기본값(코드 하드코딩): http://your-sss-host.example.com:9000
 # 변경 시에만 명시:
-# SSS_BASE_URL=http://paymentinapp.iptime.org:9000
+# SSS_BASE_URL=http://your-sss-host.example.com:9000
 
 # === AWS ===
 AWS_ACCESS_KEY_ID=<발급받은 키>
 AWS_SECRET_ACCESS_KEY=<발급받은 시크릿>
 AWS_S3_BUCKET_NAME=aura-scan-images
 AWS_REGION=ap-northeast-2
-
-# === Jenkins ===
-# Jenkins UI에서 별도 자격증명 등록 (mattermost-webhook, mysql-user, mysql-password)
 ```
 
 ### 2-2. Frontend 빌드 시 (`frontend/.env`)
 
 ```dotenv
-VITE_API_BASE_URL=https://k14s302.p.ssafy.io/api/v1
-VITE_SOCKET_URL=https://k14s302.p.ssafy.io
+VITE_API_BASE_URL=https://your-domain.example.com/api/v1
+VITE_SOCKET_URL=https://your-domain.example.com
 VITE_USE_MOCK=false
 ```
 
-Jenkinsfile에서 빌드 인자로 주입되어 별도 파일 불필요한 경우도 있음.
+CI 환경에서 빌드 인자로 주입할 수도 있다.
 
 ### 2-3. Mosquitto keyfile
 
@@ -173,7 +169,7 @@ sudo mkdir -p /home/ubuntu/app
 cd /home/ubuntu
 
 # 3. 소스 클론
-git clone https://lab.ssafy.com/s14-final/S14P31S302.git
+git clone https://your-git-host.example.com/your-repo.git
 cd S14P31S302
 git checkout master
 
@@ -207,21 +203,21 @@ sudo docker compose -f docker-compose.yml up -d --build
 2. backend (mysql healthcheck 통과 후)
 3. device_control (backend·mosquitto 후)
 4. nginx (백엔드·FE 빌드 결과물 사용)
-5. jenkins
 
-### 3-3. 부분 빌드·재기동 (Jenkins 자동 빌드)
+### 3-3. 부분 빌드·재기동
 
-Jenkins가 `changeset`별로 자동 트리거:
+특정 서비스만 재빌드·재기동:
+
+```bash
+sudo docker compose up -d --build <service>
+# 예: backend, device_control, nginx
+```
+
+CI/CD 도구 (GitHub Actions / GitLab CI / 직접 SSH deploy 등) 로 변경 path 별 자동 트리거 구성을 권장:
 - `backend/**` → backend 재빌드·재기동
 - `edge/device_control_api/**` → device_control 재빌드·재기동
 - `frontend/**` → frontend 빌드 후 nginx 재기동
 - `infra/**` or `docker-compose.yml` → 모두 reload (`up -d --no-recreate`)
-
-수동 재기동:
-```bash
-sudo docker compose -f /home/ubuntu/app/docker-compose.yml \
-  up -d --force-recreate <service>
-```
 
 ## 4. 배포 시 특이사항
 
@@ -256,7 +252,6 @@ docker exec -i mysql mysql --default-character-set=utf8mb4 \
 | 80, 443 | ✅ (0.0.0.0/0) | nginx HTTP/HTTPS |
 | 1883 | ✅ (Jetson IP 허용 권장) | MQTT 브로커 (외부 Jetson 접속) |
 | 8001 | ✅ (Jetson IP 허용 권장) | DCA HTTP (Jetson 이미지 업로드) |
-| 8080 | ✅ (관리자 IP만) | Jenkins UI |
 | 27017, 3306, 6379, 8000 | ❌ (내부 docker network만) | DB·BE 직접 접근 차단 |
 
 ### 4-4. Let's Encrypt 인증서 갱신
@@ -264,19 +259,12 @@ docker exec -i mysql mysql --default-character-set=utf8mb4 \
 ```bash
 # certbot 발급/갱신
 sudo certbot certonly --webroot -w /home/ubuntu/app/certbot-webroot \
-  -d k14s302.p.ssafy.io
+  -d your-domain.example.com
 # 인증서 위치
-ls /etc/letsencrypt/live/k14s302.p.ssafy.io/
+ls /etc/letsencrypt/live/your-domain.example.com/
 ```
 
 nginx의 `infra/nginx/default.conf`가 위 경로를 참조 (volume mount 필요).
-
-### 4-5. Jenkins 자격증명 등록
-
-Jenkins UI(`http://<ec2>:8080`) > Manage Credentials:
-- `mattermost-webhook` — 배포 알림 webhook URL
-- `mysql-user` — MySQL 사용자명
-- `mysql-password` — MySQL 비밀번호
 
 ## 5. DB 초기화 & 시드
 
@@ -368,7 +356,7 @@ MongoDB:
 sudo docker ps --format "table {{.Names}}\t{{.Status}}"
 
 # Backend health
-curl https://k14s302.p.ssafy.io/api/v1/  # 200 OK + {"status": "ok"}
+curl https://your-domain.example.com/api/v1/  # 200 OK + {"status": "ok"}
 
 # DCA health
 curl http://localhost:8001/             # 200 OK + {"status":"ok","mode":"live"}

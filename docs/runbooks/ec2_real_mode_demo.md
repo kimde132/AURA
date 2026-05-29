@@ -1,8 +1,6 @@
 # 운영 EC2 v2 narrative 시연 runbook (real mode)
 
-> 운영 EC2 에서 v2 시연 narrative 를 real mode (`BE_DEMO_STUB=false`, real Jetson)
-> 로 실행하는 절차. SSS 만 mock (`SSS_DEMO_STUB=true` — 외부 enterprise 가용 안 함).
-> 작성 2026-05-24. 후속 변경 시 동일 흐름 유지면 본 runbook 우선 갱신.
+운영 EC2 에서 v2 시연 narrative 를 real mode (`BE_DEMO_STUB=false`, real Jetson) 로 실행하는 절차. SSS 만 mock (`SSS_DEMO_STUB=true` — 외부 enterprise 가용 안 함).
 
 관련 문서:
 - [`docs/runbooks/local_setup.md`](local_setup.md) — 로컬 풀스택 구동
@@ -12,10 +10,10 @@
 
 ## 0. 전제
 
-- master 최신 배포 완료 (Jenkins build 성공). 운영 컨테이너 `backend` / `device_control` / `mongodb` / `mysql` / `redis` / `mosquitto` / `nginx` 모두 running.
+- master 최신 배포 완료. 운영 컨테이너 `backend` / `device_control` / `mongodb` / `mysql` / `redis` / `mosquitto` / `nginx` 모두 running.
 - 실 Jetson + AI 카메라 연결 정상 (snap MQTT round-trip 정상).
 - EC2 `.env` 위치: `/home/ubuntu/app/.env`.
-- Jenkins workspace 위치 (host 직접 접근 불가): `/var/jenkins_home/workspace/S14P31S302/`.
+- 저장소 clone 위치: `/home/ubuntu/S14P31S302/` (인수자 환경에 맞춰 조정).
 
 ## 1. SSH 접속 + 환경 점검
 
@@ -54,7 +52,7 @@ sudo tee -a /home/ubuntu/app/.env > /dev/null <<'EOF'
 # === real mode 전환 (2026-05-24) ===
 BE_DEMO_STUB=false
 SSS_DEMO_STUB=true
-DCA_ALLOWED_ORIGINS=https://k14s302.p.ssafy.io
+DCA_ALLOWED_ORIGINS=https://your-domain.example.com
 EOF
 
 sudo tail -10 /home/ubuntu/app/.env
@@ -66,21 +64,15 @@ sudo tail -10 /home/ubuntu/app/.env
 
 `.env` 변경은 컨테이너 재생성으로만 적용됨 (단순 restart 불충분 — `env_file`은 container 생성 시점에 inject).
 
-운영 EC2 의 compose 파일이 두 곳에 있음 (`docker compose ls` 로 확인):
-- `/var/jenkins_home/workspace/S14P31S302/docker-compose.yml` — Jenkins workspace, **운영 정본**
-- `/home/ubuntu/docker-compose.yml` — 옛 버전 (host 잔존, 사용 안 함)
-
-host 에서는 jenkins workspace path 접근 불가 → Jenkins container 안에서 명령 실행:
+운영 EC2 의 compose 파일 경로 (`docker compose ls` 로 확인):
 
 ```bash
-sudo docker exec jenkins docker compose -f /var/jenkins_home/workspace/S14P31S302/docker-compose.yml up -d --force-recreate backend device_control
+sudo docker compose -f /home/ubuntu/S14P31S302/docker-compose.yml up -d --force-recreate backend device_control
 ```
-
-> 왜 jenkins 안에서 실행? Jenkins container 가 `/var/run/docker.sock` + `/home/ubuntu/app` 둘 다 host mount 한 상태. 즉 jenkins 안의 `docker` CLI 는 host docker daemon 에 명령 보내고, `env_file: /home/ubuntu/app/.env` 도 host 의 최신 파일을 그대로 읽음. 결과적으로 host 의 backend / device_control container 가 새 env 로 재생성됨.
 
 `depends_on` 체인으로 `mongodb` / `mysql` 도 함께 recreate 됨 (data 는 volume mount 라 유지). `redis` / `mosquitto` 는 running 유지.
 
-`orphan containers ([grafana prometheus])` warning 은 host 옛 compose 잔존 — 무시.
+`orphan containers` warning 은 host 옛 compose 잔존이 있을 수 있음 — 무시.
 
 ## 4. env 적용 확인
 
@@ -100,7 +92,7 @@ sudo docker exec device_control env | grep -E 'SSS_DEMO_STUB|PLOTTER_MOCK_MODE|D
 
 기대:
 ```
-DCA_ALLOWED_ORIGINS=https://k14s302.p.ssafy.io
+DCA_ALLOWED_ORIGINS=https://your-domain.example.com
 SSS_DEMO_STUB=true
 ```
 
@@ -108,12 +100,12 @@ SSS_DEMO_STUB=true
 
 ## 5. 시연 helper 스크립트 호스트로 복사
 
-`exec/demo/v2-*.sh` 는 Jenkins workspace 안에 있음. host 에서 직접 실행하려면 `/tmp/` 로 복사:
+`exec/demo/v2-*.sh` 를 host `/tmp/` 로 복사 (저장소 clone 경로 기준):
 
 ```bash
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-setup-ec2.sh /tmp/v2-setup-ec2.sh
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-warmup-ec2.sh /tmp/v2-warmup-ec2.sh
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-teardown-ec2.sh /tmp/v2-teardown-ec2.sh
+sudo cp /home/ubuntu/S14P31S302/exec/demo/v2-setup-ec2.sh /tmp/v2-setup-ec2.sh
+sudo cp /home/ubuntu/S14P31S302/exec/demo/v2-warmup-ec2.sh /tmp/v2-warmup-ec2.sh
+sudo cp /home/ubuntu/S14P31S302/exec/demo/v2-teardown-ec2.sh /tmp/v2-teardown-ec2.sh
 ```
 
 ## 6. baseline setup (시연 직전)
@@ -256,7 +248,7 @@ graceful reload (기존 연결 유지). 확인:
 
 ```bash
 sudo docker exec nginx cat /etc/nginx/conf.d/default.conf | grep -A3 "새 location"
-curl -I https://k14s302.p.ssafy.io/<새-경로>
+curl -I https://your-domain.example.com/<새-경로>
 ```
 
 > 추가: `landing.html` 같은 빌드 산출물은 frontend image 에 들어가야 nginx 가 서빙 가능. frontend 변경이 있었다면 Jenkinsfile `Deploy Frontend` stage 가 image rebuild + nginx 재배포까지 처리. 단순 nginx config 변경 (`infra/**`) 만이면 container 그대로 + `nginx -s reload` 만 필요.
@@ -269,18 +261,19 @@ curl -I https://k14s302.p.ssafy.io/<새-경로>
 
 ```bash
 sudo docker exec nginx nginx -s reload
-curl -I https://k14s302.p.ssafy.io/landing    # 200 OK + Content-Length ~21KB
+curl -I https://your-domain.example.com/landing    # 200 OK + Content-Length ~21KB
 ```
 
-브라우저 https://k14s302.p.ssafy.io/landing (트레일링 슬래시 X — `=` 정확 매칭). landing 페이지 표시 확인.
+브라우저 https://your-domain.example.com/landing (트레일링 슬래시 X — `=` 정확 매칭). landing 페이지 표시 확인.
 
 ### Step B — helper 스크립트 복사 (한 번만)
 
-머지 후 새 스크립트 `v2-replay-ec2.sh`, `demo-check-alerts-ec2.sh` 가 jenkins workspace 에 들어감.
+`exec/demo/v2-replay-ec2.sh`, `exec/demo/demo-check-alerts-ec2.sh` 를 EC2 의 `/tmp/` 로 복사:
 
 ```bash
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v2-replay-ec2.sh /tmp/
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/demo-check-alerts-ec2.sh /tmp/
+# 저장소 clone 경로 기준 (예: /home/ubuntu/S14P31S302)
+sudo cp /home/ubuntu/S14P31S302/exec/demo/v2-replay-ec2.sh /tmp/
+sudo cp /home/ubuntu/S14P31S302/exec/demo/demo-check-alerts-ec2.sh /tmp/
 ```
 
 ### Step C — baseline → narrative end-to-end (~3분)
@@ -385,10 +378,10 @@ sudo bash /tmp/v2-teardown-ec2.sh
 **EC2 시연 흐름**
 
 ```bash
-# Jenkins workspace 에서 helper script copy (1회):
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v3-setup-ec2.sh /tmp/
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/v3-replay-ec2.sh /tmp/
-sudo docker cp jenkins:/var/jenkins_home/workspace/S14P31S302/exec/demo/demo-check-alerts-ec2.sh /tmp/
+# helper script 복사 (1회) — 저장소 clone 경로 기준
+sudo cp /home/ubuntu/S14P31S302/exec/demo/v3-setup-ec2.sh /tmp/
+sudo cp /home/ubuntu/S14P31S302/exec/demo/v3-replay-ec2.sh /tmp/
+sudo cp /home/ubuntu/S14P31S302/exec/demo/demo-check-alerts-ec2.sh /tmp/
 
 # baseline + replay
 sudo bash /tmp/v3-setup-ec2.sh    # SKU + capacity + batches + sections coords + alerts close + redis flush + DCA mock reset
@@ -410,7 +403,7 @@ sudo bash /tmp/demo-check-alerts-ec2.sh   # 검증
 | Action 2 후 `expiry_critical` 안 뜸 | (1) mock cycle 이 index 1 에 도달 안 함 (2) fanout fix 미배포 | `curl http://localhost:8001/debug/sss-mock/state` 로 `call_count` 확인. backend image 가 `df9533e` 이후 빌드인지 확인 |
 | `Container backend Recreated` 로그 이후 backend 가 unhealthy | `.env` 의 잘못된 값 (오타) | `sudo docker logs backend --tail 30` 으로 startup 에러 확인 |
 | Jetson `snap in progress (busy)` 도배 | AI 가 짧은 시간에 scan-queue 두 번 trigger | 시연자 액션 사이 5초+ 간격 둠. 또는 DCA `scan_queue.py` 의 동시 처리 serialize 보강 (별도 task) |
-| `docker compose -f /home/ubuntu/app/docker-compose.yml ...` → `no such file or directory` | host 의 compose 파일 위치 다름 | `sudo docker compose ls` 로 실제 위치 확인. 운영 정본은 jenkins workspace |
+| `docker compose -f /home/ubuntu/app/docker-compose.yml ...` → `no such file or directory` | host 의 compose 파일 위치 다름 | `sudo docker compose ls` 로 실제 위치 확인 |
 
 ## 11. 핵심 변경 reference
 

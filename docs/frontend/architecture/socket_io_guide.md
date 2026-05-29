@@ -1,8 +1,6 @@
 # Socket.io 연동 가이드 (프론트엔드)
 
-> 작성 기준: 2026-05-07
-> 갱신: 2026-05-16 — alert_type 목록을 backend 실제 emit enum 7종과 정합. 이전 6종(`stock_low` / `stock_shortage` / `stock_empty`)은 초안 단계 표기로 실제 코드에 존재하지 않아 제거.
-> 대상: 프론트엔드 개발자
+Backend 의 socket.io emit 이벤트 7종과 프론트엔드 연결·구독 패턴.
 
 ---
 
@@ -19,7 +17,7 @@ npm install socket.io-client
 ```javascript
 import { io } from "socket.io-client";
 
-const socket = io("https://k14s302.p.ssafy.io", {
+const socket = io("https://your-domain.example.com", {
   auth: {
     site_id: "site-001"   // 로그인 후 사용자의 site_id
   },
@@ -111,7 +109,7 @@ import { getUser } from "./store";  // 로그인된 사용자 정보
 
 const user = getUser();
 
-const socket = io("https://k14s302.p.ssafy.io", {
+const socket = io("https://your-domain.example.com", {
   auth: { site_id: user.site_id },
   path: "/socket.io/",
   transports: ["polling", "websocket"],

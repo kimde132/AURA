@@ -13,8 +13,7 @@ embedded/
 │   ├── circuit_diagram.md          # 회로/배선 요약
 │   ├── control_sequence.md         # 명령 시퀀스
 │   ├── xy_limit_switches.md        # XY 리미트 스위치 사양
-│   ├── mqtt_api_최신.md            # 백엔드 ↔ 임베디드 MQTT 통신 규약
-│   ├── mqtt_z_api.md               # Z 서보 MQTT 명세
+│   ├── mqtt_z_api.md               # Z 서보 MQTT 명세 (XY MQTT 정본은 docs/api/mqtt/protocol.md)
 │   └── coreXY 전기배선도.pdf
 ├── device_control_api/             # Jetson Device Control API (snap 업로드 — 백엔드 영역)
 └── plotter_ws/                     # ROS 2 colcon 워크스페이스
@@ -37,7 +36,7 @@ embedded/
                                                  │  → snapshot/<ts>.jpeg
                                                  └─────────────────────┘
 
-┌──────────────┐  mosquitto k14s302.p.ssafy.io   ┌─────────────────────────┐
+┌──────────────┐  mosquitto your-domain.example.com   ┌─────────────────────────┐
 │  외부 MQTT   │   plotter/cmd ↔ plotter/res     │  plotter_mqtt           │
 │  브로커      │  ◄────────────────────────────► │  - bridge_node          │
 └──────────────┘                                 │  - router_node ⭐ JSON  │
@@ -139,7 +138,7 @@ source ~/S14P31S302/edge/plotter_ws/install/setup.bash
 |---|---|---|
 | 1 | `ros2 launch plotter_motor plotter_motor.launch.py` | XY 모터 + Z 서보 노드 (★ motor.yaml `dry_run:false`) |
 | 2 | `ros2 launch plotter_mqtt plotter_mqtt.launch.py pub_topic:=plotter/res` | MQTT 브리지 + 라우터 |
-| 3 | `mosquitto_sub -h k14s302.p.ssafy.io -p 1883 -t 'plotter/#' -v -u s302 -P 1` | 브로커 트래픽 모니터 |
+| 3 | `mosquitto_sub -h your-domain.example.com -p 1883 -t 'plotter/#' -v -u s302 -P 1` | 브로커 트래픽 모니터 |
 | 4 | (publish 또는 백엔드 호출 — §5) | cmd 발신 |
 
 #### (b) 풀 구성 — 섹션·카메라·스냅 포함
@@ -149,7 +148,7 @@ source ~/S14P31S302/edge/plotter_ws/install/setup.bash
 | 2 | `ros2 launch plotter_section plotter_section.launch.py` | 섹션 시퀀서 (XY 도달 폴링) |
 | 3 | `ros2 launch plotter_mqtt plotter_mqtt.launch.py pub_topic:=plotter/res` | MQTT 브리지 + 라우터 |
 | 4 | `ros2 launch plotter_camera camera.launch.py` | OAK-D RGB + `/plotter/snap` |
-| 5 | `mosquitto_sub -h k14s302.p.ssafy.io -p 1883 -t 'plotter/#' -v -u s302 -P 1` | 트래픽 모니터 |
+| 5 | `mosquitto_sub -h your-domain.example.com -p 1883 -t 'plotter/#' -v -u s302 -P 1` | 트래픽 모니터 |
 | 6 | 명령 발행 (mosquitto_pub / curl / `ros2 service call`) | 트리거 |
 
 ### 3. 상태 확인
@@ -167,12 +166,12 @@ XY는 인코더가 없는 STEP 누적 추정, Z는 시간 적분 추정이라 �
 # (1) XY — 캐리지를 손으로 좌하단(0,0) 위치까지 옮긴 뒤 영점 선언
 ros2 service call /plotter/set_home std_srvs/srv/Trigger
 #   또는 MQTT
-mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -t plotter/cmd -u s302 -P 1 -m \
+mosquitto_pub -h your-domain.example.com -p 1883 -t plotter/cmd -u s302 -P 1 -m \
   '{"T_ID":"boot-xy","P_ID":"plotter-1","action":"set_home","param":{}}'
 
 # (2) Z — 펌웨어가 부팅 시 자동 Z_HOME 수행 (모터 -z 회전 → 리미트 hit → 영점)
 #   자동 호밍이 실패했거나 의심스러우면 수동으로:
-mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -t plotter/cmd -u s302 -P 1 -m \
+mosquitto_pub -h your-domain.example.com -p 1883 -t plotter/cmd -u s302 -P 1 -m \
   '{"T_ID":"boot-z","P_ID":"plotter-1","action":"z_home","param":{}}'
 ```
 
@@ -182,33 +181,33 @@ mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -t plotter/cmd -u s302 -P 1 -m \
 
 XY 상대 이동:
 ```bash
-mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -t plotter/cmd -u s302 -P 1 -m \
+mosquitto_pub -h your-domain.example.com -p 1883 -t plotter/cmd -u s302 -P 1 -m \
   '{"T_ID":"task-001","P_ID":"plotter-1","action":"goto_xy","param":{"dir":"+x","dist":50}}'
 ```
 
 물리 (0,0) 이동:
 ```bash
-mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -t plotter/cmd -u s302 -P 1 -m \
+mosquitto_pub -h your-domain.example.com -p 1883 -t plotter/cmd -u s302 -P 1 -m \
   '{"T_ID":"task-002","P_ID":"plotter-1","action":"homing","param":{}}'
 ```
 
 섹션 이동:
 ```bash
-mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -t plotter/cmd -u s302 -P 1 -m \
+mosquitto_pub -h your-domain.example.com -p 1883 -t plotter/cmd -u s302 -P 1 -m \
   '{"T_ID":"task-003","P_ID":"plotter-1","action":"goto_sec","param":{"type":"SECTION","num":"1"}}'
 ```
 
 Z 미세조정 (카메라 빼기/밀착):
 ```bash
-mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -t plotter/cmd -u s302 -P 1 -m \
+mosquitto_pub -h your-domain.example.com -p 1883 -t plotter/cmd -u s302 -P 1 -m \
   '{"T_ID":"task-004","P_ID":"plotter-1","action":"move_z","param":{"dir":"+z","dist":15}}'
-mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -t plotter/cmd -u s302 -P 1 -m \
+mosquitto_pub -h your-domain.example.com -p 1883 -t plotter/cmd -u s302 -P 1 -m \
   '{"T_ID":"task-005","P_ID":"plotter-1","action":"move_z","param":{"dir":"-z","dist":15}}'
 ```
 
 스냅 (RGB jpeg 저장):
 ```bash
-mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -t plotter/cmd -u s302 -P 1 -m \
+mosquitto_pub -h your-domain.example.com -p 1883 -t plotter/cmd -u s302 -P 1 -m \
   '{"T_ID":"task-006","P_ID":"plotter-1","action":"snap","param":{}}'
 ```
 
@@ -298,7 +297,7 @@ message: '{"image_name":"20260521143022","ext":"jpeg"}'
 ```
 
 ### 기능
-- `k14s302.p.ssafy.io:1883` 브로커에 자동 연결 + 재구독 (auth: `s302 / 1`)
+- `your-domain.example.com:1883` 브로커에 자동 연결 + 재구독 (auth: `s302 / 1`)
 - **MQTT → ROS**: `plotter/cmd` 메시지를 `/mqtt_in` (String) 으로 publish
 - **ROS → MQTT**: `/mqtt_out` (String) 메시지를 `plotter/res` 로 publish
 
@@ -333,7 +332,7 @@ ros2 run plotter_mqtt plotter_mqtt_router_node
 ### 파라미터 (브리지)
 | 이름 | 기본값 | 설명 |
 |---|---|---|
-| `broker_host` | `k14s302.p.ssafy.io` | MQTT 브로커 |
+| `broker_host` | `your-domain.example.com` | MQTT 브로커 |
 | `broker_port` | `1883` | 포트 |
 | `sub_topic` | `plotter/cmd` | 구독 (BE→Device) |
 | `pub_topic` | `plotter/status` | publish (Device→BE) — ⚠️ launch에서 `plotter/res`로 override |
@@ -346,7 +345,7 @@ ros2 run plotter_mqtt plotter_mqtt_router_node
 | `goto_settle_s` | `2.0` | 도달 후 응답 발송 전 안정화 (초) |
 | `goto_timeout_s` | `60.0` | 명령 발행 후 전체 timeout |
 
-### ⚠️ 백엔드 협의 미완료 ([`docs/mqtt_api_최신.md`](docs/mqtt_api_최신.md) 참고)
+### 백엔드 협의 미완료 ([`docs/api/mqtt/protocol.md`](../docs/api/mqtt/protocol.md) 참고)
 - **stop.data.type/num** 최근접 섹션 검색 — 현재 stub `("SECTION", "1")`
 - **`add_sec` / `del_sec` / `sec_list` / `set_shelf`** MQTT 라우팅 — Phase 3-B. 서비스 자체는 `plotter_section_node`에 enabled, 라우터에서만 미연결
 - **단일 토픽 페어 한계** → `plotter/state` (retain), `plotter/event` 미처리
@@ -501,7 +500,7 @@ MG996R CR(연속 회전) + 모듈2 잇수9 랙앤피니언 기반 Z축 카메라
 | `rate_mm_per_s` | `28.85` | 노드 부팅 시 ESP32에 `SET_RATE` 동기화. 펌웨어 기본값과 동일 |
 | `z_home_timeout_s` | `8.0` | Z_HOME 응답 대기 |
 | `move_timeout_margin_s` | `1.0` | `dist/rate + margin` |
-| `mqtt_broker` | `k14s302.p.ssafy.io` | 본 노드가 직접 구독 |
+| `mqtt_broker` | `your-domain.example.com` | 본 노드가 직접 구독 |
 | `mqtt_username` / `mqtt_password` | `s302` / `1` | broker auth |
 
 ### 단독 실행 (디버그용)
@@ -646,7 +645,7 @@ ros2 service call /section/goto plotter_section_interfaces/srv/GotoSection '{nam
 
 ### 사전 조건
 - ESP32 `motor_servo_bridge_dm542_v5` 펌웨어 + USB 연결 (`/dev/ttyUSB0`)
-- 외부 브로커 `k14s302.p.ssafy.io:1883` 접근 (auth: `s302 / 1`)
+- 외부 브로커 `your-domain.example.com:1883` 접근 (auth: `s302 / 1`)
 - 워크스페이스 빌드 + 각 터미널에서 `source install/setup.bash`
 - `sudo apt install mosquitto-clients`
 
@@ -663,32 +662,32 @@ ros2 launch plotter_section plotter_section.launch.py
 ros2 launch plotter_mqtt plotter_mqtt.launch.py pub_topic:=plotter/res
 
 # 터미널 4 — 브로커 트래픽 모니터
-mosquitto_sub -h k14s302.p.ssafy.io -p 1883 -u s302 -P 1 -t 'plotter/#' -v
+mosquitto_sub -h your-domain.example.com -p 1883 -u s302 -P 1 -t 'plotter/#' -v
 
 # 터미널 5 — 백엔드 publish 흉내. 순서대로:
 
 # (0) XY 영점 선언 (캐리지를 손으로 (0,0) 위치에 놓고)
-mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -u s302 -P 1 -t plotter/cmd -m \
+mosquitto_pub -h your-domain.example.com -p 1883 -u s302 -P 1 -t plotter/cmd -m \
   '{"T_ID":"boot-xy","P_ID":"plotter-1","action":"set_home","param":{}}'
 
 # (1) XY 상대 이동
-mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -u s302 -P 1 -t plotter/cmd -m \
+mosquitto_pub -h your-domain.example.com -p 1883 -u s302 -P 1 -t plotter/cmd -m \
   '{"T_ID":"task-001","P_ID":"plotter-1","action":"goto_xy","param":{"dir":"+x","dist":50}}'
 
 # (2) Z 미세조정 (z_servo_node가 직접 처리, 라우터는 no-op)
-mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -u s302 -P 1 -t plotter/cmd -m \
+mosquitto_pub -h your-domain.example.com -p 1883 -u s302 -P 1 -t plotter/cmd -m \
   '{"T_ID":"task-002","P_ID":"plotter-1","action":"move_z","param":{"dir":"+z","dist":15}}'
-mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -u s302 -P 1 -t plotter/cmd -m \
+mosquitto_pub -h your-domain.example.com -p 1883 -u s302 -P 1 -t plotter/cmd -m \
   '{"T_ID":"task-003","P_ID":"plotter-1","action":"move_z","param":{"dir":"-z","dist":15}}'
 
 # (3) 섹션 등록 (현재는 ROS 서비스만) + goto_sec MQTT
 ros2 service call /section/add plotter_section_interfaces/srv/AddSection \
   '{name: "1", x: 200.0, y: 100.0}'
-mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -u s302 -P 1 -t plotter/cmd -m \
+mosquitto_pub -h your-domain.example.com -p 1883 -u s302 -P 1 -t plotter/cmd -m \
   '{"T_ID":"task-004","P_ID":"plotter-1","action":"goto_sec","param":{"type":"SECTION","num":"1"}}'
 
 # (4) 현재 위치 조회
-mosquitto_pub -h k14s302.p.ssafy.io -p 1883 -u s302 -P 1 -t plotter/cmd -m \
+mosquitto_pub -h your-domain.example.com -p 1883 -u s302 -P 1 -t plotter/cmd -m \
   '{"T_ID":"task-005","P_ID":"plotter-1","action":"get_position","param":{}}'
 ```
 
@@ -716,7 +715,7 @@ plotter/res {"T_ID":"task-001","bool":true,"data":{...}}
 | 증상 | 원인 | 해결 |
 |---|---|---|
 | 모터 노드에 `[DRYRUN] cmd_xy ...` 로그만 뜨고 모터가 안 돔 | `dry_run: true` | `motor.yaml`에서 `false`로 또는 launch 인자 `dry_run:=false` |
-| `mosquitto_sub`에 cmd 자체가 안 찍힘 | 브로커 호스트 오타 / 방화벽 / auth 빠짐 | `ping k14s302.p.ssafy.io`, `nc -vz ... 1883`, `-u s302 -P 1` 확인 |
+| `mosquitto_sub`에 cmd 자체가 안 찍힘 | 브로커 호스트 오타 / 방화벽 / auth 빠짐 | `ping your-domain.example.com`, `nc -vz ... 1883`, `-u s302 -P 1` 확인 |
 | 모터 노드가 `EspSerialClient opened` 직후 죽음 | `/dev/ttyUSB0` 권한 없음 / 다른 프로그램이 시리얼 점유 | `groups`로 `dialout` 확인, 시리얼 모니터·`arduino-cli monitor` 종료 |
 | cmd 도착했는데 응답이 `plotter/status`로 감 | `pub_topic` override 안 함 | launch 인자 `pub_topic:=plotter/res` |
 | `move_z`에 `ERR unknown Z_*` 또는 응답 없음 | 구 펌웨어 (`motor_bridge.ino` 등) | `~/arduino_projects/motor_servo_bridge_dm542_v5/`에서 `acompile && aupload` |
@@ -731,7 +730,7 @@ plotter/res {"T_ID":"task-001","bool":true,"data":{...}}
 EC2 백엔드가 떠 있다면 `mosquitto_pub` 대신 REST:
 
 ```bash
-curl -X POST 'https://k14s302.p.ssafy.io/api/v1/operation/plotter/cmd' \
+curl -X POST 'https://your-domain.example.com/api/v1/operation/plotter/cmd' \
   -H 'Content-Type: application/json' \
   -d '{"action":"goto_xy","param":{"dir":"+x","dist":50},"plotter_id":"plotter-1"}'
 ```
@@ -764,10 +763,8 @@ curl -X POST 'https://k14s302.p.ssafy.io/api/v1/operation/plotter/cmd' \
 ## 외부 문서
 
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — git 트래킹 정책 (커밋 OK / 금지 영역, colcon 산출물 정리)
-- [`docs/build_manual.md`](docs/build_manual.md) — ROS 워크스페이스 + ESP32 펌웨어 빌드 가이드
-- [`docs/mqtt_api_최신.md`](docs/mqtt_api_최신.md) — 백엔드 ↔ 임베디드 MQTT 통신 규약
-- [`docs/mqtt_z_api.md`](docs/mqtt_z_api.md) — Z 서보 MQTT 응답 포맷 / 안전가드
-- [`docs/circuit_diagram.md`](docs/circuit_diagram.md) / [`docs/coreXY 전기배선도.pdf`](docs/coreXY%20전기배선도.pdf) — 회로/배선
-- [`docs/xy_limit_switches.md`](docs/xy_limit_switches.md) — XY 리미트 사양 + 방향 게이팅
-- [`docs/control_sequence.md`](docs/control_sequence.md) — 명령 시퀀스
+- [`../docs/edge/build_manual.md`](../docs/edge/build_manual.md) — ROS 워크스페이스 + ESP32 펌웨어 빌드 가이드
+- [`../docs/api/mqtt/protocol.md`](../docs/api/mqtt/protocol.md) — 백엔드 ↔ 임베디드 MQTT 통신 정본
+- [`../docs/edge/mqtt_z_api.md`](../docs/edge/mqtt_z_api.md) — Z 서보 MQTT 응답 포맷 / 안전가드
+- [`../docs/edge/xy_limit_switches.md`](../docs/edge/xy_limit_switches.md) — XY 리미트 사양 + 방향 게이팅
 - `~/arduino_projects/README.md` — ESP32 + DM542 셋업 트러블슈팅 기록

@@ -9,7 +9,7 @@
 
 | 항목 | 개발 | 운영 |
 |---|---|---|
-| 브로커 호스트 | `k14s302.p.ssafy.io:1883` | `localhost:1883` |
+| 브로커 호스트 | `your-domain.example.com:1883` | `localhost:1883` |
 | 인증 | `username=s302`, `password=1` | 동일 |
 
 브로커 이전 시:

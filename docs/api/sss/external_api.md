@@ -11,7 +11,7 @@
 | mode | URL | 용도 |
 |---|---|---|
 | `local` (디폴트) | `http://52.78.20.134:9000` | 우리가 운영하는 GPU EC2 — 실질 운영 |
-| `enterprise` | `http://paymentinapp.iptime.org:9000` | 기업 측 서버 — 불안정 |
+| `enterprise` | `http://your-sss-host.example.com:9000` | 기업 측 서버 — 불안정 |
 
 코드 위치: `edge/device_control_api/app/real/analysis_server_real.py:33-47`
 

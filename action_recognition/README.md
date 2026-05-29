@@ -3,7 +3,7 @@
 자체 AI/CV pipeline — 고정 카메라로 사람 감지·접근 인식·행동 분석 (YOLOX-S + MediaPipe Pose + VLM).
 결과를 DCA `/event/access` 로 push.
 
-> 박스의 barcode/expiry 인식은 **외부 enterprise SSS** (paymentinapp.iptime.org:9000) 가
+> 박스의 barcode/expiry 인식은 **외부 enterprise SSS** (your-sss-host.example.com:9000) 가
 > 별도로 담당 — 본 디렉토리에 코드 없음. SSS client만 [`edge/device_control_api/app/clients/analysis_server.py`](../edge/device_control_api/app/clients/analysis_server.py) 에 있음.
 
 ## 실행

@@ -1,7 +1,6 @@
-# 인원 감지 기반 플로터 동작 제어 — 큐 메커니즘 설명서
+# 인원 감지 기반 플로터 동작 제어 — 큐 메커니즘
 
-> 대상 독자: DCA 신규 기여자, AI팀 연동 담당자
-> 최종 업데이트: 2026-05-19
+DCA 의 플로터 동작 큐와 인원 감지(PLOTTER_ENTER / EXIT) 기반 안전 제어 흐름.
 
 ---
 
@@ -245,7 +244,7 @@ Mock/Real 모드 토글은 박멸됨 (2026-05-20). 운영은 단일 클라이언
 | person_count 캐시 | `QueueService._counts` | asyncio dict (외부 캐시 없음) |
 | MQTT 발행 | `MqttPublisher` | Mosquitto 브로커 연결 |
 | Jetson 응답 | `JetsonClient` | MQTT `plotter/res` T_ID 매칭 |
-| 분석 서버 | `AnalysisServer` | enterprise SSS (`paymentinapp.iptime.org:9000`) HTTP multipart |
+| 분석 서버 | `AnalysisServer` | enterprise SSS (`your-sss-host.example.com:9000`) HTTP multipart |
 
 큐 게이팅 로직은 운영 환경에서 즉시 동작합니다.
 `POST /event/access`로 PLOTTER_ENTER를 보내면 큐 대기가 걸립니다.

@@ -6,7 +6,7 @@
 
 | 항목 | 값 |
 |---|---|
-| FE URL | https://k14s302.p.ssafy.io |
+| FE URL | https://your-domain.example.com |
 | 브라우저 | Chrome / Edge 최신 (Safari 가능, IE 비호환) |
 | 시연 계정 | `admin` / `admin` (super_admin 권한) |
 | 보조 계정 | `ops_manager_001` / `aura1234!`, `field_001` / `aura1234!` |
@@ -19,7 +19,7 @@
 
 ### Step 1. 로그인 (30초)
 
-1. `https://k14s302.p.ssafy.io` 접속
+1. `https://your-domain.example.com` 접속
 2. 로그인 화면:
    - 아이디: `admin`
    - 비밀번호: `admin`
@@ -208,11 +208,11 @@ URL: `#/admin/skus` 또는 동일 inventory/skus
 
 ### 알림 상태 즉시 동기화 (시연 직전)
 ```bash
-TOKEN=$(curl -s -X POST https://k14s302.p.ssafy.io/api/v1/auth/login \
+TOKEN=$(curl -s -X POST https://your-domain.example.com/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"username":"admin","password":"admin"}' | jq -r '.data.access_token')
 
-curl -X POST https://k14s302.p.ssafy.io/api/v1/admin/alerts/trigger-stock \
+curl -X POST https://your-domain.example.com/api/v1/admin/alerts/trigger-stock \
   -H "Authorization: Bearer $TOKEN"
 ```
 

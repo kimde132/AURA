@@ -8,7 +8,7 @@
 - **엔드포인트**: `POST /analyze/overview`, `POST /analyze/retry` (multipart/form-data)
 - **Base URL**: `SSS_MODE` 환경변수
   - `local` (디폴트): `http://52.78.20.134:9000` (우리 GPU EC2)
-  - `enterprise`: `http://paymentinapp.iptime.org:9000` (기업)
+  - `enterprise`: `http://your-sss-host.example.com:9000` (기업)
   - `SSS_BASE_URL` 직접 지정 시 우선 적용
 - **타임아웃**: 60초
 - **인증**: 없음 (내부망 가정)

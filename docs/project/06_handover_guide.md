@@ -1,8 +1,5 @@
 # 06. 인수인계 가이드
 
-> 작성일: 2026-05-20
-> 대상: 본 프로젝트를 새로 인수받는 개발자 (BE 중심, 다른 컴포넌트 연동 이해 포함)
-
 ## 1. 5분 오리엔테이션
 
 **AURA** — AI 카메라 + 플로터 로봇으로 병원/약국 창고 의약품을 자동 스캔해 재고를 실시간 관리하는 시스템.
@@ -16,7 +13,7 @@
 | **AI** (온프레미스) | `action_recognition/` | 카메라 분석 · SSS forward · 자동 트리거 | HTTP(SSS/DCA/BE) |
 | **FE** | `frontend/` | 대시보드 · 운영자 인터페이스 (Vite + JS) | HTTP(BE) + Socket.io |
 
-추가로 외부 시스템 **SSS**(Section Scan Server, enterprise) — paymentinapp.iptime.org:9000.
+추가로 외부 시스템 **SSS**(Section Scan Server, enterprise) — your-sss-host.example.com:9000.
 
 ### 핵심 결정 5개 (모르고 코드 읽으면 헷갈리는 것들)
 
@@ -236,7 +233,7 @@ router (api/v1/{domain}.py)
 ```bash
 docker compose up -d  # 전체
 docker logs -f backend  # BE 로그
-# Swagger: https://k14s302.p.ssafy.io/api/v1/docs (운영)
+# Swagger: https://your-domain.example.com/api/v1/docs (운영)
 # 로컬: http://localhost:8000/api/v1/docs
 ```
 

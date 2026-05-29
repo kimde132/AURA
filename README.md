@@ -91,7 +91,7 @@ tools/                          통합/유틸 스크립트
 | 프론트엔드 (specs · architecture · wireframes · manual) | [`docs/frontend/`](docs/frontend/) |
 | 임베디드 (Plotter CAD · MQTT API · build manual · DCA 내부 문서) | [`docs/edge/`](docs/edge/) |
 | 행동 인식 (quick start · calibration · monitoring) | [`docs/action_recognition/`](docs/action_recognition/) |
-| 인프라 (EC2 setup · runbook) | [`docs/infra/`](docs/infra/) |
+| 인프라 / 배포 매뉴얼 | [`docs/project/05_infrastructure.md`](docs/project/05_infrastructure.md), [`exec/porting_manual.md`](exec/porting_manual.md) |
 
 ---
 
