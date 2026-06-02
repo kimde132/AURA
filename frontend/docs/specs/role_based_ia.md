@@ -69,8 +69,7 @@ Super Admin
 │  └─ Zone Detail
 ├─ Validity Tracking
 ├─ Alerts
-│  ├─ Alert List
-│  └─ Alert Settings
+│  └─ Alert List          ← Alert Settings 미노출 (2026-05-20, RBAC 사전 차단)
 └─ Account Profile
 
 재고 운영 관리자
@@ -140,15 +139,13 @@ AI / 시스템 모니터링 담당자
 │  ├─ SKU + Lot/Batch + expiryDate 기준 임박 목록
 │  ├─ OCR 판독 확인 후보
 │  └─ FEFO 관련 알림
-└─ 05 / 06 Alerts
-   ├─ 05 Alert List
-   │  ├─ 재고 부족 (stock_shortage)
-   │  ├─ 유통기한 임박 (validity_risk)
-   │  ├─ 장비 이상 (device_issue)
-   │  └─ 이상 행동 (abnormal_access)
-   └─ 06 Alert Settings
-      ├─ Stock Thresholds (SKU별 Standard Qty)
-      └─ Alert Rules (Validity / Device / Abnormal Access on/off + 기준값)
+└─ 05 Alert List (06 Alert Settings 는 미노출 — 2026-05-20)
+   ├─ 재고 부족 (stock_shortage)
+   ├─ 유통기한 임박 (validity_risk)
+   ├─ 장비 이상 (device_issue)
+   └─ 이상 행동 (abnormal_access)
+
+> 현장 재고 관리자는 **06 Alert Settings 메뉴 미노출**. BE `/admin/capacity-settings` 가 `super_admin`·`ops_manager` 만 허용해 field_manager 진입 시 403 → 메뉴 자체를 사전 차단 (`menu.js` 2026-05-20). 임계값 운영은 재고 운영 관리자 책임 영역.
 
 재고 운영 관리자
 ├─ 01 Dashboard (고객사 / 지점 / 창고 / Zone 범위 선택 가능)

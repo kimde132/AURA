@@ -38,6 +38,13 @@ tools/                        ← 통합/유틸 스크립트 (gitignored venv)
 | AI / Vision (quick start·calibration·monitoring) | [`vision/docs/`](vision/docs/) |
 | 인프라 가이드 (EC2 setup·runbook) | [`infra/docs/`](infra/docs/) |
 | 시연·제출 자료 (porting·db_dumps·infra-frozen) | [`exec/`](exec/) |
+| **Frontend 배포·환경 변수·빌드** | [`frontend/README.md`](frontend/README.md) |
+| **Frontend 역할별 사용 매뉴얼** (현장·운영·관리자·AI 모니터) | [`frontend/docs/manual/`](frontend/docs/manual/) |
+| **Frontend 시연 시나리오** (Field / Ops Manager) | [`frontend/docs/presentation/scenarios/`](frontend/docs/presentation/scenarios/) |
+| **Frontend 발전 방향** (외부 인수자 자료) | [`frontend/docs/future_directions.md`](frontend/docs/future_directions.md) |
+| Frontend 설계 인덱스 (architecture·specs·wireframes) | [`frontend/docs/`](frontend/docs/) |
+| Backend README | [`backend/README.md`](backend/README.md) |
+| HW 캘리브레이션 실측 (작업영역·카메라·복귀 정확도) | [`docs/hw_calibration_measurements.md`](docs/hw_calibration_measurements.md) |
 
 ---
 

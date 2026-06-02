@@ -287,7 +287,7 @@ Stock Watchlist
 - `/dashboard/capacity` 단일 호출이 (a) Capacity 카드 + (b) Stock Watchlist 카드 데이터 모두 반환
 - 자세한 응답 schema는 [page_data_requirements.md §4](page_data_requirements.md) 참고
 
-**Alert List(05)의 효과적 분류 / Watchlist 형태 통합은 Post-MVP** ([pending §2.22](../progress/pending_design_decisions.md)):
+**Alert List(05)의 효과적 분류 / Watchlist 형태 통합은 Post-MVP** (pending §2.22 (내부 추적, 비공개)):
 
 - MVP Alert List: list + filter 형식 (`alertType` 4종 필터로 테마별 확인)
 - Post-MVP: Alert List에 Watchlist 카테고리 / 그룹핑 추가
@@ -424,7 +424,7 @@ Dashboard의 [Stock Watchlist 카드 (§6)](#dashboard-stock-watchlist-카드-mv
 
 ### 시간 단위 (Post-MVP)
 
-MVP는 day 단위 정밀도 (`days_remaining: 5`). 식품 / 의약 batch에서 시간 단위가 필요한 시점에 `time_remaining` 또는 `hours_remaining` 필드 추가 검토 ([pending §2.23](../progress/pending_design_decisions.md)).
+MVP는 day 단위 정밀도 (`days_remaining: 5`). 식품 / 의약 batch에서 시간 단위가 필요한 시점에 `time_remaining` 또는 `hours_remaining` 필드 추가 검토 (pending §2.23 (내부 추적, 비공개)).
 
 ## 11. Stock Low (F-002) — Frontend 자체 derive 정책
 
