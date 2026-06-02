@@ -420,7 +420,7 @@ POST /refill-requests
 
 ## 10 User Management (Phase 2 진행 중)
 
-- 출처 합의: [backend_user_management_agreements.md](api_feedback/agreements/backend_user_management_agreements.md) (통합 합의서) — backend 4 신설 완료 (reset-password / password-reset-requests / display_name / 큐 endpoint). Frontend 측 워크플로우 결정 [pending §2.38](../progress/pending_design_decisions.md)
+- 출처 합의: [backend_user_management_agreements.md](api_feedback/agreements/backend_user_management_agreements.md) (통합 합의서) — backend 4 신설 완료 (reset-password / password-reset-requests / display_name / 큐 endpoint). Frontend 측 워크플로우 결정 pending §2.38 (내부 추적, 비공개)
 - 레이아웃: [page_layout_outline.md §15](../specs/page_layout_outline.md) + wireframes `10-1_user_list_*.png` / `10-2_add_user_modal_*.png`
 - Mock: [src/mocks/usersMock.js](../../src/mocks/usersMock.js) (11명 user + zone_permissions + reset request 1건)
 - API 어댑터: [src/api/usersApi.js](../../src/api/usersApi.js)
@@ -524,6 +524,6 @@ row click → usersStore.selectUser(userId)
 - §06 Alert Settings
 - §07 Operational Stats
 - §09 Account Profile
-- §11 Company Management — Post-MVP 이연 ([pending §2.29](../progress/pending_design_decisions.md))
+- §11 Company Management — Post-MVP 이연 (pending §2.29 (내부 추적, 비공개))
 
 08 AI Monitoring (Grafana 위임)은 본 문서 대상 아님.

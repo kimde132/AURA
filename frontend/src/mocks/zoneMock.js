@@ -66,20 +66,21 @@ export function mockScopeZones() {
 
 // ─── Section 마스터 (zone 안 4 / 3 / 3 분포) ──────────
 //   각 section의 total/standard/sku_count는 inventoryMock과 정합
+// 좌표 x_mm/y_mm = HW 실측 425×610mm 작업영역 안 (시연용 임의값, 실 운영 시 HW 실측으로 교체)
 const SECTION_MASTER = [
   // Zone A — 4 sections
-  { zone_id: 'zone-A', section_id: 1, section_name: 'Sec-1', total_qty: 38,  standard_qty: 40,  sku_count: 1 }, // normal
-  { zone_id: 'zone-A', section_id: 2, section_name: 'Sec-2', total_qty: 15,  standard_qty: 80,  sku_count: 2 }, // warning
-  { zone_id: 'zone-A', section_id: 3, section_name: 'Sec-3', total_qty: 8,   standard_qty: 20,  sku_count: 1 }, // warning
-  { zone_id: 'zone-A', section_id: 4, section_name: 'Sec-4', total_qty: 0,   standard_qty: 30,  sku_count: 0 }, // empty
+  { zone_id: 'zone-A', section_id: 1, section_name: 'Sec-1', section_no: 1, section_code: 'S-1', x_mm: 80,  y_mm: 480, total_qty: 38, standard_qty: 40, sku_count: 1 }, // normal
+  { zone_id: 'zone-A', section_id: 2, section_name: 'Sec-2', section_no: 2, section_code: 'S-2', x_mm: 220, y_mm: 480, total_qty: 15, standard_qty: 80, sku_count: 2 }, // warning
+  { zone_id: 'zone-A', section_id: 3, section_name: 'Sec-3', section_no: 3, section_code: 'S-3', x_mm: 80,  y_mm: 320, total_qty: 8,  standard_qty: 20, sku_count: 1 }, // warning
+  { zone_id: 'zone-A', section_id: 4, section_name: 'Sec-4', section_no: 4, section_code: 'S-4', x_mm: 220, y_mm: 320, total_qty: 0,  standard_qty: 30, sku_count: 0 }, // empty
   // Zone B — 3 sections
-  { zone_id: 'zone-B', section_id: 5, section_name: 'Sec-1', total_qty: 32,  standard_qty: 60,  sku_count: 2 }, // warning
-  { zone_id: 'zone-B', section_id: 6, section_name: 'Sec-2', total_qty: 49,  standard_qty: 73,  sku_count: 2 }, // warning
-  { zone_id: 'zone-B', section_id: 7, section_name: 'Sec-3', total_qty: 2,   standard_qty: 20,  sku_count: 1 }, // critical
+  { zone_id: 'zone-B', section_id: 5, section_name: 'Sec-1', section_no: 1, section_code: 'S-1', x_mm: 80,  y_mm: 460, total_qty: 32, standard_qty: 60, sku_count: 2 }, // warning
+  { zone_id: 'zone-B', section_id: 6, section_name: 'Sec-2', section_no: 2, section_code: 'S-2', x_mm: 220, y_mm: 460, total_qty: 49, standard_qty: 73, sku_count: 2 }, // warning
+  { zone_id: 'zone-B', section_id: 7, section_name: 'Sec-3', section_no: 3, section_code: 'S-3', x_mm: 150, y_mm: 300, total_qty: 2,  standard_qty: 20, sku_count: 1 }, // critical
   // Zone C — 3 sections
-  { zone_id: 'zone-C', section_id: 8, section_name: 'Sec-1', total_qty: 70,  standard_qty: 78,  sku_count: 2 }, // normal
-  { zone_id: 'zone-C', section_id: 9, section_name: 'Sec-2', total_qty: 80,  standard_qty: 80,  sku_count: 1 }, // normal
-  { zone_id: 'zone-C', section_id: 10, section_name: 'Sec-3', total_qty: 65,  standard_qty: 75,  sku_count: 1 }, // normal
+  { zone_id: 'zone-C', section_id: 8, section_name: 'Sec-1', section_no: 1, section_code: 'S-1', x_mm: 80,  y_mm: 440, total_qty: 70, standard_qty: 78, sku_count: 2 }, // normal
+  { zone_id: 'zone-C', section_id: 9, section_name: 'Sec-2', section_no: 2, section_code: 'S-2', x_mm: 220, y_mm: 440, total_qty: 80, standard_qty: 80, sku_count: 1 }, // normal
+  { zone_id: 'zone-C', section_id: 10, section_name: 'Sec-3', section_no: 3, section_code: 'S-3', x_mm: 150, y_mm: 280, total_qty: 65, standard_qty: 75, sku_count: 1 }, // normal
 ];
 
 // Section 안 SKU 매핑 (inventoryMock.js와 정합)
@@ -302,6 +303,10 @@ export function mockZoneSections(zoneId) {
     return {
       section_id:    s.section_id,
       section_name:  s.section_name,
+      section_no:    s.section_no,
+      section_code:  s.section_code,
+      x_mm:          s.x_mm,
+      y_mm:          s.y_mm,
       total_qty:     s.total_qty,
       standard_qty:  s.standard_qty,
       capacity_rate: Number(rate.toFixed(4)),

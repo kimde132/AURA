@@ -383,7 +383,7 @@ Phase 7 (실 API 전환) 진입 시 본 문서의 매핑대로 다음 파일들�
 | 07 | Operational Stats | 🟠 재설계 필요 | ❌ 대조 안 됨 | Post-MVP 후보 검토 |
 | 08 | AI Monitoring Console | 🟢 Grafana 위임 | — | frontend 진입점만 |
 | 09 | Account Profile | 🟦 신규 설계 필요 | ✅ `/auth/me` (account §3.1) / ❓ `display_name` (account §3.4) 미확인 | layout 설계 + `display_name` 재확인 |
-| 10 | User Management | 🟦 신규 설계 필요 | ✅ [`backend_user_management_agreements.md`](api_feedback/agreements/backend_user_management_agreements.md) (통합 합의서) — backend 4 신설 완료. Frontend 측 워크플로우 결정만 [pending §2.38](../progress/pending_design_decisions.md)로 분리 | UI 구현 진입 (pending §2.38 결정 후) |
+| 10 | User Management | 🟦 신규 설계 필요 | ✅ [`backend_user_management_agreements.md`](api_feedback/agreements/backend_user_management_agreements.md) (통합 합의서) — backend 4 신설 완료. Frontend 측 워크플로우 결정만 pending §2.38 (내부 추적, 비공개)로 분리 | UI 구현 진입 (pending §2.38 결정 후) |
 | 11 | Company Management | 🔵 **Post-MVP 이연** (pending §2.29) | — | multi-tenant 확장 시점에 진입 |
 
 ### 7.1 갭 우선순위 (2026-05-12 갱신)
