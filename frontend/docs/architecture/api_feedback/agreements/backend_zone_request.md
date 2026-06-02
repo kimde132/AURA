@@ -5,7 +5,7 @@
 > **이동**: 2026-05-16 — requests/ → agreements/ (합의 완료 정착으로 분류 전환)
 > **커버 페이지**: 03-1 Zone Overview / 03-2 Zone Detail / 03-3 Section Detail
 
-본 문서는 03 Zone 도메인 페이지 작업 진입을 위해 frontend 시점에서 제기한 backend API 갭 5건의 합의 결과 요약입니다. 본격 협의 본문 + 옵션 비교는 git history 또는 [`pending_design_decisions.md`](../../../progress/pending_design_decisions.md) 의 관련 §x 참조.
+본 문서는 03 Zone 도메인 페이지 작업 진입을 위해 frontend 시점에서 제기한 backend API 갭 5건의 합의 결과 요약입니다. 본격 협의 본문 + 옵션 비교는 git history 또는 `pending_design_decisions.md` (내부 추적, 비공개) 의 관련 §x 참조.
 
 ---
 
@@ -25,7 +25,7 @@
 
 ### §3.4 frontend type mismatch (2026-05-16 발견)
 
-Backend `section_id: int` 기대 vs frontend mock `'sec-A1'` string 형태 불일치. backend 코드는 정상 반영되어 있으나 frontend 측 type 정합으로 인해 실 API 호출 실패. 자세한 검증 결과 + 해결 방안 3개는 [`progress/pending_design_decisions.md §2.48`](../../../progress/pending_design_decisions.md) 참조.
+Backend `section_id: int` 기대 vs frontend mock `'sec-A1'` string 형태 불일치. backend 코드는 정상 반영되어 있으나 frontend 측 type 정합으로 인해 실 API 호출 실패. 자세한 검증 결과 + 해결 방안 3개는 `progress/pending_design_decisions.md §2.48` (내부 추적, 비공개) 참조.
 
 **Frontend 측 액션 필요**:
 - 단기: `zoneApi.js:68` 에 `parseSectionId` 헬퍼 적용 (1줄)
@@ -55,6 +55,6 @@ Section-level 4 필드 (`pending_count`, `in_process_count`, `critical_count`, `
 
 본 문서는 합의 완료 요약입니다. 다음 항목은 별도 위치에서 추적:
 
-- frontend type mismatch 검증: [`pending §2.48`](../../../progress/pending_design_decisions.md)
+- frontend type mismatch 검증: `pending §2.48` (내부 추적, 비공개)
 - 실 API 모드 검증 결과 (전반): work_plan 진척 / agreements 표의 "Frontend 정합 검증" 컬럼
 - backend Post-MVP 후속: [`post_mvp_backlog.md`](../post_mvp_backlog.md)

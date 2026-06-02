@@ -128,7 +128,7 @@
 
 ### 3.2 F-002 stock_low — 6단계 stockStatus + 절대값 derive
 
-대부분 SKU는 6단계 stockStatus로 자동 critical 분류. `standard_qty <= 2` 엣지 케이스만 frontend 컴포넌트에서 `current_qty <= 2` 조건으로 별도 뱃지. 의약품 도메인 사전 경고 의미는 [pending §2.24](../pending_design_decisions.md).
+대부분 SKU는 6단계 stockStatus로 자동 critical 분류. `standard_qty <= 2` 엣지 케이스만 frontend 컴포넌트에서 `current_qty <= 2` 조건으로 별도 뱃지. 의약품 도메인 사전 경고 의미는 pending §2.24 (내부 추적, 비공개).
 
 ### 3.3 6단계 stockStatus 분류 — Frontend derive (D1 패턴)
 

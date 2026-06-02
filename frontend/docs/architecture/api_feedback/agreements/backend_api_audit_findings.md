@@ -6,7 +6,7 @@
 > **문서 성격**: 2026-05-14 공유한 실 API 검증 갭 8건에 대해, 2026-05-17 백엔드 코드를 전수 확인한 **반영 결과 합의 문서**입니다 (요청 → agreement 전환).
 >
 > - ✅ **반영 6건**: §2.1 · §2.3 · §2.4 · §2.6 · §2.7 + §2.5(코드·DDL 레벨)
-> - ⏳ **미해결·검증대기 3건**: §2.2 (미반영 → frontend 우회 종결) · §2.5 (prod 런타임 미검증) · §2.8 (합동 검증 1회 남음) — [pending §2.51](../../../progress/pending_design_decisions.md) 에서 추적
+> - ⏳ **미해결·검증대기 3건**: §2.2 (미반영 → frontend 우회 종결) · §2.5 (prod 런타임 미검증) · §2.8 (합동 검증 1회 남음) — pending §2.51 (내부 추적, 비공개) 에서 추적
 > - 각 항목 본문 첫 줄에 반영 상태 배지. 미해결 항목 본문은 추적용 보존. 코드 스니펫/schema 예시는 당시 frontend 가설이라 그대로 두되, 실제 반영은 배지의 코드 위치 기준.
 
 ---
@@ -71,7 +71,7 @@ items = [
 
 ### 2.2 `/alerts` status 콤마 묶음 지원 — 🟡 1차 (선택)
 
-> ❌ **미반영 (2026-05-17 확인)** — `backend/app/api/v1/alerts.py:26` 여전히 단일 `Literal["pending","in_process","completed","cancelled"] | None`. 백엔드 답장 없음. **frontend 2회 호출 우회로 종결 처리** (기능 영향 0). 추적: [pending §2.51](../../../progress/pending_design_decisions.md).
+> ❌ **미반영 (2026-05-17 확인)** — `backend/app/api/v1/alerts.py:26` 여전히 단일 `Literal["pending","in_process","completed","cancelled"] | None`. 백엔드 답장 없음. **frontend 2회 호출 우회로 종결 처리** (기능 영향 0). 추적: pending §2.51 (내부 추적, 비공개).
 
 #### 배경
 
@@ -153,7 +153,7 @@ TopBar의 scope breadcrumb은 `Customer > Region > Warehouse > Zone` 4단계로 
 
 ### 2.5 `password_reset_requests` 테이블 관련 500 (GET + POST 동시) — 🔴 즉시
 
-> ⚠️ **코드·DDL 반영 / prod 런타임 미검증 (2026-05-17)** — `backend/app/api/v1/admin.py:153` GET · `:165` PATCH endpoint + `infra/mysql/init/01_ddl.sql:370` 테이블 존재. 단 audit 핵심인 **prod DB 실제 반영은 코드만으론 판정 불가**. 검증 주체: ① 백엔드 prod MySQL `SHOW TABLES`/`DESC users` ② BK 실 API 모드 재현. 추적: [pending §2.51](../../../progress/pending_design_decisions.md).
+> ⚠️ **코드·DDL 반영 / prod 런타임 미검증 (2026-05-17)** — `backend/app/api/v1/admin.py:153` GET · `:165` PATCH endpoint + `infra/mysql/init/01_ddl.sql:370` 테이블 존재. 단 audit 핵심인 **prod DB 실제 반영은 코드만으론 판정 불가**. 검증 주체: ① 백엔드 prod MySQL `SHOW TABLES`/`DESC users` ② BK 실 API 모드 재현. 추적: pending §2.51 (내부 추적, 비공개).
 
 #### 증상
 
@@ -184,8 +184,8 @@ DESC users;   -- display_name 컬럼 존재 여부
 #### Frontend 측 영향
 
 - **00-2 PasswordResetModal**: `authStore.requestPasswordReset()` 위임 완료 ([PasswordResetModal.js](../../../../src/components/auth/PasswordResetModal.js)). mock 모드에서는 정상 동작 / 실 API 모드에서 backend 픽스 전까지 사용자에게 일시적으로 "Failed to submit request" 메시지 노출 (graceful).
-- 10 User Management 측 큐 list 화면은 [pending §2.38](../../../progress/pending_design_decisions.md) 결정 후 신설 예정. 그 시점엔 GET이 정상 동작한다고 가정.
-- 다음 라운드(통합 큐 화면 신설 시 — [pending §2.38](../../../progress/pending_design_decisions.md))에 본 두 endpoint 정상 동작 가정.
+- 10 User Management 측 큐 list 화면은 pending §2.38 (내부 추적, 비공개) 결정 후 신설 예정. 그 시점엔 GET이 정상 동작한다고 가정.
+- 다음 라운드(통합 큐 화면 신설 시 — pending §2.38 (내부 추적, 비공개))에 본 두 endpoint 정상 동작 가정.
 
 ### 2.6 `/analytics/*` 응답 schema 갭 + 시드 데이터 부재 — 🟡 1차
 
@@ -261,7 +261,7 @@ if isinstance(payload.get("expiry_date"), date) and not isinstance(payload["expi
 
 ### 2.8 Socket.io emit 검증 협조 요청 — 🟢 후순위 (Backend ↔ Frontend 합동)
 
-> ⏳ **합동 검증 대기 (2026-05-17)** — 코드만으로 판정 불가 (항목 자체가 emit 1회 검증만 남았다 명시). **BK 가 나중에 검증** (backend 컨테이너 `db.inventory_events.insertOne(...)` → frontend console emit 수신). 추적: [pending §2.51](../../../progress/pending_design_decisions.md).
+> ⏳ **합동 검증 대기 (2026-05-17)** — 코드만으로 판정 불가 (항목 자체가 emit 1회 검증만 남았다 명시). **BK 가 나중에 검증** (backend 컨테이너 `db.inventory_events.insertOne(...)` → frontend console emit 수신). 추적: pending §2.51 (내부 추적, 비공개).
 
 > 본 항목은 backend 담당자가 socket.io 파이프라인 활성화 작업 마무리 단계에서 frontend 측에 합동 검증 협조 요청한 항목.
 
@@ -308,7 +308,7 @@ Change Stream이 자동 감지해서 frontend로 emit 흘려보내면 검증 끝
 | ❌ 미반영 → 우회 종결 | §2.2 alerts status 콤마 | **pending §2.51** — frontend 2회 호출 우회 영구 가정 |
 | ⏳ 합동 검증 대기 | §2.8 socket.io emit | **pending §2.51** — BK 검증 예정 |
 
-→ **8건 중 6건 종결 ✅. 미해결 3건(§2.2/§2.5/§2.8)은 [pending §2.51](../../../progress/pending_design_decisions.md) 추적.** 본 문서는 `agreements/` 로 이동 예정 (파일 이동은 BK 수행).
+→ **8건 중 6건 종결 ✅. 미해결 3건(§2.2/§2.5/§2.8)은 pending §2.51 (내부 추적, 비공개) 추적.** 본 문서는 `agreements/` 로 이동 예정 (파일 이동은 BK 수행).
 
 ---
 
